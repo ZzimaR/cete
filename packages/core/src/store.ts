@@ -126,6 +126,7 @@ export class CeteStore {
     exists: boolean
     status: WorkspaceDirStatus
     files: WorkspaceFileEntry[]
+    omitted?: number
   } {
     if (!isPrimary) {
       const check = inspectPhysicalDirectory(workspaceDir)
@@ -138,9 +139,12 @@ export class CeteStore {
     const entries: WorkspaceFileEntry[] = []
     try {
       const raw = readdirSync(workspaceDir, { withFileTypes: true })
-      for (const dirent of raw) {
-        if (IGNORED.has(dirent.name)) continue
-        if (previewOnly && (!dirent.isFile() || !isPreviewName(dirent.name))) continue
+        .filter(dirent => !IGNORED.has(dirent.name) && (!previewOnly || (dirent.isFile() && isPreviewName(dirent.name))))
+        .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
+      const limit = previewOnly ? 256 : 2000
+      for (const [index, dirent] of raw.entries()) {
+        // Sizes are only read for what is shown, so a folder with very many files opens quickly.
+        if (entries.length === limit) return { exists: true, status: 'ok', files: entries, omitted: raw.length - index }
         const kind = dirent.isDirectory() ? 'dir' : 'file'
         let size: number | undefined
         if (kind === 'file') {
@@ -154,37 +158,42 @@ export class CeteStore {
         }
         entries.push({ name: dirent.name, kind, ...(size !== undefined ? { size } : {}) })
       }
-      entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'dir' ? -1 : 1))
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
       if (code === 'ENOENT') return { exists: false, status: 'missing', files: [] }
       if (code === 'ENOTDIR') return { exists: true, status: 'not_dir', files: [] }
       return { exists: true, status: 'unreadable', files: [] }
     }
-    return { exists: true, status: 'ok', files: entries.slice(0, previewOnly ? 256 : 60) }
+    return { exists: true, status: 'ok', files: entries }
   }
 
-  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string, subpath?: string): WorkspaceFilesSnapshot {
+  private listFolder(baseDir: string, workspaceDir: string, isCustomCwd: boolean, previewOnly: boolean, subpath?: string): WorkspaceFilesSnapshot | undefined {
+    if (!subpath) return
+    const parts = subpath.replace(/\\/g, '/').split('/').filter(Boolean)
+    const target = join(baseDir, ...parts)
+    const rel = relative(baseDir, target)
+    if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep) || parts.some(p => p === '.' || p === '..' || p.includes('\0'))) {
+      return { workspaceDir, isCustomCwd, exists: false, status: 'unreadable', files: [] }
+    }
+    return { workspaceDir: target, isCustomCwd, ...this.readWorkspaceDirEntries(target, false, previewOnly) }
+  }
+
+  /** List the main folder with the additional ones, or a single `subpath` or additional `root`. */
+  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string, subpath?: string, root?: string): WorkspaceFilesSnapshot {
     const owner = this.requireBot(botId)
     const bot = this.getSession(owner.id, sessionId).project ?? owner
     const customCwd = normalizeAndValidateCwd(bot.cwd)
+    if (root) {
+      const extra = normalizeExtraCwds(bot.extraCwds, customCwd).find(dir => dir === root)
+      if (!extra) return { workspaceDir: root, isCustomCwd: true, exists: false, status: 'unreadable', files: [] }
+      return this.listFolder(extra, extra, true, previewOnly, subpath)
+        ?? { workspaceDir: extra, isCustomCwd: true, ...this.readWorkspaceDirEntries(extra, false, previewOnly) }
+    }
     const isCustomCwd = Boolean(customCwd)
     const workspaceDir = customCwd ?? join(this.workspacesDir, owner.kind === 'room' ? 'rooms' : 'bots', owner.id.replace(/[^A-Za-z0-9._-]/g, '_'))
     const baseDir = customCwd ?? this.physicalWorkspacePath(workspaceDir)
-    if (subpath !== undefined && subpath !== '') {
-      const cleaned = subpath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-      const parts = cleaned.split('/').filter(Boolean)
-      if (!parts.length || parts.some(p => p === '.' || p === '..' || p.includes('\0'))) {
-        return { workspaceDir, isCustomCwd, exists: false, status: 'unreadable', files: [] }
-      }
-      const target = join(baseDir, ...parts)
-      const rel = relative(baseDir, target)
-      if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)) {
-        return { workspaceDir, isCustomCwd, exists: false, status: 'unreadable', files: [] }
-      }
-      const sub = this.readWorkspaceDirEntries(target, false, previewOnly)
-      return { workspaceDir: target, isCustomCwd, ...sub }
-    }
+    const folder = this.listFolder(baseDir, workspaceDir, isCustomCwd, previewOnly, subpath)
+    if (folder) return folder
     const primary = this.readWorkspaceDirEntries(baseDir, bot === owner && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }

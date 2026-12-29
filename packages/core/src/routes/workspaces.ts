@@ -30,7 +30,8 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.workspacePreview, { methods: ['GET'], sessionQuery: ['GET'] }, async req => {
       const params = new URL(req.url, 'http://localhost').searchParams
       const file = params.get('file') ?? ''
-      const { workspaceDir, isCustomCwd, status } = store.listWorkspaceFiles(params.get('botId') ?? '', true, params.get('sessionId') ?? undefined)
+      const { workspaceDir, isCustomCwd, status } = store.listWorkspaceFiles(params.get('botId') ?? '', true,
+        params.get('sessionId') ?? undefined, undefined, params.get('root') ?? undefined)
       const text = status === 'ok' && (!isCustomCwd || outsideData(store, join(workspaceDir, file), runtime.desktop))
         ? await previewWorkspaceFile(workspaceDir, file) : undefined
       return jsonResponse({ text: text ?? null })
@@ -39,7 +40,7 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const url = new URL(req.url, 'http://localhost')
       const botId = url.searchParams.get('botId')?.trim()
       if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
-      return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined, url.searchParams.get('subpath') ?? undefined) })
+      return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined, url.searchParams.get('subpath') ?? undefined, url.searchParams.get('root') ?? undefined) })
     }),
     defineRoute(cetePaths.storageCleanup, { methods: ['GET', 'POST'] }, async req => {
       if (req.method === 'GET') return jsonResponse({ ok: true, workspaces: store.measureWorkspaces() })

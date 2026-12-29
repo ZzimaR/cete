@@ -11,6 +11,12 @@ export const settingsStyles = `
 .cete_service_form label { display: grid; gap: 6px; font-size: 13px; }
 .cete_service_form label > span { display: flex; align-items: center; gap: 8px; }
 .cete_service_form .cete_input { min-width: 0; width: 100%; }
+.cete_service_form .cete_textarea { min-height: 0; field-sizing: content; max-height: 220px; }
+.cete_service_env { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.cete_service_env legend { padding: 0; margin-bottom: 6px; }
+.cete_service_env > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; align-items: center; }
+.cete_service_env > button { justify-self: start; }
+.cete_service_output { max-height: 180px; margin: 8px 0 0; overflow: auto; font-family: var(--cete-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cete_service_form small { font-size: 12px; margin-top: -10px; color: var(--cete-fg-3); }
 
 /* ── Settings ─────────────────────────────────────────────────────────────────

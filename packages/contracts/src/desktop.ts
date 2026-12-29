@@ -172,7 +172,14 @@ declare global {
   interface Window { ceteDesktop?: DesktopBridge }
 }
 
-export type ServiceDraft = { id: string; command: string; args: string[] } | { id: string; url: string }
+export type ServiceDraft = {
+  id: string
+  /** A full path, or the name of an installed program such as `npx`. */
+  command: string
+  args: string[]
+  /** Names of the variables the program needs. Their values are kept encrypted. */
+  env?: string[]
+} | { id: string; url: string }
 export type ServiceSummary = ServiceDraft & {
   tools: { name: string; description: string }[]
   enabled: boolean
@@ -191,7 +198,7 @@ export interface PluginBundle {
 export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version'> & { sha256: string; url: string }
 export type ExtensionAction =
   | { action: 'list' | 'market' | 'folder' | 'program' }
-  | { action: 'test'; draft: ServiceDraft; key?: string }
+  | { action: 'test'; draft: ServiceDraft; key?: string; values?: Record<string, string> }
   | { action: 'save'; ticket: string; roles: string[]; selected: string[] }
   | { action: 'set'; id: string; enabled: boolean; roles: string[]; selected: string[] }
   | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string }
@@ -205,4 +212,6 @@ export interface ExtensionDashboard {
   tested?: ServiceSummary
   preview?: PluginBundle
   error?: string
+  /** What a local program wrote before it failed. */
+  detail?: string
 }

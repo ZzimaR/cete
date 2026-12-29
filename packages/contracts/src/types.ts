@@ -648,6 +648,8 @@ export interface WorkspaceDirSnapshot {
   exists: boolean
   status?: WorkspaceDirStatus
   files: WorkspaceFileEntry[]
+  /** Entries left out of a very large folder. */
+  omitted?: number
 }
 
 export interface WorkspaceFilesSnapshot {
@@ -656,6 +658,7 @@ export interface WorkspaceFilesSnapshot {
   exists: boolean
   status?: WorkspaceDirStatus
   files: WorkspaceFileEntry[]
+  omitted?: number
   extraDirs?: WorkspaceDirSnapshot[]
 }
 

@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { compileToolSchema } from '@cete/core/tools/schema.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
-import { McpPool, type StdioPlugin, type Endpoint } from './mcp.ts'
-import { safe, strings, executable, serviceTool, toolId, type ActiveServer } from './services.ts'
+import { McpPool, type StdioPlugin } from './mcp.ts'
+import { hidden, safe, strings, executable, serviceEndpoint, serviceTool, toolId, type ActiveServer } from './services.ts'
 import { controlWindow, type WindowTarget } from './computer.ts'
 import { pageUrl, type ReadPage } from './browser.ts'
 
@@ -80,17 +80,19 @@ function describe(entry: Extension, read: ReadPage, pool: McpPool) {
       parameters: entry.parameters,
       prepare(args: Record<string, unknown>) {
         const service = entry.type === 'mcp' ? entry : entry.service
-        const endpoint: Endpoint = 'url' in service ? { url: service.url, key: service.key } : service
+        const secret = entry.type === 'mcp' ? {} : entry.service.secret
+        const endpoint = serviceEndpoint(service, secret)
         const target = 'url' in endpoint ? [endpoint.url, entry.tool] : [endpoint.command, ...endpoint.args, entry.tool]
-        return { target, run: (signal: AbortSignal) => pool.use(entry.type + ':' + service.id, endpoint, signal, (tools, client) => {
+        return { target, run: (signal: AbortSignal) => pool.use(entry.type + ':' + service.id, endpoint, signal, async (tools, client) => {
           const tool = tools.find(item => item.name === entry.tool)
           if (!tool) throw Error('Tool unavailable')
           if (entry.type === 'service') {
-            const current = serviceTool(tool, entry.service.key)
+            const current = serviceTool(tool, hidden(secret))
             if (JSON.stringify(current.parameters) !== JSON.stringify(entry.parameters) ||
                 current.description !== entry.description) throw Error('Tool changed')
           }
-          return client.call(entry.tool, args)
+          const text = await client.call(entry.tool, args)
+          return hidden(secret).reduce((value, word) => value.replaceAll(word, '[redacted]'), text)
         }) }
       },
     }

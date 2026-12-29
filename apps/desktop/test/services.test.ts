@@ -10,7 +10,8 @@ import { McpPool, endpointUrl } from '../src/extensions/mcp.ts'
 import { ExtensionRegistry } from '../src/extensions/registry.ts'
 import { extensionCatalog } from '../src/extensions/catalog.ts'
 import { bundle, verifyPackage } from '../src/extensions/packages.ts'
-import { serviceTool, toolId } from '../src/extensions/services.ts'
+import { locateProgram, serviceTool, toolId } from '../src/extensions/services.ts'
+import { compileToolSchema } from '@cete/core/tools/schema.ts'
 
 test('MCP sessions reuse one local process, reconnect after idle or exit, and do not inherit keys', async t => {
   const script = [
@@ -111,6 +112,83 @@ test('Plugin downloads are pinned and passive. Tool names cannot collide after n
   assert.notEqual(toolId('a', 'tool.a'), toolId('a', 'tool-a'))
   assert.notEqual(toolId('a', 'tool'), toolId('b', 'tool'))
   for (const url of ['https://x.test/mcp?k=1', 'http://x.test', 'https://user:pass@x.test']) assert.throws(() => endpointUrl(url))
-  assert.throws(() => serviceTool({ name: 'tool', inputSchema: { type: 'object', pattern: 'bad' } }))
-  assert.throws(() => serviceTool({ name: 'tool', description: 'do-not-leak', inputSchema: { type: 'object' } }, 'do-not-leak'))
+  assert.throws(() => serviceTool({ name: 'tool', description: 'do-not-leak', inputSchema: { type: 'object' } }, ['do-not-leak']))
+})
+
+test('Standard schemas from outside are accepted, and nothing in them runs here', () => {
+  const inputSchema = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', additionalProperties: true,
+    $defs: { node: { type: 'object', properties: { child: { $ref: '#/$defs/node' }, name: { type: 'string' } } } },
+    properties: {
+      pattern: { type: 'string', description: 'File name' },
+      url: { type: 'string', format: 'uri', minLength: 1 },
+      code: { type: 'string', pattern: '^(a+)+$' },
+      count: { type: ['integer', 'null'], exclusiveMinimum: 0, default: 5 },
+      tree: { $ref: '#/$defs/node' },
+      odd: { description: 'Unusual', minLength: 2, properties: { x: {} } },
+      far: { $ref: 'https://example.org/schema.json' },
+    },
+    required: ['pattern', 'missing'],
+  }
+  const { parameters } = serviceTool({ name: 'search', inputSchema })
+  const { properties, required } = parameters as { properties: Record<string, Record<string, unknown>>; required: string[] }
+  assert.deepEqual(required, ['pattern'])
+  assert.equal(properties.url!.description, 'format: uri')
+  assert.deepEqual(properties.code, { type: 'string', description: 'pattern: ^(a+)+$' })
+  assert.deepEqual([properties.odd, properties.far], [{ description: 'Unusual' }, {}])
+  const validate = compileToolSchema(parameters)
+  assert.equal(validate({ pattern: '*.md', count: null, tree: { child: { name: 'a' } }, code: 'a'.repeat(40) + '!' }), true)
+  assert.equal(validate({ pattern: '*.md', count: 0 }), false)
+  assert.equal(validate({ count: 1 }), false)
+  assert.equal(validate({ pattern: '', other: 1 }), false)
+  // A saved tool goes through the same steps again when the app starts.
+  assert.deepEqual(serviceTool({ name: 'search', inputSchema: parameters }).parameters, parameters)
+  assert.throws(() => serviceTool({ name: 'tool', inputSchema: { type: 'object', properties: JSON.parse('{"__proto__":{}}') } }))
+  assert.throws(() => serviceTool({ name: 'tool', inputSchema: { type: 'string' } }))
+})
+
+test('Local programs start by name with their own encrypted variables, and changing the program asks for them again', async t => {
+  const dir = testTempDir(t, 'cete-local-')
+  const script = join(dir, 'service.mjs')
+  writeFileSync(script, `import { createInterface } from 'node:readline'
+if (!process.env.DEMO_KEY) { console.error('Set DEMO_KEY first'); process.exit(1) }
+for await (const line of createInterface({ input: process.stdin })) {
+  const { id, method } = JSON.parse(line)
+  // Services written with the Python SDK answer an unknown request this way.
+  const reply = method === 'server/discover' ? { error: { code: -32602, message: 'Invalid request parameters' } }
+    : { result: method === 'initialize' ? { protocolVersion: '2025-11-25', capabilities: { tools: {} } }
+      : method === 'tools/list' ? { tools: [{ name: 'show', inputSchema: { type: 'object' } }] }
+      : { content: [{ type: 'text', text: [process.env.DEMO_KEY, process.env.CETE_SECRET_CANARY, !!process.env.PATH].join(' ') }] } }
+  if (id !== undefined) console.log(JSON.stringify({ jsonrpc: '2.0', id, ...reply }))
+}`)
+  process.env.CETE_SECRET_CANARY = 'unavailable'
+  t.after(() => { delete process.env.CETE_SECRET_CANARY })
+  const catalog = extensionCatalog(dir, async () => true, async () => '', () => assert.fail())
+  t.after(() => catalog.dispose())
+  const host = { choose: async () => undefined, share: async () => {}, update: catalog.update,
+    seal: (text: string) => Buffer.from(text).toString('base64'), open: (text: string) => Buffer.from(text, 'base64').toString() }
+  const registry = new ExtensionRegistry(dir, host)
+  const draft = { id: 'demo', command: process.execPath, args: [script], env: ['DEMO_KEY'] }
+  const values = { DEMO_KEY: 'sample-value-123' }
+
+  assert.match((await registry.manage({ action: 'test', draft: { ...draft, command: 'cete-no-such-program' }, values })).error!, /没有找到这个程序/)
+  assert.match((await registry.manage({ action: 'test', draft })).error!, /每个环境变量/)
+  assert.match((await registry.manage({ action: 'test', draft: { ...draft, env: [] } })).detail!, /Set DEMO_KEY first/)
+  const tested = await registry.manage({ action: 'test', draft, values })
+  assert.equal(tested.error, undefined)
+  await registry.manage({ action: 'save', ticket: tested.ticket!, roles: ['tester'], selected: ['show'] })
+  assert.ok(!readFileSync(join(dir, 'plugins/catalog.json'), 'utf8').includes('sample-value-123'))
+
+  const [tool] = catalog.extensions()
+  const text = String(await tool!.execute({}, { name: tool!.name, callId: 'demo', arguments: {}, signal: AbortSignal.timeout(5000), agent: { id: 'tester' } }))
+  assert.match(text, /\[redacted\]  true/)
+  assert.doesNotMatch(text, /unavailable|sample-value/)
+
+  assert.equal((await registry.manage({ action: 'test', draft })).error, undefined)
+  assert.match((await registry.manage({ action: 'test', draft: { ...draft, args: [script, '--other'] } })).error!, /每个环境变量/)
+  assert.equal(new ExtensionRegistry(dir, host).active()[0]?.secret.values?.DEMO_KEY, 'sample-value-123')
+
+  const npx = locateProgram({ id: 'demo', command: 'npx', args: ['-y', 'demo'] })
+  assert.ok('command' in npx && npx.args.slice(-2).join() === '-y,demo' && !/\.cmd$/i.test(npx.command))
+  await assert.rejects(new McpPool().use('demo', { command: 'node', args: [script] }, AbortSignal.timeout(5000), () => {}))
 })

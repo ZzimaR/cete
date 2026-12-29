@@ -80,7 +80,7 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
     panel.openPreview()
     const file = next.file
     const existing = tabs.find(tab => file
-      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.file === file.file
+      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.root === file.root && tab.file.file === file.file
       : !tab.file && tab.url?.href === next.url?.href)
     if (existing) {
       setTabs(tabs.map(tab => tab === existing ? { ...tab, trigger: next.trigger } : tab))
@@ -195,19 +195,19 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
 }
 
 function FilePreview({ selection }: { selection: Selection }) {
-  const { file, taskId, sessionId, room } = selection
+  const { file, taskId, sessionId, room, root } = selection
   const [text, setText] = useState<string | null>()
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const request = taskId ? ceteApi.previewDelivery(taskId, room, file, controller.signal, sessionId)
-      : ceteApi.previewWorkspaceFile(room, file, controller.signal, sessionId)
+      : ceteApi.previewWorkspaceFile(room, file, controller.signal, sessionId, root)
     request.then(
       result => { if (!controller.signal.aborted) setText(result.text) },
       () => { if (!controller.signal.aborted) setText(null) },
     )
     return () => controller.abort()
-  }, [taskId, sessionId, room, file, revision])
+  }, [taskId, sessionId, room, root, file, revision])
   const reload = () => { setText(undefined); setRevision(n => n + 1) }
   const delivery = !!taskId
   const { lang, name } = fileInfo(file)
@@ -235,7 +235,7 @@ function FilePreview({ selection }: { selection: Selection }) {
       {text === undefined ? t("加载中…") : text === '' ? t("文件为空")
         : imageName.test(file) ? t("无法预览图片，请确认版本一致且不超过 4 MiB。")
         : delivery ? t("无法预览。请确认文件与验收时一致，且为不超过 256 KiB 的 UTF-8 文本。")
-        : t("无法预览。请确认文件仍在主工作区，且为不超过 256 KiB 的 UTF-8 文本。")}
+        : t("无法预览。请确认文件仍在工作目录中，且为不超过 256 KiB 的 UTF-8 文本。")}
       {text !== undefined && <button type="button" className="cete_icon_btn" onClick={reload} title={t("刷新")}><Icon name="refresh" /></button>}
     </div> : <>
       <div className="cete_file_tools">

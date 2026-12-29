@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { ExtensionAction, ExtensionDashboard, MarketItem, PluginBundle, ServiceSummary } from '@cete/contracts/desktop.ts'
+import type { ExtensionAction, ExtensionDashboard, MarketItem, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
 import { McpPool } from './mcp.ts'
-import { serviceDraft, serviceTool, strings, type StoredServer, type ActiveServer } from './services.ts'
+import { hidden, locateProgram, serviceDraft, serviceEndpoint, serviceTool, strings, type ActiveServer, type ServiceSecret, type StoredServer } from './services.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { bundle, marketDownload, marketIndex, readFolder } from './packages.ts'
 
 interface Host {
@@ -14,8 +15,15 @@ interface Host {
   update: (servers: ActiveServer[]) => void
 }
 type RecordSet = { servers: StoredServer[]; plugins: PluginBundle[] }
-type Probe = { ticket: string; server: StoredServer; key: string }
+type Probe = { ticket: string; server: StoredServer; secret: ServiceSecret }
 const limit = 4 * 1024 * 1024
+/** A failure the user can act on. */
+class ServiceProblem extends Error {}
+
+/** The exact place a secret belongs to. Another address, program or argument needs it entered again. */
+function place(row: ServiceDraft) {
+  return 'url' in row ? { id: row.id, url: row.url } : { id: row.id, command: row.command, args: row.args }
+}
 function summary(server: StoredServer): ServiceSummary {
   const { enabled, selected, roles, hasKey } = server
   return { ...serviceDraft(server), enabled, selected, roles, hasKey,
@@ -67,21 +75,23 @@ export class ExtensionRegistry {
     } catch { this.blocked = true }
   }
 
-  private key(row: StoredServer) {
-    if (!row.hasKey) return ''
+  private secret(row: StoredServer): ServiceSecret {
+    if (!row.hasKey) return {}
     if (!row.credential || !/^[0-9a-f-]{36}$/.test(row.credential)) throw Error('Invalid credential')
     const path = join(this.dir, row.credential + '.bin')
     const stat = lstatSync(path)
     if (!stat.isFile() || stat.nlink !== 1 || stat.size > 16384) throw Error('Invalid storage')
-    const record = JSON.parse(this.host.open(readFileSync(path, 'utf8')))
-    if (!('url' in row) || record.id !== row.id || record.url !== row.url || !record.key) throw Error('Invalid binding')
-    return record.key as string
+    const { key, values, ...bound } = JSON.parse(this.host.open(readFileSync(path, 'utf8'))) as ServiceSecret & ServiceDraft
+    const names = 'command' in row ? row.env ?? [] : []
+    if (JSON.stringify(bound) !== JSON.stringify(place(row)) ||
+        ('url' in row ? !key : !names.length || names.some(name => !values?.[name]))) throw Error('Invalid binding')
+    return { key, values }
   }
 
   active(): ActiveServer[] {
     return this.records.servers.flatMap(row => {
       if (!row.enabled) return []
-      try { return [{ ...row, key: this.key(row) }] } catch { return [] }
+      try { return [{ ...row, secret: this.secret(row) }] } catch { return [] }
     })
   }
 
@@ -103,40 +113,65 @@ export class ExtensionRegistry {
     }
   }
 
+  /** New values win. A saved one is used again only for the same place. */
+  private entered(draft: ServiceDraft, input: { key?: string; values?: Record<string, string> }, saved: ServiceSecret): ServiceSecret {
+    if ('url' in draft) {
+      const key = input.key ?? saved.key
+      if (key && (typeof key !== 'string' || !/^[!-~]{1,1024}$/.test(key))) throw Error('Invalid key')
+      return key ? { key } : {}
+    }
+    if (!draft.env) return {}
+    return { values: Object.fromEntries(draft.env.map(name => {
+      const value = input.values?.[name] || saved.values?.[name]
+      if (typeof value !== 'string' || !value || value.length > 4096 || value.includes('\0')) {
+        throw new ServiceProblem('请填写每个环境变量的值。')
+      }
+      return [name, value]
+    })) }
+  }
+
   private async apply(input: ExtensionAction): Promise<Partial<ExtensionDashboard>> {
     const { servers, plugins } = this.records
     if (input.action === 'list') return {}
     if (input.action === 'program') return { program: await this.host.choose(true) }
     if (input.action === 'test') {
       this.probe = undefined
-      const draft = serviceDraft(input.draft)
+      let draft = serviceDraft(input.draft)
+      try { draft = locateProgram(draft) }
+      catch { throw new ServiceProblem('没有找到这个程序，请先安装它，或填写可执行文件的完整路径。') }
       const existing = servers.find(server => server.id === draft.id)
-      let key = input.key
-      if (key === undefined && existing && 'url' in existing && 'url' in draft && draft.url === existing.url) key = this.key(existing)
-      if (key && (!('url' in draft) || typeof key !== 'string' || !/^[!-~]{1,1024}$/.test(key))) throw Error('Invalid key')
-      const pool = new McpPool()
+      const saved = existing && JSON.stringify(place(existing)) === JSON.stringify(place(draft)) ? this.secret(existing) : {}
+      const secret = this.entered(draft, input, saved)
+      // A launcher downloads the service the first time, which takes longer than answering.
+      const signal = AbortSignal.timeout('url' in draft ? 15_000 : 60_000)
+      let output = ''
+      const pool = new McpPool(undefined, text => { output = (output + text).slice(-4000) })
       try {
-        const endpoint = 'url' in draft ? { url: draft.url, key } : draft
-        const tools = await pool.use(draft.id, endpoint, AbortSignal.timeout(15000), rows => rows.flatMap(tool => {
-          try { return [serviceTool(tool, key)] } catch { return [] }
+        const tools = await pool.use(draft.id, serviceEndpoint(draft, secret), signal, rows => rows.flatMap(tool => {
+          try { return [serviceTool(tool, hidden(secret))] } catch { return [] }
         }).slice(0, 32))
         if (this.records.servers !== servers) throw Error('Stale test')
-        if (!tools.length) throw Error('No compatible tools')
-        const server: StoredServer = { ...draft, hasKey: !!key, roles: [], selected: tools.map(t => t.name), tools, enabled: true }
+        if (!tools.length) throw new ServiceProblem('已连接，但这个服务没有提供 Cete 能使用的工具。')
+        const server: StoredServer = { ...draft, hasKey: !!(secret.key || secret.values), roles: [], selected: tools.map(t => t.name), tools, enabled: true }
         const ticket = randomUUID()
-        this.probe = { server, ticket, key: key ?? '' }
+        this.probe = { server, ticket, secret }
         return { ticket, tested: summary(server) }
+      } catch (error) {
+        if (error instanceof ServiceProblem || !output.trim()) throw error
+        const text = redactSecrets(hidden(secret).reduce((value, word) => value.replaceAll(word, '[redacted]'), output))
+          .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[^\P{Cc}\n\t]|[\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+        return { error: '程序启动后没有正常连接，下面是它输出的内容。', detail: text.slice(-1200) }
       } finally { pool.clear() }
     }
     if (input.action === 'save' || input.action === 'set' || input.action === 'delete') {
       let row: StoredServer | undefined
       if (input.action === 'save') {
         if (!this.probe || this.probe.ticket !== input.ticket) throw Error('Stale test')
-        const { server, key } = this.probe
+        const { server, secret } = this.probe
         row = { ...server, selected: input.selected, roles: input.roles }
         check([...servers.filter(s => s.id !== server.id), row])
-        if ('url' in server && key) {
-          const encrypted = this.host.seal(JSON.stringify({ id: server.id, url: server.url, key }))
+        if (server.hasKey) {
+          const encrypted = this.host.seal(JSON.stringify({ ...place(server), ...secret }))
           if (!encrypted) throw Error('No key storage')
           row.credential = randomUUID()
           writeFileSync(join(this.dir, row.credential + '.bin'), encrypted, { mode: 0o600, flag: 'wx', flush: true })
@@ -144,7 +179,7 @@ export class ExtensionRegistry {
       } else if (input.action === 'set') {
         const existing = servers.find(item => item.id === input.id)
         if (!existing) throw Error('Unknown service')
-        if (input.enabled) this.key(existing)
+        if (input.enabled) this.secret(existing)
         row = { ...existing, enabled: input.enabled, selected: input.selected, roles: input.roles }
       }
       const id = input.action === 'delete' ? input.id : row!.id
@@ -188,8 +223,8 @@ export class ExtensionRegistry {
     try {
       const result = await this.apply(input)
       return { ...state(), ...result }
-    } catch {
-      return { ...state(), error: input.action === 'test' ? '连接失败，请检查地址、凭据和服务提供的工具。'
+    } catch (error) {
+      return { ...state(), error: error instanceof ServiceProblem ? error.message : input.action === 'test' ? '连接失败，请检查地址、凭据和服务提供的工具。'
         : input.action === 'market' || input.action === 'download' ? '无法下载或校验插件，请检查网络后重试。'
           : '无法保存或读取扩展，请检查配置、系统密钥存储和工具数量。' }
     } finally { if (probing) this.probing = false }

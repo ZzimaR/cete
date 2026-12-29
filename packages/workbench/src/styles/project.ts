@@ -298,6 +298,8 @@ export const projectStyles = `
 .cete_tree_node { display: flex; flex-direction: column; }
 .cete_tree_chev { color: var(--cete-fg-4); flex: none; margin-inline: 1px -2px; }
 .cete_tree_status { font-size: 12px; line-height: 28px; color: var(--cete-fg-4); padding-left: calc(25px + var(--depth) * 16px); }
+button.cete_tree_status { padding-block: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+button.cete_tree_status:hover { color: var(--cete-fg); }
 .cete_file_icon { flex: none; display: block; }
 .cete_file_label { display: inline-flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
 .cete_file_label > bdi { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

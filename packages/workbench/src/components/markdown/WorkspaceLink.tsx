@@ -16,7 +16,16 @@ export function WebLink({ href, children }: { href: string; children: ReactNode 
   }}>{children}</a>
 }
 
-export type Selection = { change?: { message: string; id: string }; taskId?: string; sessionId?: string; room: string; file: string; trigger: HTMLButtonElement }
+export type Selection = {
+  change?: { message: string; id: string }
+  taskId?: string
+  sessionId?: string
+  room: string
+  file: string
+  /** An additional folder. Files are in the main folder without it. */
+  root?: string
+  trigger: HTMLButtonElement
+}
 export const OpenFile = createContext<(selection: Selection) => void>(() => {})
 
 export function WorkspaceLink({ room, file, children }: { room: string; file: string; children: ReactNode }) {
