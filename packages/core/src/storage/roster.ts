@@ -15,7 +15,7 @@ import {
 import { CeteError } from '../errors.ts'
 import { normalizeSkillBindings } from '../skills/resolver.ts'
 import {
-  avatarPresetForAllocation, LETTER_PRESET, namedCreaturePreset, pickFreshAvatarPreset,
+  avatarPresetForAllocation, avatarPresetForDisplay, LETTER_PRESET, namedCreaturePreset, pickFreshAvatarPreset,
 } from '@cete/contracts/avatars.ts'
 import { normalizeAndValidateCwd, normalizeAndValidateExtraCwds, normalizeExtraCwds, writableDirectories } from './grants.ts'
 
@@ -31,7 +31,7 @@ const AVATAR_PALETTE = [
 ]
 
 function effectiveBotPreset(preset: string | undefined, id: string, kind: BotKind): string | null {
-  if (preset === LETTER_PRESET) return null
+  if (preset === LETTER_PRESET) return kind === 'room' ? avatarPresetForDisplay(id) : null
   return preset || avatarPresetForAllocation(id, kind)
 }
 
@@ -266,6 +266,10 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
   } else if (!existing) {
     const namedPreset = kind === 'bot' ? namedCreaturePreset(name) : undefined
     avatarPreset = namedPreset ?? pickFreshAvatarPreset(kind, bots, effectiveBotPreset)
+  }
+  // Rooms always show a picture, never a letter.
+  if (kind === 'room' && avatarPreset === LETTER_PRESET) {
+    avatarPreset = existing ? avatarPresetForDisplay(id) : pickFreshAvatarPreset(kind, bots, effectiveBotPreset)
   }
   let skillBindings: SkillBinding[] = []
   if (kind === 'bot') {

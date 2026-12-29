@@ -1,5 +1,6 @@
 import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import type { WorkSession } from './useWorkSessions.ts'
+import { folderKey } from '../workspace/projects.ts'
 
 export type SessionFilter = 'active' | 'archived' | 'all' | 'pinned' | 'drafts'
 
@@ -20,9 +21,9 @@ export function visibleSessions(state: { sorted: WorkSession[]; key: string; pin
   return rows.filter(row => !isUnusedOriginal(row, rows, state.key, state.pins))
 }
 
-/** Filter the full catalog before taking the sidebar limit. Never mutate the shared search order. */
-export function sessionList(rows: readonly WorkSession[], target: string, selected: string, pins: ReadonlySet<string>,
-  filter: SessionFilter, prefs: Pick<WorkbenchPreferences, 'sessionSort' | 'recentLimit'>, title: (row: WorkSession) => string) {
+/** The full filtered list. Never mutate the shared search order. */
+export function orderedSessions(rows: readonly WorkSession[], target: string, selected: string, pins: ReadonlySet<string>,
+  filter: SessionFilter, prefs: Pick<WorkbenchPreferences, 'sessionSort'>, title: (row: WorkSession) => string) {
   const global = target === '*'
   const matching = rows.filter(row => {
     if (!global && row.targetId !== target) return false
@@ -44,8 +45,35 @@ export function sessionList(rows: readonly WorkSession[], target: string, select
   // Source order is pinned first, then last activity. Preserve ties and pin priority.
   if (prefs.sessionSort !== 'activity') ordered.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (prefs.sessionSort === 'created' ? b.createdAtMs - a.createdAtMs : title(a).localeCompare(title(b))))
-  const visible = ordered.slice(0, prefs.recentLimit)
+  return ordered
+}
+
+/** The first few sessions. The open one always stays among them. */
+export function limitSessions(ordered: readonly WorkSession[], selected: string, limit: number) {
+  const visible = ordered.slice(0, limit)
   const current = ordered.findIndex(row => row.id === selected)
-  if (current >= prefs.recentLimit) visible[visible.length - 1] = ordered[current]!
+  if (current >= limit) visible[visible.length - 1] = ordered[current]!
   return visible
+}
+
+export interface SessionProjectGroup {
+  key: string
+  /** Empty for sessions that use a folder managed by Cete. */
+  cwd: string
+  rows: WorkSession[]
+  shown: WorkSession[]
+}
+
+/** Sessions without a project come first. Projects follow in the order of their first session. */
+export function groupByProject(ordered: readonly WorkSession[], home: string, selected: string, limit: number): SessionProjectGroup[] {
+  const groups = new Map<string, { cwd: string; rows: WorkSession[] }>()
+  for (const row of ordered) {
+    const cwd = row.project ? row.project.cwd : home
+    const key = folderKey(cwd)
+    const group = groups.get(key)
+    if (group) group.rows.push(row)
+    else groups.set(key, { cwd, rows: [row] })
+  }
+  return [...groups].sort(([a], [b]) => Number(Boolean(a)) - Number(Boolean(b)))
+    .map(([key, group]) => ({ key, ...group, shown: limitSessions(group.rows, selected, limit) }))
 }

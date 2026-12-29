@@ -1,6 +1,6 @@
 export const sessionStyles = `
-/* Like a server list: groups down the left edge, the chosen group's rooms beside them at full width. */
-.cete_shell:has(.cete_sidebar[data-rail]) { --cete-rail-w: 56px; }
+/* Like a server list: rooms down the left edge, the projects and sessions of the open one beside them. */
+.cete_shell:has(.cete_sidebar[data-rail]) { --cete-rail-w: 64px; }
 .cete_sidebar[data-rail] {
   display: grid; grid-template: auto auto minmax(0, 1fr) auto / var(--cete-rail-w) minmax(0, 1fr);
 }
@@ -15,18 +15,24 @@ export const sessionStyles = `
 }
 .cete_group_rail hr { flex: none; width: 20px; margin: 2px 0; border: 0; border-top: 1px solid var(--cete-line-strong); }
 .cete_group_rail button {
-  position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
-  border: 0; border-radius: 10px; background: var(--cete-hover); color: var(--cete-fg-2);
-  font: inherit; font-size: 14px; cursor: pointer; transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
+  position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--cete-fg-2); cursor: pointer;
 }
-.cete_group_rail button:hover { background: var(--cete-active); color: var(--cete-fg); }
-.cete_group_rail button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); box-shadow: var(--cete-shadow-selected); }
-.cete_group_rail button[aria-pressed=true]::before {
-  content: ''; position: absolute; left: -10px; width: 3px; height: 18px; border-radius: 999px; background: var(--cete-accent);
+.cete_group_rail button > svg { box-sizing: content-box; padding: 10px; border-radius: 50%; background: var(--cete-hover); }
+.cete_group_rail button:is(:hover, [aria-pressed=true]) > svg { background: var(--cete-active); color: var(--cete-fg); }
+/* A short bar marks the tile under the pointer, a long one the open tile. */
+.cete_group_rail button::before {
+  content: ''; position: absolute; left: -12px; width: 3px; height: 0; border-radius: 0 999px 999px 0; background: var(--cete-fg);
+  transition: height var(--cete-fast) ease;
 }
+.cete_group_rail button:hover::before { height: 14px; }
+.cete_group_rail button[aria-pressed=true]::before { height: 28px; }
+.cete_group_rail button[data-drop]::after {
+  content: ''; position: absolute; inset: -5px 0 auto; height: 2px; border-radius: 999px; background: var(--cete-accent);
+}
+.cete_group_rail button[data-drop=after]::after { inset: auto 0 -5px; }
 .cete_group_rail button > :is(.cete_unread, .cete_need) { position: absolute; top: -2px; right: -2px; margin: 0; }
 .cete_group_rail button > .cete_need { top: -7px; right: -7px; }
-.cete_channel_project { margin: 4px 0; max-width: 100%; }
 .cete_sessions_recent { margin-bottom: 14px; overflow-anchor: none; }
 .cete_sidebar .cete_sidebar_scroll {
   padding-inline: var(--cete-row-x) 3px; scrollbar-gutter: stable; scrollbar-width: auto;
@@ -92,16 +98,18 @@ export const sessionStyles = `
 .cete_sidebar .cete_item[data-drop=after]::after { bottom: -1px; }
 @media (hover:hover) {
   .cete_sidebar :is(.cete_recent_bar, .cete_section_head) .cete_icon_btn,
+  .cete_sidebar .cete_project_head .cete_icon_btn,
   .cete_sidebar .cete_item .cete_agent_mark { opacity: 0; transition: opacity var(--cete-fast) ease; }
   .cete_sidebar :is(.cete_sessions_recent,.cete_section):is(:hover,:focus-visible,:has(:focus-visible)) :is(.cete_section_head,.cete_recent_bar) .cete_icon_btn,
   .cete_sidebar .cete_section_head .cete_icon_btn[aria-pressed=true],
+  .cete_sidebar .cete_project_head:is(:hover,:has(:focus-visible)) .cete_icon_btn,
   .cete_sidebar .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_agent_mark { opacity: 1; }
 }
 @media (max-height: 520px) {
   .cete_sessions_recent { margin-bottom: 5px; }
   .cete_sidebar .cete_section + .cete_section { margin-top: 5px; }
 }
-.cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_channels_head, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
+.cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
   border: 0; display: flex; gap: 7px; align-items: center; font: inherit; font-size: 13px;
   text-align: left; background: transparent; color: var(--cete-fg); border-radius: 10px;
   width: 100%; padding: 7px 9px; min-width: 0; cursor: pointer;
@@ -111,8 +119,8 @@ export const sessionStyles = `
 .cete_recent_head > svg:first-child { margin-right: calc((var(--cete-row-lead) - 12px) / 2 + var(--cete-row-gap) - 5px); }
 .cete_recent_head small { font-size: inherit; color: var(--cete-fg-4); }
 .cete_session_row small { margin-left: auto; font-size: 11px; color: var(--cete-fg-3); }
-.cete_sessions_recent svg, .cete_channels_head svg { flex: none; }
-.cete_recent_head small, .cete_session_row:not([data-global=true]) > span, .cete_session_select strong, .cete_channels_head span:not(.cete_av),
+.cete_sessions_recent svg { flex: none; }
+.cete_recent_head small, .cete_session_row:not([data-global=true]) > span, .cete_session_select strong,
 .cete_session_hit > *, .cete_session_excerpt span, .cete_session_filters .cete_segment_opt {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
@@ -182,21 +190,8 @@ export const sessionStyles = `
 }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }
-.cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover, .cete_channels_head:hover,
+.cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover,
 .cete_session_result:hover, .cete_session_excerpt button:hover { background: var(--cete-hover); }
-.cete_channels_head { min-height: var(--cete-row-h); gap: var(--cete-row-gap); font-size: 14px; font-weight: 450; padding: 3px var(--cete-row-pad); }
-.cete_channels_head > .cete_av { margin-inline: calc((var(--cete-row-lead) - 23px) / 2); }
-.cete_channels_head > span:nth-child(2) { flex: 1; }
-.cete_channels_head > svg { color: var(--cete-fg-3); }
-/* The line of a nested list runs down the middle of the lead above it. */
-.cete_item[data-channel=true] { margin-left: 26px; }
-.cete_item[data-channel=true]::before {
-  content: ''; position: absolute; top: 0; bottom: 0; left: -4px; width: 1px;
-  background: color-mix(in srgb, var(--cete-fg-3) 19%, transparent);
-}
-.cete_channels[data-plain=true] .cete_item[data-channel=true] { margin-left: 0; }
-.cete_channels[data-plain=true] .cete_item[data-channel=true]::before { content: none; }
-.cete_channels[data-plain=true] .cete_tree_sessions[data-channel=true] { margin-left: var(--cete-tree-x); }
 .cete_tree_node { display: flex; flex-direction: column; }
 .cete_tree_toggle {
   flex: none;
@@ -231,9 +226,6 @@ export const sessionStyles = `
   --cete-tree-x: calc(var(--cete-row-lead) + var(--cete-row-gap));
   margin: 1px 0 4px var(--cete-tree-x);
 }
-.cete_tree_sessions[data-channel=true] {
-  margin-left: calc(var(--cete-tree-x) + 26px);
-}
 .cete_tree_sessions::before {
   content: '';
   position: absolute;
@@ -243,6 +235,22 @@ export const sessionStyles = `
   width: 1px;
   background: color-mix(in srgb, var(--cete-fg-3) 20%, transparent);
 }
+/* A project's folder sits on the line, so its name and its sessions start where every other title does. */
+.cete_project_group { display: flex; flex-direction: column; gap: 1px; }
+.cete_project_group + .cete_project_group { margin-top: 6px; }
+.cete_project_head { position: relative; display: flex; align-items: center; min-height: 26px; padding-right: 4px; }
+.cete_project_toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px var(--cete-row-pad); border: 0; border-radius: 6px;
+  background: none; color: var(--cete-fg-3); font: inherit; font-size: 12px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.cete_project_toggle:hover { color: var(--cete-fg); }
+.cete_project_toggle > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_project_toggle > svg { flex: none; }
+.cete_project_toggle > svg:first-child {
+  position: absolute; left: calc(var(--cete-row-pad) + var(--cete-row-lead) / 2 - var(--cete-tree-x) - 6.5px);
+  box-sizing: content-box; padding-block: 5px; background: var(--cete-rail);
+}
+.cete_project_head > .cete_icon_btn { flex: none; width: 22px; height: 22px; }
 .cete_tree_session {
   min-height: 28px;
   padding: 4px var(--cete-row-pad);

@@ -10,7 +10,7 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
     await Promise.all(side.getAnimations({ subtree: true }).filter(item => item.effect.getTiming().iterations !== Infinity)
       .map(item => item.finished.catch(() => {})))
     const middle = el => { const box = el.getBoundingClientRect(); return box.left + box.width / 2 }
-    return [...side.querySelectorAll('.cete_workspace_nav button, .cete_section_toggle, .cete_recent_head, .cete_channels_head, .cete_item, .cete_session_row')]
+    return [...side.querySelectorAll('.cete_workspace_nav button, .cete_section_toggle, .cete_recent_head, .cete_item, .cete_session_row, .cete_project_toggle')]
       .filter(row => row.checkVisibility()).map(row => {
         const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, node =>
           node.textContent.trim() && !node.parentElement.closest('.cete_av') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
@@ -24,15 +24,13 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
         const lines = [...all.getClientRects()].filter(line => line.height)
         return {
           name: text.textContent.trim(),
-          // Rooms in a named group are indented one step, and so are their sessions.
-          depth: row.closest('.cete_channels:not([data-plain])') && !row.matches('.cete_channels_head') ? 1 : 0,
           text: range.getBoundingClientRect().left,
           mark: first?.matches('svg, .cete_av') ? middle(first) : undefined,
           room: Math.min(...lines.map(line => line.top - box.top), ...lines.map(line => box.bottom - line.bottom)),
           weight: getComputedStyle(text.parentElement).fontWeight,
-          height: row.matches('.cete_workspace_nav button, .cete_channels_head, .cete_item:not(:has(.cete_item_sub))')
+          height: row.matches('.cete_workspace_nav button, .cete_item:not(:has(.cete_item_sub))')
             ? row.getBoundingClientRect().height : undefined,
-          main: row.matches('.cete_workspace_nav button, .cete_channels_head, .cete_item'),
+          main: row.matches('.cete_workspace_nav button, .cete_item'),
         }
       })
   })
@@ -41,15 +39,11 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
     assert.ok(Math.max(...values) - Math.min(...values) < 1,
       `${label}: ${kind} differs. ${list.map(row => `${row.name} ${value(row)}`).join(', ')}`)
   }
-  assert.ok(rows.filter(row => row.main).length > 5, `${label}: too few rows to compare`)
+  assert.ok(rows.length > 5, `${label}: too few rows to compare`)
   const tight = rows.filter(row => row.room < 3)
   assert.equal(tight.length, 0, `${label}: text touches the edge of its row. ${tight.map(row => `${row.name} ${row.room}`).join(', ')}`)
-  for (const depth of [0, 1]) {
-    const level = rows.filter(row => row.depth === depth)
-    if (!level.length) continue
-    same('text start', level, row => row.text)
-    same('mark center', level, row => row.mark)
-  }
+  same('text start', rows, row => row.text)
+  same('mark center', rows, row => row.mark)
   same('row height', rows, row => row.height)
   same('text weight', rows.filter(row => row.main), row => Number(row.weight))
 }
@@ -79,11 +73,12 @@ export async function checkSidebarLayouts(page, open = async () => {}) {
   await show('all recent sessions', { ...plain, sessionScope: 'all' })
   await show('compact recent sessions', { ...plain, sessionScope: 'all', compact: true })
   await show('group rail', { ...plain, sidebarLayout: 'rail' }, [[room, 'Finance']])
-  const tile = page.locator('.cete_group_rail').getByRole('button', { name: 'Finance', exact: true })
+  const tile = page.locator(`.cete_group_rail [data-target="${room}"]`)
   await tile.click()
   await page.locator(`.cete_item[data-target="${room}"][data-selected=true]`).waitFor()
   assert.equal(await tile.getAttribute('aria-pressed'), 'true')
-  await assertSidebarAligned(page, 'group rail with a group open')
+  assert.equal(await page.locator('.cete_item[data-target]').count(), 1)
+  await assertSidebarAligned(page, 'group rail with a room open')
   await page.evaluate(entries => {
     for (const [key, value] of entries) if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value)
   }, [[preferences, before[0]], [groups, before[1]]])

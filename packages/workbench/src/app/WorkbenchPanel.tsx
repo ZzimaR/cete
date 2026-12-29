@@ -196,11 +196,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const openSession = (row: WorkSession) => {
     if (selectItem(row.targetId)) sessions.choose(row.targetId, row.id)
   }
-  const startSession = (target: string, text?: string) => {
+  const startSession = (target: string, text?: string, source?: string | null) => {
     if (!selectItem(target)) return
     // A handoff starts clean. Only the explicitly selected text crosses targets.
     const draftKey = sessions.start(target, text ? 'clean' : undefined,
-      target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined)
+      source ?? (source !== null && target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined))
     if (text) conversation.setTextForId(draftKey, text)
     setHandoff(false)
     requestAnimationFrame(() => textareaRef.current?.focus())
@@ -459,7 +459,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
-      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={startSession} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
+      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
         statusWarning={disconnected ? window.ceteDesktop ? t("未配置密钥") : t("未连接模型") : undefined}
         onCollapseSidebar={() => setSidebarOpen(false)}

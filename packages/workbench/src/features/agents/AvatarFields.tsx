@@ -33,7 +33,7 @@ export function useAvatarDraft(kind: Kind, name: string, allBots: PublicBotRecor
   const letter = (avatarEmoji.trim() || name.trim().slice(0, 1) || 'A').toUpperCase()
 
   const switchKindPreset = (next: Kind) => {
-    if (avatarPreset === LETTER_PRESET || photoSource(avatarPreset)) return
+    if (avatarPreset === LETTER_PRESET && next === 'bot' || photoSource(avatarPreset)) return
     const preset = (next === 'bot' ? namedCreaturePreset(name) : undefined) ?? pickFreshAvatarPreset(next, allBots, resolvePresetId)
     setAvatarPreset(preset)
     setAvatarColor(presetColor(preset))
@@ -91,7 +91,7 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
               <span>{t(p.name)}</span>
             </button>
           ))}
-          <button
+          {kind === 'bot' && <button
             type="button"
             className="cete_av_pick"
             data-active={avatarPreset === LETTER_PRESET}
@@ -102,7 +102,7 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
             <BotAvatar preset={LETTER_PRESET} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
             {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
             <span>{t("字母")}</span>
-          </button>
+          </button>}
           {photo && <button type="button" className="cete_av_pick" data-active={avatarPreset === photo} aria-pressed={avatarPreset === photo}
             title={t("使用这张照片")} onClick={() => choosePreset(photo)}>
             <BotAvatar preset={photo} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />

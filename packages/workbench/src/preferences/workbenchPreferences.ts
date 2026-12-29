@@ -3,7 +3,7 @@ import { t } from '../i18n/index.ts'
 import { defaultTheme, isThemeName, type ThemeName } from '../themes/index.ts'
 
 export const sidebarLayouts = [
-  ['sections', '分区列表'], ['rail', '群聊分栏'], ['project', '项目筛选'],
+  ['sections', '分区列表'], ['rail', '群聊分栏'],
 ] as const
 export const sessionScopes = [
   ['tree', '智能体下展开'], ['all', '顶部全局'], ['target', '顶部，仅当前智能体或群聊'],

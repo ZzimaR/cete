@@ -1,0 +1,52 @@
+import type { ReactNode } from 'react'
+import { displayTaskMessage, t } from '../../i18n/index.ts'
+import { Icon } from '../../components/ui/icons.tsx'
+import { relativeTime } from '../../components/ui/time.ts'
+import { projectName } from '../workspace/projects.ts'
+import type { SessionProjectGroup } from './sessionList.ts'
+import type { WorkSession } from './useWorkSessions.ts'
+
+/** The sessions of one agent or room, under the projects they belong to. */
+export function ProjectSessions({ groups, current, preview, titleFor, isUnread, mark, open, start, isFolded, toggle }: {
+  groups: SessionProjectGroup[]
+  current?: string
+  preview: boolean
+  titleFor: (row: WorkSession) => string
+  isUnread: (row: WorkSession) => boolean
+  mark: (row: WorkSession, size: number) => ReactNode
+  open: (row: WorkSession) => void
+  start: (group: SessionProjectGroup) => void
+  isFolded: (key: string) => boolean
+  toggle: (key: string) => void
+}) {
+  // A single project needs no heading. The conversation itself names its folder.
+  const headed = groups.length > 1
+  const folders = groups.map(group => group.cwd)
+  return groups.map(group => {
+    const folded = headed && Boolean(group.cwd) && isFolded(group.key)
+    const name = projectName(group.cwd, folders)
+    return <div key={group.key} className="cete_project_group">
+      {headed && group.cwd && <div className="cete_project_head">
+        <button type="button" className="cete_project_toggle" aria-expanded={!folded} title={group.cwd} onClick={() => toggle(group.key)}>
+          <Icon name="folder" size={13} />
+          <span>{name}</span>
+          <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={11} />
+          {folded && group.rows.some(isUnread) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+        </button>
+        <button type="button" className="cete_icon_btn" title={t("在 {name} 里开新会话", { name })} onClick={() => start(group)}>
+          <Icon name="plus" size={13} />
+        </button>
+      </div>}
+      {!folded && group.shown.map(row => <button type="button" key={row.id} className="cete_session_row cete_tree_session"
+        aria-current={row.id === current} title={[titleFor(row), group.cwd].filter(Boolean).join('\n')} onClick={() => open(row)}>
+        <span className="cete_tree_session_text">
+          <span>{titleFor(row)}</span>
+          {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
+        </span>
+        {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+        {mark(row, 12)}
+        <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+      </button>)}
+    </div>
+  })
+}

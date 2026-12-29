@@ -642,7 +642,6 @@ try {
         await tabs.nth(i).click()
         await pick('Language', '简体中文')
         await pick('侧栏布局', '群聊分栏')
-        await pick('侧栏布局', '项目筛选')
         await pick('侧栏布局', '分区列表')
         await page.getByLabel('减少动效').check()
         await page.waitForFunction(() => document.getAnimations().every(a => a.animationName !== 'cete-fin'))

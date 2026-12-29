@@ -477,7 +477,7 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       avatarPreset: {
         type: 'string',
         enum: [...SEA_CREATURE_PRESET_IDS, ...Object.keys(GROUP_AVATAR_PRESETS), LETTER_PRESET],
-        description: 'Optional avatar. For bots use a sea creature matching the name, or leave this unset for automatic selection. For rooms leave unset to rotate among group avatars, or choose a pod-* preset when the user asks for one. Use letter for a text badge.',
+        description: 'Optional avatar. For bots use a sea creature matching the name, or leave this unset for automatic selection. For rooms leave unset to rotate among group avatars, or choose a pod-* preset when the user asks for one. For bots only, letter shows a text badge.',
       },
       provider: { type: 'string', description: 'Optional DSH provider id (leave empty to inherit DSH default).' },
       model: { type: 'string', description: 'Optional model id (leave empty to inherit DSH default).' },

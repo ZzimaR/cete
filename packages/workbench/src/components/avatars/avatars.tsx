@@ -186,11 +186,11 @@ const DISC_SIZES = [22, 56] as const
 
 /** The bot's sea creature on a faint grey disc, a photo, or a coloured letter badge. */
 export function BotAvatar({ preset, seed, color = '#334155', letter, size = 32, state = 'idle', animate = false, reactive = false, className }: BotAvatarProps) {
-  const presetId = spriteFor(preset, seed)
   const source = photoSource(preset)
-  // A photo that is gone falls back to the letter.
   const [missing, setMissing] = React.useState<string>()
   const photo = source !== missing ? source : undefined
+  // A photo that is gone falls back to the default picture.
+  const presetId = spriteFor(source && !photo ? undefined : preset, seed)
   const tile = React.useRef<HTMLSpanElement>(null)
   const [visible, setVisible] = React.useState(true)
   React.useEffect(() => {
