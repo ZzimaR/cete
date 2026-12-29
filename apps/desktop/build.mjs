@@ -3,7 +3,8 @@ import { Resvg } from '@resvg/resvg-js'
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { rgPath } from '@vscode/ripgrep'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const require = createRequire(import.meta.url)
@@ -66,6 +67,8 @@ await Promise.all([
   copyFile('src/renderer/index.html', 'dist/index.html'),
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
+  copyFile(rgPath, join('dist', basename(rgPath))),
+  copyFile(join(dirname(rgPath), '../LICENSE'), 'dist/ripgrep-LICENSE'),
   writeFile('dist/package.json', JSON.stringify({
     name: manifest.name, productName: 'Cete', main: 'main.cjs',
     version: manifest.version, description: manifest.description, private: true,
@@ -76,7 +79,7 @@ if (process.argv.includes('--pack')) {
   const output = await packager({
     dir: join(process.cwd(), 'dist'), out: 'out', name: 'Cete', platform: 'win32',
     arch: 'x64', electronVersion: manifest.devDependencies.electron,
-    icon: 'dist/icon.ico', overwrite: true, asar: { unpack: 'worker.cjs' }, prune: false,
+    icon: 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,rg.exe}' }, prune: false,
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },
   })

@@ -15,6 +15,7 @@ const stepNames: Readonly<Record<string, string>> = {
   write: '新建文件',
   edit: '修改文件',
   grep: '检索',
+  glob: '查找文件',
   git_diff: '查看变更',
   apply_patch: '应用补丁',
 }

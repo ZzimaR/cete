@@ -1,4 +1,5 @@
 import { claudeWindow } from '@cete/contracts/reasoning.ts'
+import { rgPath } from '@vscode/ripgrep'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { linkSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -170,7 +171,7 @@ test('local agent never executes a denied or read-only tool, even if requested b
   const root = workspace(t)
   let step = 0
   const modelClient = { async *stream(input: Input) {
-    assert.deepEqual(input.tools?.map(t => t.name).sort(), ['grep', 'list'])
+    assert.deepEqual(input.tools?.map(t => t.name).sort(), ['glob', 'list'], 'grep and git_diff show file contents, so they need read')
     if (!step++) {
       for (const name of ['write', 'read']) yield { type: 'block-end', block: { name, id: name, type: 'tool-call', arguments: '{}' } }
     } else {
@@ -178,7 +179,7 @@ test('local agent never executes a denied or read-only tool, even if requested b
       yield { type: 'text-delta', text: 'OK' }
     }
   } }
-  const service = localAgents(modelClient as unknown as DeepSeek, async () => assert.fail('must not prompt'), () => 3)
+  const service = localAgents(modelClient as unknown as DeepSeek, async () => assert.fail('must not prompt'), () => 3, { ripgrep: rgPath })
   const { agent, dispose } = await service.create({
     sessionId: 'sample', meta: { cwd: root }, agentOptions: { model }, signal: new AbortController().signal,
     async setup(ctx: any) { ctx.get('tools').restrict({ deny: ['read'] }) },

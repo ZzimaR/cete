@@ -143,7 +143,7 @@ test('desktop validates workspace arguments before middleware and after middlewa
   await agent.whenIdle()
   assert.deepEqual(seen, ['7', '8'])
   assert.deepEqual(results.map(result => result.isError), [true, true, true, true, true, true, true, false])
-  assert.deepEqual(toolResults(results.slice(-1)), [['8', false, 'note 4']])
+  assert.deepEqual(toolResults(results.slice(-1)), [['8', false, '1\tnote 4']])
 })
 
 test('desktop checks declared outputs before rendering and disposes only the matching middleware', async t => {

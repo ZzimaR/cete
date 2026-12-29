@@ -30,7 +30,7 @@ packages/
     runtime/             # Model streams, cancellation, agent loop and tool execution
     tools/               # Tool schemas, validation and per-turn registry
     turns/               # Shared chat and agent turns bound through host services
-    execution/           # Run queue, directory locks, file write coordination and change history
+    execution/           # Run queue, directory locks, file writes, text edit rules and change history
     messages/            # Outgoing queue and replay
     sessions/            # Message history for each work session
     context/             # Context builder and token budgets
@@ -59,7 +59,7 @@ packages/
     lib/                 # Built host ESM, declarations and browser CJS
 apps/desktop/           # Standalone Electron host, build and tests
   src/extensions/        # Opt-in MCP stdio, browser and Windows accessibility adapters
-  src/runtime/           # Desktop model providers and workspace policy
+  src/runtime/           # Desktop model providers, file and search tools, and workspace policy
   src/main/              # Electron main process and isolated document reader
   src/worker/            # Host service composition and IPC
   EXTENSIONS.md          # Profile configuration and trust boundaries

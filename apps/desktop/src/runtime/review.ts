@@ -3,6 +3,7 @@ import { existsSync, lstatSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
+import { lineView } from '@cete/core/execution/text-edit.ts'
 
 const execute = promisify(execFile)
 const git = (process.platform === 'win32'
@@ -16,7 +17,9 @@ export const partialChange = '\n⋯⋯⋯\n'
 export function changePreview(before: string, after: string, limit = 2000) {
   if (before === after) return 'No changes'
   const lines = (text: string) => text ? text.split('\n') : []
-  const old = lines(before), next = lines(after)
+  const oldText = lineView(before), newText = lineView(after)
+  if (oldText === newText) return 'Only line endings or the byte order mark differ'
+  const old = lines(oldText), next = lines(newText)
   let start = 0, end = 0
   while (start < old.length && old[start] === next[start]) start++
   while (end < Math.min(old.length, next.length) - start && old.at(-1 - end) === next.at(-1 - end)) end++
@@ -31,7 +34,7 @@ export function changePreview(before: string, after: string, limit = 2000) {
       partialChange + segment.slice(-Math.floor(max * .35))
   }
   return [`@@ L${start + 1} · −${deleted} / +${added} · ${Buffer.byteLength(before)} → ${Buffer.byteLength(after)} B @@`,
-    excerpt(before, deleted, '-'), excerpt(after, added, '+')].filter(Boolean).join('\n')
+    excerpt(oldText, deleted, '-'), excerpt(newText, added, '+')].filter(Boolean).join('\n')
 }
 
 /** Read one local committed blob. No shell, repository discovery, external diff drivers or text conversion. */
@@ -57,5 +60,5 @@ export async function headText(root: string, path: string, signal: AbortSignal) 
     throw Error('无法读取 HEAD 中的文件，请确认文件已提交且不超过 1 MB。')
   })
   if (stdout.includes(0)) throw Error('无法比较二进制文件。')
-  return new TextDecoder('utf-8', { fatal: true }).decode(stdout)
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout)
 }
