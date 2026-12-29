@@ -1,4 +1,6 @@
 export const enAttention: Record<string, string> = {
+  '补充要求（可选） · 剩余 {count} 回合': 'Additional instructions (optional) · Turns left: {count}',
+  '恢复时发送给模型，适用于后续步骤': 'Sent to the model for the remaining steps when you resume',
   '暂时无法读取工作室报告。': 'The studio report is temporarily unavailable.',
   '工作室目标': 'Studio objective',
   '已暂停 · 第 {current}/{total} 步': 'Paused · Step {current}/{total}',

@@ -131,7 +131,18 @@ export class GoalService {
       if (input.action === 'resume') {
         requireGoal(g.status === 'paused', '目标正在运行。')
         requireGoal(g.attempts.length + g.recoveries < g.maxTurns, '已用尽轮次，请创建新目标。')
-        if (input.guidance !== undefined) g.guidance = goalText(input.guidance, 1200)
+        if (input.guidance !== undefined) g.guidance = input.guidance === '' ? undefined : goalText(input.guidance, 1200)
+        const candidate = g.candidateId && this.usable(g, g.candidateId)
+        const why = candidate && checkReportLength(g, candidate)
+        if (why) {
+          // A review may have finished just before pause, under the old guidance.
+          if (g.currentTaskId) {
+            g.attempts.at(-1)!.outcome = 'cancelled'
+            g.currentTaskId = undefined
+          }
+          this.rejectCandidate(g, why)
+          g.feedback = why
+        }
         g.status = 'running'
         g.pauseReason = g.detail = undefined
         g.deadlineMs = Date.now() + g.timeoutSec * 1000
@@ -289,6 +300,14 @@ export class GoalService {
     effects.start = task
   }
 
+  private rejectCandidate(g: GoalRecord, why: string) {
+    const work = g.attempts.find(a => a.taskId === g.candidateId)!
+    work.outcome = 'rejected'
+    work.detail = why.slice(0, 600)
+    g.phase = 'work'
+    g.candidateId = undefined
+  }
+
   private consume(g: GoalRecord, task: CollabTaskRecord, effects: Effects, studio?: StudioSnapshot) {
     const text = task.result?.trim() ?? ''
     const attempt = g.attempts.at(-1)!
@@ -325,15 +344,12 @@ export class GoalService {
       if (!verdict || normalized(verdict[2]!).length < 4 || /^(?:PASS|FAIL)\s*[|｜]/im.test(verdict[2]!)) {
         return reject('复核须给出唯一判定 PASS|核实依据 或 FAIL|问题及修正建议。')
       }
-      const work = g.attempts.find(a => a.taskId === g.candidateId)!
       const evidence = verdict[2]!.trim().slice(0, 2000)
       if (verdict[1]!.toUpperCase() === 'FAIL') {
-        work.outcome = 'rejected'
-        work.detail = evidence.slice(0, 600)
-        g.phase = 'work'
-        g.candidateId = undefined
+        this.rejectCandidate(g, evidence)
         return reject(evidence)
       }
+      const work = g.attempts.find(a => a.taskId === g.candidateId)!
       work.outcome = attempt.outcome = 'accepted'
       g.accepted.push({ taskId: g.candidateId!, reviewId: task.id, evidence })
       g.candidateId = undefined

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
-import { checkReportLength } from '../packages/core/src/tasks/goal-plan.ts'
+import { checkReportLength, goalPrompt } from '../packages/core/src/tasks/goal-plan.ts'
 import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
@@ -193,11 +193,63 @@ test('The studio sends an overlong report back to its author before the independ
   assert.equal(first[0], repair[0])
   assert.notEqual(repair[0], review[0])
   assert.match(repair[1], /报告最多 120 词，当前为 150 词/)
+  assert.match(repair[1], /Rejected draft to rewrite/)
+  assert.doesNotMatch(repair[1], /Draft to check/)
+  assert.match(repair[1], /used 150 words\. Aim for about 90/)
+  assert.match(review[1], /Draft to check/)
+  for (const [, prompt] of [first, review]) assert.doesNotMatch(prompt, /complete replacement|Aim for about/)
   assert.ok(repair[1].includes(long))
   assert.ok(review[1].includes(revised))
   assert.match(review[1], /Reject any unmet requirement/)
   for (const [, prompt] of [first, repair, review]) assert.match(prompt, /Maximum: 120 /)
   assert.ok(seen.slice(0, -3).every(([, prompt]) => !prompt.includes('Maximum: 120 ')))
+})
+
+test('A tighter cap on resume sends the pending final report back to its author before review', async t => {
+  const { runtime, call, seen } = host(t, prompt => prompt.includes('Previous rejection.') ? '增加一[D1]' : '本次增加了一个单位[D1]')
+  const review = Promise.withResolvers()
+  t.after(() => review.resolve())
+  const respond = runtime.teammate.run
+  runtime.teammate.run = async (...args) => {
+    if (args[2].includes('[Goal REVIEW]') && args[2].includes('Step 5/5:')) await review.promise
+    return respond(...args)
+  }
+  const response = await call({ action: 'start', template: 'analysis', objective: '比较变化',
+    table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  const { goal: { id, conversationId } } = await response.json()
+  const scope = { id, conversationId }
+  async function until(predicate) {
+    const deadline = Date.now() + 8000
+    for (;;) {
+      const g = runtime.goals.get(scope)
+      if (predicate(g)) return g
+      if (Date.now() > deadline || g.status !== 'running') assert.fail(JSON.stringify(g))
+      await delay(10)
+    }
+  }
+  const pending = await until(g => g.index === 4 && g.phase === 'review')
+  runtime.goals.control({ ...scope, action: 'pause' })
+  const resumed = runtime.goals.control({ ...scope, action: 'resume', guidance: '最终报告不超过 8 字。' })
+  review.resolve()
+  assert.equal(resumed.phase, 'work')
+  assert.equal(resumed.candidateId, undefined)
+  const rejected = resumed.attempts.find(a => a.taskId === pending.candidateId)
+  assert.equal(rejected.outcome, 'rejected')
+  assert.match(rejected.detail, /报告最多 8 字/)
+  const done = await until(g => g.status === 'completed')
+  assert.equal(done.result, '增加一[D1]')
+  assert.deepEqual(done.accepted.slice(0, -1), pending.accepted)
+  assert.deepEqual(done.attempts.slice(-2).map(a => a.phase), ['work', 'review'])
+  assert.ok(seen.some(([, prompt]) => prompt.includes('Rejected draft to rewrite') && prompt.includes('Maximum: 8 ')))
+})
+
+test('Only an oversized draft gets a shorter target, even after a stall replaces length feedback', () => {
+  const goal = { studio: 'analysis', phase: 'work', objective: '最终报告不超过 8 字。', index: 0,
+    steps: [{ instruction: 'Report', criterion: 'Check counts' }], attempts: [], feedback: '重复交付相同内容，没有新进展。' }
+  const prompt = draft => goalPrompt(goal, [], [], draft)
+  assert.match(prompt('一二三 四五六 七八九'), /used 9 characters\. Aim for about 6/)
+  assert.match(prompt('一二三 四五六 七八'), /complete replacement/)
+  assert.doesNotMatch(prompt('一二三 四五六 七八'), /Aim for about/)
 })
 
 test('Report caps distinguish strict limits and ignore quotations, ambiguous requests and other stages', () => {

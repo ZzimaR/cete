@@ -471,6 +471,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (roomGoal) conversationTasks.refresh()
   }, [roomGoal?.id, roomGoal?.status, roomGoal?.currentTaskId])
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
+  // A plan or report starts at the top. Only a conversation follows its latest message.
+  const readingStudio = roomGoal && historyReady && !messages.length && !sending
   const consultations = useConsultations(
     mainView === 'chat' && selectedBot?.kind === 'bot' ? selectedBot.id : undefined, receivingDm,
   )
@@ -699,11 +701,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
         <div
           className="cete_scroll"
-          ref={attachScroller}
-          onScroll={handleScroll}
+          key={readingStudio ? roomGoal.id : 'messages'}
+          ref={readingStudio ? undefined : attachScroller}
+          onScroll={readingStudio ? undefined : handleScroll}
         >
           <div className="cete_thread">
-            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={messages.length > 0 || sending} />}
+            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={!readingStudio} />}
             {!loaded ? (
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (

@@ -13,7 +13,7 @@ export const categories = [
 
 export type CategoryId = typeof categories[number]['id']
 
-type Brief = { description: string; prompt: string }
+type Brief = { name?: string; description: string; prompt: string }
 export type TeamBriefs = Partial<Record<RoleId, Brief & { en: Brief }>>
 type TeamText = { title: string; goal: string; agreement: string; example?: string }
 
@@ -212,6 +212,46 @@ export const teams = [
       title: 'Data review',
       goal: 'Audit a table, recalculate metrics and explain discrepancies',
       agreement: 'The data checker records table scope, units and suspect rows. The analyst preserves source values and documents each metric\'s denominator, formula and result. The reviewer independently checks examples and records disagreements. Return issue and metric comparison tables with unresolved questions.',
+    },
+  },
+  {
+    id: 'logic-challenge', category: 'daily', icon: 'brain',
+    ids: ['daily-qa', 'researcher', 'editor'], mode: 'once',
+    title: '推理挑战组',
+    goal: '检验研究假设或解谜，找出还缺哪条线索',
+    agreement: '先提出假设，再找反例，最后独立裁定。只用给出的条件，分清已知事实和额外假设。每人只做自己的部分，简短作答。',
+    example: 'A、B、C 三个盒子里一共只有一枚金币。已知 A 是空的，能确定金币在 B 吗？最少还需要几条线索？举例说明怎么检验。',
+    en: {
+      title: 'Logic challenge',
+      goal: 'Test a research hypothesis or solve a puzzle and identify the missing clue',
+      agreement: 'Propose a hypothesis, look for a counterexample, then reach an independent verdict. Use only the supplied conditions and distinguish facts from added assumptions. Keep each contribution brief and focused on its own task.',
+      example: 'There is exactly one gold coin among three boxes A, B and C. A is empty. Must the coin be in B? What is the minimum number of additional clues needed? Give an example and show how to test it.',
+    },
+    briefs: {
+      'daily-qa': {
+        name: '提案人', description: '提出可检验的假设，说明它能解释什么。',
+        prompt: '把问题写成一个可以检验的主张。用已知条件说明为什么值得考虑，标出还需要的假设。说清什么观察会推翻它，先不下结论。',
+        en: {
+          name: 'Proposer', description: 'Offer a testable hypothesis and explain what it accounts for.',
+          prompt: 'Frame the question as a testable claim. Explain why the given facts make it worth considering and identify any extra assumptions. Say what observation would rule it out. Leave the verdict open.',
+        },
+      },
+      researcher: {
+        name: '质疑者', description: '找出符合全部条件的反例或其他解释。',
+        prompt: '回到原题，尝试找一个满足全部条件却使主张不成立的例子，逐条核对。研究问题可给出产生相同观察的另一种解释。找不到就指出检查了哪些可能，不把没找到反例当作证明。',
+        en: {
+          name: 'Skeptic', description: 'Look for a counterexample or another explanation that fits all the facts.',
+          prompt: 'Try to construct a case where the claim fails. Check it against each original condition. For research questions, consider another explanation for the same observations. If none emerges, say what you checked. Failure to find a counterexample proves nothing on its own.',
+        },
+      },
+      editor: {
+        name: '裁判', description: '独立判断结论是否成立，给出区分可能性的检验。',
+        prompt: '按原题独立核对主张和反例，直接回答用户并给出决定性依据。区分必然、可能和不可能。若证据不足，提出能区分剩余可能的最小检验，说明不同结果意味着什么。若主张最少，说明为何不能更少。',
+        en: {
+          name: 'Judge', description: 'Assess the claim independently and give a test that distinguishes the alternatives.',
+          prompt: 'Check the claim and any counterexample against the original question. Answer directly with the decisive evidence. Distinguish what must, may and cannot hold. If evidence is insufficient, suggest the smallest test that distinguishes the remaining possibilities and explain each outcome. Justify any claim of minimality.',
+        },
+      },
     },
   },
   {

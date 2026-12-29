@@ -39,14 +39,19 @@ export function makeRole(id: RoleId): Role {
   }
 }
 
-export function makeTeam(team: TeamPreset): TeamDraft {
+export function teamBrief(team: TeamPreset, id: RoleId) {
   const briefs: TeamBriefs = 'briefs' in team ? team.briefs : {}
+  return briefs[id]
+}
+
+export function makeTeam(team: TeamPreset): TeamDraft {
   return {
     name: t(team.title), description: t(team.goal), channelMemory: t(team.agreement),
     roles: team.ids.map(id => {
       const role = makeRole(id)
-      const brief = briefs[id]
-      return brief ? { ...role, description: t(brief.description), systemPrompt: t(brief.prompt) } : role
+      const brief = teamBrief(team, id)
+      return brief ? { ...role, name: brief.name ? t(brief.name) : role.name,
+        description: t(brief.description), systemPrompt: t(brief.prompt) } : role
     }),
     roomMode: team.mode,
   }

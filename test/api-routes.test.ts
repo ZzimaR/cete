@@ -113,6 +113,8 @@ test('studio progress, controls and archives stay in the selected room session',
   assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { conversationId, sessionId })
   await ceteApi.controlStudio(current, 'pause')
   assert.deepEqual(await requests.at(-1)!.json(), { action: 'pause', id: current.id, conversationId, sessionId })
+  await ceteApi.controlStudio(current, 'resume', 'Preserve units')
+  assert.deepEqual(await requests.at(-1)!.json(), { action: 'resume', id: current.id, conversationId, sessionId, guidance: 'Preserve units' })
   assert.equal(await ceteApi.studioResult(current, signal), 'Report')
   assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { id: current.id, conversationId, sessionId })
   await assert.rejects(ceteApi.studioResult(original, signal), /无法读取/)

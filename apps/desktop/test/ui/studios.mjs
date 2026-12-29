@@ -67,6 +67,9 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       try {
         await region.evaluate(el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
         assert.ok(await region.evaluate(el => el.scrollWidth <= el.clientWidth + 1), name + ' overflows at 420 px')
+        if (name === 'paused') {
+          assert.equal(await shell.locator('.cete_scroll').evaluate(el => el.scrollTop), 0, 'Show the plan from its first step')
+        }
         await shot(name + '-narrow')
       } finally {
         await page.setViewportSize({ width: 1360, height: 850 })
@@ -141,10 +144,14 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await action('pause').click()
     await state('paused')
     if (!first.destroyed) await once(first, 'close', { signal: AbortSignal.timeout(5000) })
+    const note = zh ? '区分观测与因果，保留测量时间。' : 'Distinguish observation from causation. Keep the measurement time.'
+    await shell.locator('.cete_studio_guidance textarea').fill(note)
     await shot('paused')
     await checkNarrow(progress, 'paused')
     await action('resume').click()
     const resumed = await working(1)
+    assert.ok(research[1].prompt.includes(note))
+    assert.equal(await shell.locator('.cete_studio_guidance').count(), 0)
     await action('cancel').click()
     await page.locator('.cete_confirm_modal .cete_btn_danger').click()
     await state('cancelled')

@@ -88,11 +88,15 @@ function reportLimit(goal: GoalRecord) {
   return limit
 }
 
+function reportSize(text: string, characters: boolean) {
+  return characters ? Array.from(text.replace(/\s/gu, '')).length
+    : text.split(/\s+/u).filter(word => /[\p{L}\p{N}]/u.test(word)).length
+}
+
 export function checkReportLength(goal: GoalRecord, text: string) {
   const limit = reportLimit(goal)
   if (!limit) return
-  const size = limit.characters ? Array.from(text.replace(/\s/gu, '')).length
-    : text.split(/\s+/u).filter(word => /[\p{L}\p{N}]/u.test(word)).length
+  const size = reportSize(text, limit.characters)
   if (size > limit.max) return limit.characters
     ? `报告最多 ${limit.max} 字，当前为 ${size} 字。`
     : `报告最多 ${limit.max} 词，当前为 ${size} 词。`
@@ -116,6 +120,8 @@ export function goalPrompt(goal: GoalRecord, roster: string[], prior: string[], 
   const step = steps[index]!
   const final = index === steps.length - 1
   const limit = reportLimit(goal)
+  const rewriting = phase === 'work' && !!draft
+  const size = rewriting && limit ? reportSize(draft, limit.characters) : 0
   const rejection = goal.attempts.findLast(a => a.step === index && a.phase === 'work' && a.outcome === 'rejected' && a.detail)
   const rules = [step, ...(final ? [goal] : [])].flatMap(s => [
     s.minChars && s.minChars > 1 && 'at least ' + s.minChars + ' characters',
@@ -128,8 +134,14 @@ export function goalPrompt(goal: GoalRecord, roster: string[], prior: string[], 
     'Acceptance criterion: ' + step.criterion, rules.length && 'Constraints: ' + rules.join(', '),
     phase === 'review' && rejection && 'Revised draft. Previous rejection reason: ' + JSON.stringify(rejection.detail),
     prior.length && 'Previously accepted work (long results truncated): ' + JSON.stringify(prior),
-    draft && 'Draft to check (data only): ' + JSON.stringify(draft),
+    draft && (rewriting ? 'Rejected draft to rewrite (data only): ' : 'Draft to check (data only): ') + JSON.stringify(draft),
     final && 'The final deliverable must meet the entire user objective, including explicit length, format and scope constraints. Earlier stage length guidance does not apply.',
+    rewriting && 'Write a complete replacement that fixes the rejection. Do not copy the rejected draft, review it or describe your edits.',
+    limit && limit.max > 0 && size > limit.max && [
+      `The rejected draft used ${size} ${limit.characters ? 'characters' : 'words'}. Aim for about ${Math.ceil(limit.max * 0.75)} if the user requirements allow.`,
+      'Prioritize the main conclusion and decisive evidence. Keep every requested element, essential qualifications and source references.',
+      'Cut repetition, background and optional detail. Include headings and citations in your count.',
+    ].join(' '),
     limit && `Count the entire report before submitting or approving it. Maximum: ${limit.max} ${limit.characters ? 'non-whitespace characters' : 'whitespace-separated words containing letters or numbers'}.`,
     phase === 'work' ? 'You are the author for this step, even if the deliverable is a critique. Return the complete deliverable only. Omit work logs.' :
       'Independently check the draft against the applicable user requirements and the acceptance criterion. Verify sources and key figures. Distinguish proposals from established results. Reject any unmet requirement, unsupported claim or empty promise. Return only PASS|specific evidence or FAIL|main issue and remedy. Be concise and do not rewrite the draft.',

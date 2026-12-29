@@ -66,7 +66,15 @@ North,15
 West,12
 ```
 
-Each stage has a separate reviewer. Turns include reviews and retries. They do not cap tokens or charges. Pause and resume from the room, or cancel permanently. When the report is ready, download the ZIP and compare its source IDs and calculations against the originals. A passed review does not guarantee accuracy.
+Each stage has a separate reviewer. Turns include reviews and retries. They do not cap tokens or charges. Pause to add instructions for the remaining steps, then resume from the room. Accepted steps stay intact. Cancellation is permanent. When the report is ready, download the ZIP and compare its source IDs and calculations against the originals. A passed review does not guarantee accuracy.
+
+### Test a claim or play a deduction game
+
+Choose **Crew Dock → Team templates → Logic challenge**. Select the sample draft, add the team and send it. The proposer offers one possibility, the skeptic tests a counterexample, and the judge explains what would settle the question. With one coin and an empty box A, both B and C are possible. Checking one of those two boxes settles it.
+
+For two independent first opinions, switch the room to **Smart collaboration**. Mention the two members together, then the judge. Check the reply order above the input before sending. Use the names actually shown in the room.
+
+> @Proposer and @Skeptic independently assess whether these observations establish causation, then @Judge compare their explanations. Last week 30 of 50 people finished the task. This week 40 of 50 finished after a redesign and an extra training session. What would you measure next?
 
 ## Demos
 

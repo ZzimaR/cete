@@ -25,9 +25,9 @@ export const studiosApi = {
       (goal.sessionId ?? legacy) === (sessionId ?? legacy))
   },
 
-  controlStudio({ id, conversationId, sessionId }: StudioTarget, action: 'pause' | 'resume' | 'cancel') {
+  controlStudio({ id, conversationId, sessionId }: StudioTarget, action: 'pause' | 'resume' | 'cancel', guidance?: string) {
     return fetchJson<{ goal: GoalRecord }>(cetePaths.goals, {
-      method: 'POST', body: JSON.stringify({ id, conversationId, sessionId, action }),
+      method: 'POST', body: JSON.stringify({ id, conversationId, sessionId, action, guidance: action === 'resume' ? guidance : undefined }),
     })
   },
 

@@ -61,6 +61,11 @@ export const collaborationStyles = `
 .cete_studio_plan li > span { width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .cete_studio_plan li[aria-current=step] { font-weight: 600; color: var(--cete-fg); }
 .cete_studio_plan small { margin-inline-start: auto; font-size: 12px; font-weight: 400; text-align: end; }
+.cete_studio_guidance {
+  display: grid; gap: 6px; padding: 10px 16px; flex: none; font-size: 13px;
+  color: var(--cete-fg-2); background: var(--cete-surface); border-bottom: 1px solid var(--cete-line);
+}
+.cete_studio_guidance textarea { resize: none; min-height: 0; max-height: 80px; }
 .cete_studio_progress {
   display: flex;
   align-items: center;
