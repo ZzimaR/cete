@@ -619,6 +619,29 @@ export class CeteStore {
     })
   }
 
+  importConversation(targetId: string, key: string, title: string, messages: Pick<MessageInput, 'role' | 'text' | 'timestampMs'>[]) {
+    return this.withIdleConversation(targetId, () => {
+      const clientRequestId = 'import:' + key
+      for (const bot of this.listBots()) {
+        if (bot.kind !== 'bot') continue
+        const existing = this.catalog(bot.id).byRequest(clientRequestId)
+        if (existing) return { id: existing.id, targetId: existing.targetId, duplicate: true }
+      }
+      if (!messages.length || this.requireBot(targetId).kind !== 'bot') throw Error('Invalid import')
+      let initialized: string | undefined
+      try {
+        const session = this.catalog(targetId).create({ clientRequestId, title, permission: 'read-only', contextMode: 'clean' }, row => {
+          initialized = row.id
+          this.sessionHistory(row).initializeText(messages.map(m => ({ ...m, timestampMs: m.timestampMs ?? Date.now() })))
+        })
+        return { id: session.id, targetId, duplicate: false }
+      } catch (error) {
+        if (initialized) removeHistory(sessionDirectory(this.dir, targetId), initialized)
+        throw error
+      }
+    })
+  }
+
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
     return this.withIdleConversation(targetId, () => {
       let initialized: string | undefined

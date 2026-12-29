@@ -7,6 +7,7 @@ await build({
   stdin: {
     contents: [
       "export { CeteStore, CeteRuntime, registerCeteTools, createCeteFetchRoutes } from '@cete/core/host'",
+      "export { localHistory } from './src/runtime/local-history.ts'",
       "export { CeteMemoryService } from '@cete/core/memory/service.ts'",
     ].join('\n'),
     resolveDir: fileURLToPath(new URL('..', import.meta.url)),

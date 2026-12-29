@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 桌面版支持从 Codex 和 Claude Code 选择导入本地聊天，调整左上角按钮，截取窗口或区域作为附件。使用指南增加双语手册、快捷键、更新检查和问题反馈。
+
 - 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、按模型堆叠的趋势和可跳转的会话排行。新调用和预算按本地日期计算。
 
 - 桌面版新增「工具与插件」，可接入本地和远程 MCP，逐项授权、安装和分享插件清单，并在安装前校验市场下载。
@@ -53,6 +55,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Desktop can import selected local Codex and Claude Code chats, customize top-left controls and attach a window or region capture. Help includes the bilingual handbook, shortcuts, a manual update check and issue reporting.
 
 - Desktop supports ChatGPT sign-in in the system browser and streaming Responses. Usage adds a yearly calendar, trends by model and linked session rankings. New calls and budgets use local dates.
 

@@ -13,6 +13,7 @@
     "desktop:test": "node apps/desktop/test/build.mjs && node --experimental-strip-types --test apps/desktop/test/*.test.ts",
     "desktop:test:projects": "node apps/desktop/test/build.mjs && node apps/desktop/test/projects.mjs",
     "desktop:test:extensions": "node apps/desktop/test/extensions.mjs && node apps/desktop/test/build.mjs && node apps/desktop/test/services.mjs",
+    "desktop:test:utilities": "node apps/desktop/test/build.mjs && node apps/desktop/test/usage.mjs && node apps/desktop/test/utilities.mjs",
     "desktop:smoke": "node apps/desktop/test/windows.mjs",
     "desktop:check": "pnpm --filter cete-desktop run typecheck",
     "build": "pnpm --filter dsh-cete run build",

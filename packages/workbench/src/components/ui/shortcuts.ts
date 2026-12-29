@@ -1,6 +1,10 @@
 /** Keyboard shortcuts for the whole workbench. A digit opens that row of the sidebar. */
 export type Shortcut = 'find' | 'new' | 'settings' | number
 
+export const shortcutDescriptions = [
+  ['find', '查找智能体、会话和历史消息'], ['new', '新会话'], [1, '打开侧栏中的第 1 到 9 项'], ['settings', '设置'],
+] as const satisfies readonly (readonly [Shortcut, string])[]
+
 interface Platform { mac: boolean; desktop: boolean }
 
 type KeyInput = Pick<KeyboardEvent, 'altKey' | 'code' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>

@@ -10,6 +10,7 @@ import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
 import { attachPeek } from './tray.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
+import { feedbackUrl, checkRelease } from './releases.ts'
 import { ChatGPTAccounts } from './chatgpt.ts'
 import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
@@ -191,6 +192,8 @@ async function handle(request: Request) {
   }
   const assets: Record<string, [string, string]> = {
     '/': ['index.html', 'text/html; charset=utf-8'],
+    '/guide.md': ['guide.md', 'text/plain; charset=utf-8'],
+    '/guide.en.md': ['guide.en.md', 'text/plain; charset=utf-8'],
     '/icon.png': ['icon.png', 'image/png'],
     '/renderer.js': ['renderer.js', 'application/javascript'],
     '/diagram.js': ['diagram.js', 'application/javascript'],
@@ -245,6 +248,18 @@ function registerSettings(backups: BackupManager) {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         event.senderFrame.url !== origin + '/') throw Error('Invalid source')
   }
+  ipcMain.handle('desktop:feedback', event => { trusted(event); return shell.openExternal(feedbackUrl(app.getVersion())) })
+  ipcMain.handle('desktop:check', async event => {
+    trusted(event)
+    const version = app.getVersion()
+    try { return { version, ...await checkRelease(version) } }
+    catch { return { version, failed: true } }
+  })
+  ipcMain.handle('desktop:capture', async event => {
+    trusted(event)
+    if (!event.sender.isFocused()) throw Error('Inactive window')
+    return (await event.sender.capturePage()).toDataURL()
+  })
   ipcMain.handle('appearance:set', (event, value: DesktopAppearance) => {
     trusted(event)
     const { language, theme } = value

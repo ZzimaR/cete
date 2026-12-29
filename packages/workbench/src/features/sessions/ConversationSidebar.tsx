@@ -433,20 +433,21 @@ export function ConversationSidebar({
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
         <div className="cete_brand_actions" data-window-drag-controls="">
-          {selected && !minimal && (
-            <>
-            {window.ceteDesktop && <SessionNavigation collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
-              hidden={!listed(globalRecent ? '*' : selectedId).some(row => row.id === sessions.key)}
-              clear={() => { clearFilters(); if (sessions.active?.archivedAtMs) setStatus('all') }} locate={locate} />}
-            <SessionListMenu tag={tag} setTag={setTag} inbox={inbox} switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
+          {prefs.buttonOrder.map(action => {
+            if (prefs.hiddenButtons.includes(action)) return null
+            if (action === 'collapse') return onCollapseSidebar && (
+              <button key={action} type="button" className="cete_icon_btn cete_sidebar_collapse_btn" title={t("收起侧栏")} aria-label={t("收起侧栏")} onClick={onCollapseSidebar}>
+                <Icon name="sidebar" size={16} />
+              </button>
+            )
+            if (!selected || minimal) return null
+            if (action === 'filters') return <SessionListMenu key={action} tag={tag} setTag={setTag} inbox={inbox}
+              switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
               filter={status} setFilter={setStatus} unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />
-            </>
-          )}
-          {onCollapseSidebar && (
-            <button type="button" className="cete_icon_btn cete_sidebar_collapse_btn" title={t("收起侧栏")} aria-label={t("收起侧栏")} onClick={onCollapseSidebar}>
-              <Icon name="sidebar" size={16} />
-            </button>
-          )}
+            return window.ceteDesktop && <SessionNavigation key={action} action={action} collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
+              hidden={!listed(globalRecent ? '*' : selectedId).some(row => row.id === sessions.key)}
+              clear={() => { clearFilters(); if (sessions.active?.archivedAtMs) setStatus('all') }} locate={locate} />
+          })}
         </div>
       </div>
       {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>

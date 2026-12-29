@@ -46,7 +46,7 @@ export const providerStyles = `
 .cete_provider_form { display: grid; gap: 16px; }
 .cete_provider_form .cete_label { display: flex; justify-content: space-between; gap: 12px; }
 .cete_provider_form :is(.cete_label, .cete_provider_actions) a {
-  display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: var(--cete-brand); text-decoration: none;
+  display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: var(--cete-accent); text-decoration: none;
 }
 .cete_provider_form .cete_label a:hover { text-decoration: underline; }
 .cete_provider_form .cete_input { height: 38px; }

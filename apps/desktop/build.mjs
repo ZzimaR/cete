@@ -63,6 +63,8 @@ await Promise.all([
       'elkjs/lib/elk.bundled.js': require.resolve('@cete/workbench/diagram/omitted') },
     platform: 'browser', format: 'iife', minify: true, target: 'chrome135', define: prod, legalComments: 'eof',
   }),
+  copyFile('../../docs/guide.md', 'dist/guide.md'),
+  copyFile('../../docs/guide.en.md', 'dist/guide.en.md'),
   copyFile('src/renderer/tray.html', 'dist/tray.html'),
   copyFile('src/renderer/index.html', 'dist/index.html'),
   buildIcons(),

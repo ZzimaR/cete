@@ -1,0 +1,113 @@
+import { executablePath } from './packed.mjs'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
+import * as native from '../lib/test-runtime.mjs'
+
+const temp = mkdtempSync(join(tmpdir(), 'cete-utilities-'))
+const profile = join(temp, 'profile')
+const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
+store.saveBot({ name: 'Moby', mode: 'agent' })
+await runtime.dispose()
+const folder = join(temp, '.codex', 'sessions', '2026', '11', '03')
+mkdirSync(folder, { recursive: true })
+writeFileSync(join(folder, 'rollout-2026-11-03-12345678-1111-4444-aaaa-123456789abc.jsonl'),
+  ['整理上周的订单反馈', '有三条改进建议。'].map((text, i) => JSON.stringify({
+    type: 'response_item', payload: { type: 'message', role: i ? 'assistant' : 'user',
+      content: [{ type: i ? 'output_text' : 'input_text', text }] },
+  })).join('\n'))
+let app
+try {
+  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+    env: { ...process.env, HOME: temp, USERPROFILE: temp, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
+  assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile)
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const shot = async name => {
+    if (process.env.CETE_SHOTS) await page.screenshot({ path: join(process.env.CETE_SHOTS, name + '.png'), animations: 'disabled', scale: 'css' })
+  }
+  try {
+    await page.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
+    const click = name => page.getByText(name, { exact: true }).first().click()
+    await page.locator('.cete_nav_search').click()
+    await click('导入对话')
+    await click('扫描本机记录')
+    await page.locator('.cete_import_list label').first().waitFor()
+    assert.equal(await page.locator('.cete_import_list label').count(), 1)
+    await page.locator('.cete_import_list label').filter({ hasText: '整理上周的订单反馈' }).click()
+    await shot('import')
+    await click('导入 1 个会话')
+    await click('打开会话')
+    await page.getByText('有三条改进建议。').first().waitFor()
+    await shot('imported')
+    console.log('Imported session opened')
+    const capture = async () => {
+      await page.getByRole('button', { name: '消息工具' }).click()
+      await click('窗口截图')
+      await page.locator('.cete_crop img').waitFor()
+    }
+    await capture()
+    const area = await page.locator('.cete_crop').boundingBox()
+    await page.mouse.move(area.x + area.width*.21, area.y + area.height*.12)
+    await page.mouse.down()
+    await page.mouse.move(area.x + area.width*.93, area.y + area.height*.57)
+    await page.mouse.up()
+    await shot('selection')
+    await click('添加选区')
+    await page.locator('.cete_att_chip').waitFor()
+    await capture()
+    await click('添加窗口截图')
+    await page.locator('.cete_att_chip').nth(1).waitFor()
+    await shot('attached')
+    console.log('Window and selection attached')
+    const viewer = () => page.locator('.cete_viewer').click()
+    await viewer()
+    await page.locator('.cete_viewer_options button:has(kbd)').click()
+    await page.getByRole('tab', { name: /^外观/ }).click()
+    const rows = page.locator('.cete_order_row')
+    await rows.last().scrollIntoViewIfNeeded()
+    await rows.nth(1).getByRole('button').first().click()
+    await rows.nth(1).getByRole('switch').click()
+    await shot('order')
+    await page.reload()
+    await viewer()
+    assert.equal(await page.locator('.cete_brand_actions button:visible').count(), 3)
+    assert.ok((await page.locator('.cete_brand_actions button:visible').first().getAttribute('title')).includes('分组'))
+    await page.locator('.cete_viewer_options').getByText('使用指南').click()
+    await page.getByRole('tab', { name: '快捷键' }).click()
+    assert.equal(await page.locator('.cete_guide_keys dd').count(), 4)
+    await shot('keys')
+    await page.getByRole('tab', { name: '使用手册' }).click()
+    await page.getByLabel('指南章节').selectOption({ label: '用量与预算' })
+    await page.locator('.cete_handbook').getByText(/热力图/).first().waitFor()
+    await shot('handbook')
+    await page.getByRole('tab', { name: '常用操作' }).click()
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async url => { globalThis.opened = url }
+      globalThis.fetch = async url => {
+        if (!String(url).includes('/releases')) throw Error()
+        return Response.json([{ tag_name: 'desktop-v9.0.0', assets: [{ name: 'Cete-9.0.0.exe' }] }])
+      }
+    })
+    await click('反馈问题')
+    await click('检查更新')
+    await page.getByText('打开下载页').waitFor()
+    const link = await app.evaluate(() => globalThis.opened)
+    assert.match(link, /^https:\/\/github.com\/ZzimaR\/cete\/issues\/new\?body=/)
+    assert.ok(!link.includes('Moby') && !link.includes('cete-utilities'))
+    await shot('support')
+    assert.deepEqual(errors, [])
+    console.log('Order, hidden actions, handbook, shortcuts, version check and feedback passed')
+  } catch (err) {
+    if (await page.locator('.cete_import_list label').count() <= 1) await shot('utilities-issue')
+    throw err
+  }
+} finally {
+  await app?.close()
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5 })
+}

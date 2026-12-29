@@ -1,6 +1,7 @@
 import { supportedEfforts } from '@cete/contracts/reasoning.ts'
 import { official, resolveProviderInfo } from '@cete/contracts/providers.ts'
-import { inspectorPath } from '@cete/contracts/desktop.ts'
+import { localHistory } from '../runtime/local-history.ts'
+import { importPath, inspectorPath } from '@cete/contracts/desktop.ts'
 import { inspect } from '../runtime/inspect.ts'
 import { cetePaths } from '@cete/contracts/route.ts'
 import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, registerCeteTools } from '@cete/core/host'
@@ -123,6 +124,9 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
 
 async function dispatch(command: Extract<Command, { kind: 'request' }>, signal: AbortSignal) {
   const url = new URL(command.url)
+  if (command.method === 'POST' && url.pathname === importPath && runtime && command.body) {
+    return localHistory(runtime.getStore(), JSON.parse(new TextDecoder().decode(command.body)), signal)
+  }
   if (command.method === 'GET' && url.pathname === inspectorPath && runtime) {
     return inspect(url, runtime.getStore(), commands, realpathSync.native(dirname(settings.dataDir)), signal)
   }
