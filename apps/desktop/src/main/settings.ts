@@ -21,7 +21,7 @@ import {
   type CustomProviderId,
   type ProviderId,
 } from '@cete/contracts/providers.ts'
-import { defaultEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { defaultEffort, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { settings } from '@cete/contracts/settings.ts'
 
 type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[]; enabled?: string[] }
@@ -105,8 +105,7 @@ function apply(stored: Stored, patch: SettingsPatch) {
   }
   const previous = stored.profiles[stored.provider]
   const allowed = supportedEfforts(stored.provider, stored.model)
-  const requested = patch.reasoningEffort ?? previous?.reasoningEffort
-  stored.reasoningEffort = requested && allowed.includes(requested) ? requested : defaultEffort(allowed)
+  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? previous?.reasoningEffort) ?? defaultEffort(allowed)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
   stored.profiles[stored.provider] = {
     ...previous,

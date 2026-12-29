@@ -31,6 +31,23 @@ export function defaultEffort(levels: readonly Effort[]): Effort {
   return !levels.length || levels.includes('off') ? 'off' : 'medium'
 }
 
+const ladder = Object.keys(effortNames)
+
+/**
+ * The offered level closest to the wanted one, so changing models keeps the choice as far as possible.
+ * A tie goes to the stronger level. Off has no neighbor: a model that always thinks uses its own default,
+ * and no strength ever turns into Off. Names outside the ladder match only themselves.
+ */
+export function nearestEffort<T extends string>(levels: readonly T[], wanted?: string): T | undefined {
+  const same = levels.find(level => level === wanted)
+  if (same || !wanted) return same
+  const from = ladder.indexOf(wanted)
+  if (from < 1) return undefined
+  const distance = (level: T) => Math.abs(ladder.indexOf(level) - from)
+  return levels.filter(level => ladder.indexOf(level) > 0)
+    .sort((a, b) => distance(a) - distance(b) || ladder.indexOf(b) - ladder.indexOf(a))[0]
+}
+
 /** DSH may supply its own IDs and labels. Count only enabled levels, in catalog order. */
 export function waveCount(level: string, levels: readonly string[]): number {
   const enabled = levels.filter(id => !['', 'default', 'auto', 'off', 'none', 'disabled'].includes(id.toLowerCase()))

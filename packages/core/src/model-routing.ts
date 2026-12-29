@@ -1,4 +1,5 @@
 import type { AvailableModelInfo, BotRecord, CeteStatusSnapshot, ModelSelection } from '@cete/contracts/types.ts'
+import { nearestEffort } from '@cete/contracts/reasoning.ts'
 import type { ResolvedCeteConfig } from './config.ts'
 import { customModelEndpoint, customModelEnvironmentKey } from './custom-model.ts'
 import { CeteError } from './errors.ts'
@@ -264,8 +265,9 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
 
   const selected = models.find(m => m.provider === provider && m.id === model)
   // Keep the short routing budget available for the actual JSON response.
-  const has = (level?: string) => selected?.reasoning?.efforts.some(e => e.id === level)
-  const effort = purpose === 'routing' && has('off') ? 'off' : has(chosen) ? chosen : mc.reasoningEffort
+  const levels = selected?.reasoning?.efforts.map(level => level.id) ?? []
+  const effort = purpose === 'routing' && levels.includes('off') ? 'off'
+    : nearestEffort(levels, chosen) ?? nearestEffort(levels, mc.reasoningEffort) ?? mc.reasoningEffort
   return {
     source: 'dsh',
     provider,

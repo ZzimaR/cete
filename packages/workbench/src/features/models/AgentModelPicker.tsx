@@ -1,6 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
 import { useId, useState } from 'react'
+import { nearestEffort } from '@cete/contracts/reasoning.ts'
 import type { AvailableModelInfo, CeteStatusSnapshot, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
@@ -8,6 +9,11 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover } from '../../components/ui/Popover.tsx'
 import { ModelControl, PickerMenu } from '../conversation/ComposerControls.tsx'
 import { LONG_MODEL_LIST, matchesModel, modelLabel, modelName } from './modelLabels.ts'
+
+const nearest = <T extends { id: string }>(levels: readonly T[], wanted?: string) => {
+  const id = nearestEffort(levels.map(level => level.id), wanted)
+  return levels.find(level => level.id === id)
+}
 
 /** Choose the model of one agent and the thinking level of the open session without leaving the conversation. */
 export function AgentModelPicker({ bot, session, setSessionEffort, status, onSaved, onMore, onProviders }: {
@@ -27,11 +33,11 @@ export function AgentModelPicker({ bot, session, setSessionEffort, status, onSav
   const models = config.source === 'custom' ? [] : status?.models ?? []
   const find = (provider?: string, model?: string) => models.find(item => item.id === model && item.provider === provider)
   const reasoning = find(config.provider || inherited?.provider, config.model || inherited?.model)?.reasoning
-  // The default model can change under an agent whose own level the new model does not have.
+  // A model without the chosen level uses the nearest one it has, as the request does.
   const levels = reasoning?.efforts ?? []
   const standard = [config.reasoningEffort, !config.model && inherited?.reasoningEffort, reasoning?.defaultEffort]
-    .map(level => levels.find(item => item.id === level)).find(Boolean)
-  const own = levels.find(item => item.id === session?.reasoningEffort)
+    .map(level => nearest(levels, level || undefined)).find(Boolean)
+  const own = nearest(levels, session?.reasoningEffort)
   const effort = own ?? standard
   const label = modelLabel(config.model || inherited?.model || t("默认模型"))
   const modelId = useId()
@@ -56,8 +62,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, status, onSav
     const offered = (next ?? find(inherited?.provider, inherited?.model))?.reasoning?.efforts ?? []
     void save('model', async () => onSaved(await ceteApi.saveBot({ id: bot.id, name: bot.name, modelConfig: {
       provider: next?.provider ?? '', model: next?.id ?? '',
-      // Another model may not have the level chosen for this one.
-      ...(config.reasoningEffort && !offered.some(item => item.id === config.reasoningEffort) ? { reasoningEffort: '' } : {}),
+      ...(config.reasoningEffort ? { reasoningEffort: nearest(offered, config.reasoningEffort)?.id ?? '' } : {}),
     } })))
   }
   // Models without a key cannot answer. Keep the current one visible so the choice is never blank.

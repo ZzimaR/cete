@@ -410,7 +410,9 @@ try {
     await switchModel('openai', 'gpt-5.4')
     await picker.getByText('gpt-5.4').waitFor()
     assert.equal(await page.locator('.cete_effort_track input').getAttribute('max'), '4')
-    assert.equal(await waves.count(), 0)
+    // Max was chosen on DeepSeek. The strongest level here is XHigh.
+    assert.equal(await effortButton.innerText(), 'XHigh')
+    assert.equal(await waves.count(), 4)
     assert.ok((await picker.boundingBox()).width < flashWidth)
     await checkWaves('medium', 2)
     await checkWaves('high', 3)
@@ -422,9 +424,9 @@ try {
     await editor.click()
     await menu.waitFor({ state: 'hidden' })
     await switchModel('deepseek-official')
-    // This model has no extra-high level, so the agent falls back to one it does have.
+    // This model has no XHigh, so the next level up is used.
     await picker.getByText('Flash').waitFor()
-    assert.notEqual(await effortButton.innerText(), 'XHigh')
+    assert.equal(await effortButton.innerText(), 'Max')
     await effortButton.hover()
     await page.waitForTimeout(650)
     await shot('effort-hover')
