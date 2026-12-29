@@ -19,7 +19,7 @@ export function fingerprint(parts: unknown[]) {
 export function requestKey(o: RecallMemoriesOptions, task: boolean) {
   const origin = o.roomId ?? (o.conversationId === o.botId ? undefined : o.conversationId)
   const audience = fingerprint([origin, o.botId, o.includeBotMemory, task, !!o.independentReview,
-    ...(o.privateSession === undefined ? [] : [o.privateSession])])
+    ...(o.privateSession === undefined ? [] : [o.privateSession]), ...(o.projectId ? [{ project: o.projectId }] : [])])
   return audience + '.' + fingerprint([audience, !!o.inspectOnly, o.queryText, ...(o.additionalQueries ?? [])])
 }
 

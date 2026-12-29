@@ -381,7 +381,7 @@ export function ButlerWizard({ initialMode, botStateFor, onOpenAgent, bots, onCl
             </div>
                 <label>{t('群聊简介')}<input className="cete_input" maxLength={200} value={draft.description}
                   onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
-                <label>{t('项目约定')}<textarea className="cete_textarea" rows={2} maxLength={8000} value={draft.channelMemory ?? ''}
+                <label>{t('群聊约定')}<textarea className="cete_textarea" rows={2} maxLength={8000} value={draft.channelMemory ?? ''}
                   placeholder={t('共享目标、约束和验收标准。临时任务留到群聊里发送。')}
                   onChange={e => setDraft({ ...draft, channelMemory: e.target.value })} /></label>
               </div>

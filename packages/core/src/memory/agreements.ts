@@ -23,9 +23,11 @@ export class Agreements {
 
   record(scope: 'bot' | 'room', scopeId: string, sourceMessageId: string, content: string,
     review: boolean, related?: MemoryRecord, tags?: string[], window?: { start: number; end: number; retain?: string[] },
-    type: 'decision' | 'fact' = 'decision', sourceSessionId?: string) {
+    type: 'decision' | 'fact' = 'decision', sourceSessionId?: string, projectId?: string) {
     if (window && (scope !== 'bot' || review || window.end <= Date.now())) return 0
     const db = this.database()
+    // A project can differ from what the whole room agreed. That adds a decision instead of changing theirs.
+    const revised = related?.projectId === projectId ? related : undefined
     const previous = db.prepare(`
       SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
       AND status IN ('active','pending') AND (expires_at_ms IS NULL OR expires_at_ms>?)
@@ -35,11 +37,11 @@ export class Agreements {
       SELECT 1 FROM memories WHERE scope=? AND scope_id=? AND source_conversation_id=? AND source_message_id=? LIMIT 1
     `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
     this.service.insert({
-      scope, scopeId, sourceConversationId: scopeId, sourceMessageId, sourceSessionId,
+      scope, scopeId, projectId, sourceConversationId: scopeId, sourceMessageId, sourceSessionId,
       type, content, tags, dmOnly: scope === 'bot',
       expiresAtMs: window?.end,
       status: review ? 'pending' : 'active',
-      ...(review ? related ? { suggestedAction: 'update', targetMemoryId: related.id, previousContent: related.content }
+      ...(review ? revised ? { suggestedAction: 'update', targetMemoryId: revised.id, previousContent: revised.content }
         : { suggestedAction: 'add' } : {}),
     }, {
       before: (_db, record) => { if (related) this.requireUnchanged(related, record) },
@@ -52,7 +54,7 @@ export class Agreements {
     const active = this.service.require(related.id)
     if (!active.sourceMessageId || active.updatedAtMs !== related.updatedAtMs || active.content !== related.content ||
         active.scope !== record.scope || active.scopeId !== record.scopeId || active.sourceConversationId !== record.scopeId ||
-        !!active.dmOnly !== !!record.dmOnly || !['decision', 'fact'].includes(active.type) || active.lessonKind ||
+        !!active.dmOnly !== !!record.dmOnly || (active.projectId && active.projectId !== record.projectId) || !['decision', 'fact'].includes(active.type) || active.lessonKind ||
         active.status !== 'active' || (active.expiresAtMs ?? Infinity) <= record.createdAtMs ||
         this.service.pendingChangeIds([active]).size) {
       throw new CeteError('约定已变化，无法关联。', 'CETE_INVALID_ARGS')

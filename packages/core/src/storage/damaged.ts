@@ -4,7 +4,7 @@ import type { DamagedFile } from '@cete/contracts/types.ts'
 import { atomicWriteJson, fileRevision, readJsonFile } from '../persistence.ts'
 
 const folder = (dataDir: string) => join(dataDir, 'damaged')
-const name = /^(\d{13})-(memory|skills|sessions)\.\w+$/
+const name = /^(\d{13})-(memory|skills|sessions|projects)\.\w+$/
 
 function keepAs(dataDir: string, kind: DamagedFile['kind'], extension: string) {
   mkdirSync(folder(dataDir), { recursive: true })

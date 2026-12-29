@@ -79,6 +79,7 @@ interface Props {
   resume?: boolean
   onResumed: () => void
   onEditAccess: () => void
+  onProjectMoved: () => void
   onBotSaved: (updated: PublicBotRecord) => void
   modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection' | 'permissionPresets'> | null
   needsCredential?: boolean
@@ -87,6 +88,7 @@ interface Props {
   setArrangement: (value: Arrangement) => void
   selectedName: string
   selectedId: string
+  bots: PublicBotRecord[]
   roomMembers: PublicBotRecord[]
   selectedBot: PublicBotRecord
   skills: SkillRecord[]
@@ -100,8 +102,8 @@ interface Props {
 }
 
 export function MessageComposer({
-  sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
-  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onCompact, compacting, onUsage, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onBotSaved, needsCredential, modelStatus,
+  sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, bots, roomMembers, selectedBot, skills, selectedSkillIds,
+  setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onCompact, compacting, onUsage, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onProjectMoved, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, handleSend } = conversation
@@ -476,7 +478,7 @@ export function MessageComposer({
             side="above" align="start" face={<><Icon name="layers" size={14} />{t("本条安排")}<Icon name="chevronDown" size={12} /></>}>
             {() => arrangements}
           </MenuButton>}
-          <ProjectPicker bot={selectedBot} sessions={sessions} edit={onEditAccess} presets={modelStatus?.permissionPresets ?? []} />
+          <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} presets={modelStatus?.permissionPresets ?? []} />
           {selectedBot.kind === 'room' && dispatchOption ? (
             <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => {
               const original = arrangement.original

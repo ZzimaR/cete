@@ -14,6 +14,7 @@ import type { BotStateFor } from '../attention/NeedMark.tsx'
 import type { Conversation } from './useRunStream.ts'
 
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
+import { projectName } from '../workspace/projects.ts'
 
 interface Props {
   archived: boolean
@@ -117,7 +118,7 @@ export function ConversationHeader({
               {(() => {
                 const workspace = active?.project ?? selectedBot
                 const cwdBase = (selectedBot.kind === 'room' || selectedBot.mode === 'agent') && workspace.cwd
-                  ? workspace.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || workspace.cwd
+                  ? projectName(workspace.cwd)
                   : ''
                 const extraCount = workspace.extraCwds?.length ?? 0
                 const cwdPill = cwdBase ? (

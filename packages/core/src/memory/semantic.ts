@@ -27,7 +27,7 @@ export async function selectSemanticMatches(
   if (!allTerms.length) return
   const scope = {
     omitCommitments: true, privateSession: options.privateSession,
-    botId: options.botId, roomId: options.roomId, conversationId: options.conversationId,
+    botId: options.botId, roomId: options.roomId, conversationId: options.conversationId, projectId: options.projectId,
     includeBotMemory: options.includeBotMemory !== false, localOnly: options.localOnly,
   }
   const dense = local ? await local.encoder.search(service, scope, query, local.signal).catch(() => []) : []

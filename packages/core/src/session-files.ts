@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstatSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { legacySessionId, SessionCatalog, type SessionCatalogData } from '@cete/contracts/sessions/catalog.ts'
+import { legacySessionId, SessionCatalog, type SessionCatalogData, type SessionProject } from '@cete/contracts/sessions/catalog.ts'
 import { SessionHistory, type HistorySummary } from './sessions/history.ts'
 import { historyStorage } from './sessions/database.ts'
 import type { CompactionSummary } from '@cete/contracts/types.ts'
@@ -105,13 +105,15 @@ function rebuildCatalog(dir: string, target: { id: string; createdAtMs: number }
   }
 }
 
-export function openCatalog(dataDir: string, target: { id: string; createdAtMs: number }): SessionCatalog {
+export function openCatalog(dataDir: string, target: { id: string; createdAtMs: number },
+  resolveProject?: (project: SessionProject) => SessionProject): SessionCatalog {
   const dir = sessionDirectory(dataDir, target.id)
   const file = join(dir, 'index.json')
   rejectLinks([file])
   return new SessionCatalog({
     targetId: target.id,
     createdAtMs: target.createdAtMs ?? 0,
+    resolveProject,
     read: () => readRepairable<unknown>(dataDir, 'sessions', file, undefined,
       () => rebuildCatalog(dir, { id: target.id, createdAtMs: target.createdAtMs ?? 0 })),
     write: data => atomicWriteJson(file, data),

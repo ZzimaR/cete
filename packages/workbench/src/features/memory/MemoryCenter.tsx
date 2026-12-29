@@ -10,6 +10,8 @@ import { displayBotName, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi, type MemorySavePayload } from '../../api/index.ts'
+import { canBelongToProject } from '@cete/contracts/projects.ts'
+import { projectLabel, useProjects } from '../workspace/projects.ts'
 import { TYPE_LABELS } from './labels.ts'
 import { LifetimeEditor } from './MemoryLifetime.tsx'
 import { MemoryRow, type MemoryAction } from './MemoryRow.tsx'
@@ -37,6 +39,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
   const [view, setView] = useState<View>('active')
   /** Empty for everything, 'user' for shared preferences, otherwise an agent or room. */
   const [place, setPlace] = useState('')
+  const projects = useProjects()
   const [organizing, setOrganizing] = useState(false)
   const [notice, setNotice] = useState<{ text: string; targetId?: string }>()
   const [examples, setExamples] = useState(false)
@@ -58,6 +61,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
   const [original, setOriginal] = useState<MemoryRecord>()
   const sharedRooms = original?.publications?.length
   const moving = original && editing && (editing.scope !== original.scope || editing.scopeId !== original.scopeId ||
+    (original.projectId && (editing.projectId ?? undefined) !== original.projectId) ||
     (original.scope === 'bot' && original.dmOnly && !editing.dmOnly))
   const drafts = React.useRef(new Map<string, MemorySavePayload>())
   useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
@@ -81,10 +85,10 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
   const newAudience = (scope: MemoryScope, scopeId?: string, dmOnly = scope === 'bot') => {
     if (!editing) return
     setApprovedMove(false)
-    const audience = { scope, scopeId, dmOnly }
+    const audience = { scope, scopeId, dmOnly, projectId: null }
     // Never carry an unsaved private note into a different audience.
     if (editing.id) return setEditing({ ...editing, ...audience })
-    const key = (item: typeof audience | MemorySavePayload) => JSON.stringify([item.scope, item.scopeId, !!item.dmOnly])
+    const key = (item: Pick<MemorySavePayload, 'scope' | 'scopeId' | 'dmOnly'>) => JSON.stringify([item.scope, item.scopeId, !!item.dmOnly])
     drafts.current.set(key(editing), editing)
     setEditing(drafts.current.get(key(audience)) ?? {
       ...audience, content: '', type: scope === 'room' ? 'decision' : 'preference',
@@ -174,7 +178,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
     const expired = (mem.expiresAtMs ?? Infinity) <= Date.now()
     setEditing({
       id: mem.id, expectedUpdatedAtMs: mem.updatedAtMs, rule: mem.lessonKind ? readRule(content) : undefined,
-      scope: mem.scope, scopeId: mem.scopeId, type: mem.type, content,
+      scope: mem.scope, scopeId: mem.scopeId, projectId: mem.projectId ?? null, type: mem.type, content,
       tags: mem.tags ?? [], importance: mem.importance, pinned: mem.pinned, dmOnly: mem.dmOnly,
       idleDays: expired ? null : mem.idleDays, expiresAtMs: expired ? null : mem.expiresAtMs,
     })
@@ -368,6 +372,17 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
               {t("仅用于你和该智能体的单聊")}
             </label>
           ) : null}
+          {!editing.rule && projects.length > 0 && canBelongToProject(editing) && (
+            <div className="cete_field">
+              <span className="cete_label">{t("用在哪些项目")}</span>
+              <CeteSelect ariaLabel={t("用在哪些项目")} value={editing.projectId ?? ''}
+                onChange={id => { setApprovedMove(false); setEditing({ ...editing, projectId: id || null }) }}
+                options={[
+                  { value: '', label: t("所有项目") },
+                  ...projects.map(({ id, cwd }) => ({ value: id, label: projectLabel(projects, id), sub: cwd, leading: <Icon name="folder" size={16} /> })),
+                ]} />
+            </div>
+          )}
           {!editing.rule && <div className="cete_audience">{audienceText(editing.scope, target, !!editing.dmOnly)}</div>}
           {moving && <label className="cete_member_row">
             <input type="checkbox" checked={approvedMove} onChange={e => setApprovedMove(e.target.checked)} />
@@ -466,7 +481,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
             {!plain && <button type="button" className="cete_memory_link" onClick={clearAll}>{t("查看全部记忆")}</button>}
           </div>
         ) : null}
-        <ConsolidatedList key={JSON.stringify([view, place, typeFilter, query])} records={memories} groups={groups} findings={findings} bots={bots}
+        <ConsolidatedList key={JSON.stringify([view, place, typeFilter, query])} records={memories} groups={groups} findings={findings} bots={bots} projects={projects}
           organizing={organizing} onOrganized={() => setOrganizing(false)} onOpen={onEditBot} onChange={changed}>
           {mem => <MemoryRow key={mem.id} item={mem} expired={view === 'expired'} searching={!!query.trim()} rooms={rooms}
             onAction={(item, action) => void handleAction(item, action)} onEdit={edit} onDelete={setToDelete}

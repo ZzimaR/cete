@@ -1,4 +1,5 @@
 import { legacySessionId, type SessionListItem } from '@cete/contracts/sessions/catalog.ts'
+import { projectName } from './projects.ts'
 import type { CollabTaskRecord, FileChange, MessageRecord } from '@cete/contracts/types.ts'
 
 export interface FileLocation {
@@ -18,7 +19,7 @@ export function fileLocations(botId: string, sessions: SessionListItem[], tasks:
     const key = JSON.stringify([targetId, sessionId])
     if (places.has(key)) return
     const project = row?.project?.cwd
-    const folder = project?.split(/[\\/]/).filter(Boolean).at(-1)
+    const folder = project && projectName(project)
     const place = [folder, label].filter((part, i, all) => part && all.indexOf(part) === i).join(' · ')
     places.set(key, { targetId, sessionId, project, place })
   }

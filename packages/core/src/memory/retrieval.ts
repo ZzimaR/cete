@@ -14,6 +14,7 @@ export type SemanticMatch = { content: string; rank: number; outside?: boolean; 
 export type SemanticSelection = ReadonlyMap<string, SemanticMatch>
 
 export interface RecallMemoriesOptions {
+  projectId?: string
   privateSession?: string
   botId: string
   roomId?: string
@@ -320,6 +321,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     privateSession: focus ? undefined : options.privateSession,
     botId: options.botId,
     localOnly: options.localOnly,
+    projectId: options.projectId,
     roomId: options.roomId,
     conversationId: options.conversationId,
     includeBotMemory: options.includeBotMemory !== false,
@@ -672,6 +674,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
  */
 export function searchMemories(service: CeteMemoryService, options: {
   privateSession?: string
+  projectId?: string
   botId: string
   roomId?: string
   conversationId?: string
@@ -685,6 +688,7 @@ export function searchMemories(service: CeteMemoryService, options: {
   const limit = Math.min(Math.max(options.limit ?? 10, 1), 30)
   const scopeOpts = {
     privateSession: options.privateSession,
+    projectId: options.projectId,
     botId: options.botId,
     roomId: options.roomId,
     conversationId: options.conversationId,

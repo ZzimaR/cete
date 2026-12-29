@@ -35,9 +35,11 @@ export function scopeFilter(options: MemoryAudience): { whereSql: string; params
     AND (scope <> 'bot' OR dm_only=0 OR source_conversation_id IS NOT scope_id
       OR lesson_kind IS NOT NULL OR coalesce(source_session_id,'')=?)`
   if (options.privateSession !== undefined) params.push(options.privateSession)
+  const project = options.everyProject ? '' : ' AND (project_id IS NULL OR project_id = ?)'
+  if (!options.everyProject) params.push(options.projectId ?? '')
   return {
     whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`
-      + curated + session
+      + curated + session + project
       + (options.omitCommitments ? ' AND id NOT IN (SELECT memory_id FROM memory_commitments)' : '')
       + (options.localOnly ? ' AND ' + local : ''),
     params,

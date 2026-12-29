@@ -10,6 +10,7 @@ export interface CreateMemoryInput {
   lessonTaskId?: string
   scope: MemoryScope
   scopeId?: string
+  projectId?: string | null
   type?: MemoryType
   content: string
   tags?: string[]
@@ -31,6 +32,7 @@ export interface ConfirmPendingInput {
   action: 'approve' | 'dismiss' | 'replace'
   scope?: MemoryScope
   scopeId?: string
+  projectId?: string | null
   type?: MemoryType
   content?: string
   pinned?: boolean
@@ -41,6 +43,7 @@ export interface UpdateMemoryInput {
   idleDays?: number | null
   scope?: MemoryScope
   scopeId?: string
+  projectId?: string | null
   type?: MemoryType
   content?: string
   tags?: string[]
@@ -56,6 +59,8 @@ export interface ListMemoryFilter {
   availability?: 'current' | 'expired'
   scope?: MemoryScope
   scopeId?: string
+  /** One project exactly, or null for what no project owns. Use `audience` for what a conversation may read. */
+  projectId?: string | null
   status?: MemoryStatus | 'all'
   type?: MemoryType
   sourceConversationId?: string
@@ -66,6 +71,10 @@ export interface ListMemoryFilter {
 }
 
 export interface MemoryAudience {
+  /** The project being worked on. Without one, only memory that counts everywhere is read. */
+  projectId?: string
+  /** For records already limited to one session, which never changes its project. */
+  everyProject?: boolean
   privateSession?: string
   atlasSession?: string
   omitCommitments?: boolean
@@ -86,6 +95,7 @@ export interface MemoryRow {
   id: string
   scope: string
   scope_id: string | null
+  project_id: string | null
   type: string
   content: string
   tags_json: string | null
@@ -160,6 +170,7 @@ export function rowToRecord(row: MemoryRow): MemoryRecord {
     ...(row.lesson_task_id ? { lessonTaskId: row.lesson_task_id } : {}),
     scope: row.scope as MemoryScope,
     ...(row.scope_id ? { scopeId: row.scope_id } : {}),
+    ...(row.project_id ? { projectId: row.project_id } : {}),
     type: row.type as MemoryType,
     content: row.content,
     ...(tags.length > 0 ? { tags } : {}),

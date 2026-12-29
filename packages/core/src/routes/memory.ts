@@ -99,6 +99,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.memoriesSave, { methods: ['POST'] }, async req => {
       const body = await readJson<MemorySavePayload>(req)
+      if (body?.projectId) store.requireProject(body.projectId)
       const memory = body?.id
         ? runtime.memory.update(body.id, body)
         : runtime.memory.create(body)
@@ -124,6 +125,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (body.action !== 'approve' && body.action !== 'dismiss' && body.action !== 'replace') {
         throw new CeteError('action must be "approve", "replace" or "dismiss".', 'CETE_INVALID_ARGS')
       }
+      if (body.projectId) store.requireProject(body.projectId)
       const result = runtime.memory.confirmPending(body.id, body)
       return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })
     }),

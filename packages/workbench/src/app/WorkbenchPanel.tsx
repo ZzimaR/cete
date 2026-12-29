@@ -769,14 +769,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
-              onBotSaved={updateBot}
+              onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}
               onMissingKey={() => setKeyPrompt(sessions.key)}
               resume={resumeSend === sessions.key} onResumed={() => setResumeSend('')}
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
                 ? { openModel: true } : { workspace: true }) })}
               onEditModel={() => setEditorMode({ open: true, openModel: true, target: selectedBot })} inlineStop={inlineStop} arrangement={arrangement} setArrangement={setArrangement} selectedName={selectedName} selectedId={selectedId}
               onCompact={canCompact ? () => void compactEarlier() : undefined} compacting={compactingKey === sessions.key} onUsage={() => openPage('usage')}
-              roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
+              bots={bots} roomMembers={roomMembers} selectedBot={selectedBot} skills={skills}
               selectedSkillIds={selectedSkillIds} setSelectedSkillIds={setSelectedSkillIds}
               textareaRef={textareaRef} selectedIdRef={selectedIdRef} conversation={conversation} />
             </fieldset>
@@ -830,7 +830,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {handoff && <SessionHandoff key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
 
       {saveMemoryTarget && selectedBot ? (
-        <SaveMemoryModal sourceSessionId={sessionId}
+        <SaveMemoryModal sourceSessionId={sessionId} folder={sessions.active?.contextMode === 'clean' ? undefined : (sessions.active?.project ?? selectedBot).cwd}
           initialContent={saveMemoryTarget.text}
           conversation={selectedBot}
           sourceMessageId={saveMemoryTarget.messageId}

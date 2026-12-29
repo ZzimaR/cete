@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryScope } from '@cete/contracts/types.ts'
 
 /** Compare new text with what the same audience already has saved or waiting. */
-export function matchSaved(db: DatabaseSync, scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false): 'same' | 'similar' | { id: string; content: string } | undefined {
+export function matchSaved(db: DatabaseSync, scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false, projectId?: string): 'same' | 'similar' | { id: string; content: string } | undefined {
   const normalize = (s: string) => s.replace(/[\s，。！？、；：“”‘’（）()\[\]【】,.!?;:'"-]+/g, '').toLowerCase()
   const bigrams = (s: string): Set<string> => {
     const set = new Set<string>()
@@ -17,10 +17,12 @@ export function matchSaved(db: DatabaseSync, scope: MemoryScope, scopeId: string
     AND dm_only = ? AND (expires_at_ms IS NULL OR expires_at_ms > ?)
     AND (lesson_kind IS NULL AND ? IS NULL OR source_conversation_id = ?)`
   const params = [scope, scopeId ?? null, Number(dmOnly), Date.now(), lessonSource ?? null, lessonSource ?? null]
-  if (db.prepare(`SELECT 1 FROM memories WHERE ${visible} AND content = ? LIMIT 1`).get(...params, content.trim())) return 'same'
+  // The same words already count here when the whole scope has them. Only wording of the same project is compared further.
+  if (db.prepare(`SELECT 1 FROM memories WHERE ${visible} AND (project_id IS NULL OR project_id = ?) AND content = ? LIMIT 1`)
+    .get(...params, projectId ?? '', content.trim())) return 'same'
   if (lessonSource) return
-  const rows = db.prepare(`SELECT id, content, status FROM memories WHERE ${visible} LIMIT 200`)
-    .all(...params) as Array<{ id: string; content: string; status: string }>
+  const rows = db.prepare(`SELECT id, content, status FROM memories WHERE ${visible} AND project_id IS ? LIMIT 200`)
+    .all(...params, projectId ?? null) as Array<{ id: string; content: string; status: string }>
   const similar = rows.filter(r => {
     const existing = normalize(r.content)
     if (!existing) return false

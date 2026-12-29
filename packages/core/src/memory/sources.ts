@@ -18,7 +18,7 @@ export class MemorySources {
   // Same audience as the frozen reader. When Atlas owns calendar decisions,
   // active dated commitments also go through its privacy and timing checks.
   records(botId: string, nowMs: number, session: string): MemoryRecord[] {
-    const { whereSql, params } = scopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true })
+    const { whereSql, params } = scopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true, everyProject: true })
     const rows = this.database().prepare(`
       SELECT * FROM memories WHERE ${whereSql} AND source_conversation_id=?
         AND source_message_id IS NOT NULL AND lesson_kind IS NULL AND pinned=0

@@ -1,6 +1,8 @@
 import { isAgentPermissionPreset, type AgentPermissionPreset } from '../types.ts'
 
 export interface SessionProject {
+  /** The registered project. Missing for the managed workspace. */
+  id?: string
   /** An empty path explicitly selects the managed workspace. */
   cwd: string
   extraCwds?: string[]
@@ -69,6 +71,8 @@ interface CatalogOptions {
   createdAtMs: number
   /** Return undefined only when the catalog does not exist. */
   read(): unknown
+  /** Follow a project folder that was moved after the session was created. */
+  resolveProject?(project: SessionProject): SessionProject
   write(data: SessionCatalogData): void
   error(message: string, code: 'CETE_INVALID_ARGS' | 'CETE_NOT_FOUND' | 'CETE_RUN_FAILED'): Error
 }
@@ -127,6 +131,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
           typeof item.parentMessageId !== 'string' || !item.parentMessageId) return false
     }
     if (item.project !== undefined && (item.legacy || typeof item.project?.cwd !== 'string' ||
+      (item.project.id !== undefined && !uuid.test(item.project.id)) ||
       (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
@@ -162,7 +167,9 @@ export class SessionCatalog {
       }
     }
     if (!validCatalog(data, targetId)) throw this.options.error('Invalid session catalog.', 'CETE_RUN_FAILED')
-    return data
+    const { resolveProject } = this.options
+    if (!resolveProject) return data
+    return { ...data, sessions: data.sessions.map(row => row.project ? { ...row, project: resolveProject(row.project) } : row) }
   }
 
   private find(data: SessionCatalogData, id: string): StoredSession {

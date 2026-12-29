@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { CollabTaskRecord, MemoryRecord, MemoryScope, MessageRecord } from '@cete/contracts/types.ts'
+import { canBelongToProject } from '@cete/contracts/projects.ts'
 import { CeteError } from '../errors.ts'
 import { fileRevision } from '../persistence.ts'
 import { isDamagedDatabase, setDatabaseAside } from '../storage/damaged.ts'
@@ -174,6 +175,7 @@ export class CeteMemoryService {
       id: `mem-${randomUUID().slice(0, 8)}`,
       scope,
       ...(scopeId ? { scopeId } : {}),
+      ...(input.projectId && canBelongToProject({ scope, dmOnly: input.dmOnly }) ? { projectId: input.projectId } : {}),
       type: normalizeType(input.type),
       content,
       tags: normalizeTags(input.tags),
@@ -205,8 +207,8 @@ export class CeteMemoryService {
           source_message_id, source_conversation_id, source_session_id,
           importance, pinned, dm_only, status,
           suggested_action, target_memory_id, previous_content, suggested_pinned,
-          created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms, idle_days
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          created_at_ms, updated_at_ms, last_used_at_ms, expires_at_ms, idle_days, project_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.id,
         record.lessonKind ?? null,
@@ -232,6 +234,7 @@ export class CeteMemoryService {
         null,
         record.expiresAtMs ?? null,
         record.idleDays ?? null,
+        record.projectId ?? null,
       )
       steps.after?.(db, record)
       indexRecord(db, record)
@@ -287,7 +290,11 @@ export class CeteMemoryService {
         updatedAtMs: Math.max(now, existing.updatedAtMs + 1),
         ...retention(patch, now, existing),
       }
-      if (isPublished(db, cleanId) && (scope !== existing.scope || scopeId !== existing.scopeId ||
+      if (patch.projectId !== undefined) updated.projectId = patch.projectId ?? undefined
+      // Another audience has its own projects.
+      else if (scope !== existing.scope || scopeId !== existing.scopeId) updated.projectId = undefined
+      if (!updated.projectId || !canBelongToProject(updated)) delete updated.projectId
+      if (isPublished(db, cleanId) && (updated.projectId || scope !== existing.scope || scopeId !== existing.scopeId ||
           updated.content !== existing.content || updated.type !== existing.type ||
           updated.expiresAtMs !== existing.expiresAtMs || updated.idleDays !== existing.idleDays ||
           (updated.status !== existing.status && updated.status !== 'archived'))) {
@@ -306,7 +313,7 @@ export class CeteMemoryService {
         UPDATE memories SET
           scope = ?, scope_id = ?, type = ?, content = ?, tags_json = ?,
           importance = ?, pinned = ?, dm_only = ?, status = ?,
-          updated_at_ms = ?, expires_at_ms = ?, idle_days = ?
+          updated_at_ms = ?, expires_at_ms = ?, idle_days = ?, project_id = ?
         WHERE id = ?
       `).run(
         updated.scope,
@@ -321,6 +328,7 @@ export class CeteMemoryService {
         updated.updatedAtMs,
         updated.expiresAtMs ?? null,
         updated.idleDays ?? null,
+        updated.projectId ?? null,
         updated.id,
       )
       if (Number(res.changes) === 0) {
@@ -350,8 +358,8 @@ export class CeteMemoryService {
     return this.update(id, { status: 'active' })
   }
 
-  matchPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false) {
-    return matchSaved(this.database(), scope, scopeId, content, lessonSource, dmOnly)
+  matchPendingOrActive(scope: MemoryScope, scopeId: string | undefined, content: string, lessonSource?: string, dmOnly = false, projectId?: string) {
+    return matchSaved(this.database(), scope, scopeId, content, lessonSource, dmOnly, projectId)
   }
 
   /** Approve or dismiss a waiting suggestion. */
@@ -426,7 +434,7 @@ export class CeteMemoryService {
   list(filter?: ListMemoryFilter): MemoryRecord[] {
     const db = this.database()
     const where: string[] = []
-    const params: Array<string | number> = []
+    const params: Array<string | number | null> = []
 
     if (filter?.audience) {
       const scope = scopeFilter(filter.audience)
@@ -450,6 +458,10 @@ export class CeteMemoryService {
     if (filter?.scopeId) {
       where.push('scope_id = ?')
       params.push(filter.scopeId)
+    }
+    if (filter?.projectId !== undefined) {
+      where.push('project_id IS ?')
+      params.push(filter.projectId)
     }
     if (filter?.type) {
       where.push('type = ?')

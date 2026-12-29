@@ -2,10 +2,9 @@ import type {
   CompactPayload,
   ConversationPayload,
   MessageDeletePayload,
-  ProjectNotesPayload,
-  RecentProjectPayload,
   SessionChangePayload,
 } from '@cete/contracts/requests.ts'
+import type { ProjectPayload } from '@cete/contracts/projects.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
@@ -17,12 +16,31 @@ import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
   const store = runtime.getStore()
+  const assertOutsideData = (path: string) => {
+    if (path && !outsideData(store, normalizeAndValidateCwd(path) ?? '', runtime.desktop)) {
+      throw new CeteError('禁止访问 Cete 个人数据目录。', 'CETE_INVALID_ARGS')
+    }
+  }
   return [
     defineRoute(cetePaths.projects, { methods: ['GET', 'POST'] }, async req => {
-      if (req.method === 'GET') return jsonResponse({ paths: store.recentProjects() })
-      const body = await readJson<RecentProjectPayload>(req)
-      if (typeof body?.cwd !== 'string') throw new CeteError('Invalid directory.', 'CETE_INVALID_ARGS')
-      return jsonResponse({ paths: store.recentProjects(body) })
+      if (req.method === 'GET') return jsonResponse({ projects: store.listProjects() })
+      const body = await readJson<ProjectPayload>(req)
+      if (body?.action === 'open' || body?.action === 'move') {
+        if (typeof body.cwd !== 'string') throw new CeteError('Invalid directory.', 'CETE_INVALID_ARGS')
+        assertOutsideData(body.cwd)
+        if (body.action === 'open') store.openProject(body.cwd)
+        else store.moveProject(body.id, body.cwd)
+      } else if (body?.action === 'hide') {
+        store.hideProject(body.id)
+      } else if (body?.action === 'notes') {
+        if (body.notes === undefined) return jsonResponse(store.projectNotes(body.id, body.targetId))
+        if (typeof body.notes !== 'string' || body.notes.length > 2400 ||
+            typeof body.expected !== 'string' || containsSecretPattern(body.notes)) {
+          throw new CeteError('项目约定过长或含有疑似密钥。', 'CETE_INVALID_ARGS')
+        }
+        return jsonResponse(store.projectNotes(body.id, body.targetId, { notes: body.notes, expected: body.expected }))
+      } else throw new CeteError('Invalid project action.', 'CETE_INVALID_ARGS')
+      return jsonResponse({ projects: store.listProjects() })
     }),
     defineRoute(cetePaths.sessions, { methods: ['GET', 'POST'] }, async req => {
       if (req.method === 'GET') {
@@ -34,13 +52,14 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
         if (!target) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
         return jsonResponse({ ok: true, sessions: store.listSessions(target) })
       }
-      const body = await readJson<SessionChangePayload | ProjectNotesPayload>(req, true)
+      const body = await readJson<SessionChangePayload>(req, true)
       if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
       const { botId, action, sessionId } = body
       if (action === 'create' || action === 'configure') {
-        if (body.project && [body.project.cwd, ...(Array.isArray(body.project.extraCwds) ? body.project.extraCwds : [])].some(path =>
-          path && typeof path === 'string' && !outsideData(store, normalizeAndValidateCwd(path) ?? '', runtime.desktop))) {
-          throw new CeteError('禁止访问 Cete 个人数据目录。', 'CETE_INVALID_ARGS')
+        // The store rejects anything that is not a list of paths.
+        const extra = body.project?.extraCwds
+        for (const path of [body.project?.cwd, ...(Array.isArray(extra) ? extra : [])]) {
+          if (typeof path === 'string') assertOutsideData(path)
         }
         if (body.permission !== undefined && !runtime.getPermissionPresets().includes(body.permission)) {
           throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
@@ -57,14 +76,6 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
           throw new CeteError('有未完成的任务，请稍后调整权限。', 'CETE_RUN_ACTIVE')
         }
         return jsonResponse({ session: store.configureSession(botId, sessionId, body) })
-      }
-      if (action === 'notes') {
-        if (body.notes !== undefined && (typeof body.notes !== 'string' || body.notes.length > 2400 ||
-          typeof body.expected !== 'string' || containsSecretPattern(body.notes))) {
-          throw new CeteError('项目约定过长或含有疑似密钥。', 'CETE_INVALID_ARGS')
-        }
-        return jsonResponse({ notes: store.projectNotes(botId, sessionId,
-          body.notes === undefined ? undefined : { notes: body.notes, expected: body.expected! }) })
       }
       if (action === 'branch' && body.messageId) {
         return jsonResponse({ ok: true, session: store.branchSession(botId, sessionId, body.messageId, body) })

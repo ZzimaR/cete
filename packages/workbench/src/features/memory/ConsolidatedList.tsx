@@ -3,6 +3,7 @@ import { FindingCard, GroupChecks } from './Organization.tsx'
 import { useId, useState, type ReactNode } from 'react'
 import { collectExceptions, consolidationScope, MAX_SOURCES, MAX_SUMMARY, type Consolidation, type Finding } from '@cete/contracts/consolidation.ts'
 import { formatRule } from '@cete/contracts/lesson-rules.ts'
+import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
@@ -17,6 +18,7 @@ interface ListProps {
   groups: Consolidation[]
   findings: Finding[]
   bots: PublicBotRecord[]
+  projects: ProjectRecord[]
   onOpen: (bot: PublicBotRecord) => void
   onChange: () => void
   /** Choosing notes to consolidate. */
@@ -126,7 +128,7 @@ function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records
   </section>
 }
 
-export function ConsolidatedList({ records, groups, findings, bots, onOpen, onChange, organizing, onOrganized, children }: ListProps) {
+export function ConsolidatedList({ records, groups, findings, bots, projects, onOpen, onChange, organizing, onOrganized, children }: ListProps) {
   const headings = useId()
   const [error, setError] = useState('')
   const { byId, linked, open, covered, free } = arrange({ records, groups, findings })
@@ -178,7 +180,7 @@ export function ConsolidatedList({ records, groups, findings, bots, onOpen, onCh
       onChange={onChange} onClose={onOrganized} />}
     {error && <Notice tone="error">{error}</Notice>}
     {groupByPlace(entries).map(({ place, values }) => <section key={place.key} className="cete_memory_place" aria-labelledby={headings + place.key}>
-      <PlaceHeading id={headings + place.key} place={place} bots={bots} onOpen={onOpen} />
+      <PlaceHeading id={headings + place.key} place={place} bots={bots} projects={projects} onOpen={onOpen} />
       {values}
     </section>)}
   </>

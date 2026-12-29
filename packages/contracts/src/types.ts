@@ -85,6 +85,8 @@ export interface MemoryRecord {
   id: string
   scope: MemoryScope
   scopeId?: string
+  /** Used only while working in this project. Missing means the whole scope. */
+  projectId?: string
   type: MemoryType
   content: string
   tags?: string[]
@@ -472,7 +474,7 @@ export interface WorkspaceHost {
 /** A data file that could not be read. The original is kept in the `damaged` folder. */
 export interface DamagedFile {
   id: string
-  kind: 'memory' | 'skills' | 'sessions'
+  kind: 'memory' | 'skills' | 'sessions' | 'projects'
   atMs: number
 }
 

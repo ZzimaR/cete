@@ -74,7 +74,7 @@ export class LocalRecall {
     if (!records.length || records.length > capacity) return []
     const held = service.pendingChangeIds(records)
     const paths = await this.paths(records.filter(m => !held.has(m.id)), query, signal, false,
-      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession])
+      [scope.botId, scope.roomId, scope.conversationId, scope.privateSession, scope.projectId])
     return paths?.dense.slice(0, 8) ?? []
   }
 

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryRecord } from '@cete/contracts/types.ts'
+import { canBelongToProject } from '@cete/contracts/projects.ts'
 import { CeteError } from '../errors.ts'
 import { DAY_MS } from './lifecycle.ts'
 import { isPublished } from './publications.ts'
@@ -77,7 +78,8 @@ export function confirmSuggestion(
         }
       }
       if ((target.lessonKind && target.sourceConversationId !== pending.sourceConversationId) ||
-          target.scope !== pending.scope || target.scopeId !== pending.scopeId || Boolean(target.dmOnly) !== Boolean(pending.dmOnly)) {
+          target.scope !== pending.scope || target.scopeId !== pending.scopeId || Boolean(target.dmOnly) !== Boolean(pending.dmOnly) ||
+          target.projectId !== pending.projectId) {
         db.exec('COMMIT')
         return { stale: true, reason: '目标记忆的归属或可见范围已改变，建议已过期。请忽略此建议。' }
       }
@@ -143,6 +145,8 @@ export function confirmSuggestion(
     if (nextScope !== 'user' && !nextScopeId) {
       throw new CeteError(`scopeId is required for memory scope "${nextScope}".`, 'CETE_INVALID_ARGS')
     }
+    const moved = nextScope !== pending.scope || nextScopeId !== pending.scopeId
+    const nextProject = input.projectId !== undefined ? input.projectId : moved ? null : pending.projectId
     const nextContent = (input.content !== undefined ? String(input.content) : pending.content).trim()
     if (!nextContent) throw new CeteError('Memory content cannot be empty.', 'CETE_INVALID_ARGS')
     if (nextContent.length > MAX_MEMORY_CONTENT_CHARS) {
@@ -153,11 +157,11 @@ export function confirmSuggestion(
 
     db.prepare(`
       UPDATE memories SET
-        scope = ?, scope_id = ?, type = ?, content = ?, pinned = ?,
+        scope = ?, scope_id = ?, project_id = ?, type = ?, content = ?, pinned = ?,
         status = 'active', suggested_action = NULL, target_memory_id = NULL, previous_content = NULL,
         updated_at_ms = ?
       WHERE id = ? AND status = 'pending'
-    `).run(nextScope, nextScopeId ?? null, nextType, nextContent, nextPinned ? 1 : 0, now, pending.id)
+    `).run(nextScope, nextScopeId ?? null, canBelongToProject({ scope: nextScope, dmOnly: pending.dmOnly }) ? nextProject ?? null : null, nextType, nextContent, nextPinned ? 1 : 0, now, pending.id)
     const promotedRow = db.prepare('SELECT * FROM memories WHERE id = ?').get(pending.id) as unknown as MemoryRow
     const promoted = rowToRecord(promotedRow)
     indexRecord(db, promoted)

@@ -56,4 +56,6 @@ export function upgradeMemorySchema(db: DatabaseSync) {
   if (!cols.has('suggested_pinned')) db.exec('ALTER TABLE memories ADD COLUMN suggested_pinned INTEGER')
   db.exec("CREATE INDEX IF NOT EXISTS idx_memories_target_pending ON memories(target_memory_id) WHERE status = 'pending'")
   if (!cols.has('idle_days')) db.exec('ALTER TABLE memories ADD COLUMN idle_days INTEGER')
+  // Rows from before projects keep NULL, so they still count everywhere in their scope.
+  if (!cols.has('project_id')) db.exec('ALTER TABLE memories ADD COLUMN project_id TEXT')
 }

@@ -216,6 +216,7 @@ export class AgentTurnRunner {
           // Mount scoped native memory & on-demand skill reader tools on every Agent session
           if (registerTool) {
             registerAgentExperienceTools({
+              projectId: this.deps.store.projectFor(targetId, collabContext?.sessionId)?.id,
               tools: { register: registerTool },
               bot,
               room: collabContext?.room,

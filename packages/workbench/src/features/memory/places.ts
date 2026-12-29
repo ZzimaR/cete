@@ -6,6 +6,8 @@ export interface Place {
   kind: 'everyone' | 'session' | 'dm' | 'agent' | 'room' | 'member'
   /** The agent or room that uses it. */
   ownerId?: string
+  /** The project it is limited to. */
+  projectId?: string
   /** The room a lesson applies in. */
   roomId?: string
   session?: MemoryRecord['sourceSession']
@@ -14,11 +16,13 @@ export interface Place {
 export function placeOf(item: MemoryRecord): Place {
   const ownerId = item.scopeId
   if (item.scope === 'user') return { key: 'everyone', kind: 'everyone' }
-  if (item.scope === 'room') return { key: 'room:' + ownerId, kind: 'room', ownerId }
+  const { projectId } = item
+  const project = projectId ? ':' + projectId : ''
+  if (item.scope === 'room') return { key: 'room:' + ownerId + project, kind: 'room', ownerId, projectId }
   if (item.sessionOnly) {
     return { key: `session:${ownerId}:${item.sourceSessionId ?? ''}`, kind: 'session', ownerId, session: item.sourceSession }
   }
-  if (item.dmOnly) return { key: 'dm:' + ownerId, kind: 'dm', ownerId }
+  if (item.dmOnly) return { key: 'dm:' + ownerId + project, kind: 'dm', ownerId, projectId }
   if (item.lessonKind) {
     return { key: `member:${ownerId}:${item.sourceConversationId ?? ''}`, kind: 'member', ownerId, roomId: item.sourceConversationId }
   }
