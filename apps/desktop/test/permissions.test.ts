@@ -87,6 +87,10 @@ test('Approval previews focus on the changed lines and bound large redacted edit
   assert.match(diff, /5001/)
   assert.match(diff, /- before\n\+ after/)
   assert.doesNotMatch(diff, /keep/)
+  // The panel reads this text back into line numbers, see panel-parts.test.ts.
+  const lines = Array.from({ length: 12 }, (_, i) => 'line ' + (i + 1))
+  assert.equal(changePreview(lines.join('\n') + '\n', lines.toSpliced(9, 1).toSpliced(1, 1, 'two', 'and a half').join('\n') + '\n'),
+    '@@ L2 · −1 / +2 · 87 → 87 B @@\n- line 2\n+ two\n+ and a half\n@@ L10 · −1 / +0 · 87 → 87 B @@\n- line 10')
   const split = changePreview('a\n' + before + 'b', 'c\n' + before + 'd')
   assert.equal(split.match(/@@ L/g)?.length, 2)
   assert.match(split, /L5002/)

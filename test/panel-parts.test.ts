@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changePreview } from '../apps/desktop/src/runtime/review.ts'
 import { readDiff } from '../packages/workbench/src/features/workspace/diffText.ts'
 import { ceiling, daysOf, levels } from '../packages/workbench/src/features/usage/usageDays.ts'
 
 test('A change read back from its text keeps the line numbers of both files', () => {
-  const before = Array.from({ length: 12 }, (_, i) => 'line ' + (i + 1))
-  const after = before.toSpliced(9, 1).toSpliced(1, 1, 'two', 'and a half')
-  const rows = readDiff(changePreview(before.join('\n') + '\n', after.join('\n') + '\n'))
+  // The same text is checked where Desktop writes it, in permissions.test.ts.
+  const rows = readDiff('@@ L2 · −1 / +2 · 87 → 87 B @@\n- line 2\n+ two\n+ and a half\n@@ L10 · −1 / +0 · 87 → 87 B @@\n- line 10')
   assert.deepEqual(rows, [
     { kind: 'delete', oldNo: 2, text: 'line 2' }, { kind: 'add', newNo: 2, text: 'two' }, { kind: 'add', newNo: 3, text: 'and a half' },
     { kind: 'note', text: '' },
