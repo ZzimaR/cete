@@ -49,6 +49,8 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     shown.current = { terminal, fit }
     // The shell runs from the first answer until it ends. Text shown again must not be answered twice.
     let state: 'starting' | 'running' | 'ended' = 'starting'
+    // What the user types before the shell is ready.
+    let early = ''
     let gone = false
     const ended = (code: number) => {
       state = 'ended'
@@ -63,7 +65,11 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
       if (result.failed) return
       terminal.write(result.text ?? '', () => {
         if (result.code !== undefined) ended(result.code)
-        else state = 'running'
+        else {
+          state = 'running'
+          if (early) bridge.write(id, early)
+        }
+        early = ''
       })
     }
     const stops = [
@@ -72,7 +78,9 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     ]
     terminal.onData(data => {
       if (state === 'running') bridge.write(id, data)
-      else if (state === 'ended' && data === '\r') { bridge.close(id); terminal.reset(); void start() }
+      // Answers to the text shown again start with an escape. Typed text does not.
+      else if (state === 'starting') { if (!data.startsWith('\x1b')) early += data }
+      else if (data === '\r') { bridge.close(id); terminal.reset(); void start() }
     })
     terminal.onResize(({ cols, rows }) => { if (state === 'running') bridge.resize(id, cols, rows) })
     terminal.attachCustomKeyEventHandler(event => {

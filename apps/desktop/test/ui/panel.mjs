@@ -130,13 +130,13 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await selected.getAttribute('data-section'), 'files')
 
-  // Closing the panel ends nothing. The terminal still has its text.
+  // Closing the panel ends nothing. The terminal still has its text, and typing at once loses nothing.
   await panel.locator('.cete_preview_bar > .cete_icon_btn').last().click()
   assert.equal(await panel.count(), 0)
   await toggle.click()
   await tabs.first().click()
-  await says('README.md')
   await page.keyboard.type('exit 3')
+  await says('README.md')
   await page.keyboard.press('Enter')
   await says('Enter')
   await page.keyboard.press('Enter')
