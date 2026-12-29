@@ -9,7 +9,7 @@ const issuer = 'https://auth.openai.com'
 const resource = 'https://api.openai.com/v1'
 const permission = 'chatgpt.tokens.use.direct'
 const opaque = () => randomBytes(32).toString('base64url')
-type Tokens = { access: string; refresh: string; expires: number; direct: boolean }
+type Tokens = { access: string; refresh?: string; expires: number; direct: boolean }
 type Account = { client: string; subject: string; name: string; tokens?: Tokens; models?: ChatGPTState['models'] }
 type Registration = { host: string; active?: string; accounts: Account[] }
 type Host = { open(url: string): Promise<void>; seal(value: string): string | undefined; decrypt(value: string): string }
@@ -52,7 +52,8 @@ async function identity(token: string, client: string, nonce: string) {
   return { subject: sub, name: typeof email === 'string' ? email : 'ChatGPT' }
 }
 
-async function authorize(host: Host, hostId: string, account?: Account) {
+async function authorize(host: Host, hostId: string, signal: AbortSignal, account?: Account) {
+  signal.throwIfAborted()
   const state = opaque(), nonce = opaque(), verifier = opaque()
   let redirect_uri = ''
   const callback = Promise.withResolvers<URLSearchParams>()
@@ -66,10 +67,13 @@ async function authorize(host: Host, hostId: string, account?: Account) {
       .end('请返回 Cete。 Return to Cete.')
     callback.resolve(url.searchParams)
   })
-  const timer = setTimeout(() => callback.reject(Error()), 180000)
+  const cancel = () => callback.reject(Error())
+  signal.addEventListener('abort', cancel, { once: true })
+  const timer = setTimeout(cancel, 180000)
   try {
     server.once('error', callback.reject)
     server.listen(0, '127.0.0.1', () => {
+      if (signal.aborted) return
       const address = server.address()
       if (!address || typeof address === 'string') return callback.reject(Error())
       redirect_uri = 'http://127.0.0.1:' + address.port + '/auth/callback'
@@ -91,6 +95,7 @@ async function authorize(host: Host, hostId: string, account?: Account) {
     return { client, nonce, form: { grant_type: 'authorization_code', code, code_verifier: verifier,
       redirect_uri } }
   } finally {
+    signal.removeEventListener('abort', cancel)
     clearTimeout(timer)
     server.close()
     server.closeAllConnections()
@@ -102,10 +107,11 @@ async function exchange(client_id: string, form: Record<string,string>, previous
   const grant = await response.json() as Grant
   if (['invalid_grant','invalid_refresh_token','token_expired','refresh_token_expired','refresh_token_invalidated','refresh_token_reused'].includes(grant.error ?? '')) return
   const refresh = grant.refresh_token ?? previous?.refresh
-  if (!response.ok || !grant.access_token || !grant.expires_in || !refresh) throw Error()
+  const direct = grant.scope?.split(' ').includes(permission) ?? previous?.direct ?? false
+  if (!response.ok || !grant.access_token || !grant.expires_in || (direct && !refresh)) throw Error()
   return { id: grant.id_token, tokens: {
     access: grant.access_token, refresh, expires: Date.now() + grant.expires_in*1000,
-    direct: grant.scope?.split(' ').includes(permission) ?? previous?.direct ?? false,
+    direct,
   } }
 }
 
@@ -127,6 +133,7 @@ export class ChatGPTAccounts {
   private file: string
   private host: Host
   private locked = false
+  private pending?: AbortController
 
   constructor(file: string, host: Host) {
     this.file = file
@@ -149,7 +156,7 @@ export class ChatGPTAccounts {
     const current = this.data.accounts.find(a => a.client === this.data.active)
     return {
       accounts: this.data.accounts.map(({ client, name, tokens }) => ({ client, name, signedIn: !!tokens, direct: !!tokens?.direct })),
-      active: current?.tokens ? current.client : undefined,
+      active: current?.tokens?.direct ? current.client : undefined,
       models: current?.tokens?.direct ? current.models ?? [] : [],
     }
   }
@@ -162,7 +169,7 @@ export class ChatGPTAccounts {
 
   private async renew(account: Account) {
     const old = account.tokens
-    if (!old?.direct) return
+    if (!old?.direct || !old.refresh) return
     if (old.expires - Date.now() > 60000) return old.access
     const grant = await exchange(account.client, { grant_type: 'refresh_token', refresh_token: old.refresh }, old)
     account.tokens = grant?.tokens
@@ -178,20 +185,39 @@ export class ChatGPTAccounts {
     })
   }
 
-  manage(action: ChatGPTAction) {
+  // Waiting for the browser must not hold up token refresh for the active conversation.
+  private async signIn(client?: string) {
+    const pending = this.pending = new AbortController()
+    try {
+      const selected = await this.enqueue(async () => {
+        const account = this.data.accounts.find(a => a.client === client)
+        if (client !== undefined && !account) throw Error()
+        this.save()
+        return account
+      })
+      const login = await authorize(this.host, this.data.host, pending.signal, selected)
+      pending.signal.throwIfAborted()
+      return login
+    } finally {
+      if (this.pending === pending) this.pending = undefined
+    }
+  }
+
+  async manage(action: ChatGPTAction) {
+    this.pending?.abort()
+    const login = action.kind === 'login' ? await this.signIn(action.client) : undefined
     return this.enqueue(async () => {
-      this.save()
       let account = this.data.accounts.find(a => a.client === action.client)
       if (action.kind === 'logout' && account?.tokens) {
-        const ok = await revoke(account.client, account.tokens.refresh)
+        const ok = account.tokens.refresh && await revoke(account.client, account.tokens.refresh)
         delete account.tokens
         delete account.models
         if (this.data.active === account.client) delete this.data.active
         this.save()
         return ok ? 'ok' : 'local'
       }
-      if (action.kind === 'login' && (!action.client || account)) {
-        const { client, form, nonce } = await authorize(this.host, this.data.host, account)
+      if (login) {
+        const { client, form, nonce } = login
         const grant = await exchange(client, form)
         if (!grant?.id) throw Error()
         const info = await identity(grant.id, client, nonce)
@@ -199,6 +225,7 @@ export class ChatGPTAccounts {
         if (existing && existing.subject !== info.subject) throw Error()
         account = { client, ...info, tokens: grant.tokens }
         this.data.accounts = [...this.data.accounts.filter(a => a !== existing), account]
+        if (this.data.active === client) delete this.data.active
         this.save()
         if (!grant.tokens.direct) return 'disabled'
       } else if (action.kind !== 'select' || !account) throw Error()

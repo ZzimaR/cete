@@ -68,21 +68,9 @@ export function commandEnvironment(source = process.env): NodeJS.ProcessEnv {
   }
 }
 
-// Only programs whose second word names what they do. A longer list would let one answer cover too much.
-const subcommands = new Set(['git', 'npm', 'pnpm', 'yarn', 'bun', 'cargo', 'go', 'dotnet', 'mvn', 'gradle', 'make'])
-const scriptRunners = new Set(['npm', 'pnpm', 'yarn', 'bun'])
-/** An answer about `git push` says nothing about overwriting the remote branch or running another program. */
-const forceful = /\s(?:--force\S*|--exec\S*|-[a-zA-Z]*[fxD][a-zA-Z]*|--hard|--delete|--mirror|\+\S+)(?=\s|$)|^git\s+(?:config|submodule|bisect)\b/
-
-/** What "allow in this session" covers: the same subcommand with other arguments, or this exact command. */
+/** Only the display switches of git status share a grant. Other arguments may change the operation or its target. */
 export function rememberFor(command: string): string {
-  const exact = command.trim()
-  // Anything that chains, substitutes or redirects could hide a second command behind a familiar first word.
-  if (/[;&|<>`$(){}\r\n%^]/.test(exact) || forceful.test(exact)) return exact
-  const [program = '', action = '', script = ''] = exact.split(/\s+/)
-  if (!subcommands.has(program) || !/^[a-z][\w:-]*$/i.test(action)) return exact
-  if (!scriptRunners.has(program) || !/^(?:run|exec|x|dlx)$/.test(action)) return `${program} ${action}`
-  return /^[\w@./:-]+$/.test(script) && !script.startsWith('-') ? `${program} ${action} ${script}` : exact
+  return /^git status(?: (?:-s|-b|-sb|--short|--branch|--porcelain))*$/.test(command) ? 'git status' : command
 }
 
 /** The beginning says what ran and the end says how it went, so cut the middle. */
@@ -135,7 +123,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
   const run = tool(shell.name, [
     `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. Simple single-path reads and directory listings use the workspace file tools directly, without starting a shell.`,
     'Prefer read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs.',
-    'Run one program per call and keep it short, because a familiar command can be allowed for the whole session and a chain of commands cannot. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
+    'Run one program per call and keep it short, so the user can approve each operation separately. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
     `A command that passes its timeout (${DEFAULT_TIMEOUT / 1000}s unless set, at most ${MAX_TIMEOUT / 1000}s) moves to the background and you are told when it ends.`,
     'Set run_in_background for servers, watchers and anything that should go on after your reply. The user sees these and can stop them, so never detach a process yourself with Start-Process, nohup or &.',
   ].join(' '), ['command'], async (args, exec) => {
@@ -153,7 +141,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
     approved.delete(exec.callId)
     const started = commands.start({
       file: shell.file, args: shell.args(command), env: commandEnvironment(), command: redactSecrets(command),
-      ...(typeof args.description === 'string' ? { description: args.description } : {}), cwd: folder(args), owner: work.owner,
+      ...(typeof args.description === 'string' ? { description: redactSecrets(args.description) } : {}), cwd: folder(args), owner: work.owner,
     })
     const background = (note: string) => {
       commands.keep(started)
@@ -213,7 +201,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
     const detail = redactSecrets(command)
     if (!await approve({
       hostSessionId: exec.agent.id, callId: exec.callId, tool: shell.name, kind: 'tool', path: cwd, detail,
-      truncated: detail !== command, canRemember: detail === command, rememberFor: rememberFor(command),
+      truncated: detail !== command, canRemember: detail === command, rememberFor: detail === command ? rememberFor(command) : undefined,
     }, exec.signal)) throw Error('用户未批准运行这条命令。')
     approved.set(exec.callId, wanted)
   }

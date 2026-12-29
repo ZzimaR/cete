@@ -31,7 +31,7 @@ export function readTranscript(source: HistorySource, raw: string, time: number)
         .map((part: { text: string }) => part.text).join('\n') : ''
     const visible = text.trim()
     if (!visible || (user && /^(?:# AGENTS\.md instructions for |<(?:environment_context|permissions instructions|local-command-|command-name|system-reminder))/.test(visible))) continue
-    const timestamp = Date.parse(data.timestamp)
+    const timestamp = typeof data.timestamp === 'string' ? Date.parse(data.timestamp) : NaN
     result.push({ role: user ? 'user' : 'bot', text: redactSecrets(visible), timestampMs: Number.isFinite(timestamp) ? timestamp : time })
   }
   return result
@@ -46,6 +46,7 @@ async function candidates(source: HistorySource, home: string, signal: AbortSign
     signal.throwIfAborted()
     if ((await lstat(path)).isSymbolicLink() || await realpath(path) !== resolve(path) || !normalizeAndValidateCwd(path)) return
     for (const item of await readdir(path, { withFileTypes: true })) {
+      signal.throwIfAborted()
       if (item.isSymbolicLink()) continue
       const child = join(path, item.name)
       if (depth < levels) {
@@ -79,6 +80,7 @@ async function load(file: File, source: HistorySource, signal: AbortSignal) {
       if (!bytesRead) throw Error()
       offset += bytesRead
     }
+    signal.throwIfAborted()
     const messages = readTranscript(source, buffer.toString(), Math.floor(file.time))
     const title = messages.find(m => m.role === 'user')?.text.replace(/[\x00-\x1f\x7f\s]+/g, ' ').slice(0, 96).trim()
     if (!title) throw Error()
@@ -95,6 +97,7 @@ export async function localHistory(store: CeteStore, input: { source: HistorySou
       const file = files.find(f => f.key === input.key && f.time === input.time)
       if (!file || typeof input.targetId !== 'string') throw Error()
       const { title, messages } = await load(file, input.source, signal)
+      signal.throwIfAborted()
       return Response.json(store.importConversation(input.targetId, file.key, title, messages))
     }
     const items: ImportCandidate[] = []
@@ -113,6 +116,7 @@ export async function localHistory(store: CeteStore, input: { source: HistorySou
         items.push({ key: file.key, title, count: messages.length, time: file.time })
       } catch { /* Skip an unreadable or changing transcript without exposing a local path. */ }
     }
+    signal.throwIfAborted()
     return Response.json({ items, skipped: next - offset - items.length, next: next < files.length ? next : undefined })
   } catch {
     return Response.json({ error: '无法读取或导入对话，请重新扫描。' }, { status: 400 })

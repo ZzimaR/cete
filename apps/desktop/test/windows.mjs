@@ -183,7 +183,6 @@ try {
             }, .38 + 1.45 * strength ** 2)
           }
         }
-        if (name === 'High') await shot('slider-drag-' + last)
         await page.mouse.up()
       }
       await menu.waitFor({ state: 'hidden' })
@@ -382,6 +381,16 @@ try {
         if (i) assert.ok(line.y < lines[i - 1].y && line.delay > lines[i - 1].delay)
       }
       if (process.env.CETE_SHOTS) {
+        // A screenshot during pointer capture can interrupt the drag on Windows.
+        if (id === 'high') {
+          await effortButton.click()
+          await page.locator('.cete_model_menu:popover-open[data-ready=true]').getByRole('slider').waitFor()
+          assert.equal(await slider.getAttribute('aria-valuetext'), 'High')
+          await page.waitForTimeout(220)
+          await shot('slider-high-' + await slider.getAttribute('max'))
+          await slider.press('Escape')
+          await menu.waitFor({ state: 'hidden' })
+        }
         await page.mouse.move(630, 150)
         await page.waitForTimeout(640)
         await page.locator('.cete_model_picker').screenshot({ path: join(process.env.CETE_SHOTS, 'effort-' + id + '-' + count + '.png') })

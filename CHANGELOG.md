@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 修复窄窗口会话标题与按钮重叠的问题。等待 ChatGPT 浏览器授权时，已登录账号仍能继续对话。取消导入后不再写入会话。
+
 - 桌面版支持从 Codex 和 Claude Code 选择导入本地聊天，调整左上角按钮，截取窗口或区域作为附件。使用指南增加双语手册、快捷键、更新检查和问题反馈。
 
 - 桌面版可在系统浏览器授权 ChatGPT 并使用 Responses。新增年度用量热力图、按模型堆叠的趋势和可跳转的会话排行。新调用和预算按本地日期计算。
@@ -43,7 +45,7 @@
 - **界面语言跟随系统。** 系统是中文时显示中文，其他语言显示英文。可以在设置里固定为简体中文或 English，和系统不同也可以。插件仍跟随 DSH 的语言。
 - **内置智能体和团队模板有中英两版。** 新添加的智能体、大管家和入门示例使用界面当前的语言。已经添加的智能体保留原来的设定。
 - **内部提示词统一为英文。** 群聊规则、记忆说明、任务验收和对话压缩改用英文。识别中文说法的规则没有变，旧聊天照常使用。
-- **桌面版能运行命令。** 智能体可以跑测试、构建和 Git，默认会在运行前显示完整命令和目录等你批准。可以只允许一次，也可以在本会话的同一目录和终端内允许同一个子命令，例如 `git status`。带连接符、重定向或强制参数的命令只会记住原样那一条。命令使用你的系统账户权限，没有沙箱隔离。
+- **桌面版能运行命令。** 智能体可以跑测试、构建和 Git，默认会在运行前显示完整命令和目录等你批准。可以只允许一次，也可以在本会话的同一目录和终端内记住完整命令。仅 `git status` 的常用显示选项可共用批准。命令使用你的系统账户权限，没有沙箱隔离。
 - **后台命令。** 开发服务器这类命令可以在回复结束后继续运行，显示在输入框上方，随时可以停止。私聊里的后台命令结束后，智能体会自动接着处理。退出应用会停止全部命令。
 - **联网搜索和读网页。** 智能体可以搜索并读取公开网页，默认在联网前询问。搜索使用 Parallel 和 Exa 的免费服务，不用密钥，各有次数限制。不能访问本机和局域网地址，含有疑似密钥的内容不会发出去。
 - **计划模式。** 在输入框的「+」里打开，智能体只查资料和列计划，不改文件也不运行命令。计划单独显示成一张卡片，看过后点「按计划开始」。
@@ -55,6 +57,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Fixed overlapping conversation controls in narrow windows. The current ChatGPT account stays available during browser sign-in. Cancelling an import before it is saved leaves no new conversation.
 
 - Desktop can import selected local Codex and Claude Code chats, customize top-left controls and attach a window or region capture. Help includes the bilingual handbook, shortcuts, a manual update check and issue reporting.
 
@@ -93,7 +97,7 @@
 - **The interface follows the system language.** Chinese systems show Chinese, and all others show English. You can fix it to 简体中文 or English in settings, even when the system uses the other one. The plugin still follows DSH.
 - **Built-in agents and team templates in Chinese and English.** New agents, the Butler and starter examples use the current interface language. Agents you already added keep their settings.
 - **Internal prompts are now in English.** This covers room rules, memory guidance, task acceptance and chat compaction. The rules that recognize Chinese requests are unchanged, and existing chats keep working.
-- **Desktop can run commands.** Agents can run tests, builds and Git. By default you see the full command and its folder before it runs. Allow it once, or allow the same subcommand such as `git status` for the session in that folder and shell. A command with chaining, redirection or a force flag is remembered only word for word. Commands run with your system account and are not sandboxed.
+- **Desktop can run commands.** Agents can run tests, builds and Git. By default you see the full command and its folder before it runs. Allow it once, or remember the exact command for the session in that folder and shell. Only common display switches of `git status` share an approval. Commands run with your system account and are not sandboxed.
 - **Background commands.** A development server can keep running after the reply. It is shown above the message box, where you can stop it. When a background command in a direct chat ends, the agent picks up from there. Quitting the app stops all commands.
 - **Web search and reading.** Agents can search and read public web pages, asking first by default. Search uses the free services of Parallel and Exa. It needs no key, and each has its own limits. Addresses of this computer and the local network are blocked, and text with suspected secrets is not sent.
 - **Plan mode.** Turn it on under **+** in the message box. The agent looks things up and writes a plan without changing files or running commands. The plan has its own card. Read it, then select **Start on the plan**.

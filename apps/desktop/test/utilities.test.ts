@@ -31,6 +31,8 @@ test('local chat imports redact, deduplicate across agents and leave sources int
   assert.doesNotMatch(JSON.stringify(items), /long-secret|projects/)
   const { key, time } = items[0]
   assert.equal((await call({ key: '../escape', time, targetId: first.id })).status, 400)
+  const cancelled = await localHistory(store, { source: 'claude', key, time, targetId: first.id }, AbortSignal.abort(), home)
+  assert.equal(cancelled.status, 400)
   const result = await (await call({ key, time, targetId: first.id })).json()
   assert.equal(result.duplicate, false)
   const retry = await (await call({ key, time, targetId: second.id })).json()

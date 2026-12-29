@@ -7,13 +7,14 @@ import { tmpdir } from 'node:os'
 import { ChatGPTAccounts } from '../src/main/chatgpt.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
 
-test('loopback login binds registration, identity and grants, rotates once, and retains only the account after logout', async t => {
+test('loopback login binds registration, identity and grants, rotates once, and retains only the account after logout', { timeout: 15000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cete-account-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const iss = 'https://auth.openai.com'
   const client = 'oaiapp_fixture'
   let nonce = '', hostId = '', sub = 'one', rotations = 0, revoke = false, consent = true
+  let pending: ReturnType<typeof Promise.withResolvers<void>> | undefined
   const real = fetch
   const encode = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url')
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -38,13 +39,14 @@ test('loopback login binds registration, identity and grants, rotates once, and 
     const claims = { iss, sub, aud: client, nonce, exp: Date.now()/1000+300 }
     const body = encode({ alg: 'RS256', kid: 'one' }) + '.' + encode(claims)
     const signature = sign('RSA-SHA256', Buffer.from(body), privateKey).toString('base64url')
-    return Response.json({ id_token: body + '.' + signature, access_token: 'fixture', refresh_token: 'first', expires_in: 3600,
+    return Response.json({ id_token: body + '.' + signature, access_token: 'fixture', refresh_token: consent ? 'first' : undefined, expires_in: 3600,
       scope: consent ? 'openid chatgpt.tokens.use.direct' : 'openid' })
   })
   const file = join(dir, 'fixture')
   const host = {
     seal: (s: string) => s, decrypt: (s: string) => s,
     async open(url: string) {
+      if (pending) return pending.resolve()
       const query = new URL(url).searchParams
       nonce = query.get('nonce')!
       if (hostId) assert.equal(query.get('ext_agent_host_id'), hostId)
@@ -67,13 +69,21 @@ test('loopback login binds registration, identity and grants, rotates once, and 
   t.mock.method(Date, 'now', () => now + 3560000)
   assert.deepEqual(await Promise.all([accounts.access(client, 'alpha'), accounts.access(client, 'alpha')]), ['fresh', 'fresh'])
   assert.equal(rotations, 1)
+  pending = Promise.withResolvers<void>()
+  const interrupted = assert.rejects(accounts.manage({ kind: 'login', client }))
+  await pending.promise
+  assert.equal(await accounts.access(client, 'alpha'), 'fresh')
   assert.equal(await accounts.manage({ kind: 'logout', client }), 'local')
+  await interrupted
+  pending = undefined
   assert.ok(revoke)
   assert.equal(await accounts.access(client, 'alpha'), undefined)
   consent = false
   sub = 'one'
   assert.equal(await accounts.manage({ kind: 'login', client }), 'disabled')
   assert.equal(accounts.status().active, undefined)
+  assert.equal(accounts.status().accounts[0]?.direct, false)
+  assert.equal(await accounts.access(client, 'alpha'), undefined)
   assert.doesNotMatch(JSON.stringify(accounts.status()), /access_token|refresh_token|second/)
 })
 
