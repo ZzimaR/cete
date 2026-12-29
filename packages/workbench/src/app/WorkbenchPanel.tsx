@@ -58,6 +58,7 @@ import { STARTER_PROMPTS } from '../features/onboarding/starterPrompts.ts'
 import { MessageComposer, type Arrangement } from '../features/conversation/MessageComposer.tsx'
 import { useWorkspaceLinks } from '../features/workspace/useWorkspaceLinks.ts'
 import { useInspector } from '../features/workspace/useInspector.ts'
+import { useSideQuestion } from '../features/workspace/useSideQuestion.ts'
 import { InspectorBody } from '../features/workspace/InspectorBody.tsx'
 import { TeamActivity } from '../features/teams/TeamActivity.tsx'
 import { SidebarResize } from '../components/ui/SidebarResize.tsx'
@@ -106,6 +107,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const shell = useRef<HTMLDivElement>(null)
   const panel = useInspector(sessionState.key, selectedBot?.kind === 'room')
+  const side = useSideQuestion(sessionState.key, sessionState.refresh)
   const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, panel.layout)
   const botTab = panel.section === 'activity' ? 'activity' : 'messages'
   const { activeTeamActivity, activityLoading, activityError, loadTeamActivity, refreshAfterRoomRun } =
@@ -521,7 +523,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             onOpenBot={id => selectItem(id)}
             tab={roomView} setTab={panel.select}
           />
-          : <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation}
+          : <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation} side={side}
               target={selectedId} tasks={conversationTasks} stop={attention.stopCommand} bot={selectedBot}
               edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
               <TeamActivity activityLoading={activityLoading} activityError={activityError}

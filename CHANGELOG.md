@@ -6,6 +6,11 @@
 
 ### 简体中文
 
+- **看得清的思考状态。** 气泡和小鱼改为平滑图形，在 125% 和 150% 缩放下形状完整。旁边显示最新一句思考，点开看全文。模型写完一句、正在准备下一步命令时，状态继续更新，不再像卡住。没有步骤的回复不再多出「回复详情」一行，模型和用量在鼠标悬停时显示。
+- **追问更好用。** 回答显示完整格式，过程和停止状态都看得到。关闭侧栏或切换标签后内容还在，接着问会沿用同一个分支。主会话有新消息时，下一个问题从最新处开始。
+- 修复回复结束后文件改动卡片被输入框挡住、侧栏文件名没有对齐、窄窗口用量日历变形、按钮提示盖住菜单，以及插件清单提醒贴边的问题。
+- 智能体权限里不存在的「跟随桌面默认设置」已移除，未设置时直接显示实际生效的「每次询问」。「单轮超时」改名为「无进展超时」，并说明它在多久没有新内容时停止回复。
+
 - 修复窄窗口会话标题与按钮重叠的问题。等待 ChatGPT 浏览器授权时，已登录账号仍能继续对话。取消导入后不再写入会话。
 
 - 桌面版支持从 Codex 和 Claude Code 选择导入本地聊天，调整左上角按钮，截取窗口或区域作为附件。使用指南增加双语手册、快捷键、更新检查和问题反馈。
@@ -57,6 +62,11 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- **A status line you can read.** The bubbles and the fish are smooth shapes that keep their form at 125% and 150% display scaling. The latest thought appears beside them, and opening the line shows all of it. The status keeps moving while the model prepares its next command, so it no longer looks stuck. Replies without steps lose their extra "Reply details" line. Their model and usage appear on hover.
+- **Better side questions.** Answers show full formatting, with their progress and a note when you stop one. They stay after you close the panel or change tabs, and a follow-up continues the same branch. When the main conversation has moved on, the next question starts from there.
+- Fixed the changed-files card hiding behind the message box after a reply, uneven file names in the side panel, stretched usage days in narrow windows, a button tip covering its open menu, and a plugin notice touching the edge of its card.
+- Removed "Use desktop default" from agent permissions, which pointed to a setting that does not exist. The page now shows the permission in effect, "Ask every time". "Reply timeout" is now "No progress timeout" and says when it stops a reply.
 
 - Fixed overlapping conversation controls in narrow windows. The current ChatGPT account stays available during browser sign-in. Cancelling an import before it is saved leaves no new conversation.
 

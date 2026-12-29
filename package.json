@@ -11,6 +11,7 @@
     "desktop:dev": "pnpm --filter cete-desktop run start",
     "desktop:pack": "pnpm --filter cete-desktop run pack",
     "desktop:test": "node apps/desktop/test/build.mjs && node --experimental-strip-types --test apps/desktop/test/*.test.ts",
+    "desktop:test:conversation": "node apps/desktop/test/build.mjs && node apps/desktop/test/conversation.mjs",
     "desktop:test:projects": "node apps/desktop/test/build.mjs && node apps/desktop/test/projects.mjs",
     "desktop:test:extensions": "node apps/desktop/test/extensions.mjs && node apps/desktop/test/build.mjs && node apps/desktop/test/services.mjs",
     "desktop:test:utilities": "node apps/desktop/test/build.mjs && node apps/desktop/test/usage.mjs && node apps/desktop/test/utilities.mjs",

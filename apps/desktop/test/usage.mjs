@@ -44,6 +44,13 @@ try {
   await page.locator('.cete_usage_bar_stack').nth(29).waitFor()
   assert.equal(await page.locator('.cete_usage_bar_stack i').count(), 60)
   await shot('usage')
+  // Days stay square in a narrow window, where other buttons grow for touch.
+  const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  await page.setViewportSize({ width: 700, height: 760 })
+  const day = await days.nth(363).evaluate(el => el.getBoundingClientRect().toJSON())
+  assert.ok(Math.abs(day.width - day.height) < 1, 'Stretched day: ' + day.width + ' x ' + day.height)
+  await shot('usage-narrow')
+  await page.setViewportSize(size)
   await days.nth(363).click()
   await page.waitForFunction(() => document.querySelectorAll('.cete_usage_kpi_val')[2]?.textContent === '2')
   await page.getByRole('tab', { name: /^会话/ }).click()

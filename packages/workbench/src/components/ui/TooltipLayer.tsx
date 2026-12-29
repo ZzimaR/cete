@@ -18,6 +18,10 @@ function nameOf(el: HTMLElement) {
   return open || el.offsetWidth > 120 || el.innerText.trim() ? '' : el.getAttribute('aria-label') ?? ''
 }
 
+/** The panel a button opened says more than its tip, which would cover the first row. */
+const showsPanel = (el: HTMLElement) =>
+  document.getElementById(el.getAttribute('popovertarget') ?? '')?.matches(':popover-open') ?? false
+
 export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<HTMLElement | null> }) {
   const [tip, setTip] = useState<TipState | null>(null)
   const tipRef = useRef<HTMLDivElement | null>(null)
@@ -76,7 +80,7 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
 
       const warm = Date.now() - lastClosedAt.current < 300
       timer.current = window.setTimeout(() => {
-        if (activeEl.current === el && el.isConnected) {
+        if (activeEl.current === el && el.isConnected && !showsPanel(el)) {
           setTip({ text, target: el })
         }
       }, warm ? 60 : 260)

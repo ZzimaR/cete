@@ -67,7 +67,7 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「本条安排」里选「后台并行」。")}</p>
       </details>}
-      <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具权限。改文件、运行命令和联网前都会先问你。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具，以及改文件、运行命令和联网前是否先问你。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>

@@ -1,25 +1,18 @@
-import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import { t } from '../../i18n/index.ts'
 import { failureText } from '../attention/failure.ts'
 import { useEffect, useRef, type RefObject } from 'react'
 import type { ReplyOrder } from '@cete/contracts/speaker-plan.ts'
 import { quoteFields } from '@cete/contracts/quote.ts'
-import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ReplyGroup, ToolStep } from '@cete/contracts/types.ts'
+import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ReplyGroup } from '@cete/contracts/types.ts'
 import { playAvatarCue } from '../../components/avatars/avatars.tsx'
 import { withoutSpeaker, withSpeaker, type RunState, type SpeakerState } from './speakers.ts'
 import { speakerToolLabel } from './toolActivity.ts'
 import { useOutbox, type Submission } from './useOutbox.ts'
 import { ceteApi } from '../../api/index.ts'
+import { advanceReply, type ReplyProgress } from './streamingDraft.ts'
 import { useConversationState, useConversationDraft, useConversationHistory } from './conversation.ts'
 
-/** The model request failed temporarily and is sent again at `retryAt`. */
-export interface Reconnect {
-  attempt: number
-  maxAttempts: number
-  retryAt: number
-}
-
-export interface StreamingDraft extends ThinkingTime {
+export interface StreamingDraft extends ReplyProgress {
   botId: string
   botName: string
   botColor: string
@@ -28,11 +21,6 @@ export interface StreamingDraft extends ThinkingTime {
   modelUsed: string
   replyToBotName?: string
   together?: ReplyGroup
-  reasoning: string
-  text: string
-  steps: ToolStep[]
-  startedAt: number
-  reconnect?: Reconnect
 }
 
 const NO_DRAFTS: StreamingDraft[] = []
@@ -176,19 +164,13 @@ export function useRunStream(
             }])
             updateSpeaker(ev.botId, { phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在思考") })
           } else if (ev.type === 'reasoning-delta') {
-            updateDraft(ev.botId, draft => ({ reasoning: draft.reasoning + ev.delta, reconnect: undefined, ...updateThinking(draft, true) }))
+            updateDraft(ev.botId, draft => advanceReply(draft, ev))
             updateSpeaker(ev.botId, { phase: 'thinking', label: t("正在思考") })
           } else if (ev.type === 'text-delta') {
-            updateDraft(ev.botId, draft => ({ text: draft.text + ev.delta, reconnect: undefined, ...updateThinking(draft, false) }))
+            updateDraft(ev.botId, draft => advanceReply(draft, ev))
             updateSpeaker(ev.botId, { phase: 'working', label: t("正在回复…") })
           } else if (ev.type === 'model-retry') {
-            const { notice: { attempt, maxAttempts, delayMs }, discarded } = ev
-            updateDraft(ev.botId, draft => ({
-              ...updateThinking(draft, false),
-              text: draft.text.slice(0, draft.text.length - discarded.text),
-              reasoning: draft.reasoning.slice(0, draft.reasoning.length - discarded.reasoning),
-              reconnect: { attempt, maxAttempts, retryAt: Date.now() + delayMs },
-            }))
+            updateDraft(ev.botId, draft => advanceReply(draft, ev))
             updateSpeaker(ev.botId, { phase: 'thinking', label: t("正在重新连接…") })
           } else if (ev.type === 'dm-activity') {
             setRunForId(sessionKey, prev => {
@@ -199,12 +181,12 @@ export function useRunStream(
               return { ...prev, consultations }
             })
           } else if (ev.type === 'tool-call') {
-            updateDraft(ev.botId, draft => ({ ...updateThinking(draft, false), reconnect: undefined, steps: [...draft.steps, ev.step] }))
+            updateDraft(ev.botId, draft => advanceReply(draft, ev))
             const label = speakerToolLabel(ev.step.name)
             if (ev.step.status === 'running') pendingTools.get(ev.botId)?.set(ev.step.callId, label)
             updateSpeaker(ev.botId, { phase: 'working', label })
           } else if (ev.type === 'tool-result') {
-            updateDraft(ev.botId, draft => ({ steps: draft.steps.map(s => s.callId === ev.step.callId ? ev.step : s) }))
+            updateDraft(ev.botId, draft => advanceReply(draft, ev))
             const pending = pendingTools.get(ev.botId)
             if (ev.step.status === 'running' && !ev.step.queued) pending?.set(ev.step.callId, speakerToolLabel(ev.step.name))
             else pending?.delete(ev.step.callId)

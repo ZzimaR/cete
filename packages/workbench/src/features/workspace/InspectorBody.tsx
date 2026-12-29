@@ -17,6 +17,7 @@ import { RoomTasks } from '../tasks/RoomTasks.tsx'
 import { ChangeCard } from './FileChanges.tsx'
 import type { Section } from './useInspector.ts'
 import { SideQuestion } from './SideQuestion.tsx'
+import type { SideQuestions } from './useSideQuestion.ts'
 
 interface Props {
   target: string
@@ -26,6 +27,7 @@ interface Props {
   waitingCalls: ReadonlySet<string>
   section: Section
   conversation: Conversation
+  side: SideQuestions
   tasks: ConversationTasks
   stop: (id: string) => Promise<void>
   edit: () => void
@@ -99,7 +101,7 @@ function Terminal({ query, stop }: { query: string; stop: Props['stop'] }) {
   </>
 }
 
-export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, tasks, stop, edit, children, bot }: Props) {
+export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, stop, edit, children, bot }: Props) {
   const [source, setSource] = useState<'turn' | 'head'>('turn')
   const { messages, drafts } = conversation
   const session = sessions.active
@@ -125,6 +127,6 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
       <div className="cete_inspector_heading"><strong>{t("子智能体")}</strong><small>{work.length}</small></div>
       {work.length ? <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} /> : <Empty>{t("当前会话暂无子任务")}</Empty>}
     </>}
-    {section === 'question' && <SideQuestion row={session} bot={bot} latest={messages.at(-1)} refresh={sessions.refresh} />}
+    {section === 'question' && <SideQuestion row={session} bot={bot} latest={messages.at(-1)} side={side} workspace={workspace} />}
   </div>
 }

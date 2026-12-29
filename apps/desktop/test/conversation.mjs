@@ -1,0 +1,164 @@
+import { executablePath } from './packed.mjs'
+// A scripted local model drives the packaged app: live status, scrolling and side questions.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { _electron as electron } from 'playwright'
+import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
+import * as native from '../lib/test-runtime.mjs'
+
+const temp = mkdtempSync(join(tmpdir(), 'cete-conversation-'))
+const profile = join(temp, 'profile'), work = join(temp, 'shop')
+mkdirSync(join(work, 'docs'), { recursive: true })
+for (const name of ['a.md', 'a-much-longer-name.md']) writeFileSync(join(work, name), 'text')
+const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
+const bot = store.saveBot({ name: 'Moby', mode: 'agent', cwd: work, workspaceWriteCwds: [work], permissionPreset: 'auto' })
+await runtime.dispose()
+
+const server = createServer(async (req, res) => {
+  let raw = ''
+  for await (const part of req) raw += part
+  if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
+  const { messages, tools = [] } = JSON.parse(raw)
+  const send = (delta, finish_reason = null) => res.write('data: ' + JSON.stringify({ choices: [{ delta, finish_reason }] }) + '\n\n')
+  const end = reason => { send({}, reason); res.end('data: [DONE]\n\n') }
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+  const asked = JSON.stringify(messages.findLast(m => m.role === 'user')?.content ?? '')
+  if (/Side/.test(asked)) {
+    send({ content: '**Yes.** See `a.md`.' })
+    return end('stop')
+  }
+  if (!/Update the report/.test(asked) || !tools.some(tool => tool.function.name === 'write')) {
+    send({ content: 'Report' })
+    return end('stop')
+  }
+  if (messages.at(-1).role !== 'tool') {
+    send({ reasoning_content: 'Read the report first. Then write' })
+    await wait(1500)
+    send({ content: 'I will write the report.' })
+    // The arguments of a long call arrive without any words for the reader.
+    await wait(4000)
+    send({ tool_calls: [{ id: 'write-1', index: 0, type: 'function',
+      function: { name: 'write', arguments: JSON.stringify({ file_path: 'report.md', content: 'one\ntwo\n' }) } }] })
+    return end('tool_calls')
+  }
+  send({ content: '\n\n' + Array.from({ length: 30 }, (_, i) => 'Paragraph ' + i).join('\n\n') })
+  end('stop')
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+let app
+try {
+  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+    env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
+  await app.evaluate(({ Notification }) => { Notification.prototype.show = () => {} })
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(9000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const shot = async name => {
+    if (process.env.CETE_SHOTS) await page.screenshot({ path: join(process.env.CETE_SHOTS, name + '.png'), scale: 'device' })
+  }
+  try {
+    await page.locator('.cete_shell').waitFor()
+    await page.evaluate(origin => window.ceteDesktop.saveSettings({ upsertCustomProvider: { name: 'Fixture', baseUrl: origin + '/v1',
+      model: 'test', protocol: 'openai', apiKey: 'fixture-only-key' }, activateCustomProvider: true }),
+    'http://127.0.0.1:' + server.address().port)
+    await page.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
+    const status = page.locator('.cete_process[data-live] .cete_process_line')
+    const moving = () => status.evaluate(line => line.getAnimations({ subtree: true })
+      .filter(animation => animation.effect.getTiming().iterations === Infinity).length)
+
+    await page.locator('.cete_composer_input').fill('Update the report')
+    await page.locator('.cete_composer_input').press('Enter')
+    await status.getByText('正在思考').waitFor()
+    await status.getByText('Read the report first.').waitFor()
+    assert.ok(await moving() >= 3)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await moving(), 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await shot('thinking')
+    await status.getByText('正在准备下一步').waitFor()
+    assert.ok(await moving() >= 3)
+    await shot('preparing')
+    console.log('The live status keeps moving between calls')
+
+    const card = page.locator('.cete_changes')
+    await card.waitFor()
+    await page.waitForTimeout(1200)
+    const bottomOf = locator => locator.evaluate(el => el.getBoundingClientRect().bottom)
+    const composerTop = () => page.locator('.cete_composer').evaluate(el => el.getBoundingClientRect().top)
+    assert.ok(await bottomOf(card) <= await composerTop(), 'The changed files hide behind the composer')
+    await shot('changes')
+    // Content that grows after the reply stays in view, but a step the reader opens does not move away.
+    const grow = height => page.locator('.cete_changes').evaluate((el, value) => { el.style.minHeight = value }, height)
+    await grow('420px')
+    await page.waitForTimeout(300)
+    assert.ok(await bottomOf(card) <= await composerTop())
+    const scroller = card.locator('xpath=ancestor::*[contains(@class,"cete_scroll")][1]')
+    const top = () => scroller.evaluate(el => el.scrollTop)
+    const before = await top()
+    await card.locator('.cete_change_entry').first().evaluate(el => el.addEventListener('click', event => event.stopPropagation(), { once: true }))
+    await card.locator('.cete_change_entry').first().click()
+    await grow('900px')
+    await page.waitForTimeout(300)
+    assert.equal(await top(), before)
+    await grow('')
+    console.log('New content is followed and opened steps stay in place')
+
+    const panel = page.locator('.cete_file_preview')
+    const toggle = page.locator('.cete_header_actions').getByRole('button', { name: /侧栏/ }).last()
+    if (!await panel.isVisible()) await toggle.click()
+    await panel.getByRole('tab', { name: '文件', exact: true }).click()
+    const rows = panel.locator('.cete_proj_file_item')
+    await rows.nth(2).waitFor()
+    const lefts = await rows.evaluateAll(items => items.map(item => Math.round(item.firstElementChild.getBoundingClientRect().left)))
+    assert.equal(new Set(lefts).size, 1, 'File names start at different places: ' + lefts)
+    await shot('files')
+
+    const open = () => panel.getByRole('tab', { name: '追问', exact: true }).click()
+    const ask = async text => {
+      await panel.locator('.cete_side_question textarea').fill(text)
+      await panel.getByRole('button', { name: '发送' }).click()
+    }
+    const sessions = () => page.evaluate(async id => (await (await fetch('/api/cete/sessions?botId=' + id)).json()).sessions.length, bot.id)
+    await open()
+    await ask('Side question one')
+    await panel.locator('.cete_side_question strong').filter({ hasText: 'Yes.' }).waitFor()
+    const count = await sessions()
+    await toggle.click()
+    await panel.waitFor({ state: 'hidden' })
+    await toggle.click()
+    await open()
+    assert.equal(await panel.locator('.cete_side_question article').count(), 1)
+    await ask('Side question two')
+    await panel.locator('.cete_side_question article').nth(1).locator('strong').filter({ hasText: 'Yes.' }).waitFor()
+    assert.equal(await sessions(), count, 'A second question opened another branch')
+    await shot('question')
+    await toggle.click()
+    console.log('Side questions keep their format, text and branch')
+
+    const sort = page.locator('.cete_list_trigger')
+    await sort.hover()
+    await page.locator('.cete_tooltip').waitFor()
+    await sort.click()
+    const box = await sort.boundingBox()
+    await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 3)
+    await page.waitForTimeout(500)
+    assert.equal(await page.locator('.cete_tooltip').count(), 0)
+    await shot('list-menu')
+    assert.deepEqual(errors, [])
+  } catch (err) {
+    await shot('conversation-issue')
+    throw err
+  }
+} finally {
+  await app?.close()
+  server.closeAllConnections()
+  server.close()
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5 })
+}

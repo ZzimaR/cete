@@ -372,7 +372,7 @@ export function BotEditorModal({
                   <span className="cete_label">{t("执行模式")}</span>
                   <Tabs kind="choice" label={t("执行模式")} value={mode} items={[{ id: 'chat', label: 'Chat' }, { id: 'agent', label: 'Agent' }]}
                     onChange={next => { setMode(next); if (next === 'agent') setModelSource('dsh') }} />
-                  <span className="cete_hint">{mode === 'agent' ? desktop ? t("可以读写文件、运行命令和联网，改动、命令和联网都会先问你。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
+                  <span className="cete_hint">{mode === 'agent' ? desktop ? t("可以读写文件、运行命令和联网。哪些操作先问你，由下面的执行权限决定。") : t("使用 DSH 原生 Agent，执行权限可在下方选择。") : t("轻量流式对话，不调用工具。")}</span>
                 </div>
     </>
   )
@@ -423,7 +423,7 @@ export function BotEditorModal({
   const limitFields = (
     <>
               <label className="cete_field">
-                <span className="cete_label">{t("单轮思考超时（秒，可选，10 – 1800）")}</span>
+                <span className="cete_label">{t("无进展超时（秒，可选，10 – 1800）")}</span>
                 <input
                   className="cete_input"
                   type="number"
@@ -607,7 +607,7 @@ export function BotEditorModal({
                   </label>
                 ) : null}
                 <label className="cete_field">
-                  <span className="cete_label">{t("单轮思考超时（秒，10 – 1800）")}</span>
+                  <span className="cete_label">{t("无进展超时（秒，10 – 1800）")}</span>
                   <input
                     className="cete_input"
                     type="number"
