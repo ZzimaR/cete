@@ -1159,7 +1159,6 @@ export const en: Record<string, string> = {
   "触发关键词（用于智能匹配）": "Trigger keywords (for auto-matching)",
   "输入后按回车添加…": "Type and press Enter to add…",
   "高权限": "Elevated",
-  "默认权限": "Default",
   "只读文件与检索，不可修改文件": "Read-only file access and search; cannot modify files",
   "受系统沙箱保护，仅限工作目录内修改": "System sandbox enabled; edits limited to workspace folders",
   "跳过沙箱与审批，仅用于高度可信任务": "Skips sandbox and approval prompts; trusted tasks only",

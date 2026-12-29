@@ -96,8 +96,8 @@ export function StorageOptions({ status, statusError, onChanged }: {
         <SettingRow label={t("默认模型")}><span className="cete_set_value">{status.defaultSelection ? modelLabel(status.defaultSelection.model) : t("未设置")}</span></SettingRow>
         <SettingRow label={t("工具执行")}><span className="cete_set_value" data-ok={status.hasAgents}>{status.hasAgents ? t("可用") : t("不可用")}</span></SettingRow>
         <SettingRow label={window.ceteDesktop ? t("工具审批") : t("宿主审批")}><span className="cete_set_value" data-ok={status.hasApproval}>{status.hasApproval ? t("已接入") : t("未挂载")}</span></SettingRow>
-        <SettingRow label={t("数据目录")} hint={window.ceteDesktop ? undefined : t("在宿主配置中修改，重启后生效。")}><code className="cete_set_value">{status.dataDir}</code>
-          {window.ceteDesktop && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void window.ceteDesktop!.openDataFolder().then(() => setFolderError(false), () => setFolderError(true))}>
+        <SettingRow label={t("数据目录")} hint={window.ceteDesktop ? <code>{status.dataDir}</code> : t("在宿主配置中修改，重启后生效。")}>
+          {!window.ceteDesktop ? <code className="cete_set_value">{status.dataDir}</code> : <button type="button" className="cete_btn" onClick={() => void window.ceteDesktop!.openDataFolder().then(() => setFolderError(false), () => setFolderError(true))}>
             {folderError ? t("打不开，请重试") : t("打开文件夹")}</button>}</SettingRow>
       </>}
     </SettingGroup>

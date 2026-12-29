@@ -516,7 +516,7 @@ try {
       await checkLayout(drawer)
       const file = drawer.locator('.cete_work .cete_delivery_files button span')
       assert.equal(await file.getAttribute('title'), report.acceptance.checks.files[0])
-      assert.ok(await file.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).fontSize) * 3.2))
+      assert.ok(await file.evaluate(el => el.clientHeight < parseFloat(getComputedStyle(el).fontSize) * 2))
     }
   }
   // Opening a result near the bottom must reveal its heading and actions.

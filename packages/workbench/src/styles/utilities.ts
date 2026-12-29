@@ -7,9 +7,6 @@ export const utilityStyles = `
 .cete_import_list input { width: 16px; height: 16px; flex: none; accent-color: var(--cete-accent); }
 .cete_import_list span { min-width: 0; overflow-wrap: anywhere; }
 .cete_import_list small { display: block; color: var(--cete-fg-3); margin-top: 4px; }
-.cete_order_row { display: flex; align-items: center; gap: 6px; }
-.cete_order_row .cete_set_row { flex: 1; min-width: 0; }
-.cete_order_row + .cete_order_row { border-top: 1px solid var(--cete-line); }
 .cete_guide > :is(.cete_guide_grid, .cete_guide_keys, .cete_notice, .cete_input, .cete_handbook) { margin-top: 20px; }
 .cete_handbook { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
 .cete_handbook pre, .cete_handbook table { overflow: auto; display: block; }

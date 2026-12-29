@@ -595,6 +595,33 @@ try {
       await page.locator('.cete_set_body').waitFor()
       console.log('settings', i, await tab.innerText())
       await shot('settings-' + i)
+      if (await tab.innerText() === '记忆') {
+        // The search field and the open section are the same box.
+        const box = selector => page.locator(selector).evaluate(el => {
+          const { left, width, height } = el.getBoundingClientRect()
+          return [left, width, height, getComputedStyle(el).borderRadius].join(' ')
+        })
+        assert.equal(await box('.cete_set_search'), await box('.cete_set_tabs [aria-selected=true]'))
+        // Pressing and opening the disclosure turns its arrow and leaves its words where they are.
+        const heading = page.locator('.cete_set_more > summary')
+        const words = () => heading.evaluate(el => {
+          const range = document.createRange()
+          range.selectNodeContents(el.lastChild)
+          const { left, top, width } = range.getBoundingClientRect()
+          return [left, top, width].map(value => value.toFixed(2)).join(' ')
+        })
+        await heading.scrollIntoViewIfNeeded()
+        const open = await page.locator('.cete_set_more').evaluate(el => el.open)
+        const still = await words()
+        await heading.hover()
+        await page.mouse.down()
+        await page.waitForTimeout(200)
+        assert.equal(await words(), still, 'The words shrink while pressed')
+        await page.mouse.up()
+        assert.equal(await words(), still, 'The words move when the options open')
+        assert.equal(await page.locator('.cete_set_more').evaluate(el => el.open), !open)
+        await heading.click()
+      }
       if (await tab.innerText() === '外观') {
         const pick = (group, option) => page.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: option, exact: true }).check()
         await pick('显示模式', '深色')

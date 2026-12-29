@@ -9,23 +9,23 @@ export const usageStyles = `
 .cete_usage :is(p, small) { color: var(--cete-fg-3); line-height: 1.55; margin: 0; }
 .cete_usage_mono { font-family: var(--cete-mono); }
 
-.cete_usage > * + * { margin-top: 16px; }
+.cete_usage > * + * { margin-top: 32px; }
+.cete_usage > .cete_usage_toolbar + * { margin-top: 20px; }
 .cete_usage_toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cete_usage_toolbar .cete_filter_pill { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Four numbers on the page itself. A frame around each would only add lines. */
 .cete_usage_totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: 0; margin-bottom: 0; padding: 8px 0; }
 .cete_usage_totals > div { display: grid; gap: 2px; align-content: start; min-width: 0; padding-inline: 20px; }
-.cete_usage_totals > div:first-child { padding-left: 2px; }
+.cete_usage_totals > div:first-child { padding-left: 0; }
 .cete_usage_totals > div + div { border-left: 1px solid var(--cete-line); }
 .cete_usage_totals dt, .cete_usage_totals dd { margin: 0; color: var(--cete-fg-3); font-size: 12px; line-height: 18px; }
 .cete_usage_totals .cete_usage_kpi_val { color: var(--cete-fg); font-size: 24px; font-weight: 620; line-height: 32px; letter-spacing: -.02em; }
 
-.cete_usage_box { padding: 14px 18px 18px; border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); }
 .cete_usage_box > small { display: block; margin-top: 10px; font-size: 12px; }
 .cete_usage_box > .cete_text_action { margin: 8px 0 0; }
 .cete_usage_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 8px; }
-.cete_usage_head strong { font-size: 14px; font-weight: 600; }
+.cete_usage_head strong { font-size: 16px; font-weight: 600; }
 
 /* ── Days as bars ──────────────────────────────────────────────────────────── */
 .cete_usage_chart { display: grid; grid-template: 72px 72px 26px / auto minmax(0, 1fr); column-gap: 12px; }
@@ -77,13 +77,14 @@ export const usageStyles = `
 .cete_usage_share b { display: block; height: 100%; min-width: 3px; margin-left: auto; border-radius: 999px; background: var(--cete-wave); }
 
 /* ── Budgets and prices ────────────────────────────────────────────────────── */
-.cete_usage_more { padding-block: 0; }
-.cete_usage_more details + details { border-top: 1px solid var(--cete-line); }
+/* Rows like the other settings. */
+.cete_usage_more { border-bottom: 1px solid var(--cete-line); }
+.cete_usage_more details { border-top: 1px solid var(--cete-line); }
 .cete_usage_summary { display: flex; align-items: center; gap: 10px; height: 52px; list-style: none; cursor: pointer; user-select: none; }
 .cete_usage_summary::-webkit-details-marker { display: none; }
 .cete_usage_summary strong { flex: 1; font-size: 14px; font-weight: 500; }
 .cete_usage_summary small { font-size: 12px; }
-.cete_usage_chev { flex: none; color: var(--cete-fg-3); transition: transform var(--cete-fast) ease; }
+.cete_usage_chev { flex: none; color: var(--cete-fg-3); }
 .cete_usage_more details[open] .cete_usage_chev { transform: rotate(90deg); }
 .cete_usage_details_body { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 20px; }
 .cete_usage_desc { font-size: 12px; }
@@ -204,7 +205,6 @@ export const usageStyles = `
   .cete_usage_totals { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .cete_usage_totals > div:nth-child(odd) { padding-left: 2px; border: 0; }
   .cete_usage_form { grid-template-columns: minmax(0, 1fr); }
-  .cete_usage_box { padding-inline: 14px; }
   .cete_usage :is(th, td) { padding-left: 12px; }
   .cete_usage_share { width: auto; }
   .cete_usage_share i { display: none; }
