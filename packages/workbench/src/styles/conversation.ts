@@ -99,7 +99,7 @@ export const conversationStyles = `
   overflow-anchor: none;
   /* With the 8px gutters, the thread stays centered over the composer whether or not it scrolls. */
   scrollbar-gutter: stable both-edges;
-  padding: 8px 16px 24px;
+  padding: 8px 24px 24px;
 }
 .cete_thread {
   max-width: var(--cete-content-width);
@@ -369,7 +369,6 @@ export const conversationStyles = `
 .cete_edit_inline_acts .cete_btn:not(.cete_btn_primary):hover { background: var(--cete-hover); }
 .cete_user_bubble .cete_att_list:first-child { margin-top: 0; }
 
-/* The portrait sits in this line, so everything below shares its left edge with the message box. */
 .cete_turn_head {
   position: relative;
   padding-inline-end: 0;
@@ -737,6 +736,14 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile p { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
+/* The portrait hangs beside the text, a little past the message box. The name, text and cards stay in the centered column.
+   On a small screen there is no margin to hang in, so it stays in the name line. */
+@media (min-width: 768px) {
+  @container conversation (min-width: 460px) {
+    .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -38px; top: -3px; }
+    .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
+  }
+}
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }
   .cete_process_line { min-height: 36px; }

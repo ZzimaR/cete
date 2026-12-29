@@ -2,7 +2,7 @@ export const composerStyles = `
 /* ── Composer ───────────────────────────────────────────────────────────────── */
 .cete_composer_wrap {
   flex: none;
-  padding: 4px 24px 6px;
+  padding: 4px 32px 6px;
   position: relative;
 }
 .cete_composer_wrap:has(.cete_bg_steer_form) .cete_telemetry { display: none; }

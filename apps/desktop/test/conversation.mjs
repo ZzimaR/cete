@@ -138,6 +138,8 @@ try {
     assert.equal(cardLeft - boxLeft, boxRight - cardRight, 'The changed files are centered over the composer')
     assert.ok(cardLeft - boxLeft >= 12 && cardLeft - boxLeft <= 20, 'The changed files sit a little inside the composer')
     assert.equal((await edges(page.locator('.cete_composer textarea')))[0], cardLeft, 'Typed text starts on the same line as the replies')
+    const portrait = await edges(page.locator('.cete_turn_head > :is(.cete_profile_trigger, .cete_av)').last())
+    assert.ok(portrait[1] < cardLeft && portrait[0] < boxLeft, 'The portrait hangs outside the column of text')
     assert.equal((await edges(page.locator('.cete_turn_body > .cete_md').last()))[0], (await edges(card))[0])
     await shot('changes')
     // Content that grows after the reply stays in view, but a step the reader opens does not move away.
