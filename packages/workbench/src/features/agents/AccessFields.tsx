@@ -53,13 +53,13 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
                 {!available ? <span className="cete_chip">{t("不可用")}</span> : null}
               </span>
               <span className="cete_perm_card_desc">{desktop && id === 'workspace-write'
-                ? t("仅限工作区内，每次修改前都需要确认。") : card.desc}</span>
+                ? t("可以修改工作区内的文件并运行命令，每次都会先问你。命令不受工作区限制，批准前请看清内容。") : card.desc}</span>
             </button>
           )
         })}
       </div>
       <span className="cete_hint" role="status" style={missingPermission || permission === 'danger-full-access' ? { color: 'var(--cete-err)' } : undefined}>
-        {desktop ? permission === 'read-only' ? t("只能查看和搜索工作区文件。") : t("仅限工作区内，每次修改前都需要确认。")
+        {desktop ? permission === 'read-only' ? t("只能查看和搜索工作区文件，不能运行命令。联网前会先问你。") : t("可以修改工作区内的文件并运行命令，每次都会先问你。命令不受工作区限制，批准前请看清内容。")
           : missingPermission ? t("所选预设已不可用，执行将暂停。请重新选择或恢复对应插件。")
           : permission ? permissionOptions[permission].hint ?? permissionOptions[permission].desc
           : permissionPresets.length ? t("沿用 DSH 的会话权限。")
@@ -71,11 +71,14 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
 }
 
 const COMMON_DENIABLE_TOOLS: readonly { id: string; label: string; hostOnly?: boolean }[] = localize([
-  { id: 'pwsh', hostOnly: true, label: '终端 (pwsh)' },
-  { id: 'bash', hostOnly: true, label: '终端 (bash)' },
+  { id: 'pwsh', label: '终端 (pwsh)' },
+  { id: 'bash', label: '终端 (bash)' },
   { id: 'write', label: '新建文件 (write)' },
   { id: 'edit', label: '编辑文件 (edit)' },
   { id: 'apply_patch', hostOnly: true, label: '补丁修改 (patch)' },
+  { id: 'web_search', label: '搜索网页 (web_search)' },
+  { id: 'web_fetch', label: '读取网页 (web_fetch)' },
+  { id: 'subagent', label: '子智能体 (subagent)' },
   { id: 'cete_dm', label: '私信队友 (cete_dm)' },
   { id: 'cete_delegate_async', label: '派发后台任务' },
   { id: 'cete_memory_write', label: '写入记忆' },

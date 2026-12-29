@@ -6,7 +6,7 @@ export type IconName =
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'shuffle' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
   | 'atSign' | 'sun' | 'moon' | 'cpu' | 'filter' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
-  | 'alert' | 'info' | 'ask' | 'key'
+  | 'alert' | 'info' | 'ask' | 'key' | 'plan'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
 const DSH_ICONS_16: Partial<Record<IconName, React.ReactNode>> = {
@@ -88,6 +88,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   folder: <path d="M3.5 6.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z" />,
   brain: <><path d="M9.5 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5.2A3.2 3.2 0 0 0 7.5 18a2.5 2.5 0 0 0 4.5 1V6.5a2 2 0 0 0-2.5-2Z" /><path d="M14.5 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5.2 3.2 3.2 0 0 1-3 5.3 2.5 2.5 0 0 1-4.5 1V6.5a2 2 0 0 1 2.5-2Z" /></>,
   layers: <><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" /><path d="m3 12 9 4.5 9-4.5" /><path d="m3 16.5 9 4.5 9-4.5" /></>,
+  plan: <path d="M11 6.5h9M11 12h9M11 17.5h9M4 6.5 5.5 8 8 5.5M4 12l1.5 1.5L8 11M4 17.5 5.5 19 8 16.5" />,
   terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><path d="m7.5 9.5 2.5 2.5-2.5 2.5M12.5 15h4" /></>,
   clock: <><circle cx="12" cy="12" r="8" /><path d="M12 7.5V12l3 2" /></>,
   shuffle: <path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5.5 5.5" />,

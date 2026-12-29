@@ -43,13 +43,13 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
     : !hostReady ? t("宿主服务未就绪")
     : error ? t("工具列表加载失败")
     : !tools ? t("加载中…")
-    : !delegation.length ? t("未发现子代理工具")
+    : !delegation.length ? t("未发现子智能体工具")
     : !permitted.length ? t("当前智能体已禁用") : ''
   return (
     <>
       {!window.ceteDesktop && <details className="cete_subagent_guide" open={showSubagents}>
         <summary>
-          <b>{t("DSH 子代理")}</b>
+          <b>{t("DSH 子智能体")}</b>
           <span>{current ? current.name + ' · ' : ''}{blocked || permitted.map(tool => tool.name).join(', ')}</span>
           <Icon name="chevronRight" size={14} />
         </summary>
@@ -57,7 +57,7 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
           <p>{t("发现工具，执行时仍需检查权限")}</p>
           <p>{t("在单聊中说明要委派的任务。启动成功仅表示已派出，结果以宿主实际返回为准。")}</p>
           <button type="button" className="cete_btn" disabled={!onFillExample}
-            onClick={() => onFillExample?.(t("请让 DSH 子代理只读检查当前项目的测试覆盖，列出三处遗漏，不修改文件。"))}>
+            onClick={() => onFillExample?.(t("请让 DSH 子智能体只读检查当前项目的测试覆盖，列出三处遗漏，不修改文件。"))}>
             {onFillExample ? t("填入示例") : t("已有草稿或任务，稍后再试")}
           </button>
         </>}
@@ -67,7 +67,7 @@ function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot
           <button type="button" className="cete_btn" onClick={() => onEditBot(agent)}>{t("编辑智能体")}</button>}
         <p>{t("要让 Cete 群成员协作，请在群聊输入框的「本条安排」里选「后台并行」。")}</p>
       </details>}
-      <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具权限。每次修改文件前都需要确认。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
+      <p>{window.ceteDesktop ? t("在智能体主页的「文件与权限」里调整工具权限。改文件、运行命令和联网前都会先问你。") : t("在 DSH 配置外部插件或 MCP 应用。Agent 使用宿主实际下发的工具，并遵循该会话的权限和审批设置。")}</p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {tools?.length === 0 ? <p className="cete_hint">{window.ceteDesktop ? t("当前没有可用工具。") : t("宿主当前没有全局注册的外部工具。Agent 专属工具会在它的执行会话中加载。")}</p> : null}
       {tools?.length ? <>

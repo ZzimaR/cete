@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ToolStep } from '@cete/contracts/types.ts'
+import { TODO_TOOL } from '@cete/contracts/plan.ts'
 import { formatDuration, formatSeconds, processSummary, stepSummary, ThinkingBlock, ToolSteps, useTicker } from './chatParts.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -26,7 +27,7 @@ function Swimmer() {
  * One line that says how a reply came about, with the steps behind it.
  * A reply keeps this line in the same place while it is being written and after it is done.
  */
-export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, live, open, onToggle, usage, workspace, waitingCalls, senderId, senderName }: {
+export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, durationMs, live, open, onToggle, usage, workspace, waitingCalls, senderId, senderName }: {
   reasoning?: string
   thinkingMs?: number
   steps: ToolStep[]
@@ -43,6 +44,8 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps, durationMs, li
   senderName?: string
 }) {
   const now = useTicker(Boolean(live), 1000)
+  // The checklist shows these itself.
+  const steps = calls.filter(step => step.name !== TODO_TOOL)
   const { active, failed } = activityCounts(steps)
   const waiting = live ? active.find(step => waitingCalls?.has(step.callId)) : undefined
   const current = waiting ?? active.at(-1)

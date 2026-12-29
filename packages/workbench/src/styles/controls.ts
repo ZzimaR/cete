@@ -2,8 +2,8 @@ export const controlsStyles = `
 /* ── Buttons, inputs & badges (shared with modal / config page) ────────────── */
 .cete_btn {
   height: 34px;
-  padding: 0 12px;
-  border-radius: 6px;
+  padding: 0 14px;
+  border-radius: 10px;
   border: 0.5px solid var(--dsw-alias-border-l3);
   background: var(--dsw-alias-button-elevated-fill, transparent);
   color: var(--dsw-alias-label-primary);

@@ -20,7 +20,7 @@ export async function openUtility(shell, name) {
   }
   if (name === '宿主工具') {
     await openUtility(shell, '使用指南')
-    return shell.getByRole('button', { name: /^DSH 子代理/ }).click()
+    return shell.getByRole('button', { name: /^DSH 子智能体/ }).click()
   }
   await shell.locator('.cete_viewer').click()
   await shell.locator('.cete_viewer_options').getByRole('button', { name, exact: true }).click()

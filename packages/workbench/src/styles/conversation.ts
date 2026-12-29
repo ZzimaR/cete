@@ -243,6 +243,13 @@ export const conversationStyles = `
   to { opacity: 1; transform: none; }
 }
 .cete_turn[data-role='user'] { align-items: flex-end; }
+.cete_turn.cete_command_end {
+  flex-direction: row; align-items: center; gap: 6px; min-width: 0;
+  font-size: 12px; color: var(--cete-fg-3);
+}
+.cete_command_end code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_command_end > :not(code) { flex: none; }
+.cete_step_report { padding: 8px 12px; font-size: 13px; }
 
 .cete_user_bubble {
   max-width: min(78%, 620px);
@@ -342,7 +349,7 @@ export const conversationStyles = `
   resize: none;
 }
 .cete_user_bubble .cete_edit_inline_acts { flex-wrap: wrap; padding-bottom: 4px; }
-.cete_edit_inline_acts .cete_btn { border: none; border-radius: 10px; font-weight: 500; min-height: 30px; }
+.cete_edit_inline_acts .cete_btn { border: none; font-weight: 500; min-height: 30px; }
 .cete_edit_inline_acts .cete_btn:not(.cete_btn_primary) { color: var(--cete-fg-3); background: transparent; }
 .cete_edit_inline_acts .cete_btn:not(.cete_btn_primary):hover { background: var(--cete-hover); }
 .cete_user_bubble .cete_att_list:first-child { margin-top: 0; }
@@ -442,6 +449,47 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 @keyframes cete-swimmer { 0% { translate: 0 0; } 25% { translate: 1px -1px; } 50% { translate: 2px 0; } 75% { translate: 1px 1px; } }
 @keyframes cete-tail { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes cete-bubble { from { transform: translateY(3px); opacity: 1; } 70% { opacity: .9; } to { transform: translateY(-6px); opacity: 0; } }
+
+/* ── Checklist and plan ─────────────────────────────────────────────────────── */
+.cete_todo, .cete_plan { border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); min-width: 0; }
+.cete_todo { margin-bottom: 12px; width: fit-content; max-width: 100%; }
+.cete_todo[open] { min-width: min(100%, 340px); }
+.cete_todo > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border-radius: inherit; cursor: pointer; list-style: none; font-size: 13px; color: var(--cete-fg-3);
+}
+.cete_todo > summary::-webkit-details-marker { display: none; }
+.cete_todo > summary > * { flex: none; }
+.cete_todo > summary > strong { color: var(--cete-fg); font-weight: 600; }
+/* Folded, it is one quiet line like the one above it. */
+.cete_todo:not([open]) { border-color: transparent; background: none; }
+.cete_todo:not([open]) > summary { min-height: 28px; padding: 0; }
+.cete_todo:not([open]) > summary > strong { color: var(--cete-fg-2); font-weight: 550; }
+.cete_todo > summary > .cete_todo_current:empty { display: none; }
+.cete_todo[open] > summary > .cete_todo_current:empty { display: block; }
+.cete_todo_count { font-variant-numeric: tabular-nums; }
+.cete_todo > summary > .cete_todo_current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_todo[open] .cete_todo_current { visibility: hidden; }
+.cete_todo > summary > svg:last-child { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }
+.cete_todo:not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
+.cete_todo > ol { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 2px; font-size: 14px; line-height: 1.5; }
+.cete_todo li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding-block: 4px; color: var(--cete-fg-2); overflow-wrap: anywhere; }
+.cete_todo li[data-status=in_progress] { color: var(--cete-fg); font-weight: 550; }
+.cete_todo li[data-status=completed] { color: var(--cete-fg-3); }
+.cete_todo_mark {
+  box-sizing: border-box; width: 17px; height: 17px; margin-top: 2px; border-radius: 50%; corner-shape: round;
+  display: grid; place-items: center; border: 1.6px dashed var(--cete-fg-4);
+}
+[data-status=in_progress] > .cete_todo_mark:not(.cete_spinner) { border-style: solid; border-color: var(--cete-accent); }
+[data-status=in_progress] > .cete_spinner { border: 2px solid color-mix(in srgb, var(--cete-accent) 24%, transparent); border-top-color: var(--cete-accent); }
+[data-status=completed] > .cete_todo_mark { border: 0; background: var(--cete-accent); color: var(--cete-on-accent); }
+.cete_plan > header { display: flex; align-items: flex-start; gap: 9px; padding: 13px 16px; border-bottom: 1px solid var(--cete-line); }
+.cete_plan > header > svg { flex: none; margin-top: 3px; color: var(--cete-accent); }
+.cete_plan > header > strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--cete-fg); overflow-wrap: anywhere; }
+.cete_plan > header > span { flex: none; font-size: 12px; line-height: 22px; color: var(--cete-fg-3); }
+.cete_plan_body { padding: 12px 16px 14px; }
+.cete_plan > footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-top: 1px solid var(--cete-line); font-size: 13px; color: var(--cete-fg-3); }
+.cete_streaming > .cete_plan { margin-top: 10px; }
 .cete_process_failed { color: var(--cete-err); }
 .cete_process_clock { margin-inline-start: auto; color: var(--cete-fg-4); font-size: 12px; font-variant-numeric: tabular-nums; }
 .cete_process_line > svg { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }

@@ -1,4 +1,4 @@
-import type { ApprovalPayload, SchedulePayload } from '@cete/contracts/requests.ts'
+import type { ApprovalPayload, CommandPayload, SchedulePayload } from '@cete/contracts/requests.ts'
 import { cetePaths } from '@cete/contracts/route.ts'
 import type {
   ApprovalDecision,
@@ -25,6 +25,10 @@ export const systemApi = {
 
   decideApproval(id: string, decision: ApprovalDecision) {
     return fetchJson<AttentionSnapshot>(cetePaths.attention, { method: 'POST', body: JSON.stringify({ id, decision } satisfies ApprovalPayload) })
+  },
+
+  stopCommand(id: string) {
+    return fetchJson<AttentionSnapshot>(cetePaths.commands, { method: 'POST', body: JSON.stringify({ stop: id } satisfies CommandPayload) })
   },
 
   async schedules(input?: SchedulePayload) {

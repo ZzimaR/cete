@@ -46,6 +46,7 @@ import { useNavigation } from './useNavigation.ts'
 import { ensureCeteStyles } from '../styles/index.ts'
 import { DamageNotice } from '../features/attention/DamageNotice.tsx'
 import { ApprovalCard } from '../features/attention/ApprovalCard.tsx'
+import { RunningCommands } from '../features/conversation/RunningCommands.tsx'
 import { useAttention } from '../features/attention/useAttention.ts'
 import { DeliveryQueue } from '../features/conversation/DeliveryQueue.tsx'
 import { useConversationState } from '../features/conversation/conversation.ts'
@@ -181,6 +182,16 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const sessions = { ...sessionState, sorted: visibleSessions(sessionState, id =>
     Boolean(conversation.draftTexts.get(id)?.trim() || conversation.attachmentsById.get(id)?.length ||
       conversation.uploadTargets.current.has(id))) }
+  const startPlan = async () => {
+    try {
+      await sessions.setPlanMode(false)
+    } catch (error) {
+      setBannerError(error instanceof Error ? error.message : String(error))
+      return
+    }
+    // Files and quotes in the composer belong to the next message.
+    await conversation.handleSend(t("我同意这个计划，按它开始做。"), undefined, 'chat', undefined, [], [])
+  }
   usePersistedDrafts(bots, sessions, conversation)
   const priorDraft = useRef<WorkSession | undefined>(undefined)
   useEffect(() => {
@@ -700,7 +711,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 )}
               </div>
             ) : (
-              <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? () => openSettings('models') : undefined}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
@@ -766,6 +777,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 openTasks({ tab: 'tasks', filter: 'active' })
               }}
             />
+            <RunningCommands commands={attention.commands.filter(item => item.targetId === selectedId &&
+              (item.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)))} stop={attention.stopCommand} />
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}

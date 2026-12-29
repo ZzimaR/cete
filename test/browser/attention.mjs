@@ -55,7 +55,7 @@ try {
         decisions.push(route.request().postDataJSON())
         approvals = []
       }
-      return route.fulfill({ json: { approvals, failures: [failure], tasks: issues, running: ['bot-working'] } })
+      return route.fulfill({ json: { commands: [], approvals, failures: [failure], tasks: issues, running: ['bot-working'] } })
     })
     const notice = { id: 'question-one', kind: 'task_question', taskId: 'task-one', conversationId: 'room-crew', fromBotId: 'bot-idle',
       fromBotName: 'Idle', title: 'Question', body: taskQuestion.question, read: false, createdAtMs: now }

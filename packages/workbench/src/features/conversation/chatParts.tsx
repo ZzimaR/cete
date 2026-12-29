@@ -94,7 +94,7 @@ function shortenPathArg(value: string, root?: string): string {
   return value
 }
 
-const ARG_SUMMARY_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'description', 'name', 'id'] as const
+const ARG_SUMMARY_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'description', 'prompt', 'name', 'id'] as const
 
 function parseArgs(raw: string): Record<string, unknown> | undefined {
   try {
@@ -168,9 +168,11 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
         </button>
       </header>
       {command && <pre className="cete_command_line">$ {command}</pre>}
-      {kind === 'child' && step.status === 'done' &&
-        <div className="cete_hint">{t("已收到派出请求的返回信息，子代理的完成情况请查看宿主结果。")}</div>}
-      {result !== undefined && <pre>{result || t("(空)")}</pre>}
+      {step.subSteps && step.subSteps.length > 0 && <ToolSteps steps={step.subSteps} live={live && step.status === 'running'} workspace={workspace} />}
+      {kind === 'child' && step.status === 'done' && !step.subSteps &&
+        <div className="cete_hint">{t("已收到派出请求的返回信息，子智能体的完成情况请查看宿主结果。")}</div>}
+      {step.subSteps && step.status === 'done' ? <div className="cete_step_report"><SafeMarkdown text={result || t("(空)")} /></div>
+        : result !== undefined && !(step.subSteps && step.status === 'running') && <pre>{result || t("(空)")}</pre>}
       {raw && raw !== '{}' && (!command || Object.keys(args ?? {}).length > 1) &&
         <details className="cete_raw_args" open={!command && !result || undefined}>
           <summary>{t("参数")}</summary><pre>{raw}</pre>

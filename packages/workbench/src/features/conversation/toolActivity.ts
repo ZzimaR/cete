@@ -1,4 +1,5 @@
 import type { ToolStep } from '@cete/contracts/types.ts'
+import { TODO_TOOL } from '@cete/contracts/plan.ts'
 import { t } from '../../i18n/index.ts'
 
 const collaborationNames = {
@@ -17,6 +18,12 @@ const stepNames: Readonly<Record<string, string>> = {
   grep: '检索',
   glob: '查找文件',
   git_diff: '查看变更',
+  command_output: '查看命令输出',
+  compact_context: '整理上下文',
+  web_search: '搜索网页',
+  web_fetch: '读取网页',
+  subagent: '子智能体',
+  [TODO_TOOL]: '更新步骤',
   apply_patch: '应用补丁',
 }
 
@@ -43,7 +50,7 @@ export function toolActivity(name: string): Activity {
   return names.get(name) ?? 'other'
 }
 
-const childLabel = '启动子代理'
+const childLabel = '启动子智能体'
 const activityLabels: Record<Activity, { running: string; count: string; finished?: string }> = {
   command: { running: '运行命令', count: '执行命令 {count} 次', finished: '执行命令' },
   read: { running: '读取文件', count: '读取 {count} 次', finished: stepNames.read },
@@ -54,12 +61,13 @@ const activityLabels: Record<Activity, { running: string; count: string; finishe
   delegate: { running: collaborationNames.cete_delegate_async, count: '派发任务 {count} 次' },
   consult: { running: '请教队友', count: '请教队友 {count} 次' },
   handoff: { running: collaborationNames.cete_handoff, count: '接力 {count} 次' },
-  child: { running: childLabel, count: '已派出子代理 {count} 次' },
+  child: { running: '子智能体处理中', count: '已派出子智能体 {count} 次' },
   other: { running: '调用工具', count: '调用工具 {count} 次' },
 }
 
 const speakerNames: Readonly<Record<string, string>> = {
   ...collaborationNames,
+  [TODO_TOOL]: '更新步骤',
   cete_dm: '正在私信其他智能体…',
   subagent: childLabel,
   subagent_fork: childLabel,

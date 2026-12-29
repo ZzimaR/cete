@@ -28,6 +28,15 @@ export function UserMessage({
   msg, botById, editingMsg, setEditingMsg, skills, selectItem, setLightboxUrl, sending,
   onReply, onJumpToMessage, handleEditResend, handleDeleteMessage,
 }: Props) {
+  if (msg.finishedCommand) {
+    const { command, exitCode } = msg.finishedCommand
+    return <div data-cete-message={msg.id} className="cete_turn cete_command_end" data-role="notice">
+      <Icon name="terminal" size={13} />
+      <span>{exitCode === 0 ? t("后台命令已完成") : exitCode === undefined ? t("后台命令已中断") : t("后台命令失败，退出码 {code}", { code: exitCode })}</span>
+      <code title={command}>{command}</code>
+      <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+    </div>
+  }
   if (msg.dmFromBotName) {
     const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
     return (

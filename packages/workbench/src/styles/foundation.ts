@@ -73,6 +73,8 @@ ${otherThemes}
 }
 
 .cete_shell :is(button, input, textarea, select) { font-family: inherit; }
+/* The system's monospace font has serifs on Chinese Windows. */
+:where(.cete_shell, .cete_cfg_shell, .cete_backdrop) :where(code, pre, kbd) { font-family: var(--cete-mono); }
 .cete_shell *,
 .cete_backdrop * {
   box-sizing: border-box;

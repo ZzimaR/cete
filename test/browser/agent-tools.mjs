@@ -17,7 +17,7 @@ let roleId
 let sent = false
 async function inspect(name, expected) {
   await openUtility(shell, '使用指南')
-  await shell.locator('.cete_guide').getByText('DSH 子代理').click()
+  await shell.locator('.cete_guide').getByText('DSH 子智能体').click()
   await panel.getByText(expected, { exact: false }).first().waitFor()
   if (CETE_SHOTS) await modal.screenshot({ path: CETE_SHOTS + '/' + name + '.png', animations: 'disabled' })
 }
@@ -51,7 +51,7 @@ try {
   await modal.getByRole('searchbox').fill('read')
   assert.equal(await modal.locator('.cete_host_tools strong').allTextContents().then(names => names.join()), 'read_file')
   await panel.getByText('填入示例').click()
-  assert.match(await shell.locator('.cete_composer_input').inputValue(), /DSH 子代理/)
+  assert.match(await shell.locator('.cete_composer_input').inputValue(), /DSH 子智能体/)
   assert.equal(sent, false)
   await inspect('draft', '已有草稿')
   await modal.getByTitle('关闭', { exact: true }).click()
@@ -60,7 +60,7 @@ try {
   assert.equal(await panel.getByText('填入示例').count(), 0)
   await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'other_subagent', description: 'not a delegation tool' }]
-  await inspect('missing', '未发现子代理工具')
+  await inspect('missing', '未发现子智能体工具')
   await modal.getByTitle('关闭', { exact: true }).click()
   tools = [{ name: 'subagent', description: '委派任务' }]
   await shell.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
