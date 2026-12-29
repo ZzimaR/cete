@@ -13,11 +13,9 @@ function fixture(t: TestContext) {
   return { dir, store }
 }
 
-test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-only tool restriction', async t => {
+test('P1 E2E: per-role deniedTools, temperature and no-shell restrictions through nested consultations', async t => {
   const { store } = fixture(t)
   const restrictCalls: Array<{ sessionId: string; deny: string[]; temperature?: number }> = []
-  let rdBotId = ''
-  let qaBotId = ''
 
   const ctx = {
     get(key: string) {
@@ -25,6 +23,19 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
         return {
           listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
           listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }],
+          async *stream(opts: { system: string; messages: { role: string }[]; tools?: { name: string }[] }) {
+            if (opts.messages.at(-1)?.role === 'tool') {
+              yield { type: 'text-delta', index: 0, text: 'Consulted.' }
+              yield { type: 'finish', reason: { kind: 'stop' } }
+              return
+            }
+            assert.ok(opts.tools?.some(t => t.name === 'cete_dm'))
+            assert.ok(!opts.tools.some(t => t.name === 'cete_delegate_async'))
+            const bot = opts.system.includes('First contact.') ? 'Middle' : 'SafeAgent'
+            yield { type: 'block-end', index: 0, block: { type: 'tool-call', id: 'ask-' + bot, name: 'cete_dm',
+              arguments: JSON.stringify({ bot, message: 'Inspect the sum.' }) } }
+            yield { type: 'finish', reason: { kind: 'tool-calls' } }
+          },
         }
       }
       if (key === 'agents') {
@@ -100,6 +111,15 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
   assert.ok(standaloneCall.deny.includes('bash'))
   assert.ok(standaloneCall.deny.includes('mcp__danger'))
   assert.equal(standaloneCall.temperature, 0.3)
+
+  // A chat member consults another chat member, who consults an agent without repeating the instruction.
+  const first = store.saveBot({ name: 'Code Reviewer', mode: 'chat', systemPrompt: 'First contact.' })
+  store.saveBot({ name: 'Middle', mode: 'chat', systemPrompt: 'Second contact.' })
+  await runtime.ask({ botIdOrName: first.id, text: '@Code Reviewer Do not run commands.' })
+  assert.equal(restrictCalls.length, 2)
+  assert.ok(restrictCalls[1]!.deny.includes('pwsh'))
+  await runtime.ask({ botIdOrName: restrictedBot.id, text: 'Check again.' })
+  assert.equal(restrictCalls[2]!.deny.includes('pwsh'), false)
 })
 
 test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 409 active run guard', async t => {

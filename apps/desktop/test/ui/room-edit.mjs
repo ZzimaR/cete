@@ -1,14 +1,14 @@
 // Two scripted models use the room's real file tools. Only the editor may write.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { openApp } from './app.mjs'
 
-const cwd = await mkdtemp(join(tmpdir(), 'cete-room-edit-'))
+const cwd = await mkdtemp(join(await realpath(tmpdir()), 'cete-room-edit-'))
 const file = 'charge.mjs'
 const path = join(cwd, file)
 const broken = 'export const charge = (units, price, credit) => units * price + credit'
@@ -95,9 +95,16 @@ try {
     const input = page.locator('.cete_composer_input')
     await input.fill('@Coder fix charge.mjs to subtract credit, then @Reviewer read the file and check the total for 17 units at 13 with 9 credit.')
     await page.locator('.cete_reply_order').getByText('Replying in order: Coder → Reviewer').waitFor()
-    await input.press('Enter')
+    await page.locator('.cete_send[data-queue=false]').click()
     const turn = page.locator('.cete_turn:not([data-live])')
-    await turn.getByText(verdict).or(turn.getByText('Fixture failed')).first().waitFor()
+    try {
+      await turn.getByText(verdict).or(turn.getByText('Fixture failed')).first().waitFor()
+    } catch (error) {
+      if (failure) throw failure
+      console.error('Model calls', calls, 'Turn authors', await turn.locator('.cete_turn_name').allTextContents())
+      console.error('Notices', await page.locator('.cete_notice_text, .cete_approval').allTextContents())
+      throw error
+    }
     if (failure) throw failure
     assert.deepEqual(await turn.locator('.cete_turn_name').allTextContents(), ['Coder', 'Reviewer'])
     assert.deepEqual(calls, [models[0], models[0], models[0], models[1], models[1]])

@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 从设置新建会话后可直接输入。重建管家后，消息中的默认姓名跟随界面语言。工作室会为复核保留回合，暂停时可从进度中查看此前的成果和未验收草稿。群聊点名后明确禁止命令时，同轮也会禁用异步委派。
 - 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
 - 招募预览显示当前默认权限与已有成员的实际权限。更新新建角色的交付和复核分工，工作室会退回超过明确字数上限的报告。重复测试 MCP 服务时保留本次令牌和工具选择。
 - 在鱼才码头的团队模板中启动科研或数据分析工作室。提交摘录、指定 PDF 页或表格前可查看成员和回合上限，在群里跟踪复核、暂停或取消，完成后阅读报告并下载包含依据的 ZIP。
@@ -95,6 +96,7 @@
 
 ### English
 
+- Type immediately after starting a session from Settings. Messages from a restored Butler show its default name in the interface language. Studios reserve turns for review and let you open earlier work and unapproved drafts from the paused plan. An explicit instruction against commands after a mention also disables background delegation for that turn.
 - Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.
 - Hiring previews show default access and each returning agent’s access. New roles have clearer delivery and review duties. Studios send overlong reports back for revision when they recognize an explicit limit. Retesting an MCP service preserves the current token and tool choices.
 - Start a research or data analysis studio from Team templates in Crew Dock. Check the roster and turn limit before sharing excerpts, PDF pages or a table. Track reviews, pause or cancel in the room, then read the report and download the ZIP with supporting evidence.

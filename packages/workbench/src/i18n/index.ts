@@ -38,7 +38,7 @@ function profileId(bot: { id: string; canManageBots?: boolean }) {
 }
 
 export function displayRosterName(bot?: { id: string; name: string; canManageBots?: boolean } | null) {
-  return bot ? displayBotName(profileId(bot), bot.name) : ''
+  return bot ? displayBotName(bot.id, bot.name, bot) : ''
 }
 
 export function displayBotDescription(bot?: { id: string; description?: string; canManageBots?: boolean }) {
@@ -49,9 +49,11 @@ export function displayBotDescription(bot?: { id: string; description?: string; 
     ? t(bot.description) : bot.description
 }
 
-export function displayBotName(id: string | undefined, name: string): string {
-  if (starters.some(item => item.id === id && item.name === name)) return t(name)
-  return id === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
+// Keep the name saved with a message. Only use the matching profile to identify built-in labels.
+export function displayBotName(id: string | undefined, name: string, profile?: { id: string; canManageBots?: boolean }) {
+  const key = profile && profile.id === id ? profileId(profile) : id
+  if (starters.some(item => item.id === key && item.name === name)) return t(name)
+  return key === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 
 export function displayTaskMessage(text: string): string {

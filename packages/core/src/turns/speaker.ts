@@ -109,7 +109,7 @@ async function runModel(
       (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
     )
   collabContext.handoffTargets = []
-  collabContext.noShell = forbidsShell(userMessage.text)
+  collabContext.noShell = forbidsShell(userMessage.text, [speaker, ...collabContext.peers])
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)

@@ -18,11 +18,14 @@ try {
     const child = spawn(file, [...first, ...args], { env: { ...process.env, CETE_DESKTOP_PROFILE: profile }, stdio: 'ignore', windowsHide: true })
     await new Promise(resolve => child.on('exit', resolve))
   }
-  await again('--settings')
-  await page.getByRole('tab', { name: '输入与通知' }).waitFor()
-  await again('--new-session')
-  await page.locator('.cete_composer_input').waitFor()
-  await page.waitForFunction(() => document.activeElement?.matches('.cete_composer_input'))
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await again('--settings')
+    await page.getByRole('tab', { name: '输入与通知' }).waitFor()
+    await again('--new-session')
+    await page.waitForFunction(() => document.activeElement?.matches('.cete_composer_input'))
+    await page.keyboard.type('draft ' + attempt)
+    assert.equal(await page.locator('.cete_composer_input').inputValue(), 'draft ' + attempt)
+  }
 
   // Menus are native, so keep what the app hands over.
   await app.evaluate(({ Menu, Tray }) => {

@@ -6,6 +6,15 @@ import { askUserTool, CONSULTATION_TOOL_NAME, delegationTool, handoffTool, taskS
 
 export const MAX_DM_DEPTH = 3
 
+// Background tasks outlive the turn and cannot inherit its temporary command restriction.
+export function delegationBlock(bot: BotRecord, context: CollaborationContext) {
+  if (context.noShell) return 'Async delegation is unavailable when the user has ruled out commands for this turn.'
+  if (context.reviewOnly) return '只读复核不能重新派发任务。'
+  if (context.privateConsultation || bot.deniedTools?.includes(delegationTool.name)) {
+    return 'Private consultations cannot spawn independent background tasks.'
+  }
+}
+
 /** Eligibility when advertising tools. The collaboration service checks access again at dispatch. */
 export function collaborationToolAccess(
   mode: 'agent' | 'chat',
@@ -21,7 +30,7 @@ export function collaborationToolAccess(
   return {
     peers,
     consult,
-    delegate: consult && !context?.reviewOnly && !context?.privateConsultation && !denied.includes(delegationTool.name),
+    delegate: consult && !!context && !delegationBlock(bot, context),
     readAssignedTasks: Boolean(context?.taskReadIds?.length) && canReadStatus,
     browseTaskStatus: consult && !context?.freshEvidence && canReadStatus,
     // Chat receives the public handoff and question grants from its caller.

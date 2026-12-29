@@ -543,11 +543,12 @@ export function BotEditorModal({
                     {soloBots.map(bot => {
                       const order = memberIds.indexOf(bot.id)
                       const on = order >= 0
+                      const description = displayBotDescription(bot)
                       return (
                         <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
                           <span>{displayRosterName(bot)}
-                            {bot.description && <small title={bot.description}>{bot.description}</small>}
+                            {description && <small title={description}>{description}</small>}
                           </span>
                           <span className="cete_check">{on ? order + 1 : null}</span>
                         </button>

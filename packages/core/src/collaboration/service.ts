@@ -6,7 +6,7 @@ import { CeteError, errorMessage } from '../errors.ts'
 import { MAX_STEER_FOLLOWUPS, type CollaborationContext } from '../tasks/executor.ts'
 import type { CeteTaskInboxService } from '../tasks/service.ts'
 import type { CeteStore } from '../store.ts'
-import { MAX_DM_DEPTH, type CollaborationTurnTools, type DelegationOptions } from './turn-tools.ts'
+import { delegationBlock, MAX_DM_DEPTH, type CollaborationTurnTools, type DelegationOptions } from './turn-tools.ts'
 import { describeProgress, type TaskProgress } from '../tasks/progress.ts'
 import type { DispatchTaskInput } from '../tasks/continuation.ts'
 import type { TeammateRunner } from '../turns/teammate.ts'
@@ -80,10 +80,8 @@ export class CollaborationService implements CollaborationTurnTools {
         'CETE_INVALID_ARGS',
       )
     }
-    if (collabContext.reviewOnly) throw new CeteError('只读复核不能重新派发任务。', 'CETE_INVALID_ARGS')
-    if (collabContext.privateConsultation || senderBot.deniedTools?.includes('cete_delegate_async')) {
-      throw new CeteError('Private consultations cannot spawn independent background tasks.', 'CETE_INVALID_ARGS')
-    }
+    const blocked = delegationBlock(senderBot, collabContext)
+    if (blocked) throw new CeteError(blocked, 'CETE_INVALID_ARGS')
     if (targetBot.id === senderBot.id) {
       throw new CeteError('Cannot delegate an async task to yourself.', 'CETE_INVALID_ARGS')
     }
