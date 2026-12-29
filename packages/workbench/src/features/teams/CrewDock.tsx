@@ -10,7 +10,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
-import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -79,19 +79,19 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
     return () => { current = false }
   }, [])
   const rows = bots.filter(bot => bot.kind === 'bot' && words.every(word =>
-    [displayBotName(bot.id, bot.name), bot.name, bot.description].join(' ').toLowerCase().includes(word))).map(bot => {
+    [displayRosterName(bot), bot.name, displayBotDescription(bot)].join(' ').toLowerCase().includes(word))).map(bot => {
     const live = stateFor(bot.id)
     const task = tasks.filter(item => item.ownerId === bot.id && item.updatedAtMs > (bot.lastMessageAtMs ?? 0))
       .sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0]
     return { bot, live, at: task?.updatedAtMs ?? bot.lastMessageAtMs ?? 0,
-      note: live.label ?? live.note ?? (task?.objective || displayTaskMessage(bot.lastMessagePreview ?? '') || bot.description || t('还没有工作记录')) }
+      note: live.label ?? live.note ?? (task?.objective || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('还没有工作记录')) }
   }).sort((a, b) => Number(Boolean(b.live.need)) - Number(Boolean(a.live.need)) ||
     Number(b.live.state !== 'idle') - Number(a.live.state !== 'idle') || b.at - a.at)
   return <>
     <div className="cete_wizard_cards">{rows.map(({ bot, live, at, note }) =>
       <button key={bot.id} type="button" data-agent={bot.id} onClick={() => open(bot.id)}>
         {avatarFor(bot, 40, live.state, live.state !== 'idle')}
-        <span className="cete_dock_copy"><strong>{displayBotName(bot.id, bot.name)}</strong><span>{note}</span></span>
+        <span className="cete_dock_copy"><strong>{displayRosterName(bot)}</strong><span>{note}</span></span>
         {live.need ? <NeedMark need={live.need} /> : <small>{live.state !== 'idle' && live.label ? t('进行中') : relativeTime(at || undefined) || t('空闲')}</small>}
         <Icon name="chevronRight" size={15} />
       </button>)}</div>

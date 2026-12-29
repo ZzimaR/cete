@@ -13,7 +13,7 @@ import { ConnectDialog, ConnectModel } from '../features/models/ConnectModel.tsx
 import { modelsUnavailable } from '../features/models/modelLabels.ts'
 import { SessionOperation } from '../features/sessions/SessionActions.tsx'
 import { useReadReceipts } from '../features/sessions/useReadReceipts.ts'
-import { displayBotDescription, displayBotName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
+import { displayBotDescription, displayRosterName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
 import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from '../features/conversation/replyPreferences.ts'
 import { useRunStream } from '../features/conversation/useRunStream.ts'
@@ -166,7 +166,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   selectedIdRef.current = selectedId
-  const selectedName = displayBotName(selectedBot?.id, selectedBot?.name ?? '')
+  const selectedName = displayRosterName(selectedBot)
   const showWelcome = Boolean(selectedBot?.id === BUTLER_ID &&
     selectedBot.canManageBots && !sessionState.active?.project && !sessionState.active?.draft && !sessionState.active?.archivedAtMs)
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
@@ -577,7 +577,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             workbench={{
               bots,
               sessions: new Map(sessions.sorted.map(row => [row.id, { title: titleFor(row), open: () => openSession(row) }])),
-              imports: { targets: new Map(bots.filter(bot => bot.kind === 'bot').map(bot => [bot.id, displayBotName(bot.id, bot.name)])),
+              imports: { targets: new Map(bots.filter(bot => bot.kind === 'bot').map(bot => [bot.id, displayRosterName(bot)])),
                 initial: selectedId, open: openHistory, refresh: sessions.refresh },
               plugins: skillLibrary,
             }} />
@@ -920,7 +920,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {clearConfirmBot ? (
         <ConfirmDialog
           title={t("清空对话记录")}
-          message={t("确定要清空「{name}」的全部对话记录吗？此操作无法撤销。", { name: displayBotName(clearConfirmBot.id, clearConfirmBot.name) })}
+          message={t("确定要清空「{name}」的全部对话记录吗？此操作无法撤销。", { name: displayRosterName(clearConfirmBot) })}
           confirmLabel={t("确认清空")}
           busy={clearingMessages}
           onConfirm={() => void confirmClearMessages()}

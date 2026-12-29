@@ -42,6 +42,34 @@ for (const language of ['zh-CN', 'en-US']) {
       await mkdir(process.env.CETE_VISUAL_DIR, { recursive: true })
       await page.screenshot({ path: join(process.env.CETE_VISUAL_DIR, `${zh ? 'zh' : 'en'}-${name}.png`) })
     }
+    // Inspect the built-in agent before replacing the roster with fixtures.
+    await shell.locator('.cete_item').first().waitFor()
+    await shell.locator('.cete_workspace_nav .cete_dock_btn').click()
+    await shell.locator('.cete_wizard [data-agent="bot-assistant"]').click()
+    const butler = shell.locator('.cete_agent_page')
+    const remove = butler.getByRole('button', { name: zh ? '删除智能体' : 'Delete agent', exact: true })
+    await remove.waitFor()
+    await shot('agent-overview')
+    await butler.locator('[data-tab=instructions]').click()
+    assert.equal(await remove.count(), 0)
+    assert.equal(await butler.getByLabel(zh ? '名称' : 'Name', { exact: true }).inputValue(), zh ? 'Cete 管家' : 'Cete Butler')
+    assert.match(await butler.getByRole('textbox', { name: zh ? '简介' : 'Description', exact: true }).inputValue(),
+      zh ? /^通过对话创建智能体/ : /^Create agents and rooms/)
+    const prompt = butler.locator('.cete_prompt_input')
+    assert.match(await prompt.inputValue(), zh ? /^你是「Cete 管家」/ : /^You are Cete Butler/)
+    await shot('agent-instructions')
+    const roster = () => page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots[0])
+    const before = await roster()
+    await prompt.fill('Custom prompt')
+    await butler.locator('.cete_agent_save .cete_btn_primary').click()
+    await butler.locator('.cete_agent_save').waitFor({ state: 'detached' })
+    const saved = await roster()
+    assert.equal(saved.systemPrompt, 'Custom prompt')
+    assert.equal(saved.name, before.name)
+    assert.equal(saved.description, before.description)
+    await butler.locator('.cete_page_head .cete_icon_btn').first().click()
+    await butler.waitFor({ state: 'detached' })
+
     let approvals = [approval]
     let issues = [issue]
     const answers = []

@@ -66,6 +66,24 @@ export async function checkSidebarLayouts(page) {
   }
   const plain = { sidebarLayout: 'sections', sessionScope: 'tree', compact: false }
   await show('sessions under agents', plain)
+  const row = page.locator(`.cete_item[data-target="${room}"]`)
+  const title = row.locator('.cete_item_name span').first()
+  await title.evaluate(el => { el.textContent = 'Board development and design review' })
+  const toggle = row.locator('.cete_tree_toggle')
+  await page.mouse.move(0, 0)
+  const beforeToggle = await toggle.boundingBox({ timeout: 1000 }).catch(() => null)
+  await row.hover()
+  const checkActions = async () => {
+    const text = await title.boundingBox()
+    const actions = await row.locator('.cete_item_actions').boundingBox()
+    assert.ok(text.width > 0 && text.x + text.width < actions.x)
+    if (beforeToggle) assert.equal((await toggle.boundingBox()).x, beforeToggle.x)
+  }
+  await checkActions()
+  await page.mouse.move(0, 0)
+  await page.keyboard.press('Tab')
+  await row.locator('.cete_item_actions button').first().focus()
+  await checkActions()
   await show('named groups', plain, [[room, 'Finance']])
   await show('compact named groups', { ...plain, compact: true }, [[room, 'Finance']])
   await show('recent sessions of one agent', { ...plain, sessionScope: 'target' })

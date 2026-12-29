@@ -3,7 +3,7 @@ import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
-import { displayBotDescription, displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type AvailableModelInfo, type ModelSelection, type PublicBotRecord,
   type RoomMode, type SkillBinding, type SkillLoadMode, type SkillRecord } from '@cete/contracts/types.ts'
@@ -121,8 +121,10 @@ export function BotEditorModal({
   const isEdit = Boolean(initial)
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
   const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'memory' | 'advanced'>(openMemory ? 'memory' : (openPermissions || openWorkspace || openModel) ? 'model' : 'basic')
-  const [name, setName] = useState(initial?.name ?? '')
-  const [description, setDescription] = useState(initial?.description ?? '')
+  const initialName = displayRosterName(initial)
+  const initialDescription = displayBotDescription(initial ?? undefined)
+  const [name, setName] = useState(initialName)
+  const [description, setDescription] = useState(initialDescription)
   const [mode, setMode] = useState<'chat' | 'agent'>(initial?.mode ?? 'chat')
   const [permission, setPermission] = useState<AgentPermissionPreset | ''>(initial?.permissionPreset ?? '')
 
@@ -206,10 +208,11 @@ export function BotEditorModal({
       await onSave({
         ...(initial ? { id: initial.id } : {}),
         ...((kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
-        name: name.trim(),
+        // Keep the stored labels when saving unrelated edits, so they still follow language changes.
+        name: initial && name.trim() === initialName ? initial.name : name.trim(),
         kind,
         mode: kind === 'room' ? 'chat' : mode,
-        description: description.trim(),
+        description: initial && description.trim() === initialDescription ? initial.description : description.trim(),
         systemPrompt: kind === 'room' ? '' : systemPrompt.trim(),
         avatarColor,
         avatarEmoji: letter,
@@ -264,7 +267,7 @@ export function BotEditorModal({
 
   const room = kind === 'room'
   const title = isEdit ? t(room ? "编辑群聊" : "编辑智能体") : t(room ? "新建群聊" : "新建智能体")
-  const previewSub = displayBotDescription({ id: initial?.id ?? '', description: description.trim() })
+  const previewSub = description.trim()
     || (room ? t("{count} 名成员", { count: memberIds.length }) : mode === 'agent'
       ? t("Agent · 可调用工作区工具") : t("Chat · 轻量流式对话"))
   const advancedCount = [
@@ -419,8 +422,8 @@ export function BotEditorModal({
         <ConfirmDialog
           title={t(room ? "删除群聊" : "删除智能体")}
           message={initial.canManageBots
-            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initial.name })
-            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initial.name })}
+            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initialName })
+            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initialName })}
           confirmLabel={t("确认删除")}
           busy={saving}
           checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
@@ -442,7 +445,18 @@ export function BotEditorModal({
       avatar={<BotAvatar preset={avatarPreset} seed={avatarSeed} color={avatarColor} letter={letter} size={30} state={saving ? 'thinking' : 'idle'} animate />}
       onSave={root => void submit(root)} onDiscard={page.onReset}
       sections={{
-        overview: page.overview,
+        overview: <>
+          {page.overview}
+          {onDelete && <Card title={t("删除")}>
+            <div className="cete_agent_delete">
+              <span className="cete_hint">{t("删除智能体和它的聊天记录。此操作无法撤销。")}</span>
+              <button type="button" className="cete_btn cete_btn_danger" disabled={saving}
+                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}>
+                <Icon name="trash" size={14} /> {t("删除智能体")}
+              </button>
+            </div>
+          </Card>}
+        </>,
         memory: <Card title={t("长期说明和经验")}>{memoryFields}</Card>,
         files: <>
           <Card title={t("工具与权限")}>{modeField}{permissionField}</Card>
@@ -456,15 +470,6 @@ export function BotEditorModal({
           <Card title={t("模型和技能")}>{modelFields}{skillFields}</Card>
           <Card title={t("头像")}>{avatarFields}</Card>
           <Card title={t("回复限制")}>{limitFields}</Card>
-          {onDelete && <Card title={t("删除")}>
-            <div className="cete_agent_delete">
-              <span className="cete_hint">{t("删除智能体和它的聊天记录。此操作无法撤销。")}</span>
-              <button type="button" className="cete_btn cete_btn_danger" disabled={saving}
-                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}>
-                <Icon name="trash" size={14} /> {t("删除智能体")}
-              </button>
-            </div>
-          </Card>}
         </>,
       }}>
       {guard.prompt}
@@ -541,7 +546,7 @@ export function BotEditorModal({
                       return (
                         <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("第 {order} 位发言", { order: order + 1 }) : undefined}>
                           <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayBotName(bot.id, bot.name)}
+                          <span>{displayRosterName(bot)}
                             {bot.description && <small title={bot.description}>{bot.description}</small>}
                           </span>
                           <span className="cete_check">{on ? order + 1 : null}</span>

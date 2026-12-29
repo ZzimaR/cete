@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { displayBotName, displayTaskMessage, installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, displayTaskMessage, installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
+import { butlerProfile } from '../packages/contracts/src/butler.ts'
 import { languageOf } from '../packages/contracts/src/language.ts'
 import { STARTER_PROMPTS } from '../packages/workbench/src/features/onboarding/starterPrompts.ts'
 
@@ -21,9 +22,18 @@ test('switching languages updates persisted Butler labels, prompts and completed
   })
   try {
     assert.equal(displayBotName('bot-assistant', 'Cete 管家'), 'Cete 管家')
+    const restored = { ...butlerProfile, id: 'bot-restored' }
+    assert.equal(displayRosterName(restored), restored.name)
+    assert.equal(displayBotDescription(restored), restored.description)
     locale = 'en-US'
     notify!()
     assert.equal(displayBotName('bot-assistant', 'Cete 管家'), 'Cete Butler')
+    assert.equal(displayRosterName(restored), 'Cete Butler')
+    assert.match(displayBotDescription(restored), /^Create agents and rooms/)
+    assert.equal(displayRosterName({ ...restored, name: '自定义' }), '自定义')
+    assert.equal(displayBotDescription({ ...restored, description: '自定义' }), '自定义')
+    assert.equal(displayRosterName({ ...restored, canManageBots: false }), restored.name)
+    assert.equal(displayBotDescription({ ...restored, canManageBots: false }), restored.description)
     assert.equal(displayBotName('bot-assistant', '自定义'), '自定义')
     assert.equal(displayBotName('other', 'Cete 管家'), 'Cete 管家')
     assert.equal(t('{count} 位成员', { count: 3 }), '3 members')

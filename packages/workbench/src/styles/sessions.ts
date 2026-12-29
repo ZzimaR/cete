@@ -315,39 +315,23 @@ export const sessionStyles = `
   padding: 2px 6px;
   font-size: 12px;
 }
-.cete_item .cete_item_tail {
-  position: relative;
+/* Let the buttons take their own width so the name ellipsizes before the first action. */
+.cete_item_actions {
   display: inline-flex;
   align-items: center;
-  flex: none;
 }
-.cete_item .cete_item_tail .cete_item_actions {
-  position: absolute;
-  right: -2px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  opacity: 0;
-  pointer-events: none;
-  background: transparent;
-  transition: opacity var(--cete-fast) ease;
-}
-.cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_meta {
-  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 58px), transparent calc(100% - 36px));
-  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 58px), transparent calc(100% - 36px));
-}
-.cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail .cete_item_actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-.cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail :is(.cete_unread,.cete_item_time) {
-  opacity: 0;
+@media (hover: hover) {
+  /* A visible disclosure must stay under the pointer when the actions appear. */
+  .cete_item:has(.cete_tree_toggle) .cete_item_tail > :not(.cete_item_actions) { position: absolute; }
+  .cete_item:has(.cete_tree_toggle) .cete_pin_mark { left: 6px; }
+  .cete_item:not(:hover,:focus-visible,:has(:focus-visible)) .cete_item_actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .cete_item:not(:has(.cete_tree_toggle),:hover,:focus-visible,:has(:focus-visible)) .cete_item_actions { position: absolute; }
+  .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail > :not(.cete_item_actions) { display: none; }
 }
 .cete_item_tail .cete_item_actions .cete_icon_btn {
-  position: static;
-  opacity: 1;
   width: 21px;
   height: 22px;
 }
@@ -429,9 +413,8 @@ export const sessionStyles = `
 .cete_list_menu .cete_setting_choice option { text-align: left; text-align-last: auto; }
 .cete_list_menu .cete_segment { margin-bottom: 8px; }
 @media (hover:none) {
-  .cete_item .cete_item_tail :is(.cete_item_new,.cete_item_group,.cete_item_edit) { opacity: 1; }
-  .cete_item .cete_item_tail { min-width: 50px; }
-  .cete_item[data-channel=true] .cete_item_tail { min-width: 76px; }
+  .cete_item_tail .cete_pin_mark { display: none; }
+  .cete_item_tail .cete_need { position: absolute; right: -8px; top: -8px; pointer-events: none; }
   .cete_item_time { display: none; }
   .cete_item_tail .cete_unread { position: absolute; top: 1px; right: -4px; }
 }

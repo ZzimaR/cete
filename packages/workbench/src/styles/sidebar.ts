@@ -77,6 +77,7 @@ export const sidebarStyles = `
 .cete_pin_mark {
   display: inline-flex;
   flex: none;
+  margin-right: 6px;
   color: var(--cete-brand, var(--cete-accent));
   opacity: 0.72;
 }
@@ -180,20 +181,6 @@ export const sidebarStyles = `
   background: var(--cete-accent);
   flex: none;
 }
-.cete_item_edit {
-  position: absolute;
-  right: -2px;
-  top: -2px;
-  width: 26px;
-  height: 26px;
-  opacity: 0;
-}
-@media (hover: hover) {
-  .cete_item:hover .cete_item_time,
-  .cete_item:hover .cete_unread { opacity: 0; }
-  .cete_item:hover .cete_item_edit { opacity: 1; }
-}
-.cete_item_edit:focus-visible { opacity: 1; }
 
 .cete_sidebar_foot {
   flex: none;
