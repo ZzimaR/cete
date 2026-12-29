@@ -2,6 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { audienceText, MemoryStart } from './MemoryStart.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { useDiscardGuard, usePageGuard, type PageGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { canOrganize, ConsolidatedList } from './ConsolidatedList.tsx'
 import type { Consolidation, Finding } from '@cete/contracts/consolidation.ts'
 import { formatRule, readRule, type LessonRule } from '@cete/contracts/lesson-rules.ts'
@@ -22,7 +23,7 @@ import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export interface MemoryCenterProps {
   conversation?: PublicBotRecord | null
-  closeGuard?: React.MutableRefObject<(() => boolean) | undefined>
+  closeGuard?: React.RefObject<PageGuard>
   onOpenConversation?: (id: string) => void
   /** Opens the message a memory was saved from. */
   onOpenSource?: (memory: MemoryRecord) => void
@@ -66,11 +67,11 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
   const drafts = React.useRef(new Map<string, MemorySavePayload>())
   useEffect(() => { if (editing) editor.current?.scrollIntoView({ block: 'nearest' }) }, [editing?.id, Boolean(editing)])
   const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    if (!closeGuard) return
-    closeGuard.current = () => !saving && (!editing || window.confirm(t("放弃正在编辑的记忆？")))
-    return () => { closeGuard.current = undefined }
-  }, [closeGuard, editing, saving])
+  const pristine = React.useRef('')
+  const begin = (next: NonNullable<typeof editing>) => { pristine.current = JSON.stringify(next); setEditing(next) }
+  const dirty = Boolean(editing) && JSON.stringify(editing) !== pristine.current
+  const guard = useDiscardGuard(dirty)
+  usePageGuard(closeGuard, dirty, saving, guard.leave)
 
   const soloBots = useMemo(() => bots.filter(b => b.kind === 'bot'), [bots])
   const rooms = useMemo(() => bots.filter(b => b.kind === 'room'), [bots])
@@ -130,7 +131,9 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
 
   const show = (next: View, where = place, type = typeFilter) => {
     if (saving || (next === view && where === place && type === typeFilter)) return
-    if (editing && !window.confirm(t("放弃正在编辑的记忆？"))) return
+    guard.leave(() => open(next, where, type))
+  }
+  const open = (next: View, where: string, type: MemoryType | '') => {
     setNotice(undefined)
     setExamples(false)
     setOrganizing(false)
@@ -152,7 +155,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
     setOriginal(undefined)
     setApprovedMove(false)
     drafts.current.clear()
-    setEditing({
+    begin({
       scope: defaultScope,
       dmOnly: defaultScope === 'bot',
       ...(defaultScopeId ? { scopeId: defaultScopeId } : {}),
@@ -171,12 +174,15 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
   }
 
   const edit = (mem: MemoryRecord, content = mem.content) => {
-    if (saving || (editing && !window.confirm(t("放弃正在编辑的记忆？")))) return
+    if (saving) return
+    guard.leave(() => startEdit(mem, content))
+  }
+  const startEdit = (mem: MemoryRecord, content: string) => {
     setOriginal(mem)
     setNotice(undefined)
     setApprovedMove(false)
     const expired = (mem.expiresAtMs ?? Infinity) <= Date.now()
-    setEditing({
+    begin({
       id: mem.id, expectedUpdatedAtMs: mem.updatedAtMs, rule: mem.lessonKind ? readRule(content) : undefined,
       scope: mem.scope, scopeId: mem.scopeId, projectId: mem.projectId ?? null, type: mem.type, content,
       tags: mem.tags ?? [], importance: mem.importance, pinned: mem.pinned, dmOnly: mem.dmOnly,
@@ -510,6 +516,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
           </div>
         </details>
       ) : null}
+      {guard.prompt}
       {toDelete && (
         <ConfirmDialog
           title={t("永久删除这条记忆？")}

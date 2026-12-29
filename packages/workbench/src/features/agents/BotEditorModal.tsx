@@ -10,7 +10,7 @@ import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type WorkspaceHost, type
 import type { BotSavePayload } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { AvatarFields, useAvatarDraft } from './AvatarFields.tsx'
-import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
+import { useDiscardGuard, usePageGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Dialog } from '../../components/ui/Dialog.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
@@ -178,17 +178,7 @@ export function BotEditorModal({
   const opened = useRef(fingerprint)
   const changed = fingerprint !== opened.current
   const guard = useDiscardGuard(changed && !saving)
-  const discarding = useRef(false)
-  useEffect(() => {
-    if (!page) return
-    page.closeGuard.current = retry => {
-      if (saving) return false
-      if (!changed || discarding.current) return true
-      guard.leave(() => { discarding.current = true; retry() })
-      return false
-    }
-    return () => { page.closeGuard.current = undefined }
-  })
+  usePageGuard(page?.closeGuard, changed, saving, guard.leave)
   const requestClose = () => { if (!saving) guard.leave(onClose) }
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
   const joinedRooms = useMemo(

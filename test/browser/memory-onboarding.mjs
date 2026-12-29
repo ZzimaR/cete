@@ -125,8 +125,8 @@ try {
   await shot('memory-draft')
   const draft = '仅在私聊中整理周报时，先问我本周的重点。'
   await note.fill(draft)
-  page.once('dialog', dialog => dialog.dismiss())
   await openMore(shell, 'memory')
+  await shell.getByRole('alertdialog').getByRole('button', { name: '继续编辑' }).click()
   assert.equal(await note.inputValue(), draft)
   const changeAudience = async name => {
     await center.getByRole('combobox', { name: '记忆作用域' }).selectOption({ label: name })

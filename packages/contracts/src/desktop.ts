@@ -145,6 +145,8 @@ export interface BackupStatus {
 export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
 export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
+/** Asked by the main process and shown as one of Cete's own dialogs. */
+export type DesktopQuestion = { id: number; kind: 'quit' } | { id: number; kind: 'link'; url: string }
 export interface DesktopBridge {
   version(): Promise<string>
   feedback(): Promise<void>
@@ -165,6 +167,8 @@ export interface DesktopBridge {
   chooseFolder(): Promise<string | undefined>
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
   onOpenSettings(callback: () => void): () => void
+  onQuestion(callback: (question: DesktopQuestion) => void): () => void
+  answer(id: number, yes: boolean): Promise<void>
   onSettings(callback: (settings: DesktopSettings) => void): () => void
 }
 

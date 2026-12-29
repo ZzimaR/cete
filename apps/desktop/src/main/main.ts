@@ -4,10 +4,11 @@ import {
 } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget } from './recovery.ts'
+import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget, type RecoveryNotice } from './recovery.ts'
 import { readFileSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
+import { Questions } from './questions.ts'
 import { attachPeek } from './tray.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
@@ -100,18 +101,37 @@ function stop() {
   setTimeout(() => worker?.kill(), 3500).unref()
 }
 
+const questions = new Questions(question => window!.webContents.send('question:ask', question), async question => {
+  if (!window || window.isDestroyed()) return question.kind === 'quit'
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'question', cancelId: 0, defaultId: 0, noLink: true,
+    ...(question.kind === 'quit' ? {
+      message: text('仍有任务正在运行，退出会中断它们。', 'Agents are still working. Quitting will interrupt them.'),
+      buttons: [text('继续运行', 'Keep running'), text('退出 Cete', 'Quit Cete')],
+    } : {
+      message: text('在浏览器中打开这个链接？', 'Open this link in your browser?'), detail: question.url,
+      buttons: [text('取消', 'Cancel'), text('打开', 'Open')],
+    }),
+  })
+  return response === 1
+})
+let askingLink = false
+async function openLink(url: string) {
+  // One question at a time, however often a page asks.
+  if (askingLink) return
+  askingLink = true
+  try { if (await questions.ask({ kind: 'link', url })) await shell.openExternal(url) }
+  catch { /* The system has no program for it. */ }
+  finally { askingLink = false }
+}
+
 async function checkActivity(busy: boolean) {
   if (!exitPending || quitting || !checkTimeout) return
   clearTimeout(checkTimeout)
   checkTimeout = undefined
   if (busy && window) {
     show()
-    const choice = await dialog.showMessageBox(window, {
-      message: text('仍有任务正在运行，退出会中断它们。', 'Agents are still working. Quitting will interrupt them.'),
-      buttons: [text('继续运行', 'Keep running'), text('退出 Cete', 'Quit Cete')],
-      type: 'question', cancelId: 0, defaultId: 0, noLink: true,
-    }).catch(() => ({ response: 0 }))
-    if (choice.response !== 1) { exitPending = false; return }
+    if (!await questions.ask({ kind: 'quit' })) { exitPending = false; return }
   }
   stop()
 }
@@ -249,6 +269,8 @@ function registerSettings(backups: BackupManager) {
     if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
         event.senderFrame.url !== origin + '/') throw Error('Invalid source')
   }
+  ipcMain.handle('question:shown', (event, id: number) => { trusted(event); return questions.shown(id) })
+  ipcMain.handle('question:answer', (event, id: number, yes: boolean) => { trusted(event); questions.answer(id, yes) })
   ipcMain.handle('desktop:version', event => { trusted(event); return app.getVersion() })
   ipcMain.handle('desktop:feedback', event => { trusted(event); return shell.openExternal(feedbackUrl(app.getVersion())) })
   ipcMain.handle('desktop:check', async event => {
@@ -399,6 +421,9 @@ function registerSettings(backups: BackupManager) {
 const budget = new RestartBudget()
 let recovering = false
 let failureURL = ''
+let failureKind: Failure
+/** What the user is being asked to confirm on the recovery page. */
+let confirmed: (() => void) | undefined
 
 async function recover(action: string) {
   if (!window || recovering || worker || window.webContents.getURL() !== failureURL) return
@@ -421,27 +446,28 @@ async function recover(action: string) {
       if (!selected.filePaths[0]) return
       const backups = new BackupManager(profile)
       const preview = backups.preview('restore', selected.filePaths[0])
-      const choice = await dialog.showMessageBox(window, {
-        type: 'warning', defaultId: 0, cancelId: 0, buttons: [text('取消', 'Cancel'), text('恢复并重启', 'Restore and restart')],
-        message: text('恢复备份会替换当前资料，原目录将保留。', 'Restore this backup? The previous data folder will be kept.'),
-        detail: text(`${preview.sessions} 个会话，${preview.messages} 条消息。不会重放后台任务。智能体将设为只读，模型和工作目录恢复默认，附件不会恢复。`,
+      showRecovery({
+        title: text('恢复这份备份？', 'Restore this backup?'), confirm: text('恢复并重启', 'Restore and restart'),
+        text: text('当前资料会被替换，原目录将保留。', 'Current data will be replaced. The previous folder will be kept.') + ' ' + text(`${preview.sessions} 个会话，${preview.messages} 条消息。不会重放后台任务。智能体将设为只读，模型和工作目录恢复默认，附件不会恢复。`,
           `${preview.sessions} sessions, ${preview.messages} messages. No task replay. Agents will be read-only with the default model and folder. Attachments are not restored.`),
       })
-      if (choice.response !== 1) return
-      backups.queue(preview.token)
+      confirmed = () => backups.queue(preview.token)
+      return
     } else if (action === 'settings') {
-      const choice = await dialog.showMessageBox(window, {
-        type: 'warning', defaultId: 0, cancelId: 0, buttons: [text('取消', 'Cancel'), text('重置', 'Reset')],
-        message: text('保留原设置文件并重置模型连接和偏好设置？', 'Keep the old file and reset model connections and preferences?'),
+      showRecovery({
+        title: text('重置设置？', 'Reset settings?'), confirm: text('重置并重启', 'Reset and restart'),
+        text: text('模型连接和偏好设置会恢复默认，原设置文件将保留。', 'Model connections and preferences return to their defaults. The old settings file will be kept.'),
       })
-      if (choice.response !== 1) return
-      renameSync(join(profile, 'settings.json'), join(profile, 'settings-' + Date.now() + '.bak'))
-    } else if (action !== 'restart') return
+      confirmed = () => renameSync(join(profile, 'settings.json'), join(profile, 'settings-' + Date.now() + '.bak'))
+      return
+    } else if (action === 'cancel') return showRecovery()
+    else if (action === 'confirm' && confirmed) confirmed()
+    else if (action !== 'restart') return
     app.relaunch()
     app.quit()
   } catch {
     recordFailure(profile, 'restore')
-    dialog.showErrorBox('Cete', text('操作未完成，请检查文件和权限。', 'Operation failed. Check the file and permissions.'))
+    showRecovery({ text: text('操作未完成，请检查文件和权限。', 'Operation failed. Check the file and permissions.') })
   } finally { recovering = false }
 }
 
@@ -463,9 +489,15 @@ function showFailure(kind: Failure) {
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.on('closed', () => app.quit())
   }
-  failureURL = 'data:text/html;charset=utf-8,' + encodeURIComponent(recoveryPage(kind, appearance.language === 'en'))
-  void window.loadURL(failureURL)
+  failureKind = kind
+  showRecovery()
   window.show()
+}
+
+function showRecovery(notice?: RecoveryNotice) {
+  confirmed = undefined
+  failureURL = 'data:text/html;charset=utf-8,' + encodeURIComponent(recoveryPage(failureKind, appearance.language === 'en', notice))
+  void window?.loadURL(failureURL)
 }
 
 function launchWorker() {
@@ -551,14 +583,13 @@ async function start() {
   nativeTheme.on('updated', syncWindowChrome)
   interceptNavigation(window)
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url) && window) {
-      void dialog.showMessageBox(window, { message: text('在浏览器中打开外部链接？', 'Open this link in your browser?'), detail: url,
-        buttons: [text('取消', 'Cancel'), text('打开', 'Open')], defaultId: 0, cancelId: 0 }).then(({ response }) => {
-          if (response === 1) void shell.openExternal(url)
-        })
-    }
+    if (/^https?:\/\//i.test(url)) void openLink(url)
     return { action: 'deny' }
   })
+  window.webContents.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) questions.lost()
+  })
+  window.webContents.on('render-process-gone', () => questions.lost())
   window.once('ready-to-show', () => window?.show())
   window.on('close', event => {
     if (!worker || quitting) return
@@ -576,7 +607,9 @@ if (app.requestSingleInstanceLock()) {
   app.on('before-quit', event => {
     if (!worker) return
     event.preventDefault()
-    if (quitting || exitPending) return
+    if (quitting) return
+    // The question may be waiting in a window that has since been hidden.
+    if (exitPending) return show()
     exitPending = true
     checkTimeout = setTimeout(() => { void checkActivity(true) }, 2500)
     post({ kind: 'check-exit' })

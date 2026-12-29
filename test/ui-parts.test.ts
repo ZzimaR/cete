@@ -36,6 +36,12 @@ test('Tabs and short choices use Tabs', () => {
   assert.deepEqual(using(/cete_(?:badge|modal_tab|tab_badge)\b/), [])
 })
 
+test('Questions never use the browser or system prompt', () => {
+  assert.deepEqual(using(/(?:window|globalThis)\.(?:alert|confirm|prompt)\(/), [])
+  // Every page and window that can lose work asks with the same words.
+  assert.deepEqual(using(/放弃未保存的内容/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/useDiscardGuard.tsx'])
+})
+
 test('"5 minutes ago" is written in one place', () => {
   assert.deepEqual(using(/分钟前/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/time.ts'])
 })

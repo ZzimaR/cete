@@ -33,6 +33,7 @@ import { AgentOverview } from '../features/agents/AgentPage.tsx'
 import { DivingIndicator } from '../features/conversation/chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from '../features/settings/ConfigPage.tsx'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
+import { HostQuestion } from './HostQuestion.tsx'
 import { Tabs } from '../components/ui/Tabs.tsx'
 import { Icon } from '../components/ui/icons.tsx'
 import { BotInlineChip, BotMentionProvider, MemberLabel } from '../components/markdown/markdown.tsx'
@@ -912,6 +913,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       ) : null}
 
       <TooltipLayer containerRef={shell} />
+      <HostQuestion />
 
       {keyPrompt && needsCredential && <ConnectDialog
         onConnected={() => { connected(); setResumeSend(keyPrompt); setKeyPrompt('') }}

@@ -1,7 +1,7 @@
 import { executablePath } from './packed.mjs'
 // Run from the repository root after desktop:pack. No network or user profile needed.
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -798,11 +798,29 @@ try {
   const damaged = join(sandbox, 'damaged')
   mkdirSync(damaged)
   writeFileSync(join(damaged, 'settings.json'), '{')
-  await boot(damaged, async (_app, page, shot) => {
+  await boot(damaged, async (app, page, shot) => {
     await page.getByText('工作区暂时无法打开').waitFor()
     await page.getByText(/无法读取应用设置/).waitFor()
     await page.getByText('重置设置并保留原文件').waitFor()
     await shot('startup-failure')
+    const press = name => page.getByText(name, { exact: true }).click({ noWaitAfter: true })
+    const kept = () => readdirSync(damaged).filter(name => /^settings-.*bak$/.test(name)).length
+    await app.evaluate(({ app }) => {
+      const { quit } = app
+      app.relaunch = () => { globalThis.relaunched = true }
+      app.quit = () => { app.quit = quit }
+    })
+    await press('重置设置并保留原文件')
+    await page.getByText('重置设置？').waitFor()
+    await shot('startup-question')
+    await press('取消')
+    await page.getByText(/无法读取应用设置/).waitFor()
+    assert.equal(kept(), 0)
+    await press('重置设置并保留原文件')
+    await press('重置并重启')
+    for (let i = 0; i < 40 && !await app.evaluate(() => globalThis.relaunched); i++) await page.waitForTimeout(50)
+    assert.equal(await app.evaluate(() => globalThis.relaunched), true)
+    assert.equal(kept(), 1)
     console.log('inline startup failure OK')
   })
   await boot(join(sandbox, 'empty'), async (app, page) => {
