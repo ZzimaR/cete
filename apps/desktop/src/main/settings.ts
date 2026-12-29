@@ -3,7 +3,7 @@ import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { CredentialStorage, CustomProviderUpsert, DesktopSettings, SettingsPatch } from '@cete/contracts/desktop.ts'
+import { defaultDesktopPolicy, standingPolicies, type CredentialStorage, type CustomProviderUpsert, type DesktopSettings, type SettingsPatch } from '@cete/contracts/desktop.ts'
 
 import {
   isBuiltInProvider,
@@ -35,6 +35,7 @@ interface Stored {
   notifications: boolean
   closeToTray: boolean
   startAtLogin: boolean
+  defaultPermission: DesktopSettings['defaultPermission']
   maxToolSteps: number
   maxSubagents: number
   config: Record<string, unknown>
@@ -115,6 +116,9 @@ function apply(stored: Stored, patch: SettingsPatch) {
     ...(previous?.enabled && !previous.enabled.includes(stored.model) ? { enabled: [...previous.enabled, stored.model] } : {}),
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
   }
+  if (patch.defaultPermission !== undefined) {
+    stored.defaultPermission = standingPolicies.find(policy => policy === patch.defaultPermission) ?? defaultDesktopPolicy
+  }
   if (patch.maxSubagents !== undefined) {
     stored.maxSubagents = subagentChoices.find(count => count === patch.maxSubagents) ?? DEFAULT_SUBAGENTS
   }
@@ -137,7 +141,7 @@ export class Preferences {
   private dataDir: string
   private stored: Stored = {
     provider: official, profiles: {}, customProviders: [], model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
-    notifications: false, closeToTray: false, startAtLogin: false, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
+    notifications: false, closeToTray: false, startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()

@@ -16,7 +16,8 @@
 - **看得清的思考状态。** 气泡和小鱼改为平滑图形，在 125% 和 150% 缩放下形状完整。旁边显示最新一句思考，点开看全文。模型写完一句、正在准备下一步命令时，状态继续更新，不再像卡住。没有步骤的回复不再多出「回复详情」一行，模型和用量在鼠标悬停时显示。
 - **追问更好用。** 回答显示完整格式，过程和停止状态都看得到。关闭侧栏或切换标签后内容还在，接着问会沿用同一个分支。主会话有新消息时，下一个问题从最新处开始。
 - 修复回复结束后文件改动卡片被输入框挡住、侧栏文件名没有对齐、窄窗口用量日历变形、按钮提示盖住菜单，以及插件清单提醒贴边的问题。
-- 智能体权限里不存在的「跟随桌面默认设置」已移除，未设置时直接显示实际生效的「每次询问」。「单轮超时」改名为「无进展超时」，并说明它在多久没有新内容时停止回复。
+- **少打断你。** 没有单独设置权限的智能体现在默认「自动改文件」，授权目录里的修改和联网不再逐次询问，可在「设置 → 智能体默认值」改回「每次询问」。`git status`、`git diff`、读文件这类只看不改的命令直接给出结果。测试、构建等常见命令选「本会话都允许」后，换参数也不再问。删除、推送、发布和直接带代码的命令每次都问。
+- 智能体权限里不存在的「跟随桌面默认设置」已移除，未设置时直接显示实际生效的权限。「单轮超时」改名为「无进展超时」，并说明它在多久没有新内容时停止回复。
 
 - 修复窄窗口会话标题与按钮重叠的问题。等待 ChatGPT 浏览器授权时，已登录账号仍能继续对话。取消导入后不再写入会话。
 
@@ -57,14 +58,14 @@
 - **界面语言跟随系统。** 系统是中文时显示中文，其他语言显示英文。可以在设置里固定为简体中文或 English，和系统不同也可以。插件仍跟随 DSH 的语言。
 - **内置智能体和团队模板有中英两版。** 新添加的智能体、大管家和入门示例使用界面当前的语言。已经添加的智能体保留原来的设定。
 - **内部提示词统一为英文。** 群聊规则、记忆说明、任务验收和对话压缩改用英文。识别中文说法的规则没有变，旧聊天照常使用。
-- **桌面版能运行命令。** 智能体可以跑测试、构建和 Git，默认会在运行前显示完整命令和目录等你批准。可以只允许一次，也可以在本会话的同一目录和终端内记住完整命令。仅 `git status` 的常用显示选项可共用批准。命令使用你的系统账户权限，没有沙箱隔离。
+- **桌面版能运行命令。** 智能体可以跑测试、构建和 Git，运行前会显示完整命令和目录等你批准，可以只允许一次，也可以在本会话的同一目录内都允许。命令使用你的系统账户权限，没有沙箱隔离。
 - **后台命令。** 开发服务器这类命令可以在回复结束后继续运行，显示在输入框上方，随时可以停止。私聊里的后台命令结束后，智能体会自动接着处理。退出应用会停止全部命令。
 - **联网搜索和读网页。** 智能体可以搜索并读取公开网页，默认在联网前询问。搜索使用 Parallel 和 Exa 的免费服务，不用密钥，各有次数限制。不能访问本机和局域网地址，含有疑似密钥的内容不会发出去。
 - **计划模式。** 在输入框的「+」里打开，智能体只查资料和列计划，不改文件也不运行命令。计划单独显示成一张卡片，看过后点「按计划开始」。
 - **步骤清单。** 桌面版的智能体做多步任务时会列出步骤，正在做的一步转圈，做完一步勾一步。私聊当前步骤显示在输入框上方，点击展开。群聊和历史清单留在回复里。侧栏用浅灰选中背景，去掉阴影。
 - **按钮圆角和输入框一致。** 普通按钮的圆角从 6 像素改为 10 像素。
 - **子智能体。** 智能体可以把互不相关的部分同时交给几个子智能体，等结果回来再汇总。展开执行过程能看到每个子智能体的步骤。每条回复默认同时跑 3 个，可设 1 到 8 个，超出排队，停止时取消。不再嵌套，权限不超过主智能体。
-- **桌面权限。** 只读、每次询问（默认）、自动改文件、完全放行。简单的工作区读取免问。完全放行需确认，扩展和名单修改始终逐次询问。
+- **桌面权限。** 只读、每次询问、自动改文件（默认）、完全放行。完全放行需确认，扩展和名单修改始终逐次询问。
 - **能连续工作更久。** 每次回复的步数上限默认 100 步，最高 500 步，以前设置的较小数值会改为 100。到了上限时，智能体会说明做到哪里，不再直接报错。内容快装满时自动整理较早的步骤，然后继续。
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
@@ -80,7 +81,8 @@
 - **A status line you can read.** The bubbles and the fish are smooth shapes that keep their form at 125% and 150% display scaling. The latest thought appears beside them, and opening the line shows all of it. The status keeps moving while the model prepares its next command, so it no longer looks stuck. Replies without steps lose their extra "Reply details" line. Their model and usage appear on hover.
 - **Better side questions.** Answers show full formatting, with their progress and a note when you stop one. They stay after you close the panel or change tabs, and a follow-up continues the same branch. When the main conversation has moved on, the next question starts from there.
 - Fixed the changed-files card hiding behind the message box after a reply, uneven file names in the side panel, stretched usage days in narrow windows, a button tip covering its open menu, and a plugin notice touching the edge of its card.
-- Removed "Use desktop default" from agent permissions, which pointed to a setting that does not exist. The page now shows the permission in effect, "Ask every time". "Reply timeout" is now "No progress timeout" and says when it stops a reply.
+- **Fewer interruptions.** Agents without a permission of their own now use Auto-edit, so changes in authorized folders and web access no longer ask each time. Settings → Agent defaults switches back to Always ask. Commands that only look, such as `git status`, `git diff` and printing a file, answer at once. After you allow a test or build for the session, other arguments no longer ask. Deleting, pushing, publishing and inline code ask every time.
+- Removed "Use desktop default" from agent permissions, which pointed to a setting that does not exist. The page now shows the permission in effect. "Reply timeout" is now "No progress timeout" and says when it stops a reply.
 
 - Fixed overlapping conversation controls in narrow windows. The current ChatGPT account stays available during browser sign-in. Cancelling an import before it is saved leaves no new conversation.
 
@@ -121,14 +123,14 @@
 - **The interface follows the system language.** Chinese systems show Chinese, and all others show English. You can fix it to 简体中文 or English in settings, even when the system uses the other one. The plugin still follows DSH.
 - **Built-in agents and team templates in Chinese and English.** New agents, the Butler and starter examples use the current interface language. Agents you already added keep their settings.
 - **Internal prompts are now in English.** This covers room rules, memory guidance, task acceptance and chat compaction. The rules that recognize Chinese requests are unchanged, and existing chats keep working.
-- **Desktop can run commands.** Agents can run tests, builds and Git. By default you see the full command and its folder before it runs. Allow it once, or remember the exact command for the session in that folder and shell. Only common display switches of `git status` share an approval. Commands run with your system account and are not sandboxed.
+- **Desktop can run commands.** Agents can run tests, builds and Git. You see the full command and its folder before it runs. Allow it once, or for the session in that folder. Commands run with your system account and are not sandboxed.
 - **Background commands.** A development server can keep running after the reply. It is shown above the message box, where you can stop it. When a background command in a direct chat ends, the agent picks up from there. Quitting the app stops all commands.
 - **Web search and reading.** Agents can search and read public web pages, asking first by default. Search uses the free services of Parallel and Exa. It needs no key, and each has its own limits. Addresses of this computer and the local network are blocked, and text with suspected secrets is not sent.
 - **Plan mode.** Turn it on under **+** in the message box. The agent looks things up and writes a plan without changing files or running commands. The plan has its own card. Read it, then select **Start on the plan**.
 - **Step checklist.** Desktop agents list the steps of longer work, show the current one with a spinner and tick off each step as it is done. In direct chats, expand the current step above the message box. Room and past checklists stay with the reply. Sidebar selections have a soft gray background without a shadow.
 - **Buttons match the text fields.** Regular buttons now have 10-pixel corners instead of 6.
 - **Subagents.** An agent can hand independent parts to several subagents at once and combine their results. Expand the steps to see what each one did. Each reply runs up to 3 at once by default, adjustable from 1 to 8. Extra tasks queue and are canceled on stop. Children cannot nest or exceed the parent’s access.
-- **Desktop permissions.** Read-only, Always ask (default), Auto-edit and Full access. Simple workspace reads need no prompt. Full access needs confirmation. Extensions and roster changes always ask.
+- **Desktop permissions.** Read-only, Always ask, Auto-edit (default) and Full access. Full access needs confirmation. Extensions and roster changes always ask.
 - **Longer work in one reply.** A reply can take 100 steps by default and up to 500. Smaller limits set earlier become 100. At the limit the agent says how far it got instead of failing. When the context is nearly full, earlier steps are summarized and work goes on.
 - **Project `AGENTS.md`.** Agents follow the `AGENTS.md` in their folders, or `CLAUDE.md` when there is none.
 

@@ -12,9 +12,11 @@ export interface FolderGrants {
 }
 
 const unsafe = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/
-function protectedName(name: string) {
-  return unsafe.test(name) || /^(?:\.git|\.ssh|\.aws|\.gnupg|\.kube|\.env(?:\..*)?|\.npmrc|\.netrc|credentials(?:\..*)?|id_(?:rsa|ed25519|dsa|ecdsa)|.*\.(?:pfx|pem|key|p12))$/i.test(name)
-}
+/** Names that hold keys or repository data. No tool may open them, whatever the folder grants say. */
+export const protectedGlobs = ['.git', '.ssh', '.aws', '.gnupg', '.kube', '.env', '.env.*', '.npmrc', '.netrc', 'credentials', 'credentials.*',
+  'id_rsa', 'id_ed25519', 'id_dsa', 'id_ecdsa', '*.pfx', '*.pem', '*.key', '*.p12']
+const protectedPattern = new RegExp(`^(?:${protectedGlobs.map(glob => glob.replaceAll('.', '\\.').replaceAll('*', '.*')).join('|')})$`, 'i')
+const protectedName = (name: string) => unsafe.test(name) || protectedPattern.test(name)
 
 function inside(root: string, path: string) {
   const rel = relative(root, path)

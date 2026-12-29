@@ -94,6 +94,8 @@ export const enSettings: Record<string, string> = {
   "我的智能体": "Agents",
   "我的群聊": "Rooms",
   "智能体默认值": "Agent defaults",
+  "默认权限": "Default access",
+  "没有单独设置权限的智能体都按这一项。除了查看，运行命令始终先问你。": "Agents without a setting of their own follow this. Commands always ask first, except those that only look.",
   "{bots} 个智能体，{rooms} 个群聊": "{bots} agents, {rooms} rooms",
   "{name}（智能体说明）": "{name} (agent notes)",
   "由 @{name} 在群聊中私信委派": "Delegated by @{name} in a room DM",

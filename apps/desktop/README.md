@@ -57,14 +57,15 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 | 权限 | 写入已授权目录 | 运行命令 | 联网 |
 | --- | --- | --- | --- |
 | 只读 | 禁止 | 禁止 | 询问 |
-| 每次询问（默认） | 询问 | 询问 | 询问 |
-| 自动改文件 | 允许 | 询问 | 允许 |
+| 每次询问 | 询问 | 询问 | 询问 |
+| 自动改文件（默认） | 允许 | 询问 | 允许 |
 | 完全放行（需确认） | 允许 | 允许 | 允许 |
 
-- **查看文件。** 工作区内读取、列目录和搜索不询问。简单的单路径命令如 `Get-Content README.md`、`cat README.md` 和 `ls` 直接使用文件工具，遵守路径保护、工具禁用和密钥打码规则。管道、重定向、脚本等按命令处理。
+- **默认权限。** 没有单独设置过的智能体按「设置 → 智能体默认值 → 默认权限」执行，可选「自动改文件」或「每次询问」。
+- **只看不改的命令不询问。** 包括 `git status`、`diff`、`log`、`show`、`branch` 等查看命令，以及列目录和读文件，可以接 `head`、`tail`、`Select-Object -First` 截取。Cete 用文件工具和隔离的 Git 直接给出结果，不启动你的终端，仍遵守路径保护、工具禁用和密钥打码。受保护文件的内容不会出现在差异里。带变量、通配符、重定向或其他程序的命令照常询问。仓库自己配置了过滤器或签名程序，或使用 Git LFS 时，也会询问。
 - **运行命令。** Windows 上使用 PowerShell，macOS 和 Linux 使用 bash 或 zsh。只读、计划模式和只读子智能体不能运行命令。扩展和修改名单每次都要单独批准。
 - **没有沙箱。** 命令使用你的系统账户权限，批准后可以读写工作目录以外的文件，也能联网。拿不准的命令请拒绝。
-- **本会话都允许。** 只在同一目录和终端中记住完整命令，重启后失效。`git status` 的常用显示选项（如 `-s`）可共用批准。更换包名、脚本或目标路径都要重新确认。
+- **本会话都允许。** 只对同一智能体、同一会话和同一目录有效，重启后失效。常见的测试、构建、检查，以及 `git add` 和 `git commit`，按种类记住，按钮上会写明，例如 `pnpm test …`，之后换参数不再询问。这类命令会运行项目里的脚本，智能体改过的脚本也算在内。其他命令要一字不差才算同一条。删除、推送、发布、改写 Git 历史和 `node -e` 这类直接带代码的命令每次都问。
 - **超时和后台。** 命令默认运行 2 分钟，之后转到后台，智能体最多再等到 10 分钟。标明在后台运行的命令会一直运行，显示在输入框上方，可以随时停止。退出应用会停止全部命令。
 - **环境变量。** 命令能看到你的环境变量，看不到 Cete 自己的设置和 `DEEPSEEK_API_KEY`。输出里的疑似密钥会先打码再给模型看。
 - **联网。** 搜索词会发给 Parallel，它不可用时发给 Exa。两者都不用密钥，次数由对方限制。读网页只支持公开的文字页面，不能登录，也不能访问本机和局域网。选「本会话都允许」后，这个会话里的搜索和所有网页都不再询问。
@@ -201,14 +202,15 @@ Use the shield by the message box to change access for a direct chat. Newly open
 | Access | Write in authorized folders | Run commands | Web access |
 | --- | --- | --- | --- |
 | Read-only | Deny | Deny | Ask |
-| Always ask (default) | Ask | Ask | Ask |
-| Auto-edit | Allow | Ask | Allow |
+| Always ask | Ask | Ask | Ask |
+| Auto-edit (default) | Allow | Ask | Allow |
 | Full access (confirm first) | Allow | Allow | Allow |
 
-- **Inspect files.** Workspace reads, listings and searches need no prompt. Simple single-path commands such as `Get-Content README.md`, `cat README.md` and `ls` use file tools directly, with the same path protections, tool restrictions and secret redaction. Pipelines, redirections and scripts follow command rules.
+- **Default access.** Agents without a setting of their own follow Settings → Agent defaults → Default access, either Auto-edit or Always ask.
+- **Commands that only look need no prompt.** These are `git status`, `diff`, `log`, `show`, `branch` and similar, plus listing and printing files, optionally cut with `head`, `tail` or `Select-Object -First`. Cete answers them with its file tools and an isolated Git, without starting your terminal. Path protection, tool restrictions and secret redaction still apply, and protected files are left out of diffs. Variables, wildcards, redirections and any other program ask as usual. So does a repository that sets its own filter or signature program, or uses Git LFS.
 - **Running commands.** Windows uses PowerShell. macOS and Linux use bash or zsh. Read-only agents, plan mode and explorers cannot run commands. Extensions and roster changes always need separate approval.
 - **No sandbox.** Commands run with your system account. Once approved, they can read and write outside the workspace and use the network. Decline a command you are unsure about.
-- **Allow in this session.** Grants cover the exact command in the same folder and shell until restart. Common display switches for `git status` such as `-s` share a grant. A different package, script or target path requires a new approval.
+- **Allow in this session.** Grants cover the same agent, session and folder until restart. Everyday tests, builds and checks, plus `git add` and `git commit`, are remembered by kind. The button names it, such as `pnpm test …`, and other arguments no longer ask. These run the project's own scripts, including ones the agent has edited. Any other command must match exactly. Deleting, pushing, publishing, rewriting Git history and inline code such as `node -e` ask every time.
 - **Timeouts and background.** A command runs for 2 minutes by default and then moves to the background, where the agent waits until 10 minutes have passed. A command started in the background keeps running and is shown above the message box, where you can stop it. Quitting the app stops all commands.
 - **Environment.** Commands see your environment variables, but not Cete's own settings or `DEEPSEEK_API_KEY`. Likely secrets in the output are redacted before the model sees them.
 - **Web access.** Search terms go to Parallel, or to Exa when Parallel is unavailable. Neither needs a key, and both limit use. Only public text pages can be read, without signing in, and never this computer or the local network. Allowing web access for a session covers all searches and pages in it.

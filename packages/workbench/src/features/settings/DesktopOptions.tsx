@@ -1,14 +1,15 @@
 import { useContext, useState } from 'react'
-import type { SettingsPatch } from '@cete/contracts/desktop.ts'
+import { standingPolicies, type SettingsPatch } from '@cete/contracts/desktop.ts'
 import { subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
+import { permissionOptions } from '../agents/permissionOptions.ts'
 import { playChime } from '../attention/chime.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Slider, TextSetting, Toggle, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
-/** Workspace and step limit for new agents. */
+/** What agents follow until they have a setting of their own. */
 export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
   const report = useReported()
   const [picking, setPicking] = useState(false)
@@ -23,6 +24,9 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
     } catch { await report(Promise.resolve(false)) } finally { setPicking(false) }
   }
   return <>
+    <Choice label={t("默认权限")} hint={t("没有单独设置权限的智能体都按这一项。除了查看，运行命令始终先问你。")} value={settings.defaultPermission} disabled={disabled}
+      options={standingPolicies.map(policy => [policy, permissionOptions(true)[policy].title] as const)}
+      onChange={defaultPermission => void report(desktop.save({ defaultPermission }))} />
     <TextSetting stacked label={t("默认工作目录")} hint={t("仅用于新建的智能体和群聊，已有工作区不受影响。")} value={settings.defaultWorkspace}
       disabled={disabled} placeholder={t("输入绝对路径或点击右侧选择目录")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>
       <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pick()}><Icon name="folder" size={14} />{t("选择目录")}</button>

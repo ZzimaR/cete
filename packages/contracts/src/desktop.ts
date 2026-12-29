@@ -24,7 +24,10 @@ export interface ReviewList { files: string[]; skipped: number; truncated: boole
 export const desktopPolicies = ['read-only', 'workspace-write', 'auto', 'danger-full-access'] as const satisfies readonly AgentPermissionPreset[]
 
 export type DesktopPolicy = typeof desktopPolicies[number]
-export const defaultDesktopPolicy: DesktopPolicy = 'workspace-write'
+/** What agents without a choice of their own may follow. Nothing here skips the question about commands. */
+export const standingPolicies = ['workspace-write', 'auto'] as const satisfies readonly DesktopPolicy[]
+export type StandingPolicy = typeof standingPolicies[number]
+export const defaultDesktopPolicy: StandingPolicy = 'auto'
 
 /** Folder access and approval are separate. A project needs an explicit writable session grant. */
 export function grantsWrite(permission?: AgentPermissionPreset) {
@@ -62,6 +65,8 @@ export interface DesktopSettings {
   notifications: boolean
   closeToTray: boolean
   startAtLogin: boolean
+  /** For agents without a permission of their own. */
+  defaultPermission: StandingPolicy
   maxToolSteps: number
   maxSubagents: number
   config: Record<string, unknown>

@@ -32,7 +32,7 @@ const unknownScope: ApprovalScope = { botId: '', botName: 'Cete', targetId: '', 
  * Collects tool calls that wait for the user, for every conversation at once.
  * Nothing here grants a permission: each answer applies to one call, except an explicit
  * session grant, which stays in memory and only covers one kind of request: file edits the host
- * already scopes, web access, or the commands named by `rememberFor`.
+ * already scopes, web access, or the command or kind of command named by `rememberFor`.
  */
 export class ApprovalDesk {
   private readonly pending = new Map<string, Entry>()

@@ -1,11 +1,11 @@
-import { defaultDesktopPolicy, desktopPolicies } from '@cete/contracts/desktop.ts'
+import { desktopPolicies } from '@cete/contracts/desktop.ts'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { AgentPermissionPreset } from '@cete/contracts/types.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { TagChipsInput } from '../../components/ui/ui.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { localize, t } from '../../i18n/index.ts'
-import { permissionOptions, permissionOptionOrder } from './permissionOptions.ts'
+import { permissionOptions, permissionOptionOrder, useStandingPolicy } from './permissionOptions.ts'
 
 export function FullAccessWarning({ confirm, cancel }: { confirm(): void; cancel(): void }) {
   return <Notice tone="warning" title={t("确认完全放行？")} actions={<>
@@ -25,6 +25,7 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
 }) {
   const [confirming, setConfirming] = useState(false)
   const options = permissionOptions(desktop)
+  const standing = useStandingPolicy()
   const choose = (id: AgentPermissionPreset | '') => {
     setConfirming(false)
     setPermission(id)
@@ -49,7 +50,7 @@ export function PermissionField({ desktop, permission, permissionPresets, openPe
         {choices.map((id, idx) => {
           const card = options[id]
           const available = permissionPresets.includes(id)
-          const active = (permission || (desktop ? defaultDesktopPolicy : '')) === id
+          const active = (permission || (desktop ? standing : '')) === id
           return (
             <button
               key={id}

@@ -139,7 +139,7 @@ const settingsSections = {
   },
   agents: {
     label: '智能体默认值', icon: 'users', desktopLoading: true,
-    keywords: '智能体 默认 工具 步数 工作目录 超时 上下文 附件 执行 agents defaults tools steps workspace folder timeout context attachments',
+    keywords: '智能体 默认 权限 审批 询问 工具 步数 工作目录 超时 上下文 附件 执行 agents defaults permissions approval tools steps workspace folder timeout context attachments',
     render: ({ isDesktop, desktop, form }) => <AgentOptions form={form} desktop={isDesktop ? desktop : undefined} />,
   },
   memory: {

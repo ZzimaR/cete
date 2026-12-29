@@ -6,7 +6,6 @@ import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
 import { deepSeekIcon } from '../models/deepseek-icon.ts'
-import { permissionSummary } from '../agents/permissionOptions.ts'
 
 /** Opens above the message box, with its name on top. */
 export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {
@@ -140,8 +139,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
   </PickerMenu>
 }
 
-export function ProjectAccess({ bot, menu, summary }: { bot: PublicBotRecord; menu: string; summary?: string }) {
-  const label = summary ?? permissionSummary(bot)
+export function ProjectAccess({ bot, menu, label }: { bot: PublicBotRecord; menu: string; label: string }) {
   const title = [bot.name, t("项目目录与权限"), label].join(' · ')
   return <button type="button" className="cete_project_access" popoverTarget={menu} title={title} aria-label={title}
     aria-haspopup="dialog">
