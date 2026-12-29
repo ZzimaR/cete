@@ -166,7 +166,7 @@ export class AgentTurnRunner {
             register?: (tool: ToolDefinition) => () => void
             getAll?: () => readonly ToolInfo[]
           } | undefined
-          tools?.restrict?.({ deny: getDeniedAgentTools({ ...bot, permissionPreset: permission }) })
+          tools?.restrict?.({ deny: getDeniedAgentTools({ ...bot, permissionPreset: permission }, collabContext?.noShell) })
           const registerTool = tools?.register
 
           // Mount scoped native memory & on-demand skill reader tools on every Agent session

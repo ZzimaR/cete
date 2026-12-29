@@ -1,5 +1,6 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
+import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '@cete/contracts/types.ts'
@@ -108,6 +109,7 @@ async function runModel(
       (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
     )
   collabContext.handoffTargets = []
+  collabContext.noShell = forbidsShell(userMessage.text)
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
