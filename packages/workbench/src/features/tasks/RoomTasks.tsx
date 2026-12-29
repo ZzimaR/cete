@@ -44,7 +44,7 @@ function CheckSummary({ task, expanded }: { task: CollabTaskRecord; expanded: bo
   </div>
 }
 
-export function RoomTasks({ id, state }: { id: string; state: ConversationTasks }) {
+export function RoomTasks({ id, state, room = true }: { room?: boolean; id: string; state: ConversationTasks }) {
   const [filter, setFilter] = useState<Group>()
   const [open, setOpen] = useState<string>()
   const [error, setError] = useState('')
@@ -60,8 +60,8 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
   const linked = new Map(tasks?.map(task => [task.id, task]))
   return <section className="cete_proj_drawer_sec cete_room_tasks">
     <div className="cete_proj_drawer_sec_head">
-      <span>{t("本群任务")}</span>
-      <button type="button" className="cete_icon_btn" aria-label={t("刷新本群任务")}
+      <span>{room ? t("本群任务") : t("后台任务")}</span>
+      <button type="button" className="cete_icon_btn" aria-label={room ? t("刷新本群任务") : t("刷新任务")}
         onClick={() => { setError(''); state.refresh() }}><Icon name="refresh" size={13} /></button>
     </div>
     {(error || state.error) && <Notice tone="error">{error || state.error}</Notice>}
@@ -112,6 +112,6 @@ export function RoomTasks({ id, state }: { id: string; state: ConversationTasks 
       </div>
       {state.page?.truncated ? <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>
         : tasks.length >= 100 && <span className="cete_hint">{t("仅显示近期任务和进行中的任务")}</span>}
-    </> : tasks && <span className="cete_hint">{t("在群聊里点「＋」安排后台工作，进度会显示在这里。")}</span>}
+    </> : tasks && <span className="cete_hint">{room ? t("在群聊里点「＋」安排后台工作，进度会显示在这里。") : t("这里暂时没有任务")}</span>}
   </section>
 }

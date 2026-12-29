@@ -9,6 +9,7 @@ import { agentStrings } from './en-agent.ts'
 import { starterStrings } from './en-starters.ts'
 
 export const en: Record<string, string> = {
+  "刷新任务": "Refresh tasks",
   "审查": "Review",
   "终端": "Terminal",
   "追问": "Ask",

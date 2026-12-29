@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { inspectorPath, type ReviewList, type TerminalEntry } from '@cete/contracts/desktop.ts'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { fetchJson } from '../../api/http.ts'
+import type { WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
@@ -21,6 +22,8 @@ interface Props {
   target: string
   bot: PublicBotRecord
   sessions: WorkSessions
+  workspace?: WorkspaceLinks
+  waitingCalls: ReadonlySet<string>
   section: Section
   conversation: Conversation
   tasks: ConversationTasks
@@ -96,7 +99,7 @@ function Terminal({ query, stop }: { query: string; stop: Props['stop'] }) {
   </>
 }
 
-export function InspectorBody({ target, sessions, section, conversation, tasks, stop, edit, children, bot }: Props) {
+export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, tasks, stop, edit, children, bot }: Props) {
   const [source, setSource] = useState<'turn' | 'head'>('turn')
   const { messages, drafts } = conversation
   const session = sessions.active
@@ -118,9 +121,9 @@ export function InspectorBody({ target, sessions, section, conversation, tasks, 
     {section === 'terminal' && (session?.draft ? <Empty>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
       : <Terminal query={query} stop={stop} />)}
     {section === 'tasks' && <>
-      <RoomTasks id={target} state={tasks} />
+      <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />
       <div className="cete_inspector_heading"><strong>{t("子智能体")}</strong><small>{work.length}</small></div>
-      {work.length ? <ToolSteps steps={work} live={!!drafts.length} /> : <Empty>{t("当前会话暂无子任务")}</Empty>}
+      {work.length ? <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} /> : <Empty>{t("当前会话暂无子任务")}</Empty>}
     </>}
     {section === 'question' && <SideQuestion row={session} bot={bot} latest={messages.at(-1)} refresh={sessions.refresh} />}
   </div>

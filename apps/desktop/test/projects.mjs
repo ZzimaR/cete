@@ -94,6 +94,7 @@ try {
     await shot('head')
     for (const [label, name] of [['终端', 'terminal'], ['任务', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
       await section(label)
+      if (label === '任务') assert.equal(await preview.getByText('本群任务').count(), 0)
       if (label === '追问') await preview.locator('textarea').waitFor()
       if (label === '终端') await preview.getByText(/本次启动后/).waitFor()
       await shot(name)

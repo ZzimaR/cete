@@ -56,6 +56,7 @@ import { Guide } from '../features/onboarding/Guide.tsx'
 import { StarterList, type Starter } from '../features/onboarding/StarterList.tsx'
 import { STARTER_PROMPTS } from '../features/onboarding/starterPrompts.ts'
 import { MessageComposer, type Arrangement } from '../features/conversation/MessageComposer.tsx'
+import { useWorkspaceLinks } from '../features/workspace/useWorkspaceLinks.ts'
 import { useInspector } from '../features/workspace/useInspector.ts'
 import { InspectorBody } from '../features/workspace/InspectorBody.tsx'
 import { TeamActivity } from '../features/teams/TeamActivity.tsx'
@@ -441,6 +442,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const showRibbon = Boolean(sending && run && (selectedBot?.kind !== 'bot' || relayQueue || run.waiting || run.recovering))
   // One place to stop, for agents and rooms alike.
   const inlineStop = Boolean(sending && run && !run.recovering)
+  const workspace = useWorkspaceLinks(mainView === 'chat' ? selectedId : '', sessionId,
+    sessions.active?.project?.cwd ?? selectedBot?.cwd, messages.at(-1)?.id)
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && selectedBot && !sessions.active?.draft && !sessions.unavailable ? selectedId : '',
     projectDrawerOpen || panel.section === 'tasks', sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions, sessionId,
@@ -518,7 +521,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             onOpenBot={id => selectItem(id)}
             tab={roomView} setTab={panel.select}
           />
-          : <InspectorBody key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation}
+          : <InspectorBody workspace={workspace} waitingCalls={waitingCalls} key={sessions.key} section={panel.section} sessions={sessions} conversation={conversation}
               target={selectedId} tasks={conversationTasks} stop={attention.stopCommand} bot={selectedBot}
               edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
               <TeamActivity activityLoading={activityLoading} activityError={activityError}
@@ -738,7 +741,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 )}
               </div>
             ) : (
-              <MessageList key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={window.ceteDesktop ? () => openSettings('models') : undefined}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}

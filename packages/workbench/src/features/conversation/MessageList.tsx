@@ -20,7 +20,6 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
 import { ChangeCard } from '../workspace/FileChanges.tsx'
-import { isPreviewName, imageName } from '@cete/contracts/workspacePreview.ts'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 import { formatTime } from '../../components/ui/time.ts'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
@@ -35,6 +34,7 @@ interface Props {
   onStartPlan: () => void
   expandedReplies: boolean
   compactionExpanded: boolean
+  workspace?: WorkspaceLinks
   waitingCalls: ReadonlySet<string>
   waitingHere: (botId?: string) => boolean
   /** Opens the provider settings where this app owns them. */
@@ -68,7 +68,7 @@ export function MessageList({
   archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, textareaRef, conversation, onMention, waitingCalls, waitingHere, onConfigure, onOpenMessage,
+  setMainView, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
@@ -87,27 +87,10 @@ export function MessageList({
     return keptOpen.current.has(msg.id)
   }
 
-  const [links, setLinks] = useState<WorkspaceLinks>()
   const lastMessage = messages.at(-1)?.id
   // Only the newest plan can be accepted, and only until the user says something else.
   const openPlan = archived || sending ? undefined
     : messages.slice(messages.findLastIndex(m => m.role === 'user') + 1).findLast(m => m.plan)?.id
-  useEffect(() => {
-    if (!lastMessage) return
-    const controller = new AbortController()
-    void ceteApi.listWorkspaceFiles(selectedId, controller.signal, true, conversation.sessionId).then(snapshot => {
-      if (controller.signal.aborted) return
-      const files = snapshot.files.filter(f => f.kind === 'file' && isPreviewName(f.name)
-        && f.size && f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024)).map(f => f.name)
-      // Match complete names, including before Chinese prose, without taking suffixes of paths or emails.
-      const alternatives = files.sort((a, b) => b.length - a.length).map(name => name.replaceAll('.', '\\.')).join('|')
-      const nested = String.raw`(?:[\p{L}\p{N}_-][\p{L}\p{N}_.-]*[/\\]){1,24}[\p{L}\p{N}_.-]+\.[a-zA-Z0-9]+`
-      const pattern = new RegExp('(?<![\\w.@/\\\\-])(?:' + [nested, alternatives].filter(Boolean).join('|') + ')(?![\\w@/\\\\-]|\\.\\w)', 'gu')
-      setLinks({ room: selectedId, root: snapshot.workspaceDir, names: new Set(files), pattern })
-    }).catch(() => { if (!controller.signal.aborted) setLinks(undefined) })
-    return () => controller.abort()
-  }, [selectedId, selectedBot.cwd, conversation.sessionId, lastMessage])
-  const workspace = links?.room === selectedId ? links : undefined
 
   const quoteMessage = (quote: MessageQuote) => {
     if (archived) return
