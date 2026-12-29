@@ -11,8 +11,7 @@ interface TeamActivity {
   hasMore: boolean
 }
 
-export function useTeamActivity(selectedId: string, selectedBot: PublicBotRecord | null) {
-  const [botTab, setBotTab] = useState<BotTab>('messages')
+export function useTeamActivity(selectedId: string, selectedBot: PublicBotRecord | null, botTab: BotTab) {
   const [teamActivity, setTeamActivity] = useState<TeamActivity | null>(null)
   const [activityLoading, setActivityLoading] = useState(false)
   const [activityError, setActivityError] = useState('')
@@ -47,21 +46,11 @@ export function useTeamActivity(selectedId: string, selectedBot: PublicBotRecord
     if (botTab === 'activity' && selectedId !== roomId) await loadTeamActivity(selectedId)
   }, [loadTeamActivity])
 
-  const isBotActivityTab = selectedBot?.kind === 'bot' && botTab === 'activity'
-  const toggleActivity = () => {
-    if (isBotActivityTab) {
-      activitySeq.current += 1
-      setActivityLoading(false)
-      setBotTab('messages')
-    } else setBotTab('activity')
-  }
-
   useEffect(() => {
     if (botTab === 'activity' && selectedBot?.kind === 'bot') void loadTeamActivity(selectedBot.id)
   }, [botTab, selectedBot?.id, selectedBot?.kind, loadTeamActivity])
 
   useEffect(() => {
-    setBotTab('messages')
     activitySeq.current += 1
     setTeamActivity(null)
     setActivityLoading(false)
@@ -69,6 +58,6 @@ export function useTeamActivity(selectedId: string, selectedBot: PublicBotRecord
   }, [selectedId])
 
   const activeTeamActivity = teamActivity && teamActivity.botId === selectedBot?.id ? teamActivity : null
-  return { botTab, setBotTab, isBotActivityTab, toggleActivity, activeTeamActivity,
+  return { activeTeamActivity,
     activityLoading, activityError, loadTeamActivity, refreshAfterRoomRun }
 }

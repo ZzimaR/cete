@@ -32,43 +32,6 @@ export const activityStyles = `
 }
 
 
-.cete_conversation_panel {
-  position: relative; width: min(var(--cete-right-panel-w, clamp(302px, 36cqw, 460px)), 100%); display: flex; flex-direction: column;
-  flex-shrink: 0; min-height: 0; background: var(--cete-canvas); border-left: 1px solid var(--cete-line);
-  animation: cete_panel_in var(--cete-move) ease-out both;
-}
-.cete_right_resize {
-  position: absolute;
-  z-index: 6;
-  inset-block: 0;
-  left: -4px;
-  width: 8px;
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-}
-.cete_shell .cete_right_resize:focus-visible { outline: none; }
-.cete_right_resize::after {
-  content: '';
-  position: absolute;
-  inset: 4px auto 4px 3px;
-  width: 2px;
-  border-radius: 999px;
-  background: var(--cete-brand, var(--cete-fg-3));
-  opacity: 0;
-  transition: opacity var(--cete-fast);
-}
-.cete_right_resize:is(:hover, :active, :focus-visible)::after { opacity: .65; }
-.cete_shell:has(.cete_right_resize:active) { cursor: col-resize; user-select: none; }
-.cete_side_head { display: flex; gap: 13px; align-items: center; padding: 0 12px 0 20px; height: 44px; border-bottom: 1px solid var(--cete-line); }
-.cete_side_head button[aria-pressed] {
-  position: relative; cursor: pointer; padding: 11px 2px; color: var(--cete-fg-3); font: inherit; font-size: 13px; background: none; border: none;
-}
-.cete_side_head button[aria-pressed=true] { color: var(--cete-fg); font-weight: 620; }
-.cete_side_head button[aria-pressed=true]::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 999px; background: var(--cete-accent);
-}
-.cete_side_head button:last-child { margin-left: auto; }
 .cete_side_body { min-height: 0; flex: 1; padding: 6px 18px 20px; overflow: auto; overflow-wrap: anywhere; }
 .cete_side_body .cete_activity_bar { border: none; padding: 0; background: none; }
 .cete_side_body .cete_activity_bar button { flex: none; border: none; background: transparent; }
@@ -83,10 +46,6 @@ export const activityStyles = `
 .cete_side_files .cete_text_action { padding: 0; display: flex; gap: 6px; align-items: center; }
 .cete_side_files svg { flex: none; }
 .cete_side_files p { margin: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
-@container conversation (max-width: 770px) {
-  .cete_conversation_panel { position: absolute; z-index: 10; inset: 0 0 0 auto; width: min(100%, 365px); box-shadow: -9px 0 24px #1918150c; }
-  .cete_conversation_panel .cete_right_resize { display: none; }
-}
 .cete_activity_wrap {
   display: flex;
   flex-direction: column;

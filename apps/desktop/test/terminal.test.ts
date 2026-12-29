@@ -142,7 +142,11 @@ test('a background command outlives the reply, is listed, and reports when it en
   assert.match(f.results()[0]!, /still running/)
   const [listed] = f.commands.list()
   assert.deepEqual([listed?.description, listed?.targetId, listed?.sessionId], ['Wait', 'bot-1', 's1'])
+  assert.equal(f.commands.history('bot-1', 's1')[0]?.running, true)
+  assert.deepEqual(f.commands.history('bot-1', 's2'), [])
+  assert.deepEqual(f.commands.history('bot-2', 's1'), [])
   const ended = await finished.promise
+  assert.match(f.commands.history('bot-1', 's1')[0]!.output, /late/)
   assert.match(ended.text, /late/)
   assert.deepEqual([ended.exitCode, f.commands.list().length], [0, 0])
 })

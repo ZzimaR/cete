@@ -39,7 +39,7 @@ interface Props {
   waitingHere: (botId?: string) => boolean
   /** Opens the provider settings where this app owns them. */
   onConfigure?: () => void
-  setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setProjectDrawerOpen: (open: boolean) => void
   setCompactionExpanded: React.Dispatch<React.SetStateAction<boolean>>
   selectedId: string
   bots: PublicBotRecord[]

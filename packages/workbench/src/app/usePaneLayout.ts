@@ -16,7 +16,7 @@ export function usePaneLayout(shell: RefObject<HTMLDivElement | null>, preview: 
     return () => observer.disconnect()
   }, [shell])
   const narrow = size === 'phone' || (preview !== 'closed' && size !== 'desktop')
-  const covered = preview === 'wide' || (preview === 'split' && (size === 'phone' || size === 'single'))
+  const covered = preview === 'wide' && size !== 'phone' && size !== 'single'
   const pinned = useState(true)
   const overlay = useState(false)
   const [, setOverlay] = overlay

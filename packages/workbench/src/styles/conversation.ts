@@ -30,7 +30,7 @@ export const conversationStyles = `
 :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview)) .cete_header {
   padding-right: 148px;
 }
-:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_preview_bar {
+:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_preview_bar:not(.cete_document_tabs) {
   padding-right: 148px;
 }
 :root[data-cete-desktop='true'][data-cete-mac='true'] .cete_shell {

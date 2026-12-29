@@ -1,5 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
+import type { TerminalEntry } from '@cete/contracts/desktop.ts'
 import type { RunningCommand } from '@cete/contracts/types.ts'
 import type { LocalTurn } from '@cete/core/runtime/agent.ts'
 
@@ -139,6 +141,14 @@ export class Commands {
   find(id: unknown, owner: LocalTurn): CommandRun | undefined {
     const run = typeof id === 'string' ? this.runs.get(id) : undefined
     return run && sameConversation(run.input.owner, owner) ? run : undefined
+  }
+
+  history(targetId: string, sessionId?: string): TerminalEntry[] {
+    return [...this.runs.values()].filter(({ input: { owner } }) =>
+      owner.targetId === targetId && owner.sessionId === sessionId).slice(-KEEP_FINISHED).reverse().map(run => ({
+      id: run.id, running: run.running, exitCode: run.exitCode,
+      command: redactSecrets(run.input.command), output: redactSecrets(run.text).slice(-24000),
+    }))
   }
 
   list(): RunningCommand[] {

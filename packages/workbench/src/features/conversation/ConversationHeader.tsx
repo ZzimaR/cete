@@ -21,10 +21,9 @@ interface Props {
   archived: boolean
   sidebarOpen: boolean
   hasUnread: boolean
-  projectDrawerOpen: boolean
-  isBotActivityTab: boolean
+  panelOpen: boolean
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>
-  setProjectDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>
+  openFiles: () => void
   selectedName: string
   roomMembers: PublicBotRecord[]
   selectedBot: PublicBotRecord | null
@@ -45,8 +44,7 @@ interface Props {
 }
 
 export function ConversationHeader({
-  archived, hasUnread, sidebarOpen, projectDrawerOpen, isBotActivityTab, setSidebarOpen,
-  setProjectDrawerOpen, selectedName, roomMembers,
+  archived, hasUnread, sidebarOpen, panelOpen, setSidebarOpen, openFiles, selectedName, roomMembers,
   sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity, onCompact, compacting,
   selectedBot, botStateFor, setEditorMode, handleClearMessages, refreshAll,
   conversation,
@@ -73,7 +71,7 @@ export function ConversationHeader({
   const active = sessions?.active
   const title = sessions?.unavailable ? t("会话不可用")
     : active?.legacy && !active.title ? '' : sessionTitle
-  const activityLabel = isBotActivityTab ? t("收起会话侧栏") : t("群聊动态")
+  const activityLabel = panelOpen ? t("收起会话侧栏") : t("会话侧栏")
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   React.useEffect(() => setEditing(false), [active?.id, selectedBot?.id])
@@ -126,15 +124,9 @@ export function ConversationHeader({
                   <button
                     type="button"
                     className="cete_header_cwd_pill"
-                    data-active={selectedBot.kind === 'room' ? projectDrawerOpen : isBotActivityTab}
+                    data-active={panelOpen}
                     title={[workspace.cwd, ...(workspace.extraCwds ?? [])].join('\n')}
-                    onClick={() => {
-                      if (selectedBot.kind === 'room') {
-                        setProjectDrawerOpen(v => !v)
-                      } else {
-                        onToggleActivity()
-                      }
-                    }}
+                    onClick={openFiles}
                   >
                     <Icon name="folder" size={12} />
                     <span>{cwdBase}</span>
@@ -170,19 +162,19 @@ export function ConversationHeader({
           </>}
           {sessions && selectedBot.kind === 'bot' && (
             <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}
-              aria-expanded={isBotActivityTab} onClick={onToggleActivity}>
+              aria-expanded={panelOpen} onClick={onToggleActivity}>
               <Icon name="sidebar" size={17} />
-              {activityCount > 0 && !isBotActivityTab && <span className="cete_count">{activityCount}</span>}
+              {activityCount > 0 && !panelOpen && <span className="cete_count">{activityCount}</span>}
             </button>
           )}
           {selectedBot.kind === 'room' ? (
             <button
               type="button"
               className="cete_proj_drawer_toggle" aria-label={t("群聊面板")}
-              aria-expanded={projectDrawerOpen}
-              data-active={projectDrawerOpen}
+              aria-expanded={panelOpen}
+              data-active={panelOpen}
               title={t("群聊面板（备忘、共享目录与成员）")}
-              onClick={() => { setProjectDrawerOpen(v => !v) }}
+              onClick={onToggleActivity}
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (

@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 会话侧栏统一文件、分段审查、命令、子任务和只读追问，群聊保留流程与成果。侧栏常显新建智能体和群聊的加号。
+
 - **桌面会话管理。** 右键或按 `Shift+F10` 管理标签、未读、免打扰、复制与导出。侧栏可按颜色筛选、收起全部和定位会话。
 
 - **历史与恢复。** 每个会话首次写入时迁移到 SQLite，保留旧 JSON，取消 1,000 条自动裁剪。升级前关闭所有宿主并备份完整目录，降级需还原原备份。已裁剪的消息无法找回。桌面开发版新增本地轮换快照、有限重启和独立恢复页。恢复不会重放后台任务。
@@ -47,6 +49,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- The conversation panel brings together files, multi-hunk reviews, commands, subtasks and read-only follow-ups. Rooms keep their workflow and results. Persistent plus buttons create agents and rooms from the sidebar.
 
 - **Desktop sessions.** Right-click or press `Shift+F10` for tags, unread markers, mute, duplication and export. Filter by color, collapse groups or locate the current session.
 

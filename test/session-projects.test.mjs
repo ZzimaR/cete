@@ -56,6 +56,7 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   const branch = store.branchSession(botId, sid, msg.id, { title: 'fork' })
   assert.equal(branch.project.cwd, a)
   assert.equal(branch.permission, undefined)
+  assert.equal(store.branchSession(botId, sid, msg.id, { permission: 'read-only' }).permission, 'read-only')
   assert.deepEqual(seen.map(row => row.cwd), [a, a, b, a])
   assert.deepEqual(seen.map(row => row.system.includes(notes.notes)), [true, true, false, false])
   assert.equal(store.requireBot(bot.id).cwd, b)

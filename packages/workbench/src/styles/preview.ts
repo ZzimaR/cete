@@ -6,6 +6,25 @@ export const previewStyles = `
   background: var(--cete-canvas); border-left: 1px solid var(--cete-line);
   container: preview / inline-size;
 }
+.cete_inspector_title { font-size: 14px; margin-inline: 6px auto; }
+.cete_inspector_content:not([hidden]) { display: contents; }
+.cete_file_preview .cete_inspector_tabs { flex: none; min-width: 0; flex-wrap: wrap; gap: 0 2px; padding: 0 10px; }
+.cete_file_preview > .cete_preview_bar { flex: none; }
+.cete_inspector_tabs .cete_line_tab { flex: none; padding-inline: 7px; white-space: nowrap; }
+.cete_inspector_heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 14px 8px; font-size: 13px; }
+.cete_inspector_heading small, .cete_side_question small { color: var(--cete-fg-3); font-size: 12px; flex: none; }
+.cete_file_preview .cete_side_body { padding-top: 14px; }
+.cete_review_code, .cete_console_entry pre { overflow: auto; background: var(--cete-hover); font-size: 12px; line-height: 1.6; padding: 10px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cete_review_code span { display: block; }
+.cete_review_code [data-mark="+"] { color: var(--cete-ok); }
+.cete_review_code [data-mark="-"] { color: var(--cete-err); }
+.cete_review_code [data-mark="@"] { color: var(--cete-fg-3); }
+.cete_side_question { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; }
+.cete_side_question p { white-space: pre-wrap; margin: 0; }
+.cete_side_question [data-question=true] { align-self: flex-end; background: var(--cete-hover); padding: 9px 12px; border-radius: 10px; }
+.cete_side_question textarea.cete_input { min-height: 76px; padding: 10px; resize: vertical; }
+.cete_side_question > button { align-self: flex-end; }
+.cete_file_preview .cete_document_tabs { height: 40px; flex: none; }
 .cete_preview_grip {
   position: absolute; z-index: 2; left: -4px; inset-block: 0; width: 8px;
   cursor: col-resize; touch-action: none;
@@ -109,11 +128,13 @@ export const previewStyles = `
 .cete_file_doc .cete_md :is(ul,ol) { padding-left: 22px; }
 .cete_file_preview[data-wide=true] { position: absolute; inset: 0; width: 100%; z-index: 31; }
 .cete_file_preview[data-wide=true] .cete_preview_grip { display: none; }
-.cete_inspect:has(.cete_file_preview[data-wide=true]) > .cete_main { visibility: hidden; }
+@container inspect (width > 790px) {
+  .cete_main:has(+ .cete_file_preview[data-wide=true]) { visibility: hidden; }
+}
 @container inspect (max-width: 790px) {
-  .cete_main:has(+ .cete_file_preview) { visibility: hidden; }
+  .cete_main:has(+ .cete_file_preview) { margin-top: 43dvh; }
   .cete_file_preview .cete_preview_grip { display: none; }
-  .cete_file_preview { position: absolute; inset: 0; width: 100%; z-index: 31; }
+  .cete_file_preview, .cete_file_preview[data-wide=true] { position: absolute; inset: 0 0 auto; height: 43dvh; width: 100%; border-bottom: 1px solid var(--cete-line); z-index: 31; }
   .cete_file_preview .cete_file_expand { display: none; }
   .cete_file_tools button, .cete_file_preview > header button { min-height: 34px; }
   .cete_file_source { --gutter: calc(var(--digits) * 1ch + 20px); font-size: 13px; }

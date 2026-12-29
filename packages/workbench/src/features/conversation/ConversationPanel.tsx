@@ -1,9 +1,8 @@
 import { fileSize } from '../../components/ui/fileSize.ts'
-import { useContext, useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
 import type { WorkspaceFileEntry, WorkspaceFilesSnapshot } from '@cete/contracts/types.ts'
-import { OpenFile, WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
-import { RightPanelResize } from '../../components/ui/SidebarResize.tsx'
+import { OpenFile } from '../../components/markdown/WorkspaceLink.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -17,16 +16,26 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }:
 }) {
   const openFile = useContext(OpenFile)
   const [expanded, setExpanded] = useState<Record<string, WorkspaceFileEntry[] | 'loading' | 'error'>>({})
-  useEffect(() => { setExpanded({}) }, [botId, sessionId, files])
+  const requests = useRef(new Map<string, AbortController>())
+  useEffect(() => {
+    setExpanded({})
+    return () => {
+      for (const request of requests.current.values()) request.abort()
+      requests.current.clear()
+    }
+  }, [botId, sessionId, files])
   const toggleDir = (relPath: string) => {
     if (expanded[relPath] !== undefined) {
+      requests.current.get(relPath)?.abort()
       setExpanded(prev => { const next = { ...prev }; delete next[relPath]; return next })
       return
     }
     setExpanded(prev => ({ ...prev, [relPath]: 'loading' }))
-    void ceteApi.listWorkspaceFiles(botId, undefined, false, sessionId, relPath)
-      .then(res => setExpanded(prev => prev[relPath] === undefined ? prev : { ...prev, [relPath]: res.status === 'ok' ? res.files : 'error' }))
-      .catch(() => setExpanded(prev => prev[relPath] === undefined ? prev : { ...prev, [relPath]: 'error' }))
+    const controller = new AbortController()
+    requests.current.set(relPath, controller)
+    void ceteApi.listWorkspaceFiles(botId, controller.signal, false, sessionId, relPath)
+      .then(res => setExpanded(prev => controller.signal.aborted || prev[relPath] === undefined ? prev : { ...prev, [relPath]: res.status === 'ok' ? res.files : 'error' }))
+      .catch(() => setExpanded(prev => controller.signal.aborted || prev[relPath] === undefined ? prev : { ...prev, [relPath]: 'error' }))
   }
   const renderEntries = (entries: WorkspaceFileEntry[], prefix: string, depth: number): ReactNode => entries.map(f => {
     const relPath = prefix ? `${prefix}/${f.name}` : f.name
@@ -73,7 +82,7 @@ export function WorkspaceTree({ botId, sessionId, files, canPreview, showSize }:
   return <div className="cete_proj_file_list">{renderEntries(files, '', 0)}</div>
 }
 
-function Files({ id, edit, sessionId }: { id: string; sessionId?: string; edit: () => void }) {
+export function WorkspaceFiles({ id, edit, sessionId }: { id: string; sessionId?: string; edit: () => void }) {
   const [snapshot, setSnapshot] = useState<WorkspaceFilesSnapshot | null>()
   const [version, setVersion] = useState(0)
   useEffect(() => {
@@ -95,21 +104,4 @@ function Files({ id, edit, sessionId }: { id: string; sessionId?: string; edit: 
     {snapshot?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} files={snapshot.files} canPreview /> : <p role="status">{snapshot === undefined ? t("正在读取…") :
       !snapshot || (snapshot.status !== 'missing' && snapshot.status !== 'ok') ? t("无法读取工作目录") : t("此工作区尚无文件")}</p>}
   </div>
-}
-void WorkspaceLink
-
-export function ConversationPanel({ children, id, edit, close, sessionId }: {
-  sessionId?: string
-  children: ReactNode; id: string; edit: () => void; close: () => void
-}) {
-  const [files, setFiles] = useState(false)
-  return <aside className="cete_conversation_panel" aria-label={t("会话侧栏")}>
-    <RightPanelResize />
-    <div className="cete_side_head">
-      <button type="button" aria-pressed={!files} onClick={() => setFiles(false)}>{t("群聊动态")}</button>
-      <button type="button" aria-pressed={files} onClick={() => setFiles(true)}>{t("工作区文件")}</button>
-      <button type="button" className="cete_icon_btn" title={t("关闭")} onClick={close}><Icon name="close" size={16} /></button>
-    </div>
-    <div className="cete_side_body">{files ? <Files sessionId={sessionId} id={id} edit={edit} /> : children}</div>
-  </aside>
 }
