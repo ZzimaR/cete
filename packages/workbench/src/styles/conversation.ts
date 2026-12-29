@@ -97,9 +97,9 @@ export const conversationStyles = `
   min-height: 0;
   overflow-y: auto;
   overflow-anchor: none;
-  /* With the 8px gutters, the thread keeps the same edges as the composer whether or not it scrolls. */
+  /* With the 8px gutters, the thread stays centered over the composer whether or not it scrolls. */
   scrollbar-gutter: stable both-edges;
-  padding: 8px 16px 24px;
+  padding: 8px 24px 24px;
 }
 .cete_thread {
   max-width: var(--cete-content-width);
@@ -107,9 +107,10 @@ export const conversationStyles = `
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-top: 12px;
+  box-sizing: border-box;
+  padding: 12px var(--cete-content-inset) 0;
 }
-.cete_thread:has(> .cete_hero) { box-sizing: border-box; min-height: 100%; padding: 0; }
+.cete_thread:has(> .cete_hero) { min-height: 100%; padding: 0; }
 
 .cete_guide { max-width: 660px; margin: 22px auto; }
 .cete_guide h3 { display: flex; align-items: center; gap: 7px; }
@@ -393,8 +394,6 @@ export const conversationStyles = `
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
-.cete_turn_body > .cete_md,
-.cete_streaming { padding-left: 1px; }
 .cete_streaming > .cete_md { display: inline; }
 .cete_streaming > .cete_md > p:last-child { display: inline; }
 /* Block markdown must not push the cursor onto its own empty line. */
@@ -737,11 +736,13 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile p { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
-@container conversation (min-width: 460px) {
-  .cete_turn[data-role=bot]:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) { padding-inline-start: 40px; }
-  .cete_turn[data-role=bot] > .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: 0; }
-  /* Beside the portrait, the name needs only its own line. */
-  .cete_turn[data-role=bot] > .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
+/* The portrait hangs beside the text, a little past the message box. The name, text and cards stay in the centered column.
+   On a small screen there is no margin to hang in, so it stays in the name line. */
+@media (min-width: 768px) {
+  @container conversation (min-width: 460px) {
+    .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -38px; top: -3px; }
+    .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
+  }
 }
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }

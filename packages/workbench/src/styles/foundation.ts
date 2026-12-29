@@ -51,6 +51,8 @@ export const foundationStyles = `
   --cete-ease: cubic-bezier(.2, .8, .2, 1);
   --cete-sidebar-w: 258px;
   --cete-content-width: 760px;
+  /* Messages sit this far inside the message box on both sides. The text in the box starts on the same line. */
+  --cete-content-inset: 16px;
   --cete-page-width: 920px;
   accent-color: var(--cete-accent);
 }
