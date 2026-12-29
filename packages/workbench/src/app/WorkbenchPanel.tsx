@@ -24,6 +24,9 @@ import { MemoryCenter } from '../features/memory/MemoryCenter.tsx'
 import { SaveMemoryModal } from '../features/memory/SaveMemoryModal.tsx'
 import { PluginPage } from '../features/plugins/PluginCenter.tsx'
 import { SaveSkillModal } from '../features/skills/SaveSkillModal.tsx'
+import { StudioProgress } from '../features/conversation/StudioProgress.tsx'
+import { StudioReport } from '../features/conversation/StudioReport.tsx'
+import type { GoalRecord } from '@cete/contracts/goals.ts'
 import { RelayRibbon } from '../features/conversation/RelayRibbon.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
@@ -99,6 +102,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const prefs = useWorkbenchPreferences()
   const sessionState = useWorkSessions(selectedId, prefs)
   const sessionId = sessionState.scope.sessionId
+  const [studio, setStudio] = useState<GoalRecord>()
+  const roomGoal = studio && studio.conversationId === selectedId && !sessionState.active?.draft && !sessionState.unavailable &&
+    (studio.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)) ? studio : undefined
   const archived = sessionState.active?.archivedAtMs !== undefined
   const [handoff, setHandoff] = useState(false)
   const expandedReplies = useExpandedReplies()
@@ -461,6 +467,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     mainView === 'chat' && selectedBot && !sessions.active?.draft && !sessions.unavailable ? selectedId : '',
     projectDrawerOpen || panel.section === 'tasks', sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions, sessionId,
   )
+  useEffect(() => {
+    if (roomGoal) conversationTasks.refresh()
+  }, [roomGoal?.id, roomGoal?.status, roomGoal?.currentTaskId])
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   const consultations = useConsultations(
     mainView === 'chat' && selectedBot?.kind === 'bot' ? selectedBot.id : undefined, receivingDm,
@@ -657,6 +666,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : null}
 
+        {selectedBot?.kind === 'room' && !sessions.active?.draft && !sessions.unavailable &&
+          <StudioProgress key={sessions.key} conversationId={selectedBot.id} sessionId={sessionId} archived={archived} onGoal={setStudio} />}
+
         {selectedBot && run && showRibbon ? (
           <RelayRibbon queue={relayQueue} waitingHere={waitingHere}
             run={!relayQueue && waitingHere(run.speakerId) ? { ...run, phase: 'waiting', label: t("等你批准") } : run}
@@ -691,6 +703,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           onScroll={handleScroll}
         >
           <div className="cete_thread">
+            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={messages.length > 0 || sending} />}
             {!loaded ? (
               <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
             ) : !selectedBot ? (
@@ -713,7 +726,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                   <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("重试加载对话")}</button></>
                 ) : <DivingIndicator label={t("正在加载对话…")} />}
               </div>
-            ) : messages.length === 0 && !sending ? (
+            ) : messages.length === 0 && !sending ? roomGoal ? null : (
               <div className="cete_hero">
                 <WelcomeTide>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, true)}</WelcomeTide>
                 <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("欢迎来到 Cete") : t("今天想完成什么？")}</div>
@@ -782,7 +795,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
-            {loaded && historyReady && messages.length === 0 && !sending && !roomEmpty && !disconnected && <div className="cete_starters">
+            {loaded && historyReady && messages.length === 0 && !roomGoal && !sending && !roomEmpty && !disconnected && <div className="cete_starters">
               {showWelcome ? <TaskWelcome more={starters} sessions={sessions}
                 begin={async (id, text, review, projectSession) => {
                   await refreshAll()
@@ -813,6 +826,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             ) : null}
             <BackgroundTasks
               key={sessions.key}
+              studioId={roomGoal?.id}
               state={conversationTasks}
               onError={setBannerError}
               onOpen={() => {
@@ -878,7 +892,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
       {hostTools && <HostToolsDialog current={selectedBot} onClose={() => setHostTools(false)} />}
 
-      {wizard && <ButlerWizard initialMode={wizard} bots={bots} botStateFor={botStateFor}
+      {wizard && <ButlerWizard initialMode={wizard} disconnected={disconnected} bots={bots} botStateFor={botStateFor}
         onOpenAgent={id => { setWizard(null); openAgent(id) }} onClose={() => setWizard(null)}
         onBlank={kind => { setWizard(null); setEditorMode({ open: true, target: null, defaultKind: kind }) }}
         onButler={loaded && !assistant ? () => { setWizard(null); void restoreButler() } : undefined}

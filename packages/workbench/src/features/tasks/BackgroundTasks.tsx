@@ -93,13 +93,15 @@ export function useConversationTasks(
 
 export type ConversationTasks = ReturnType<typeof useConversationTasks>
 
-export function BackgroundTasks({ state, onError, onOpen }: {
+export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   state: ConversationTasks
+  studioId?: string
   onError: (message: string) => void
   onOpen: () => void
 }) {
   const { page, pending, change } = state
-  const tasks = page?.tasks.filter(isActiveTask) ?? []
+  // The studio controls the whole workflow. Keep unrelated tasks and requests for input here.
+  const tasks = page?.tasks.filter(task => isActiveTask(task) && (!studioId || task.chainId !== studioId || task.question)) ?? []
   const [expanded, setExpanded] = useState(false)
   const [recipient, setRecipient] = useState<CollabTaskRecord>()
   const [draft, setDraft] = useState('')

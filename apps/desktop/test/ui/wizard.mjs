@@ -45,7 +45,7 @@ try {
     await button(tab).click()
     const heights = await wizard.locator('.cete_wizard_cards button').evaluateAll(rows => rows.map(row => row.offsetHeight))
     assert.ok(heights.length > 3 && new Set(heights).size === 1, tab + ' row heights: ' + heights)
-    for (const row of [wizard.locator('.cete_wizard_cards [data-starter]').first(), wizard.locator('.cete_wizard_cards button:not([data-starter])').first()]) {
+    for (const row of [wizard.locator('.cete_wizard_cards [data-starter]').first(), wizard.locator('.cete_wizard_cards button:not([data-starter],[data-studio])').first()]) {
       if (!await row.count()) continue
       await row.click()
       assert.deepEqual(await wizard.locator('.cete_hire dt').allTextContents(), ['做什么', '能接触什么', '会添加'])

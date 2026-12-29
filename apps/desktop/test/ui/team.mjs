@@ -32,7 +32,7 @@ try {
     return route.abort()
   })
   await button('团队模板').click()
-  const cards = wizard.locator('.cete_wizard_cards button:not([data-starter])')
+  const cards = wizard.locator('.cete_wizard_cards button:not([data-starter],[data-studio])')
   const titles = await cards.locator('strong').allTextContents()
   const direct = titles.includes('修复搭档')
   const widths = []

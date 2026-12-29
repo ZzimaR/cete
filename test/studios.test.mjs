@@ -3,6 +3,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -25,6 +26,7 @@ function host(t, work, credentials) {
     const response = await call({ action: 'start', objective: 'Analyze sample', ...body })
     const data = await response.json()
     assert.equal(response.status, 200, data.error)
+    assert.equal(data.goal.studio, body.template)
     const { id, conversationId } = data.goal
     const scope = { id, conversationId }
     const deadline = Date.now() + 8000
@@ -50,6 +52,76 @@ function xlsx(formula = '') {
     'xl/sharedStrings.xml': strToU8('<sst><si><t>label</t></si></sst>') })).toString('base64')
 }
 const cols = { label: 'label', value: 'before', compare: 'after' }
+
+test('Studio catalog, localized teams and old goal records agree without returning source data', async t => {
+  const { run, call, runtime, store, seen } = host(t, () => '[D1] complete')
+  const { studios } = await (await call(null)).json()
+  for (const kind of ['analysis', 'research']) {
+    const { stages, ...profile } = studios[kind]
+    assert.equal(stages.length, studioStages[kind])
+    assert.deepEqual(profile, studioCatalog[kind].zh)
+    assert.equal(profile.roles.length, studioCatalog[kind].en.roles.length)
+  }
+  const input = { template: 'analysis', language: 'en', table: { ...cols, csv: 'label,before,after\nprivate-row,2,5' } }
+  const { scope, file, g } = await run(input)
+  const profile = studioCatalog.analysis.en
+  assert.equal(store.getBot(g.conversationId).name, profile.name)
+  assert.deepEqual(g.members.map(id => store.getBot(id).name), profile.roles.map(([name]) => name))
+  assert.ok(seen.every(([, text]) => !/\p{Script=Han}/u.test(text)))
+  assert.match(file('report.md'), /## References/)
+  assert.match(file('report.html'), /lang="en"/)
+  assert.equal(JSON.parse(file('audit.json')).stages[0].owner, profile.roles[0][0])
+
+  runtime.tasks.database.prepare("UPDATE goal_runs SET data=json_remove(data, '$.studio') WHERE id=?").run(g.id)
+  assert.equal(runtime.goals.get(scope).studio, 'analysis')
+  const [item] = runtime.goals.list(scope)
+  assert.equal(item.studio, 'analysis')
+  assert.doesNotMatch(JSON.stringify(item), /private-row/)
+  const second = (await run(input)).g
+  assert.equal(store.getBot(second.conversationId).name, profile.name + ' 2')
+  assert.deepEqual(second.members.map(id => store.getBot(id).name), profile.roles.map(([name]) => name + ' 2'))
+})
+
+test('Invalid and sensitive studio inputs never create a roster, start discovery or dispatch work', async t => {
+  const { call, runtime, store, seen } = host(t, () => assert.fail('unexpected worker'))
+  const search = t.mock.method(runtime, 'searchStudio', async () => assert.fail('unexpected search'))
+  const secret = 'sk-' + 'x'.repeat(24)
+  const input = { action: 'start', objective: 'Review', template: 'research',
+    sources: [{ title: 'Example', text: 'Material' }], discovery: { provider: 'crossref', query: 'topic' } }
+  for (const patch of [
+    { language: 'invalid' }, { objective: secret }, { name: secret }, { conversationId: 42 },
+    { sources: [{ title: 'Example', text: secret }] }, { sources: [{ title: secret, text: 'Material' }] },
+    { table: { ...cols, csv: 'label,before,after\n' + secret + ',1,2' } },
+    { discovery: { provider: 'deepseek', query: secret } },
+  ]) {
+    const response = await call({ ...input, ...patch })
+    assert.equal(response.status, 400)
+    assert.ok(!(await response.text()).includes(secret))
+  }
+  assert.equal(search.mock.callCount(), 0)
+  assert.equal(store.listBots().length, 0)
+  assert.equal(seen.length, 0)
+})
+
+test('Discovery cannot start work after a roster replacement or runtime shutdown', async t => {
+  const { call, runtime, store, seen } = host(t, () => assert.fail('unexpected worker'))
+  const memberIds = studioCatalog.research.en.roles.map(([name]) => store.saveBot({ name }).id)
+  const replacement = store.saveBot({ name: 'Replacement' })
+  const room = store.saveBot({ kind: 'room', name: 'Lab', memberIds })
+  const input = { action: 'start', objective: 'Review', template: 'research',
+    sources: [{ title: 'Example', text: 'Material' }], discovery: { provider: 'crossref', query: 'topic' } }
+  t.mock.method(runtime, 'searchStudio', async () => {
+    store.saveBot({ ...room, memberIds: [replacement.id, ...memberIds.slice(1)] })
+    return []
+  })
+  assert.equal((await call({ ...input, conversationId: room.id })).status, 400)
+  assert.equal(runtime.goals.list({ conversationId: room.id }).length, 0)
+  runtime.searchStudio = async () => { runtime.dispose(); return [] }
+  const count = store.listBots().length
+  assert.equal((await call(input)).status, 400)
+  assert.equal(store.listBots().length, count)
+  assert.equal(seen.length, 0)
+})
 
 test('Research studio rejects invented citations, keeps sources across all stages and scopes its archive', async t => {
   let count = 0
@@ -86,6 +158,32 @@ test('CSV analysis keeps matched rows, computes paired changes, and escapes mark
   assert.match(file('figures/comparison.svg'), /&lt;tag&gt;/)
 })
 
+test('Research evidence and the final report must cite readable material even when other IDs exist', async t => {
+  const attempts = new Set()
+  const { run } = host(t, prompt => {
+    const step = /Step (4|8)\/8:/.exec(prompt)?.[1]
+    if (step && !attempts.has(step)) {
+      attempts.add(step)
+      return '[S1] [S2] leads only'
+    }
+    return '[S3] read the abstract'
+  })
+  const { g } = await run({ template: 'research', sources: [
+    { title: 'Metadata' }, { title: 'Search', access: 'snippet', text: 'Snippet' },
+    { title: 'Research', access: 'abstract', text: 'Full abstract' },
+  ] })
+  assert.deepEqual(g.attempts.filter(a => a.outcome === 'rejected').map(a => a.step), [3, 7])
+})
+
+test('A revoked upstream review blocks reading and downloading the completed studio report', async t => {
+  const { run, runtime, call } = host(t, () => '[D1] report')
+  const { g, scope } = await run({ template: 'analysis', table: { ...cols, csv: 'label,before,after\nA,1,2' } })
+  assert.equal(runtime.goals.get(scope).result, '[D1] report')
+  t.mock.method(runtime.tasks, 'canReuseResult', id => id !== g.accepted[0].reviewId)
+  assert.throws(() => runtime.goals.get(scope), { code: 'CETE_INVALID_ARGS' })
+  assert.equal((await call(null, scope)).status, 400)
+})
+
 test('XLSX analysis reads shared and inline strings, rejects formulas and invalid studies before saving teams', async t => {
   const { call, run, store } = host(t, () => '[D1] verified')
   const initial = store.listBots().length
@@ -94,6 +192,8 @@ test('XLSX analysis reads shared and inline strings, rejects formulas and invali
     { template: 'analysis', table: { ...cols, xlsxBase64: xlsx('<f>1+12</f>') } },
     { template: 'research', sources: [paper, paper] },
     { template: 'research', sources: [{ ...paper, access: 'snippet' }] },
+    { template: 'research', sources: [{ ...paper, access: 'metadata' }] },
+    { template: 'research', sources: [{ ...paper, access: 'bogus' }] },
     { template: 'research', sources: [{ ...paper, url: 'file:///private' }] },
     { template: 'research', sources: [{ title: 'Paper', pdfBase64: 'YWJj' }] },
     { template: 'research', sources: [paper], maxTurns: 2 },

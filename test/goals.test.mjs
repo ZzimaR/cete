@@ -49,7 +49,7 @@ test('Goal auto-plans, checks explicit requirements and reviewer format, and pub
   assert.deepEqual(g.attempts.map(a => a.ownerId), [members[0], members[0], members[1], members[1], members[1], members[1], members[0]])
   assert.match(prompts[4], /A=12, B=8/)
   assert.match(prompts[5], /缺少必含项/)
-  assert.match(prompts[6], /上次未通过的原因/)
+  assert.match(prompts[6], /Previous rejection reason/)
   assert.equal(g.accepted.length, 2)
   runtime.recoverTasks()
   runtime.goals.advance(g.id)

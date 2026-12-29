@@ -305,6 +305,10 @@ export class CeteRuntime {
     return this.store
   }
 
+  get isDisposed() {
+    return this.disposed
+  }
+
   private get version() {
     return this.ctx.version ?? 'dev'
   }
