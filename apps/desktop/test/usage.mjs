@@ -1,0 +1,68 @@
+import { executablePath } from './packed.mjs'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
+import * as native from '../lib/test-runtime.mjs'
+
+const profile = mkdtempSync(join(tmpdir(), 'cete-usage-'))
+const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
+const role = store.saveBot({ name: 'Moby', mode: 'agent' })
+const session = store.createSession(role.id, { title: '订单分析' })
+const now = new Date()
+const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+const db = runtime.tasks.database
+for (let i = 0; i < 365; i++) {
+  if (i > 5 && i%4 === 1) continue
+  for (const [j, model] of ['deepseek-official/deepseek-flash', 'openai/gpt-4.1-mini'].entries()) {
+    const amount = Math.floor((1.1 + Math.cos(i*i+j))*7893)
+    db.prepare('INSERT INTO cete_usage(day,started,session,bot,kind,model,input,cached,output,cost,saved,missing) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(new Date(today - i*86400000).toISOString().slice(0,10), Date.now()-i*86400000, session.id, role.id,
+        'agent', model, amount, 480, 211, .013, .002, 0)
+  }
+}
+await runtime.dispose()
+let app
+try {
+  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+    env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(9000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const shot = async name => {
+    if (process.env.CETE_SHOTS) await page.screenshot({ path: join(process.env.CETE_SHOTS, name + '.png'), animations: 'disabled', scale: 'css' })
+  }
+  await page.locator('.cete_viewer').click()
+  await page.getByText('用量与预算', { exact: true }).click()
+  const days = page.locator('.cete_year button')
+  await days.last().waitFor()
+  assert.equal(await days.count(), 365)
+  await page.getByRole('radio', { name: '累计' }).click()
+  await page.locator('.cete_usage_bar_stack').nth(29).waitFor()
+  assert.equal(await page.locator('.cete_usage_bar_stack i').count(), 60)
+  await shot('usage')
+  await days.nth(363).click()
+  await page.waitForFunction(() => document.querySelectorAll('.cete_usage_kpi_val')[2]?.textContent === '2')
+  await page.getByRole('tab', { name: /^会话/ }).click()
+  const jump = page.locator('.cete_usage_session')
+  await jump.scrollIntoViewIfNeeded()
+  await shot('ranking')
+  await jump.click()
+  await page.locator('.cete_usage').waitFor({ state: 'detached' })
+  await page.getByText('订单分析', { exact: true }).first().waitFor()
+  await page.locator('.cete_viewer').click()
+  await page.locator('.cete_viewer_options button:has(kbd)').click()
+  await page.getByRole('tab', { name: /^模型/ }).click()
+  await page.getByRole('button', { name: '添加服务商' }).click()
+  await page.getByRole('button', { name: 'Continue with ChatGPT' }).click()
+  await page.getByText('查看方案用量').waitFor()
+  await shot('account')
+  assert.deepEqual(errors, [])
+  console.log('Usage and account screens passed')
+} finally {
+  await app?.close()
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+}

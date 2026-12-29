@@ -9,7 +9,7 @@ import { desktopApproval } from '../src/runtime/policy.ts'
 import { localAgents, permissions } from '../src/runtime/agent.ts'
 import type { Tool } from '../src/runtime/files.ts'
 import type { Input } from '@cete/core/runtime/model.ts'
-import { DeepSeek } from '../src/runtime/deepseek.ts'
+import { ModelClient } from '../src/runtime/providers.ts'
 import { official as provider } from '@cete/contracts/providers.ts'
 
 test('Desktop honors clean history and effective file permissions on the actual provider request', async t => {
@@ -18,7 +18,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
   const other = testTempDir(t, 'cete-extra-')
   const file = join(other, 'test.md')
   const model = 'deepseek-flash'
-  const llm = new DeepSeek(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
+  const llm = new ModelClient(() => ({ model, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
   let approvals = 0
   const tools: Tool[] = []
   const services = {

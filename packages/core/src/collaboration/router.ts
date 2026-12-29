@@ -3,7 +3,7 @@ import { roomCriteria } from '../tasks/acceptance.ts'
 import { CeteError } from '../errors.ts'
 import { getDeniedAgentTools } from '../turns/agent-tool-policy.ts'
 import { shellTools } from '@cete/contracts/permissionIssues.ts'
-import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import type { BotRecord, MessageRecord } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { resolveModelRoute } from '../model-routing.ts'
@@ -221,7 +221,7 @@ export async function routeRoomSpeakers(
 
     const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,
       services.maintenance.forPrompt(room.id, services.store.getMessages(historyTarget(room.id, sessionId), { limit: 5 })))
-    route.meter = services.usage.meter(route, { room: room.id, kind: 'routing' })
+    route.meter = services.usage.meter(route, { room: room.id, session: sessionId ?? legacySessionId(room.id), kind: 'routing' })
     const out = await services.chatRunner.run(
       route,
       system,

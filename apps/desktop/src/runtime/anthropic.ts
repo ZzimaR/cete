@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { temporary } from '@cete/core/runtime/retry.ts'
-import type { Block, Call, Input, Message } from './deepseek.ts'
+import type { Block, Call, Input, Message } from './providers.ts'
 import type { Effort } from '@cete/contracts/reasoning.ts'
 
 // Accepted by Anthropic and by the compatible gateways of other vendors.

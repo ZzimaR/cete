@@ -10,14 +10,15 @@ import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
 import { attachPeek } from './tray.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
+import { ChatGPTAccounts } from './chatgpt.ts'
 import { Preferences, encryptKey } from './settings.ts'
-import { checkConnection } from '../runtime/deepseek.ts'
+import { checkConnection } from '../runtime/providers.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
 import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '@cete/contracts/desktop.ts'
 import { languageOf } from '@cete/contracts/language.ts'
 import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
-import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { official, isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
@@ -51,6 +52,7 @@ let tray: Tray | undefined
 let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
 let peek: ReturnType<typeof attachPeek> | undefined
 let preferences: Preferences
+let accounts: ChatGPTAccounts
 let integrations: ExtensionRegistry
 let worker: UtilityProcess | undefined
 let reader: ReturnType<typeof createReader> | undefined
@@ -114,6 +116,18 @@ async function checkActivity(busy: boolean) {
 }
 
 function receive(message: Reply) {
+  if (message.kind === 'access') {
+    const child = worker
+    void accounts.access(message.client, message.model).catch(() => undefined).then(token => {
+      if (child !== worker) return
+      post({ kind: 'access', id: message.id, token })
+      if (!token) {
+        configure()
+        window?.webContents.send('settings:changed', preferences.publicSettings())
+      }
+    })
+    return
+  }
   if (message.kind === 'extensions-invalid') {
     notify('Cete', text('extensions.json 配置无效，已停用扩展。', 'Invalid extensions.json. Extensions disabled.'))
     return
@@ -268,6 +282,25 @@ function registerSettings(backups: BackupManager) {
     update: servers => post({ kind: 'extensions', servers }),
   })
   ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
+  ipcMain.handle('settings:chatgpt', async (event, action) => {
+    trusted(event)
+    try {
+      const result = await accounts.manage(action)
+      const current = preferences.publicSettings()
+      const models = current.enabledModels.chatgpt ?? []
+      if (models.length && result === 'ok') {
+        preferences.save({ updateProvider: { id: 'chatgpt', models, enabled: models } })
+      } else if (!models.length && current.provider === 'chatgpt') {
+        const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
+        preferences.save({ provider: next as typeof current.provider || official })
+      }
+      return result
+    } catch { return 'error' }
+    finally {
+      configure()
+      window?.webContents.send('settings:changed', preferences.publicSettings())
+    }
+  })
   ipcMain.handle('settings:get', event => { trusted(event); return preferences.publicSettings() })
   ipcMain.handle('settings:save', (event, patch: SettingsPatch) => {
     trusted(event)
@@ -308,6 +341,7 @@ function registerSettings(backups: BackupManager) {
       if (input && typeof input === 'object') {
         const isTestingNewCustom = input.provider === undefined && typeof input.baseUrl === 'string'
         const targetId = input.provider ?? current.provider
+        if (!isTestingNewCustom && targetId === 'chatgpt') return { status: 'failed' }
         if (!isTestingNewCustom && isBuiltInProvider(targetId)) {
           // Built-in providers always use fixed origins; never accept a caller-supplied baseUrl.
           const key = typeof input.apiKey === 'string' && input.apiKey.trim()
@@ -465,6 +499,12 @@ async function start() {
   appearance.language = languageOf(app.getLocale())
   try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
   catch { showFailure('settings'); return }
+  accounts = new ChatGPTAccounts(join(app.getPath('userData'), 'chatgpt.enc'), {
+    seal: value => encryptKey(value).encryptedKey,
+    decrypt: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
+    open: url => shell.openExternal(url),
+  })
+  preferences.chatGPT = () => accounts.status()
   protocol.handle('cete', handle)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   const backups = new BackupManager(app.getPath('userData'))

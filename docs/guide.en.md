@@ -258,6 +258,8 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 ## Day-to-day use
 
+**Connect ChatGPT**  In Settings → Models → Add provider, choose Continue with ChatGPT. Authorize in your system browser, then choose a default model. Each account and workspace has its own grant. Your ChatGPT plan sets usage limits. Refresh the catalog or sign out from the same panel. Cete keeps the registration for future sign-ins. Secure system storage is required.
+
 In Settings → Tools and plugins, add a service, test it, choose tools and agents, then save and enable. Review the manifest before installing from a folder or the marketplace. See [Extensions](../apps/desktop/EXTENSIONS.md#english).
 
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.
@@ -286,7 +288,7 @@ Select a passage in a reply, choose **Quote and ask**, and write your question. 
 
 ## Usage and budgets
 
-Select your profile at the bottom left and open **Usage and budgets**. New calls are tracked locally in SQLite after upgrading. UTC ranges include today, this week (starting Monday), this month and all time. Compare the top 100 models, agents, rooms, tasks, chains or purposes and the last 30 active days. These views overlap.
+Select your profile at the bottom left and open **Usage and budgets**. New calls are tracked locally in SQLite after upgrading. Local dates apply to budgets and to ranges including today, this week (starting Monday), this month and all time. Select a day on the 365-day calendar for details, then select it again to restore the range. Compare the top 100 models, sessions, agents, rooms, tasks, chains or purposes and the last 30 active days stacked by model. Select a session to return to it. Older calls retain their UTC dates for totals and budgets and have no session attribution. These views overlap.
 
 - Flash and V4 Pro estimates use [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) as of 2026-12-14, including UTC weekday peak rates without holiday adjustments or discounts. Cache writes use the uncached input rate. Set USD per million tokens by `provider/model`. Custom endpoints sharing a model name share rates. Changes apply only to future calls.
 - Set daily, monthly or per-task spending limits globally or for an agent or room. Inbox alerts fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.

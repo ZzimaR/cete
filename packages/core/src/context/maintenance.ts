@@ -1,4 +1,4 @@
-import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { AtlasReader, personalSource, refusesHistory } from '../memory/atlas-reader.ts'
 import { restrictHistory } from '../memory/atlas-decision.ts'
 import { SelectionCache } from '../memory/selection-cache.ts'
@@ -185,7 +185,7 @@ export class ConversationMaintenance {
       return latest.semanticRecall && latest.backgroundModelMode !== 'off'
     }
     const semanticMatches = await selectSemanticMatches(this.memory, options, prompt =>
-      this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000),
+      this.runMemoryModel(target, input.speaker.id, SEMANTIC_SYSTEM, prompt, signal, 8000, input.sessionId ?? legacySessionId(target.id)),
       { key: requestKey(options, !!input.memoryQueries), cache: this.ranks },
       this.localRecall && {
         encoder: this.localRecall, signal,
@@ -209,7 +209,7 @@ export class ConversationMaintenance {
     const answered = new Set(records.filter(m => input.answeredRefs?.some(ref =>
       ref.id === m.id && ref.updatedAtMs === m.updatedAtMs)).map(m => m.id))
     const judgments = await judgeObservations(recalled.items, scoped, prompt =>
-      this.runMemoryModel(target, input.speaker.id, JUDGMENT_SYSTEM, prompt, signal, 8000),
+      this.runMemoryModel(target, input.speaker.id, JUDGMENT_SYSTEM, prompt, signal, 8000, input.sessionId ?? legacySessionId(target.id)),
     { key, cache: this.cache, history, answered }).catch(() => undefined)
     signal.throwIfAborted()
     if (this.isDisposed()) throw new CeteError('Runtime disposed.', 'CETE_ABORTED')
@@ -333,7 +333,7 @@ export class ConversationMaintenance {
           dates: target.kind === 'bot' ? calendarDates(content) : [] }
         const system = open.length ? AGREEMENT_CHANGE_SYSTEM : AGREEMENT_SYSTEM
         const decision = classifyAgreement(await this.runMemoryModel(target, speaker, system,
-          JSON.stringify(input), options?.signal, 8000), prior, content)
+          JSON.stringify(input), options?.signal, 8000, options?.sessionId ?? legacySessionId(target.id)), prior, content)
         if (!decision || !current()) return 0
         if (decision.fact) {
           return this.memory.agreements.record(target.kind, target.id, userMessage.id, content,
@@ -405,7 +405,7 @@ export class ConversationMaintenance {
           correction,
           existingMemories: reference ? [] : [...existingById.values()],
           choiceContext,
-        }), options?.signal)
+        }), options?.signal, undefined, options?.sessionId ?? legacySessionId(target.id))
 
       // Validate both before releasing context and before committing model output.
       const current = () => {
@@ -421,7 +421,7 @@ export class ConversationMaintenance {
       }
       const first = statement
         ? await this.runMemoryModel(target, speaker, STATEMENT_SYSTEM,
-          JSON.stringify({ scope: target.kind, text: redactSecrets(userMessage.text.trim()) }), options?.signal, 8000)
+          JSON.stringify({ scope: target.kind, text: redactSecrets(userMessage.text.trim()) }), options?.signal, 8000, options?.sessionId ?? legacySessionId(target.id))
         : await extract()
       if (!first || !current()) return 0
       // Only an explicit empty result can open the adjacent exchange.
@@ -513,7 +513,7 @@ export class ConversationMaintenance {
         : { scope: target.kind, scopeId: target.id, projectId, availability: 'current', limit: 32 })
       const local = records.filter(m => role ? !m.dmOnly : target.kind === 'room' || m.dmOnly)
       await this.memory.organization.discover(local, allowed,
-        (prompt, system) => this.runMemoryModel(target, role ? speakerId : undefined, system, prompt),
+        (prompt, system) => this.runMemoryModel(target, role ? speakerId : undefined, system, prompt, undefined, undefined, sessionId ?? legacySessionId(targetId)),
         !role && this.getConfig().memoryWritePolicy === 'learn'
           ? () => this.store.readAllMessages(historyTarget(targetId, sessionId)) : undefined)
     }
@@ -543,7 +543,7 @@ export class ConversationMaintenance {
     return parseSummary(raw)
   }
 
-  private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000) {
+  private async runMemoryModel(target: BotRecord, senderId: string | undefined, system: string, prompt: string, signal?: AbortSignal, timeoutMs = 45_000, session?: string) {
     const cfg = this.getConfig()
     const maxTokens = system === TASK_LESSON_SYSTEM ? 4096 : system === STATEMENT_SYSTEM ? 500 : 1200
     const primaryBot = target.kind === 'bot'
@@ -556,7 +556,7 @@ export class ConversationMaintenance {
         : { modelConfig: { ...primaryBot.modelConfig, maxTokens } }
 
     const route = await resolveModelRoute(this.ctx, routeBot, cfg)
-    route.meter = this.usage.meter(route, { kind: 'memory', room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : senderId })
+    route.meter = this.usage.meter(route, { kind: 'memory', session, room: target.kind === 'room' ? target.id : undefined, bot: target.kind === 'bot' ? target.id : senderId })
     if (this.isDisposed()) return ''
 
     const { controller, cleanup } = combineSignals(signal, timeoutMs)
@@ -609,7 +609,7 @@ export class ConversationMaintenance {
         availability: 'current', lessonsOnly: true })
       const held = this.memory.pendingChangeIds(pool)
       const prior = pool.filter(m => !held.has(m.id) && !m.dmOnly && m.content.length <= 600 && !containsSecretPattern(m.content)).slice(0, 12)
-      const text = await this.runMemoryModel(room, task.ownerId, TASK_LESSON_SYSTEM, revisionPrompt(input, prior))
+      const text = await this.runMemoryModel(room, task.ownerId, TASK_LESSON_SYSTEM, revisionPrompt(input, prior), undefined, undefined, task.sessionId ?? legacySessionId(id))
       if (this.isDisposed() || !allowed() || this.getConfig().memoryWritePolicy === 'manual' || this.getConfig().backgroundModelMode === 'off') return
       const lesson = parseTaskLesson(text, input, prior)
       if (!lesson) return
@@ -704,7 +704,7 @@ export class ConversationMaintenance {
         : { modelConfig: { ...speakerBot.modelConfig, maxTokens: 2000 } }
 
     const route = await resolveModelRoute(this.ctx, routeBot, cfg)
-    route.meter = this.usage.meter(route, { kind: 'skill', room: target.kind === 'room' ? target.id : undefined, bot: 'id' in speakerBot ? speakerBot.id : undefined })
+    route.meter = this.usage.meter(route, { kind: 'skill', session: options?.sessionId ?? legacySessionId(target.id), room: target.kind === 'room' ? target.id : undefined, bot: 'id' in speakerBot ? speakerBot.id : undefined })
     const { controller, cleanup } = combineSignals(options?.signal, Math.min(cfg.defaultTimeoutSec, 120) * 1000)
     try {
       const prompt = buildSkillDraftPrompt(slice, options?.hint)
@@ -754,7 +754,7 @@ export class ConversationMaintenance {
     ].filter(Boolean).join('\n')
 
     let summaryText: string
-    route.meter = this.usage.meter(route, { kind: 'compact', room: target.kind === 'room' ? target.id : undefined, bot: routeBot.kind === 'bot' ? routeBot.id : undefined })
+    route.meter = this.usage.meter(route, { kind: 'compact', session: options?.sessionId ?? legacySessionId(target.id), room: target.kind === 'room' ? target.id : undefined, bot: routeBot.kind === 'bot' ? routeBot.id : undefined })
     const { controller, cleanup } = combineSignals(options?.signal, 45_000)
     try {
       const out = route.source === 'custom'

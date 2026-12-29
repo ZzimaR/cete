@@ -38,9 +38,14 @@ export const providerStyles = `
 }
 .cete_cfg_shell :is(.cete_provider_tile, .cete_provider_row, .cete_provider_add):focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -1px; }
 
+.cete_provider_form .cete_provider_actions a:hover { text-decoration: underline; }
+.cete_account { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; }
+.cete_account + .cete_account { border-top: 1px solid var(--cete-line); }
+.cete_account > span { flex: 1 1 150px; overflow-wrap: anywhere; }
+.cete_account small { display: block; color: var(--cete-fg-3); margin-top: 4px; }
 .cete_provider_form { display: grid; gap: 16px; }
 .cete_provider_form .cete_label { display: flex; justify-content: space-between; gap: 12px; }
-.cete_provider_form .cete_label a {
+.cete_provider_form :is(.cete_label, .cete_provider_actions) a {
   display: inline-flex; align-items: center; gap: 4px; font-weight: 400; color: var(--cete-brand); text-decoration: none;
 }
 .cete_provider_form .cete_label a:hover { text-decoration: underline; }

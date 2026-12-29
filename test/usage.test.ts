@@ -2,7 +2,36 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
 import { officialPrice } from '../packages/core/src/usage.ts'
+
+test('legacy UTC receipts stay intact and new session totals, calendar and budgets share a local day', t => {
+  const dir = testTempDir(t, 'cete-usage-')
+  const before = new DatabaseSync(join(dir, 'tasks.sqlite'))
+  before.exec(`CREATE TABLE cete_usage(day TEXT, bot TEXT, room TEXT, task TEXT, chain TEXT, kind TEXT, model TEXT,
+    input INTEGER, cached INTEGER, output INTEGER, cost REAL, saved REAL, missing INTEGER);
+    INSERT INTO cete_usage VALUES('2026-02-28','b','','','','agent','a/b',7,0,3,1,0,0)`)
+  before.close()
+  const local = new Date(2026, 2, 1, 0, 5)
+  t.mock.timers.enable({ apis: ['Date'], now: local })
+  const runtime = trackDisposable(t, new CeteRuntime({ get: () => undefined } as never, new CeteStore(dir, { seedDefaults: false })))
+  const ledger = runtime.usage
+  ledger.change({ budget: { scope: '*', period: 'month', limit: .5, block: true } })
+  ledger.change({ price: { model: 'a/b', input: 1, cached: 0, output: 0 } })
+  const meter = ledger.meter({ source: 'dsh', provider: 'a', model: 'b' }, { session: 'work', kind: 'chat' })
+  meter()({ inputTokens: 500000, outputTokens: 1 })
+  assert.throws(() => meter(), /预算/)
+  const report = ledger.report('all')
+  assert.ok(report.legacyDates)
+  assert.equal(report.firstSessionDay, '2026-03-01')
+  assert.equal(report.groups.session.length, 1)
+  assert.equal(report.groups.session[0]?.label, 'work')
+  assert.equal(report.calendar.length, 2)
+  assert.equal(ledger.report('2026-02-28').totals.input, 7)
+  assert.equal(ledger.report('month').totals.cost, .5)
+  assert.equal(ledger.report('today').trend[0]?.tokens, 500001)
+})
 
 test('DeepSeek pricing distinguishes UTC peaks, weekends, aliases and unpriced providers', () => {
   const weekday = new Date('2026-12-14T01:00:00Z')

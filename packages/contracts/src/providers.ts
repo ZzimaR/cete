@@ -6,6 +6,7 @@ export const providers = {
   zhipu: { name: '智谱 AI', url: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5.3-flash' },
   siliconflow: { name: '硅基流动', url: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen3-32B' },
   anthropic: { name: 'Anthropic', url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-6' },
+  chatgpt: { name: 'ChatGPT', url: 'https://api.openai.com/v1', model: '' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
   gemini: { name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-helium' },
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' },
@@ -104,6 +105,7 @@ export function resolveProviderInfo(
 
 /** Check the shape of a key before it is sent anywhere. An empty key means none. */
 export function validKey(id: ProviderId, key: string) {
+  if (id === 'chatgpt') return false
   if (!key) return true
   if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
   if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)

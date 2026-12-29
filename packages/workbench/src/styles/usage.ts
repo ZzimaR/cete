@@ -144,6 +144,22 @@ export const usageStyles = `
 .cete_usage_legend_name { color: var(--cete-fg-3); }
 .cete_usage_legend_num { font-weight: 600; color: var(--cete-fg); }
 
+.cete_year_scroll { overflow-x: auto; padding: 3px; }
+.cete_year { display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); min-width: 635px; gap: 3px; }
+.cete_year button {
+  display: block; border: none; padding: 0; aspect-ratio: 1; width: 100%;
+  border-radius: 6px; cursor: pointer; background: var(--cete-line);
+}
+.cete_year span { color: var(--cete-fg-3); font-size: 11px; pointer-events: none; }
+.cete_year button:is(:hover, :focus-visible, [aria-pressed=true]) { outline: 2px solid var(--cete-fg); outline-offset: 1px; }
+.cete_usage_session {
+  padding: 0; border: none; background: transparent; color: var(--cete-accent); cursor: pointer;
+  text-align: start; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.cete_usage_session:hover { text-decoration: underline; }
+.cete_usage_session:disabled { color: var(--cete-fg-3); cursor: default; }
+.cete_usage_legend_item { overflow-wrap: anywhere; }
+
 /* ── Daily chart ───────────────────────────────────────────────────────────── */
 .cete_usage_chart {
   height: 120px;

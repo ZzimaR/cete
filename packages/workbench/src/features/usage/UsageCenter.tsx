@@ -1,3 +1,4 @@
+import { UsageCalendar } from './UsageCalendar.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
@@ -43,7 +44,13 @@ function splitModelId(id: string): { provider?: string; name: string } {
   return { provider: id.slice(0, idx), name: id.slice(idx + 1) }
 }
 
-export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
+const chartColors = ['var(--cete-accent)', 'var(--cete-ok)', 'var(--cete-fg-3)', 'var(--cete-fg-4)']
+
+export function UsageCenter({ bots, sessions }: {
+  bots: PublicBotRecord[]
+  sessions: Map<string, { title: string; open: () => void }>
+}) {
+  const [date, setDate] = useState('')
   const [range, setRange] = useState<Range>('month')
   const [group, setGroup] = useState<Group>('model')
   const [data, setData] = useState<UsageReport>()
@@ -60,7 +67,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
     setBusy(true)
     setError('')
     try {
-      const next = await ceteApi.usage(range, change)
+      const next = await ceteApi.usage(date || range, change)
       if (generation.current === id) setData(next)
     } catch (err) {
       if (generation.current === id) setError(String(err))
@@ -70,20 +77,19 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
   }
 
   useEffect(() => {
-    setData(undefined)
     setActiveDay(null)
     void load()
     // Budgets move while agents work elsewhere. Refresh on return instead of asking for a click.
     const resume = () => { if (!document.hidden) void load() }
     window.addEventListener('focus', resume)
     return () => { generation.current++; window.removeEventListener('focus', resume) }
-  }, [range])
+  }, [range, date])
 
   const botById = new Map(bots.map(bot => [bot.id, bot]))
   const names = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
   names.set('*', t("全局"))
   const groups: Record<Group, string> = {
-    model: t("模型"), bot: t("智能体"), room: t("群聊"), task: t("任务"), chain: t("协作链"), kind: t("用途"), day: t("日期"),
+    model: t("模型"), session: t("会话"), bot: t("智能体"), room: t("群聊"), task: t("任务"), chain: t("协作链"), kind: t("用途"), day: t("日期"),
   }
   const kinds: Record<string, string> = {
     chat: t("对话"), agent: t("智能体"), routing: t("语义路由"), dm: t("私信"), task: t("后台任务"),
@@ -94,6 +100,16 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
   const v = data?.totals
   const grandTotal = v ? total(v) : 0
   const days = data?.groups.day.slice().reverse() ?? []
+  const leaders = data?.groups.model.slice(0, 3).map(row => row.label) ?? []
+  const series = [...leaders, ...(data && data.groups.model.length > 3 ? [t("其他")] : [])]
+  const stacks = new Map<string, number[]>()
+  for (const row of data?.trend ?? []) {
+    const values = stacks.get(row.day) ?? series.map(() => 0)
+    const i = leaders.indexOf(row.model)
+    const index = i < 0 ? 3 : i
+    values[index] = (values[index] ?? 0) + row.tokens
+    stacks.set(row.day, values)
+  }
   const maxDay = Math.max(1, ...days.map(total))
   const hoveredDay = activeDay ? days.find(d => d.label === activeDay) : undefined
   const rows = data?.groups[group] ?? []
@@ -126,6 +142,12 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
   }
 
   const renderEntityTitle = (row: Breakdown) => {
+    if (group === 'session') {
+      const session = sessions.get(row.label)
+      return <button type="button" className="cete_usage_session" disabled={!session} onClick={session?.open}>
+        {session?.title || t("会话不可用")}
+      </button>
+    }
     if (group === 'bot' || group === 'room') {
       const entity = botById.get(row.label)
       const label = names.get(row.label) ?? row.label
@@ -164,11 +186,12 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
       <div className="cete_tasks_panel cete_usage">
       <div className="cete_usage_scroll">
         <div className="cete_usage_toolbar">
-          <Tabs kind="choice" label={t("统计范围")} value={range} onChange={setRange} disabled={busy}
+          <Tabs kind="choice" label={t("统计范围")} value={date ? '' : range} onChange={key => { if (key) setRange(key as Range); setDate('') }} disabled={busy}
             items={(Object.keys(ranges) as Range[]).map(key => ({ id: key, label: ranges[key] }))} />
           <div className="cete_usage_toolbar_meta">
             {busy && <span className="cete_usage_loading" role="status"><span className="cete_spinner" />{t("正在加载…")}</span>}
-            <span className="cete_chip">UTC</span>
+            {date && <button type="button" className="cete_filter_pill" onClick={() => setDate('')}>{date} ×</button>}
+            <span className="cete_chip">{t("本地时间")}</span>
           </div>
         </div>
 
@@ -176,6 +199,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
 
         {data && v && (
           <>
+            <UsageCalendar data={data} selected={date} choose={setDate} />
             <div className="cete_usage_grid">
               <div className="cete_usage_kpi cete_usage_kpi_accent">
                 <span className="cete_usage_kpi_label">{t("总用量")}</span>
@@ -213,7 +237,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                 <span className="cete_usage_day_readout">
                   {hoveredDay
                     ? `${hoveredDay.label} · ${num(total(hoveredDay))} tokens · ${t("{count} 次调用", { count: num(hoveredDay.calls) })} · ${hoveredDay.unknown === hoveredDay.calls ? '—' : money(hoveredDay.cost)}`
-                    : (days.length ? t("最近 30 个有调用的日期") : '')}
+                    : days.length === 1 ? days[0]!.label : days.length ? t("最近 {count} 个有调用的日期", { count: days.length }) : ''}
                 </span>
               </div>
 
@@ -238,6 +262,11 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
 
               {days.length ? (
                 <>
+                  <div className="cete_usage_legend">
+                    {series.map((name, i) => <span key={i} className="cete_usage_legend_item" title={name}>
+                      <i style={{ background: chartColors[i] }} />{name}
+                    </span>)}
+                  </div>
                   <div className="cete_usage_chart" onMouseLeave={() => setActiveDay(null)}>
                     {days.map(d => {
                       const dTotal = total(d)
@@ -248,14 +277,14 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                           className="cete_usage_bar_col"
                           data-active={activeDay === d.label || undefined}
                           tabIndex={0}
-                          title={`${d.label} · ${num(dTotal)} tokens · ${money(d.cost)}`}
+                          title={[d.label, ...(stacks.get(d.label) ?? []).map((n, i) => series[i] + ' · ' + num(n))].join('\n')}
                           onMouseEnter={() => setActiveDay(d.label)}
                           onFocus={() => setActiveDay(d.label)}
                           onBlur={() => setActiveDay(cur => (cur === d.label ? null : cur))}
                         >
                           <span className="cete_usage_bar_stack" style={{ height: `${barPct}%` }}>
-                            {(['input', 'cached', 'output'] as const).map(k => (
-                              d[k] > 0 ? <i key={k} data-kind={k} style={{ flexGrow: d[k] }} /> : null
+                            {stacks.get(d.label)?.map((n, i) => (
+                              n > 0 ? <i key={i} style={{ flexGrow: n, background: chartColors[i] }} /> : null
                             ))}
                           </span>
                         </div>
@@ -264,7 +293,7 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
                   </div>
                   <div className="cete_usage_axis">
                     <small>{days[0]?.label}</small>
-                    <small>{days.at(-1)?.label}</small>
+                    {days.length > 1 && <small>{days.at(-1)?.label}</small>}
                   </div>
                 </>
               ) : (
@@ -280,6 +309,9 @@ export function UsageCenter({ bots }: { bots: PublicBotRecord[] }) {
               <Tabs label={t("分组维度")} value={group} onChange={setGroup}
                 items={(Object.keys(groups) as Group[]).map(key => ({ id: key, label: groups[key], count: data.groups[key].length }))} />
 
+              {group === 'session' && <p>{data.firstSessionDay
+                ? t("会话排行从 {date} 开始，仅统计可归属的调用。", { date: data.firstSessionDay })
+                : t("有会话记录后，这里会按用量排序。")}</p>}
               <div className="cete_usage_table">
                 {rows.length > 0 ? (
                   <table>

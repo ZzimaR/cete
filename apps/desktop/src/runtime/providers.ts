@@ -4,6 +4,7 @@ export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
 import { claudeWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
+import { responses, type Access } from './responses.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
@@ -113,7 +114,7 @@ interface Frame {
   error?: unknown
 }
 
-export async function* parseStream(body: ReadableStream<Uint8Array>) {
+export async function* parseStream<T = Frame>(body: ReadableStream<Uint8Array>, raw = false) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let pending = ''
@@ -135,11 +136,11 @@ export async function* parseStream(body: ReadableStream<Uint8Array>) {
           // A dropped connection usually cuts the last line short.
           throw interrupted()
         }
-        if (frame.error) {
+        if (!raw && frame.error) {
           const error = Error('模型返回流式错误。')
           throw temporaryFault(frame.error) ? temporary(error) : error
         }
-        yield frame
+        yield frame as T
       }
       if (done) return
     }
@@ -149,11 +150,13 @@ export async function* parseStream(body: ReadableStream<Uint8Array>) {
 }
 
 /** Talks to every connected provider. The settings decide which one an agent without its own model uses. */
-export class DeepSeek {
+export class ModelClient {
   private settings: () => ModelSettings
   private key: (id: ProviderId) => string
+  private access?: Access
   private thinking = new ThinkingStore()
-  constructor(settings: () => ModelSettings, key: (id: ProviderId) => string) {
+  constructor(settings: () => ModelSettings, key: (id: ProviderId) => string, access?: Access) {
+    this.access = access
     this.settings = settings
     this.key = key
   }
@@ -219,6 +222,10 @@ export class DeepSeek {
     if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
     const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
     if (images && supportsImages(id, model) === false) throw Error('图片消息请选择 DeepSeek Flash。')
+    if (id === 'chatgpt') {
+      yield* responses(input, model, this.access, parseStream)
+      return
+    }
     const key = this.key(id)
     if (!target.isCustom && !key) throw Error('请在设置中添加 ' + target.name + ' 的 API Key。')
     const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)

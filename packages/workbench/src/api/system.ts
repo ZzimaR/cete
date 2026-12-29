@@ -10,7 +10,7 @@ import type {
 import { fetchJson } from './http.ts'
 
 export const systemApi = {
-  usage(range: import('@cete/contracts/usage.ts').Range, change?: import('@cete/contracts/usage.ts').UsageChange) {
+  usage(range: string, change?: import('@cete/contracts/usage.ts').UsageChange) {
     return fetchJson<import('@cete/contracts/usage.ts').UsageReport>(`${cetePaths.usage}?range=` + range,
       change ? { method: 'POST', body: JSON.stringify(change) } : undefined)
   },

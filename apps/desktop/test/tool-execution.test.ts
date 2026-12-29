@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 import { desktopTool, localAgents, permissions } from '../src/runtime/agent.ts'
-import type { Call, Input, Message } from '../src/runtime/deepseek.ts'
+import type { Call, Input, Message } from '../src/runtime/providers.ts'
 import type { Approve, Tool } from '../src/runtime/files.ts'
 import type { ToolMiddleware } from '@cete/core/runtime/tool-execution.ts'
 
