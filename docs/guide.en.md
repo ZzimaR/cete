@@ -51,7 +51,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 
 1. Ask **Cete Butler** to set up a room or start from blank in **Crew Dock**.
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
-3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. In rooms, use `@name` to choose the first teammate or let Cete route the request.
+3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. Sessions are listed below, under their projects. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
 Settings, the light and dark switch, usage and the guide are all in the profile menu at the bottom left. `Ctrl+,` opens Settings directly. Under **Settings → Appearance**, **Theme** offers **Sea mist** (default) and **Warm white**, and **Mode** sets light or dark.
 
@@ -73,7 +73,7 @@ Every agent has its own page. Hover over it in the sidebar and select edit, or s
 
 A save bar appears at the bottom after a change. Leaving with unsaved changes asks first.
 
-For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the project guidelines. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
+For example, give an analyst ongoing responsibility for checking denominators and preserving raw data. Put quarterly aggregation in the room agreement. Specify the files, evidence and recipient in each assignment. Select **Read-only review** for background reviews that must prevent edits. This also disables shell commands and further delegation.
 
 The agent page distinguishes changes to identically named files in different projects. It samples recent replies and lists up to five files. If a source is unavailable, you can still inspect the rest and retry.
 

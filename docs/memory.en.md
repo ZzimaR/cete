@@ -18,6 +18,14 @@ Choose **Save as memory** on a room message. Keep the room scope and decision ty
 
 Room review details show the count of common room memories when available. Matching uses record IDs, not versions. Private agent records are excluded. No notice does not imply independence, and loading a record does not prove use.
 
+## Memories for one project
+
+A room decision saved from a project session applies to that project only and does not follow the room into other projects. Preferences still apply to the whole room. **DM-only** memories work the same way.
+
+- When you confirm a suggestion or save a memory yourself, clear **Use only in the project …** to use it in every project.
+- When editing a memory, change its reach under **Projects**. Memories saved before the upgrade still apply to every project.
+- If a new decision in a project differs from an older one for the whole room, it is saved separately and the older one is left alone. Inside the project, the project's own decision wins.
+
 ## Trying Atlas quote recall
 
 Open **More → Memory**, then **⋯ → Memory settings** at the top right. Under **How to remember what you say**, choose **Remember automatically and quote me in Chinese direct chats (trial)**. The background model it needs turns on with it. Choose **Ask me first** or **I save things myself** to stop. The default is **Ask me first**. To remember automatically without quoting, turn off **Quote me in Chinese direct chats** under **Advanced**. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.

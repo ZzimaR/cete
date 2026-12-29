@@ -21,7 +21,7 @@ packages/
     collaboration/       # DM/room runs, speaker routing, tool access, schemas and live consultations
     routes/              # Domain handlers, composed once in routes.ts
     store.ts             # Session catalog, cross-domain writes and managed workspaces
-    storage/             # Roster, directory grants and attachments
+    storage/             # Roster, projects, directory grants and attachments
     persistence.ts       # Atomic file writes and cross-host locking
     tools.ts             # Host tools (cete_status, cete_bot_*, cete_ask*, cete_attachment_*)
     agent-tools.ts       # Scoped tools mounted inside agent turns
