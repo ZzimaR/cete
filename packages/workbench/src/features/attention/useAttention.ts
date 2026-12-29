@@ -5,11 +5,14 @@ import { ceteApi } from '../../api/index.ts'
 const EMPTY: AttentionSnapshot = { approvals: [], commands: [], failures: [], tasks: [], running: [] }
 
 /** Follow every conversation, including rooms and background tasks without an open stream. */
-export function useAttention(runs: number, onChanged: () => void) {
+export function useAttention(runs: number, onChanged: () => void, onAsked: () => void) {
   const [snapshot, setSnapshot] = useState(EMPTY)
   const current = useRef({ text: JSON.stringify(EMPTY), failures: '[]', running: '', version: 0, loaded: false })
   const changed = useRef(onChanged)
   changed.current = onChanged
+  const asked = useRef(onAsked)
+  asked.current = onAsked
+  const seen = useRef(new Set<string>())
 
   const accept = useCallback((next: AttentionSnapshot) => {
     const text = JSON.stringify(next)
@@ -20,6 +23,10 @@ export function useAttention(runs: number, onChanged: () => void) {
     const notify = current.current.loaded && (failures !== current.current.failures || running !== current.current.running)
     current.current = { ...current.current, text, failures, running, loaded: true }
     setSnapshot(next)
+    const waiting = new Set(next.approvals.map(item => item.id))
+    const fresh = [...waiting].some(id => !seen.current.has(id))
+    seen.current = waiting
+    if (fresh) asked.current()
     if (notify) changed.current()
   }, [])
 

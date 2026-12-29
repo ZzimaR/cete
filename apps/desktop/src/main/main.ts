@@ -161,6 +161,7 @@ function receive(message: Reply) {
     if (!window || quitting || window.isFocused()) return
     window.flashFrame(true)
     window.once('focus', () => window?.flashFrame(false))
+    if (!preferences.publicSettings().notifications) return
     const file = message.path?.split(/[\\/]/).pop()
     notify(text(`${message.name} 在等你批准`, `${message.name} needs your approval`), file)
     return

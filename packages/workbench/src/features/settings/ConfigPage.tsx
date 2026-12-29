@@ -155,7 +155,7 @@ const settingsSections = {
   },
   input: {
     label: '输入与通知', icon: 'edit', desktopLoading: true,
-    keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 托盘 开机 窗口 input send shortcuts enter draft starters startup tray notifications login context',
+    keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 提示音 声音 音量 托盘 开机 窗口 sound volume input send shortcuts enter draft starters startup tray notifications login context',
     render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
   },
   extensions: {

@@ -44,6 +44,10 @@ export interface WorkbenchPreferences {
   sidebarLayout: typeof sidebarLayouts[number][0]
   reduceMotion: boolean
   previewDraftTitle: boolean
+  /** Play Cete's sound when a reply ends or needs the user. */
+  sound: boolean
+  /** 0 to 100. */
+  soundVolume: number
   recentLimit: number
   sessionScope: typeof sessionScopes[number][0]
   sessionSort: typeof sessionSorts[number][0]
@@ -64,7 +68,7 @@ export const defaults: WorkbenchPreferences = {
   buttonOrder: buttonIds, hiddenButtons: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
-  startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
+  sound: true, soundVolume: 60, startNewSession: false, showStarters: true, navExpanded: false, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
 }
 
 const storageKey = 'cete.workbench.preferences.v1'
@@ -74,12 +78,13 @@ function read(): WorkbenchPreferences {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
-    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'navExpanded', 'sessionPreview'] as const) {
+    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'navExpanded', 'sessionPreview', 'sound'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
     values.buttonOrder = [...new Set([...knownButtons(stored.buttonOrder), ...buttonIds])]
     values.hiddenButtons = knownButtons(stored.hiddenButtons)
+    if (Number.isFinite(stored.soundVolume)) values.soundVolume = Math.min(100, Math.max(0, stored.soundVolume))
     if (isThemeName(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     values.sidebarLayout = storedChoice(sidebarLayouts, stored.sidebarLayout) ?? defaults.sidebarLayout
@@ -123,6 +128,9 @@ export function updatePreferences(changes: Partial<WorkbenchPreferences>) {
   notify()
   return !temporary
 }
+
+/** The current values, for code outside a component. */
+export function workbenchPreferences(): Readonly<WorkbenchPreferences> { return snapshot }
 
 export function prefersLessMotion() { return snapshot.reduceMotion }
 

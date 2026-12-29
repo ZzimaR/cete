@@ -272,6 +272,8 @@ Use the plus beside your agents or rooms to start from scratch. Templates remain
 
 Open the panel at the top right of a chat for files, changes from this turn and subtasks. On desktop, compare a Git root with HEAD, including new files that Git does not ignore. Only readable UTF-8 text files up to 1 MB are compared, with up to 300 entries. Terminal shows retained commands and output since startup and lets you stop running commands. Ask creates a read-only branch on first send. Switching tabs stops an active follow-up. Continue saved conversations from the session list.
 
+**Sounds (Desktop).** Cete plays a sound when a reply finishes, fails or needs your approval. Under **Settings → Input & notifications** you can set the volume, turn it off, or also turn on system notifications.
+
 **Organize Desktop sessions.** Right-click a sidebar session or focus it and press `Shift+F10`. Select multiple colors and name them within the session. Use the sort menu to filter by color. Locate expands the selected group and offers to clear filters. Backups preserve tags and mute. Muted sessions skip aggregate unread indicators and completion notifications. Approval requests still appear. Manual unread markers are local and clear when you revisit the latest message.
 
 Duplicate branches at the last message or creates a fresh empty session. Choose Markdown or JSON for export. Reasoning and saved tool output previews are opt-in. Recognized secrets are hidden. Check the contents before sharing.

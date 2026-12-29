@@ -32,6 +32,15 @@ const server = createServer(async (req, res) => {
     send({ content: '**Yes.** See `a.md`.' })
     return end('stop')
   }
+  if (/Stop me/.test(asked) && !/Run the check/.test(asked)) {
+    send({ content: 'Working' })
+    await wait(15000)
+    return end('stop')
+  }
+  if (/Run the check/.test(asked)) {
+    send({ tool_calls: [{ id: 'run-' + messages.length, index: 0, type: 'function', function: { name: process.platform === 'win32' ? 'pwsh' : 'bash', arguments: JSON.stringify({ command: 'node -e "process.exit(0)"' }) } }] })
+    return end('tool_calls')
+  }
   if (!/Update the report/.test(asked) || !tools.some(tool => tool.function.name === 'write')) {
     send({ content: 'Report' })
     return end('stop')
@@ -55,7 +64,12 @@ let app
 try {
   app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
-  await app.evaluate(({ Notification }) => { Notification.prototype.show = () => {} })
+  await app.evaluate(({ Notification, dialog }) => {
+    // A failed step can leave a reply running. Quit without asking anyone.
+    dialog.showMessageBox = async () => ({ response: 1 })
+    globalThis.shown = 0
+    Notification.prototype.show = () => { globalThis.shown++ }
+  })
   const page = await app.firstWindow()
   page.setDefaultTimeout(9000)
   const errors = []
@@ -73,6 +87,11 @@ try {
     const moving = () => status.evaluate(line => line.getAnimations({ subtree: true })
       .filter(animation => animation.effect.getTiming().iterations === Infinity).length)
 
+    await page.evaluate(() => {
+      window.chimes = 0
+      window.AudioContext = class extends AudioContext { constructor() { super(); window.chimes++ } }
+    })
+    const chimes = () => page.evaluate(() => window.chimes)
     await page.locator('.cete_composer_input').fill('Update the report')
     await page.locator('.cete_composer_input').press('Enter')
     await status.getByText('正在思考').waitFor()
@@ -90,6 +109,7 @@ try {
     const card = page.locator('.cete_changes')
     await card.waitFor()
     await page.waitForTimeout(1200)
+    assert.equal(await chimes(), 1, 'A finished reply plays one sound')
     const bottomOf = locator => locator.evaluate(el => el.getBoundingClientRect().bottom)
     const composerTop = () => page.locator('.cete_composer').evaluate(el => el.getBoundingClientRect().top)
     assert.ok(await bottomOf(card) <= await composerTop(), 'The changed files hide behind the composer')
@@ -151,6 +171,32 @@ try {
     await page.waitForTimeout(500)
     assert.equal(await page.locator('.cete_tooltip').count(), 0)
     await shot('list-menu')
+    await page.keyboard.press('Escape')
+
+    const heard = await chimes()
+    const say = async text => {
+      await page.locator('.cete_composer_input').fill(text)
+      await page.locator('.cete_composer_input').press('Enter')
+    }
+    await say('Stop me')
+    await page.getByText('Working', { exact: true }).first().waitFor()
+    await page.getByTitle('停止', { exact: true }).click()
+    await page.getByTitle('停止', { exact: true }).waitFor({ state: 'hidden' })
+    assert.equal(await chimes(), heard, 'Stopping a reply makes no sound')
+    const shown = () => app.evaluate(() => globalThis.shown)
+    const quiet = await shown()
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].isFocused = () => false })
+    await say('Run the check')
+    const deny = page.getByRole('button', { name: '拒绝', exact: true }).first()
+    await deny.waitFor()
+    assert.equal(await chimes(), heard + 1, 'A request for approval plays a sound')
+    assert.equal(await shown(), quiet, 'System notifications start switched off')
+    await page.evaluate(() => window.ceteDesktop.saveSettings({ notifications: true }))
+    await deny.click()
+    await deny.waitFor({ state: 'hidden' })
+    await deny.waitFor()
+    assert.equal(await shown(), quiet + 1)
+    console.log('Sounds and system notifications follow their own switches')
     assert.deepEqual(errors, [])
   } catch (err) {
     await shot('conversation-issue')

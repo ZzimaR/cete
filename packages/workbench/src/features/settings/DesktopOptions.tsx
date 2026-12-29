@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { SettingsPatch } from '@cete/contracts/desktop.ts'
 import { subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
-import { Choice, SettingGroup, TextSetting, Toggle, useReported } from './rows.tsx'
+import { playChime } from '../attention/chime.ts'
+import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { Choice, SaveReport, SettingGroup, Slider, TextSetting, Toggle, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
 /** Workspace and step limit for new agents. */
@@ -40,9 +42,17 @@ export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
   const report = useReported()
   const settings = desktop.settings
   if (!settings) return null
+  const { sound, soundVolume } = useWorkbenchPreferences()
+  const saved = useContext(SaveReport)
   const set = (patch: SettingsPatch) => void report(desktop.save(patch))
-  return <SettingGroup title={t("窗口与通知")}>
-    <Toggle label={t("桌面通知")} hint={t("回复完成、失败或等你批准时提醒。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
+  const change = (patch: { sound?: boolean; soundVolume?: number }) => {
+    saved(updatePreferences(patch))
+    playChime('done')
+  }
+  return <SettingGroup title={t("提醒与窗口")}>
+    <Toggle label={t("提示音")} hint={t("回复完成、失败或等你批准时响一声。设为免打扰的会话完成时不响。")} value={sound} onChange={value => change({ sound: value })} />
+    {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
+    <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
     <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
     <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />
   </SettingGroup>

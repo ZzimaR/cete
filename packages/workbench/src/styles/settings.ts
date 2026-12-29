@@ -75,6 +75,8 @@ export const settingsStyles = `
 .cete_set_copy > em { font-style: normal; font-size: 13px; color: var(--cete-err); }
 .cete_set_control { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; min-width: 0; }
 .cete_set_control .cete_btn { white-space: nowrap; }
+.cete_set_slider { width: 190px; accent-color: var(--cete-accent); cursor: pointer; }
+.cete_set_slider + output { min-width: 40px; text-align: end; font-variant-numeric: tabular-nums; }
 .cete_set_control > select.cete_input { width: auto; min-width: 190px; max-width: 100%; height: 36px; }
 .cete_set_row[data-stacked] { flex-direction: column; align-items: stretch; }
 .cete_set_row[data-stacked] .cete_set_copy { flex: none; }
