@@ -1,6 +1,5 @@
 import type { AgentScheduler } from '../execution/scheduler.ts'
 import { clip } from '../text.ts'
-import type { SessionId } from '../turns/protocol.ts'
 import type { BotRecord, CollabTaskLiveProgress, CollabTaskRecord, ToolStep } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError, errorMessage } from '../errors.ts'
@@ -33,7 +32,11 @@ export class CollaborationService implements CollaborationTurnTools {
     rounds: number
   }>()
 
-  constructor(private readonly services: CollaborationServices) {}
+  private readonly services: CollaborationServices
+
+  constructor(services: CollaborationServices) {
+    this.services = services
+  }
 
   getTaskLiveProgress(taskId: string): CollabTaskLiveProgress | undefined {
     const dm = this.consultations.get(taskId)
@@ -202,8 +205,6 @@ export class CollaborationService implements CollaborationTurnTools {
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
     dmCallStack: string[],
-    parentSessionId?: SessionId,
-    delegationDepth?: number,
   ): Promise<{ targetId: string; targetName: string; reply: string; reasoning?: string; steps?: ToolStep[] }> {
     const rawTarget = rawTargetInput.replace(/^@+/, '').trim()
     if (!rawTarget) {
@@ -290,7 +291,7 @@ export class CollaborationService implements CollaborationTurnTools {
       collabContext.onDmActivity?.(targetBot.id, senderBot.name, true)
       const run = (prompt: string) => this.services.runTeammate(
         senderBot, targetBot, prompt, childCollab, cfg, signal,
-        [...dmCallStack, targetBot.id], parentSessionId, delegationDepth, { progress },
+        [...dmCallStack, targetBot.id], { progress },
       )
       let dmOut = await run(dmText)
       // Keep the same scheduler slot until the requester receives the revised answer.

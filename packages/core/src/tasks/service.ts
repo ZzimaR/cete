@@ -23,9 +23,14 @@ export class CeteTaskInboxService {
   readonly inbox = new TaskInbox(() => this.ensureDb(), this)
   readonly runs = new TaskRuns(() => this.ensureDb(), this)
 
-  constructor(private readonly dataDir: string,
-    private readonly revisions?: (room: string, refs: NonNullable<RecallEvidence['decisionRefs']>) => string[] | undefined,
+  private readonly dataDir: string
+  private readonly revisions?: (room: string, refs: NonNullable<RecallEvidence['decisionRefs']>) => string[] | undefined
+
+  constructor(dataDir: string,
+    revisions?: (room: string, refs: NonNullable<RecallEvidence['decisionRefs']>) => string[] | undefined,
   ) {
+    this.dataDir = dataDir
+    this.revisions = revisions
     this.dbPath = join(dataDir, 'tasks.sqlite')
   }
 
@@ -446,7 +451,7 @@ export class CeteTaskInboxService {
       }
       const updated = db.prepare(`
         UPDATE collab_tasks SET status = 'failed', termination_reason = 'error',
-          error = '宿主重启或租约过期，后台任务已中断', completed_at_ms = ?, updated_at_ms = ?
+          error = '应用重启或租约过期，后台任务已中断', completed_at_ms = ?, updated_at_ms = ?
         WHERE id = ? AND status = 'running' AND runner_id IS ?
           AND (lease_expires_at_ms IS NULL OR lease_expires_at_ms <= ?)
       `).run(nowMs, nowMs, row.id, row.runner_id, nowMs)

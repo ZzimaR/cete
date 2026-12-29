@@ -78,7 +78,7 @@ export function buildRoomContextHint(
     } else if (isCoord) {
       modeRule = turnsRemaining < 3
         ? 'There is no room for both a specialist reply and your synthesis. Answer directly without delegating.'
-        : `You are the Coordinator (Chief of Staff) for this team. For quick public replies use cete_handoff once per specialist (maximum ${turnsRemaining - 2}); @Name in prose never delegates. For long-running implementation/QA/review work, use cete_delegate_async (optionally chaining dependsOnTaskIds so QA waits for Dev, Review waits for QA) and conclude your turn—Cete will automatically advance dependent tasks and wake you when done; NEVER wait in place or call wait_agent. ${ASSIGNMENT_GUIDANCE}`
+        : `You are the Coordinator (Chief of Staff) for this team. For quick public replies use cete_handoff once per specialist (maximum ${turnsRemaining - 2}); @Name in prose never delegates. For long-running implementation/QA/review work, use cete_delegate_async (optionally chaining dependsOnTaskIds so QA waits for Dev, Review waits for QA) and conclude your turn—Cete will automatically advance dependent tasks and wake you when done; NEVER wait in place. ${ASSIGNMENT_GUIDANCE}`
     } else {
       modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely without speaking for others. The Coordinator will synthesize the final answer.`
     }

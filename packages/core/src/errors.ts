@@ -1,5 +1,3 @@
-import { RuntimeError } from './error-base.ts'
-
 export type CeteErrorCode =
   | 'CETE_NOT_FOUND'
   | 'CETE_INVALID_ARGS'
@@ -12,11 +10,12 @@ export type CeteErrorCode =
   | 'CETE_ABORTED'
   | 'CETE_ATTACHMENT_ERROR'
 
-export class CeteError extends RuntimeError {
-  declare readonly code: CeteErrorCode
+export class CeteError extends Error {
+  readonly code: CeteErrorCode
   constructor(message: string, code: CeteErrorCode, options?: ErrorOptions) {
-    super(message, code, options)
+    super(message, options)
     this.name = 'CeteError'
+    this.code = code
   }
 }
 

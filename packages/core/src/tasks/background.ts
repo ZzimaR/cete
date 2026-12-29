@@ -46,7 +46,7 @@ export class BackgroundTasks {
       deliverTaskNotice(this.host.tasks, {
         taskId: task.id, conversationId: task.conversationId, fromBotId: task.ownerId,
         fromBotName: task.ownerName, kind: 'note', title: `${task.ownerName} 的后台任务已中断并暂停`,
-        body: '宿主重启或租约过期。请核对工作区后恢复任务，或取消任务。',
+        body: '应用重启或租约过期。请核对工作区后恢复任务，或取消任务。',
       })
     }
     return ready

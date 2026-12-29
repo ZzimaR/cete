@@ -1,6 +1,6 @@
 # @cete/core
 
-Shared execution and persistence for Desktop and DSH. See [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
+Execution and persistence for Cete. See [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
 
 ## Trace a request
 
@@ -39,4 +39,4 @@ Shared execution and persistence for Desktop and DSH. See [the contribution guid
 
 [CeteStore](src/store.ts) coordinates cross-domain writes, session history and workspace access. [Roster](src/storage/roster.ts) owns bot edits and public projections. [Projects](src/storage/projects.ts) give each folder a fixed id and one copy of its notes, and sessions and memories refer to that id. [Grants](src/storage/grants.ts) validate directories and write access. [Attachments](src/storage/attachments.ts) own files and their index. [SkillStore](src/skills/store.ts) keeps version history and removes deleted bindings under the store lock.
 
-Keep SDK and Electron imports in the host adapters. Test permission failures, cancellation, recovery and data isolation alongside successful calls. Use `pnpm run verify:all` from the workspace root.
+Keep Electron imports in `apps/desktop`. Test permission failures, cancellation, recovery and data isolation alongside successful calls. Use `pnpm run verify` from the workspace root.

@@ -8,6 +8,7 @@ import type { ProjectPayload } from '@cete/contracts/projects.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import { isAgentPermissionPreset } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { outsideData } from '../execution/changes.ts'
@@ -17,7 +18,7 @@ import { defineRoute, jsonResponse, readJson } from './http.ts'
 export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
   const store = runtime.getStore()
   const assertOutsideData = (path: string) => {
-    if (path && !outsideData(store, normalizeAndValidateCwd(path) ?? '', runtime.desktop)) {
+    if (path && !outsideData(store, normalizeAndValidateCwd(path) ?? '')) {
       throw new CeteError('禁止访问 Cete 个人数据目录。', 'CETE_INVALID_ARGS')
     }
   }
@@ -61,7 +62,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
         for (const path of [body.project?.cwd, ...(Array.isArray(extra) ? extra : [])]) {
           if (typeof path === 'string') assertOutsideData(path)
         }
-        if (body.permission !== undefined && !runtime.getPermissionPresets().includes(body.permission)) {
+        if (body.permission !== undefined && !isAgentPermissionPreset(body.permission)) {
           throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
         }
       }

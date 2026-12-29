@@ -1,6 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { audienceText } from './MemoryStart.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
 import { canBelongToProject } from '@cete/contracts/projects.ts'
@@ -82,7 +82,7 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sourceSe
         pinned,
         ...(!sharing && { sourceMessageId, sourceSessionId, sourceConversationId: conversation.id }),
       })
-      onSaved(target?.name ?? t("全局偏好"))
+      onSaved(target ? displayBotName(target.id, target.name) : t("全局偏好"))
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -106,7 +106,7 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sourceSe
                 options={[
                   ...bots.map(b => ({
                     value: b.id,
-                    label: b.kind === 'room' ? t("群聊 · {name}", { name: b.name }) : t("智能体 · {name}", { name: b.name }),
+                    label: b.kind === 'room' ? t("群聊 · {name}", { name: b.name }) : t("智能体 · {name}", { name: displayBotName(b.id, b.name) }),
                     leading: avatarFor(b, 20),
                   })),
                   { value: '', label: t("全局偏好（所有智能体）") },

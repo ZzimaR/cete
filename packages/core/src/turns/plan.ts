@@ -1,18 +1,15 @@
 import { TODO_TOOL } from '@cete/contracts/plan.ts'
 
-/** What an independent reviewer may use. An allowlist also excludes tools that a host adds later. */
+/** What an independent reviewer may use. An allowlist also excludes tools that are added later. */
 export const inspectTools: ReadonlySet<string> = new Set(['read', 'glob', 'grep', 'list', 'cete_history', 'cete_task_status'])
 
-const researchTools = [
+/** Planning may look things up, but nothing it does changes a file or starts work elsewhere. */
+export const planTools: ReadonlySet<string> = new Set([
   ...inspectTools, 'git_diff', 'web_search', 'web_fetch',
   'cete_memory_search', 'cete_memory_list', 'cete_skill_list', 'cete_skill_read', 'cete_dm',
-]
-
-/** Planning may look things up, but nothing it does changes a file or starts work elsewhere. */
-export function planTools(desktop: boolean): ReadonlySet<string> {
-  // The Desktop subagent inherits these limits. A host's own subagent may not.
-  return new Set(desktop ? [...researchTools, 'subagent'] : researchTools)
-}
+  // A subagent inherits these limits.
+  'subagent',
+])
 
 /** Models skip the checklist when only the tool itself describes it. */
 export const checklistPrompt = [

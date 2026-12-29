@@ -9,7 +9,13 @@ export class AgentScheduler {
   private readonly held = new Map<string, () => void>()
   private readonly waiters = new Map<string, Set<symbol>>()
 
-  constructor(private readonly directory: string, private readonly onFree: (id: string) => void) {}
+  private readonly directory: string
+  private readonly onFree: (id: string) => void
+
+  constructor(directory: string, onFree: (id: string) => void) {
+    this.directory = directory
+    this.onFree = onFree
+  }
 
   private slotKey(botId: string, scopeKey?: string) {
     return scopeKey ? `${botId}::${scopeKey}` : botId

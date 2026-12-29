@@ -209,7 +209,7 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
   const nativeAgent = mode === 'agent' && source === 'dsh'
   if (input.permissionPreset != null && (!nativeAgent ||
     !isAgentPermissionPreset(input.permissionPreset))) {
-    throw new CeteError('仅原生 Agent 支持有效的 DSH 执行权限预设。', 'CETE_INVALID_ARGS')
+    throw new CeteError('只有能使用工具的智能体才能设置执行权限。', 'CETE_INVALID_ARGS')
   }
   const permissionPreset = input.permissionPreset === undefined ? existing?.permissionPreset : input.permissionPreset
   if (source !== 'dsh' && source !== 'custom') {

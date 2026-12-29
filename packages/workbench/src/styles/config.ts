@@ -21,25 +21,6 @@ export const configStyles = `
   transition-duration: 0s !important; scroll-behavior: auto !important;
 }
 /* ── Plugin Config Surface (plugins.bundle.config) ──────────────────────────── */
-.cete_preview_actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.cete_preview_image {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 0 auto;
-  border-radius: 16px;
-  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
-}
-
-.cete_cfg_wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 
 .cete_cfg_card {
   border-radius: 10px;
@@ -71,59 +52,8 @@ export const configStyles = `
 }
 
 /* ── Chat Tool Card (tool.call.toolview) ────────────────────────────────────── */
-.cete_tool_card {
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
-  background: var(--cete-rail);
-  margin: 4px 0;
-  overflow: hidden;
-  font-size: 13px;
-}
-
-.cete_tool_head {
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-primary);
-  padding: 8px 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-}
 
 @media (hover: hover) {
-  .cete_tool_head:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
 }
 
-.cete_tool_title {
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.cete_tool_summary {
-  flex: 1;
-  min-width: 0;
-  color: var(--dsw-alias-label-tertiary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 13px;
-}
-
-.cete_tool_body {
-  padding: 10px 12px;
-  border-top: 0.5px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base, transparent);
-  max-height: 300px;
-  overflow-y: auto;
-  font-size: 13px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 `

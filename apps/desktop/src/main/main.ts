@@ -213,6 +213,7 @@ async function handle(request: Request) {
   }
   const assets: Record<string, [string, string]> = {
     '/': ['index.html', 'text/html; charset=utf-8'],
+    '/licenses.txt': ['licenses.txt', 'text/plain; charset=utf-8'],
     '/guide.md': ['guide.md', 'text/plain; charset=utf-8'],
     '/guide.en.md': ['guide.en.md', 'text/plain; charset=utf-8'],
     '/icon.png': ['icon.png', 'image/png'],

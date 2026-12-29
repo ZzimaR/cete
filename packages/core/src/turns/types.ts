@@ -9,7 +9,7 @@ export interface TurnStreamCallbacks {
   /** The model request failed and will be repeated. Take back what it had streamed. */
   onRetry?: (notice: RetryNotice, discarded: DiscardedOutput) => void
   onToolCall?: (step: ToolStep) => void
-  onToolResult?: (step: ToolStep, errorCode?: string) => void
+  onToolResult?: (step: ToolStep) => void
   /** A step that works on after its call returned, such as a subagent. */
   onToolProgress?: (step: ToolStep) => void
 }

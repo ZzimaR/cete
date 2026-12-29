@@ -6,7 +6,7 @@ import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.m
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 import { defaultDesktopPolicy, desktopPolicies, type DesktopPolicy } from '@cete/contracts/desktop.ts'
 import { desktopApproval } from '../src/runtime/policy.ts'
-import { localAgents, permissions } from '../src/runtime/agent.ts'
+import { localAgents } from '../src/runtime/agent.ts'
 import type { Tool } from '../src/runtime/files.ts'
 import type { Input } from '@cete/core/runtime/model.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
@@ -24,7 +24,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
   const services = {
     agents: localAgents(llm, async () => { approvals++; return true }, () => 3, { tools }),
     agentDefaultModel: { currentSelection: () => ({ provider, model }) },
-    ceteDesktop: true, permissionPresets: permissions, llm,
+    llm,
   }
   const context = {
     tools: { register(tool: Tool) {
@@ -113,7 +113,7 @@ function scripted(t: TestContext, script: (input: Input, index: number) => { tex
   const approvals: string[] = []
   let standing: DesktopPolicy | undefined
   const services: Record<string, unknown> = {
-    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5, { defaultPolicy: () => standing ?? defaultDesktopPolicy }), llm: model, ceteDesktop: true, permissionPresets: permissions,
+    agents: localAgents(model, async ask => { approvals.push(ask.kind); return true }, () => 5, { defaultPolicy: () => standing ?? defaultDesktopPolicy }), llm: model,
     agentDefaultModel: { currentSelection: () => ({ provider, model: 'deepseek-flash' }) },
   }
   const runtime = trackDisposable(t, new CeteRuntime({
@@ -149,7 +149,6 @@ for (const permission of desktopPolicies) test(`desktop project grants and restr
     ['write', { file_path: '.env', content: 'no' }],
     ['read', { file_path: '.env' }],
   ] })
-  assert.deepEqual(new Set(f.runtime.getPermissionPresets()), new Set(desktopPolicies))
   const session = f.store.createSession(f.bot.id, { title: 'Work', project: { cwd: folder }, permission })
   await f.runtime.ask({ botIdOrName: f.bot.id, sessionId: session.id, text: 'write' })
   assert.match(f.inputs[0]!.system!, /Desktop permissions/)

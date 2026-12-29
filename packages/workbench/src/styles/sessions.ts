@@ -5,7 +5,7 @@ export const sessionStyles = `
   display: grid; grid-template: auto auto minmax(0, 1fr) auto / var(--cete-rail-w) minmax(0, 1fr);
 }
 .cete_sidebar[data-rail] > :is(.cete_brand, .cete_sidebar_foot) { grid-column: 1 / -1; }
-.cete_sidebar[data-rail] > .cete_brand { padding-left: max(16px, var(--dsh-frame-leading-clearance, 16px)); }
+.cete_sidebar[data-rail] > .cete_brand { padding-left: max(16px, var(--cete-frame-leading, 16px)); }
 .cete_sidebar[data-rail] > .cete_group_rail { grid-area: 2 / 1 / 4 / 2; }
 .cete_sidebar[data-rail] > .cete_sidebar_scroll { grid-area: 3 / 2; }
 .cete_sidebar[data-rail] .cete_viewer { padding-left: 0; }

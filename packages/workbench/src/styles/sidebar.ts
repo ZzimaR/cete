@@ -14,7 +14,7 @@ export const sidebarStyles = `
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1));
+  background: var(--cete-rail);
   border-right: 0.5px solid var(--cete-line);
   transition: margin-left var(--cete-move) ease, opacity var(--cete-move) ease, visibility var(--cete-move);
 }
@@ -39,8 +39,8 @@ export const sidebarStyles = `
 .cete_shell:has(.cete_sidebar_resize:active) { cursor: col-resize; user-select: none; }
 
 .cete_brand {
-  height: max(52px, var(--dsh-frame-top-clearance, 52px));
-  padding: 0 10px 0 max(20px, var(--dsh-frame-leading-clearance, 20px));
+  height: 52px;
+  padding: 0 10px 0 max(20px, var(--cete-frame-leading, 20px));
   display: flex;
   align-items: center;
   justify-content: space-between;

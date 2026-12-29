@@ -4,7 +4,7 @@ import type { RecallEvidence } from '../memory/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
-import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt, windowsPlanHint } from './delivery-audit.ts'
+import { DeliveryAudit, parseReviewPlan, reviewPlanPrompt } from './delivery-audit.ts'
 import { randomUUID } from 'node:crypto'
 import type { BotRecord, ReviewEntry, CollabTaskLiveProgress, CollabTaskRecord, ContextTrace, MessageUsage, ToolStep } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -22,13 +22,10 @@ export const TASK_LEASE_TTL_MS = 90_000
 export const TASK_LEASE_HEARTBEAT_MS = 30_000
 export const MAX_DM_CALLS_PER_RUN = 4
 
-const FILE_WRITERS = new Set(['write', 'edit', 'apply_patch', 'str_replace_editor', 'cete_attachment_download'])
+const FILE_WRITERS = new Set(['write', 'edit'])
 
-function isFileConflict(step: ToolStep, errorCode?: string): boolean {
-  if (step.status !== 'error' || !FILE_WRITERS.has(step.name)) return false
-  // Some DSH hosts only forward the rendered error in the tool message.
-  return /FS_STALE_VERSION|FS_ALREADY_EXISTS|FS_CONFLICT|EEXIST|file changed since it was read|file no longer exists|文件冲突/i
-    .test(`${errorCode ?? ''} ${step.resultPreview ?? ''}`)
+function isFileConflict(step: ToolStep): boolean {
+  return step.status === 'error' && FILE_WRITERS.has(step.name) && /FS_CONFLICT/.test(step.resultPreview ?? '')
 }
 
 export interface ActiveAsyncTaskState extends TaskProgress {
@@ -134,7 +131,7 @@ export class TaskExecutor {
 
   private async verify(id: string, task: CollabTaskRecord, result: string, guidance: string, live: ActiveAsyncTaskState): Promise<Verdict> {
     const verify = this.verifiers.get(id)
-    const unavailable = { ok: false, reason: '当前宿主缺少指定的验收器。' } as const
+    const unavailable = { ok: false, reason: '找不到指定的验收器。' } as const
     if (!verify) return unavailable
     const signal = AbortSignal.any([live.controller.signal, AbortSignal.timeout(Math.min(2_147_483_647, Math.max(60, task.timeoutSec ?? 60) * 1000))])
     let cancel!: () => void
@@ -175,20 +172,41 @@ export class TaskExecutor {
   private readonly activeAsyncTasks = new Map<string, ActiveAsyncTaskState>()
   private disposed = false
 
+  private readonly tasks: CeteTaskInboxService
+  private readonly store: CeteStore
+  private readonly getConfig: () => ResolvedCeteConfig
+  private readonly runTurn: (
+      sender: BotRecord, owner: BotRecord, prompt: string, context: CollaborationContext,
+      config: ResolvedCeteConfig, live: ActiveAsyncTaskState, timeoutSec: number,
+    ) => Promise<TeammateResult>
+  private readonly advanceAfterAsyncTask: (
+      task: CollabTaskRecord, owner: BotRecord, output: TeammateResult | undefined, post: boolean,
+    ) => void
+  private readonly learn?: (task: CollabTaskRecord, guidance: string, refs?: RecallEvidence) => void
+  private readonly publicationRefs?: (refs: RecallEvidence['decisionRefs']) => RecallEvidence['decisionRefs']
+
   constructor(
-    private readonly tasks: CeteTaskInboxService,
-    private readonly store: CeteStore,
-    private readonly getConfig: () => ResolvedCeteConfig,
-    private readonly runTurn: (
+    tasks: CeteTaskInboxService,
+    store: CeteStore,
+    getConfig: () => ResolvedCeteConfig,
+    runTurn: (
       sender: BotRecord, owner: BotRecord, prompt: string, context: CollaborationContext,
       config: ResolvedCeteConfig, live: ActiveAsyncTaskState, timeoutSec: number,
     ) => Promise<TeammateResult>,
-    private readonly advanceAfterAsyncTask: (
+    advanceAfterAsyncTask: (
       task: CollabTaskRecord, owner: BotRecord, output: TeammateResult | undefined, post: boolean,
     ) => void,
-    private readonly learn?: (task: CollabTaskRecord, guidance: string, refs?: RecallEvidence) => void,
-    private readonly publicationRefs?: (refs: RecallEvidence['decisionRefs']) => RecallEvidence['decisionRefs'],
-  ) {}
+    learn?: (task: CollabTaskRecord, guidance: string, refs?: RecallEvidence) => void,
+    publicationRefs?: (refs: RecallEvidence['decisionRefs']) => RecallEvidence['decisionRefs'],
+  ) {
+    this.tasks = tasks
+    this.store = store
+    this.getConfig = getConfig
+    this.runTurn = runTurn
+    this.advanceAfterAsyncTask = advanceAfterAsyncTask
+    this.learn = learn
+    this.publicationRefs = publicationRefs
+  }
 
   private learnAfterCommit(task: CollabTaskRecord, guidance: string, { pause, refs }: { pause?: ReviewEntry; refs?: RecallEvidence }) {
     try {
@@ -218,11 +236,11 @@ export class TaskExecutor {
     return true
   }
 
-  recordStep(live: ActiveAsyncTaskState, step: ToolStep, errorCode?: string): void {
+  recordStep(live: ActiveAsyncTaskState, step: ToolStep): void {
     if (this.disposed || live.controller.signal.aborted) return
     const checkpoint = this.snapshot(live)
     if (!checkpoint) return
-    if (isFileConflict(step, errorCode)) {
+    if (isFileConflict(step)) {
       const reason = '文件冲突，请先核对最新版本，保留他人修改，确认后再恢复。'
       if (!this.tasks.runs.pause(live.taskId, live.runner, reason + '\n' + checkpoint, 'file_conflict')) return
       this.stop(live.taskId)
@@ -530,7 +548,7 @@ export class TaskExecutor {
         return
       }
       if (task.verifierId && task.verifierId !== ROOM_REVIEW && !this.hasVerifier(task.verifierId)) {
-        this.pauseForVerification(task, liveState, '当前宿主缺少指定的验收器。')
+        this.pauseForVerification(task, liveState, '找不到指定的验收器。')
         return
       }
       const collabContext: CollaborationContext = {
@@ -578,7 +596,7 @@ export class TaskExecutor {
         id => this.tasks.canReuseResult(id, task.conversationId, inherited)) +
         (task.answers?.length ? '\n[User answers for this task]\n' + JSON.stringify(task.answers.map(({ question, answer }) => ({ question, answer }))) : '')
       if (task.reviewPhase === 'plan') {
-        const request = reviewPlanPrompt + (process.platform === 'win32' ? '\n' + windowsPlanHint : '') + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
+        const request = reviewPlanPrompt + '\n' + JSON.stringify({ platform: process.platform, objective: redactSecrets(latestObjective + guidance), upstream: redactSecrets(context) })
         const result = await this.consultReviewer(task, owner, guidance, collabContext, liveState, request,
           reply => parseReviewPlan(reply, acceptance?.itemized))
         liveState.assertWriteAllowed()

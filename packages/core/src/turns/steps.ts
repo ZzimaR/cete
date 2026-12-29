@@ -17,7 +17,6 @@ export interface ToolProgress {
 interface CallData { callId?: unknown; name?: unknown; arguments?: unknown }
 interface ResultData {
   message?: { toolCallId?: string; isError?: boolean; content?: unknown }
-  error?: { code?: string; reason?: string; message?: string }
 }
 
 function resultText(content: unknown): string {
@@ -50,7 +49,7 @@ function todosOf(name: string, args: string) {
   try { return readTodos(JSON.parse(args)) } catch { return }
 }
 
-/** Turns host events into the redacted steps a person sees, for an agent and for its subagents. */
+/** Turns events into the redacted steps a person sees, for an agent and for its subagents. */
 export class StepLog {
   readonly steps: ToolStep[] = []
   private readonly limits: { args: number; result: number }
@@ -59,7 +58,7 @@ export class StepLog {
     this.limits = limits
   }
 
-  call(data: CallData): { step: ToolStep; args: string } {
+  call(data: CallData): ToolStep {
     const args = redactSecrets(typeof data.arguments === 'string' ? data.arguments : JSON.stringify(data.arguments ?? {}))
     const step: ToolStep = {
       callId: String(data.callId ?? '') || `call-${this.steps.length + 1}`,
@@ -74,21 +73,20 @@ export class StepLog {
       step.todos = todos
     }
     this.steps.push(step)
-    return { step, args }
+    return step
   }
 
-  result({ message, error }: ResultData, declined: (callId: string) => boolean): ToolStep | undefined {
+  result({ message }: ResultData, declined: (callId: string) => boolean): ToolStep | undefined {
     const step = this.steps.find(item => item.callId === String(message?.toolCallId ?? '')) ??
       this.steps.findLast(item => item.status === 'running')
     if (!step) return
-    step.status = message?.isError || error ? 'error' : 'done'
-    const reason = error ? [error.code, error.reason || error.message].filter(Boolean).join(': ') : ''
+    step.status = message?.isError ? 'error' : 'done'
     const text = resultText(message?.content)
     if (step.status === 'error') {
       if (declined(step.callId)) step.declined = true
-      step.permissionIssue = permissionIssue(step.name, reason + '\n' + text)
+      step.permissionIssue = permissionIssue(step.name, text)
     }
-    step.resultPreview = clip(redactSecrets(text || reason), step.name === 'cete_dm' ? 8000 : this.limits.result)
+    step.resultPreview = clip(redactSecrets(text), step.name === 'cete_dm' ? 8000 : this.limits.result)
     step.endedAtMs = Date.now()
     return step
   }

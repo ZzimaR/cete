@@ -8,8 +8,6 @@ import ts from 'typescript'
 const root = resolve(import.meta.dirname, '../../..')
 const local = (path: string) => relative(root, path).replaceAll('\\', '/')
 const folders = ['apps/desktop/src', 'apps/desktop/test', 'packages/core/src', 'packages/contracts/src', 'packages/workbench/src']
-// This same suite runs in a standalone tree with no DSH package.
-if (existsSync(join(root, 'packages/dsh-plugin/src'))) folders.push('packages/dsh-plugin/src')
 const shared = ['contracts', 'workbench', 'core']
 const exported = new Set<string>()
 for (const name of shared) {
@@ -22,14 +20,16 @@ for (const name of shared) {
   }
 }
 
-const plugin = /^(?:@deepseek-ai\/|dsh-cete(?:\/|$)|packages\/dsh-plugin(?:\/|$)|lib\/)/
+// The DSH plugin lives on its own branch.
+const plugin = /^(?:@deepseek-ai\/|dsh-cete(?:\/|$))/
 
 function violatesBoundary(file: string, spec: string, target: string) {
   const owner = file.split('/').slice(0, 2).join('/')
   if (spec.startsWith('@cete/') && (!exported.has(spec) || target === owner || target.startsWith(owner + '/'))) return true
   // Adapters use package entry points even if a bundler resolves source aliases.
+  // The interface suites write stored data with the runtime's own code, so it never drifts from what the app reads.
+  if (file.startsWith('apps/desktop/test/ui/') && target.startsWith('packages/core/src/')) return false
   if (spec.startsWith('.') && target.startsWith('packages/') && !target.startsWith(owner + '/')) return true
-  if (owner === 'packages/dsh-plugin') return target.startsWith('apps/') || target === 'electron'
   if (plugin.test(target)) return true
   if (owner === 'apps/desktop') {
     const surface = /^apps\/desktop\/src\/(renderer|preload)\//.exec(file)?.[1]
@@ -54,7 +54,7 @@ function violatesBoundary(file: string, spec: string, target: string) {
   return false
 }
 
-test('hosts use exported package entry points and shared code stays independent of both hosts', () => {
+test('the app uses exported package entry points and shared code stays independent of it', () => {
   const violations: string[] = []
   for (const dir of folders) {
     for (const path of readdirSync(resolve(root, dir), { recursive: true, encoding: 'utf8' })) {
@@ -65,7 +65,7 @@ test('hosts use exported package entry points and shared code stays independent 
       // Includes type-only imports, re-exports, dynamic import() and require().
       for (const { fileName: spec } of ts.preProcessFile(source, true, true).importedFiles) {
         const target = spec.startsWith('.') ? local(resolve(dirname(fullPath), spec))
-          : spec.replace(/^@cete\/(contracts|core|workbench|dsh-plugin)(?=\/|$)/, 'packages/$1')
+          : spec.replace(/^@cete\/(contracts|core|workbench)(?=\/|$)/, 'packages/$1')
         if (violatesBoundary(file, spec, target)) {
           violations.push(file + ' -> ' + target)
         }

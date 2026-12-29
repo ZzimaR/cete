@@ -113,34 +113,4 @@ ${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border
   .cete_provider_dialog input:not([type=checkbox]) { font-size: 16px; }
 }
 
-.cete_model_chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-height: 150px;
-  overflow-y: auto;
-  padding: 2px 0;
-}
-.cete_model_chip {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  color: var(--cete-fg-2);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  cursor: pointer;
-  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease;
-}
-.cete_model_chip:hover:not(:disabled) {
-  background: var(--cete-hover);
-  color: var(--cete-fg);
-  border-color: var(--cete-line-strong);
-}
-.cete_model_chip[data-active="true"] {
-  background: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 12%, var(--cete-surface));
-  color: var(--cete-brand, var(--cete-accent));
-  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 45%, var(--cete-line));
-  font-weight: 600;
-}
 `

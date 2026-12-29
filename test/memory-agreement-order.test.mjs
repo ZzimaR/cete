@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 function setup(t, group = false) {

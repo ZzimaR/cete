@@ -1,6 +1,6 @@
 /**
  * General settings. Each one is defined here once: its default, limits and choices also shape the
- * stored types, the plugin form, the keys Desktop may save and the inputs in the workbench.
+ * stored types, the keys that can be saved and the inputs in the workbench.
  */
 interface NumberSetting { kind: 'number'; default: number; min: number; max: number }
 interface TextSetting { kind: 'text'; default: string }

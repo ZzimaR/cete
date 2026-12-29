@@ -1,7 +1,7 @@
 import type { MessageUsage } from '@cete/contracts/types.ts'
 
 export interface ProviderUsage {
-  /** DSH separates fresh input from cache reads and writes. */
+  /** Input that was neither read from nor written to a cache. */
   inputTokens?: number
   outputTokens?: number
   cacheReadTokens?: number

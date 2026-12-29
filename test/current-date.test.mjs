@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -50,7 +50,7 @@ test('Room members and consulted teammates get the date once', async t => {
   for (const system of systems) assert.equal(system.split('Current local date:').length, 2, system)
 })
 
-test('A custom endpoint gets the date while DSH Agent turns keep the clock from DSH', async t => {
+test('A custom endpoint and an agent with tools get the date once', async t => {
   const { runtime, add } = chatHost(t)
   const sent = []
   t.mock.method(globalThis, 'fetch', async (_url, init) => {
@@ -68,5 +68,5 @@ test('A custom endpoint gets the date while DSH Agent turns keep the clock from 
   const worker = agent.store.saveBot({ name: 'Worker', mode: 'agent' })
   await agent.runtime.ask({ botIdOrName: worker.id, text: '今天几号？' })
   assert.equal(agentSystems.length, 1)
-  assert.doesNotMatch(agentSystems[0], date)
+  assert.equal(agentSystems[0].split('Current local date:').length, 2)
 })

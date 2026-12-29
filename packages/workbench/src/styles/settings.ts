@@ -36,9 +36,9 @@ export const settingsStyles = `
 
 .cete_set_nav {
   display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 12px 16px;
-  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1)); border-right: .5px solid var(--cete-line);
+  background: var(--cete-rail); border-right: .5px solid var(--cete-line);
 }
-.cete_set_top { flex: none; display: flex; align-items: center; min-height: 52px; margin-bottom: -8px; padding-left: max(0px, var(--dsh-frame-leading-clearance, 0px) - 12px); }
+.cete_set_top { flex: none; display: flex; align-items: center; min-height: 52px; margin-bottom: -8px; padding-left: max(0px, var(--cete-frame-leading, 0px) - 12px); }
 /* The way back, the search field and the sections are one column of equal boxes, so icons, words and edges line up. */
 .cete_set_back, .cete_set_search, .cete_set_tabs button {
   display: flex; flex: none; align-items: center; gap: 10px; height: 36px; padding: 0 11px; border: 1px solid transparent; border-radius: 10px;
@@ -107,11 +107,8 @@ export const settingsStyles = `
 .cete_cfg_shell .cete_set_control .cete_set_field input.cete_input:focus { border-color: var(--cete-accent-ring); box-shadow: none; }
 .cete_cfg_shell .cete_set_control .cete_set_field input.cete_input[aria-invalid=true] { border-color: var(--cete-err); }
 .cete_set_value { font-size: 13px; color: var(--cete-fg-2); text-align: end; overflow-wrap: anywhere; }
-.cete_set_value[data-ok]::before {
-  content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--cete-ok);
-}
-.cete_set_value[data-ok=false]::before { background: var(--cete-amber); }
 code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-size: 12px; }
+.cete_licenses { margin: 0; font: 12px/1.6 var(--cete-mono); color: var(--cete-fg-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cete_set_block { display: grid; gap: 14px; padding: 18px 0; min-width: 0; }
 
 .cete_set_toggle { cursor: pointer; }

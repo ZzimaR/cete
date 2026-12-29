@@ -24,7 +24,7 @@ export function host(model, llm, trace, code) {
     agentDefaultModel: {
       currentSelection: () => ({ provider: 'eval', model }),
     },
-    tools: { definitions: () => [search, fetchPage] },
+    tools: { getAll: () => [search, fetchPage] },
     agents: {
       async create(opts) {
         let system = '',

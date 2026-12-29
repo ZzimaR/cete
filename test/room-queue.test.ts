@@ -6,7 +6,7 @@ import { buildAgentPrompt, buildChatHistory, fitConversation } from '../packages
 import { estimateTokens, textBudget } from '../packages/core/src/context/budget.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../packages/core/src/collaboration/prompts.ts'
 import type { BotRecord } from '../packages/contracts/src/types.ts'
-import { lastBlockedOperation, permissionIssue, showWindowsGrantHint, workspaceAdvice } from '../packages/contracts/src/permissionIssues.ts'
+import { lastBlockedOperation, permissionIssue } from '../packages/contracts/src/permissionIssues.ts'
 import { executionHint } from '../packages/core/src/turns/shell.ts'
 import { describeBotCapabilities } from '../packages/core/src/collaboration/router.ts'
 
@@ -136,7 +136,7 @@ test('shell guidance follows the host OS and distinguishes launch errors from te
   const agent = { ...alpha, mode: 'agent', modelConfig: { source: 'dsh' } } as BotRecord
   for (const [platform, tool] of [['win32', 'pwsh'], ['darwin', 'zsh'], ['linux', 'sh']] as const) {
     const hint = executionHint(platform)
-    assert.equal(hint.includes('SetNamedSecurityInfoW'), platform === 'win32')
+    assert.ok(hint.includes(platform))
     assert.ok(hint.includes('--test-isolation=none'))
     assert.equal(describeBotCapabilities(agent, new Set([tool])).hasShell, true)
     assert.equal(describeBotCapabilities({ ...agent, deniedTools: [tool] }, new Set([tool])).hasShell, false)
@@ -144,9 +144,7 @@ test('shell guidance follows the host OS and distinguishes launch errors from te
     assert.equal(permissionIssue(tool, 'spawn EPERM'), 'spawn')
     assert.equal(permissionIssue(tool, 'AssertionError [ERR_ASSERTION]'), undefined)
   }
-  assert.equal(permissionIssue('pwsh', 'SetNamedSecurityInfoW failed (Win32 5): grantWrite'), 'workspace')
   assert.equal(permissionIssue('read', 'EACCES'), 'system')
-  assert.equal(permissionIssue('pwsh', 'windows-acl temp grant failed SetNamedSecurityInfoW (Win32 5)'), 'temp')
   assert.equal(permissionIssue('write', 'FS_SANDBOX_DENIED'), 'sandbox')
   assert.equal(permissionIssue('edit', 'file access denied under read-only mode'), 'sandbox')
   assert.equal(permissionIssue('bash', 'APPROVAL_REJECTED: permission denied'), undefined)
@@ -155,6 +153,8 @@ test('shell guidance follows the host OS and distinguishes launch errors from te
 test('permission notices identify the blocked teammate and ignore successful output', () => {
   const step = { name: 'pwsh', status: 'error', callId: '1', startedAtMs: 1, argsPreview: '', resultPreview: 'spawn EPERM' } as const
   assert.equal(lastBlockedOperation([{ ...step, status: 'done' }]), undefined)
+  // A message from an older version can name a kind that no longer exists.
+  assert.equal(lastBlockedOperation([{ ...step, permissionIssue: 'workspace' as never }])?.issue, 'system')
   assert.deepEqual(lastBlockedOperation([{ ...step, name: 'cete_dm', status: 'done', dmTargetId: 'beta', subSteps: [step] }]),
     { tool: 'pwsh', issue: 'spawn', teammateId: 'beta' })
 })
@@ -174,21 +174,7 @@ test('Workbench CSS custom properties resolve locally or have a fallback', () =>
   assert.deepEqual(missing.map(match => match[1]), [])
 })
 
-test('workspace advice follows the host system drive and agent preset', () => {
-  const host = { platform: 'win32', systemDrive: 'E:' }
-  const paths = ['e:/project', 'C:\\shared']
-  assert.equal(showWindowsGrantHint(host, paths, ''), true)
-  assert.equal(showWindowsGrantHint(host, paths, 'workspace-write'), true)
-  assert.equal(showWindowsGrantHint(host, paths), true)
-  assert.equal(showWindowsGrantHint(host, ['e:/project']), false)
-  assert.equal(showWindowsGrantHint({ platform: 'win32' }, paths), false)
-  for (const mode of ['read-only', 'auto', 'danger-full-access'] as const) {
-    assert.equal(showWindowsGrantHint(host, paths, mode), false)
-  }
-  for (const platform of ['darwin', 'linux']) {
-    assert.ok(workspaceAdvice.has(platform))
-    assert.equal(showWindowsGrantHint({ ...host, platform }, paths), false)
-  }
+test('system refusals and read-only disks are told apart from Cete’s own limits', () => {
   assert.equal(permissionIssue('bash', 'touch: Operation not permitted'), 'system')
   assert.equal(permissionIssue('bash', 'touch: Read-only file system'), 'readonly')
   assert.equal(permissionIssue('write', 'EROFS: open'), 'readonly')

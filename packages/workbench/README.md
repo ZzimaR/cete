@@ -1,6 +1,6 @@
 # @cete/workbench
 
-Shared React interface for Desktop and DSH. Start with [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
+React interface of Cete. Start with [the contribution guide](../../CONTRIBUTING.en.md) or [中文代码地图](../../CONTRIBUTING.md).
 
 ## Follow a user action
 

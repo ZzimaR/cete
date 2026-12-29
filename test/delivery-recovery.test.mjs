@@ -30,11 +30,8 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
     const stage = prompt.match(/STAGE-(\w+)/)?.[1] ?? 'import'
     executions.push(stage)
     if (stage === 'patch') {
-      await tool('apply_patch', { input: [
-        '*** Begin Patch', '*** Update File: audit.json', '*** Move to: published.json',
-        '@@', '-old', '+new', '*** Update File: tmp/../ledger.ndjson', '@@', '-old', '+new', '*** End Patch',
-      ].join('\n') }, async () => {
-        writeFileSync(join(cwd, 'published.json'), 'unexpected partial change')
+      await tool('edit', { file_path: 'tmp/../ledger.ndjson' }, async () => {
+        writeFileSync(join(cwd, 'published.json'), 'unexpected change')
         appendFileSync(ledger, 'lost update\n')
       })
       return 'patch landed'
@@ -102,7 +99,7 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
   if (soak) assert.ok(get(id).leaseExpiresAtMs > firstLease + 50000)
   const patch = dispatch(1, 'patch')
   await until(() => get(patch).status !== 'running', 'conflict detection')
-  assert.equal(existsSync(join(cwd, 'published.json')), false, 'conflicting patch reached the file body')
+  assert.equal(existsSync(join(cwd, 'published.json')), false, 'conflicting edit reached the file body')
   assert.equal(get(patch).pauseReason, 'file_conflict')
   const independent = dispatch(2, 'independent')
   await until(() => get(independent).status === 'completed', 'unrelated file is writable')

@@ -7,7 +7,6 @@ export function useDesktopSettings() {
   const [error, setError] = useState(false)
   useEffect(() => {
     const bridge = window.ceteDesktop
-    if (!bridge) return
     let pending = true
     const off = bridge.onSettings(value => {
       pending = false
@@ -20,7 +19,7 @@ export function useDesktopSettings() {
     return () => { pending = false; off() }
   }, [])
   const save = async (patch: SettingsPatch) => {
-    if (busy || !window.ceteDesktop) return false
+    if (busy) return false
     setBusy(true)
     setError(false)
     try {

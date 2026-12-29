@@ -11,7 +11,6 @@ export const agentStrings: Record<string, string> = {
   "删除智能体和它的聊天记录。此操作无法撤销。": "Delete this agent and its chat history. This cannot be undone.",
   "只能读你发来的内容，不碰你的文件": "Reads only what you send. It never touches your files.",
   "可以读取工作文件夹。改文件、运行命令和联网前都会先问你": "Can read its folders. It asks before it changes files, runs commands or goes online.",
-  "可以读写工作文件夹、运行命令，受执行权限限制": "Can read and write its folders and run commands, within its access settings.",
   "做什么": "What it does",
   "会交给你：{output}": "You get: {output}",
   "能接触什么": "What it can touch",

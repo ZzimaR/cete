@@ -5,11 +5,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
-import * as product from '../packages/dsh-plugin/lib/index.js'
+import { CeteStore } from '../packages/core/src/host.ts'
+import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
+import { buildTurnContext } from '../packages/core/src/context/builder.ts'
 import { containsSecretPattern } from '../packages/contracts/src/secret-patterns.ts'
 import { Atlas } from '../packages/core/src/memory/atlas.ts'
 import { estimateTokens } from '../packages/contracts/src/token-estimate.ts'
 
+const product = { CeteStore, CeteMemoryService, buildTurnContext }
 const flag = process.argv.indexOf('--baseline')
 const baseline = flag < 0 ? undefined : await import(pathToFileURL(resolve(process.argv[flag + 1])))
 const now = Date.now

@@ -94,14 +94,6 @@ export interface BotSavePayload {
   canManageBots?: boolean
 }
 
-export interface CustomModelTestPayload {
-  botId?: string
-  baseUrl: string
-  apiKey?: string
-  apiKeyEnv?: string
-  model?: string
-}
-
 export interface BotDeletePayload {
   id: string
   deleteWorkspace?: boolean

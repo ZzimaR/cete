@@ -1,8 +1,7 @@
-import { getLocale, t, useLocaleRefresh } from '../../i18n/index.ts'
+import { t, useLocaleRefresh } from '../../i18n/index.ts'
 import React, { useEffect, useRef, useState } from 'react'
 import { themeNames, themes } from '../../themes/index.ts'
 import { localProviders, providers } from '@cete/contracts/providers.ts'
-import { cetePaths } from '@cete/contracts/route.ts'
 import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -16,7 +15,6 @@ import { DesktopWindow } from './DesktopOptions.tsx'
 import { ImportOptions, type ImportTargets } from './ImportOptions.tsx'
 import { MemoryOptions } from './MemoryOptions.tsx'
 import { DesktopModels } from '../models/ModelProviders.tsx'
-import { HostModels } from '../models/HostModels.tsx'
 import { UsageCenter } from '../usage/UsageCenter.tsx'
 import { SaveReport, SaveStatus } from './rows.tsx'
 import { StorageOptions } from './StorageOptions.tsx'
@@ -38,77 +36,21 @@ export interface ConfigPageForm {
 }
 
 export interface ConfigPageProps {
-  showPreview?: boolean
-  view?: 'summary' | 'page'
-  form?: ConfigPageForm
-  openWorkbench?: () => void
+  form: ConfigPageForm
   /** Open on this section. */
   section?: SettingsSection
   /** Leave settings. The workbench hides its own sidebar while settings are open. */
-  onBack?: () => void
-  /** The open workbench. Sections about its chats are hidden without it. */
-  workbench?: React.ComponentProps<typeof UsageCenter> & { imports: ImportTargets; plugins: SkillCenterProps }
-}
-
-function WorkbenchPreview({ openWorkbench, onSettings }: Pick<ConfigPageProps, 'openWorkbench'> & { onSettings: () => void }) {
-  const [failed, setFailed] = useState(false)
-  const [src, setSrc] = useState('')
-  const locale = getLocale()
-
-  useEffect(() => {
-    const controller = new AbortController()
-    let url = ''
-    // Desktop hosts can route fetch through the DSH connection instead of HTTP.
-    void fetch(`${cetePaths.workbenchPreview}?lang=${locale}`, { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error('Preview unavailable')
-        return response.blob()
-      })
-      .then(blob => {
-        if (controller.signal.aborted) return
-        url = URL.createObjectURL(blob)
-        setSrc(url)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
-      })
-    return () => {
-      controller.abort()
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [locale])
-
-  return (
-    <section className="cete_cfg_wrap">
-      <div className="cete_cfg_head">
-        <strong>{t("Cete 工作台")}</strong>
-        <div className="cete_preview_actions">
-          <button type="button" className="cete_btn" onClick={onSettings}>
-            <Icon name="settings" size={14} />{t("Cete 设置")}
-          </button>
-          {openWorkbench && (
-            <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>
-              {t("打开工作台")}
-            </button>
-          )}
-        </div>
-      </div>
-      {failed ? t("暂时无法加载工作台预览") : src && (
-        <img width={2048} height={1536} className="cete_preview_image" src={src} alt={t("Cete 管家欢迎页，可组建群聊或创建智能体")}
-          onError={() => setFailed(true)} />
-      )}
-    </section>
-  )
+  onBack: () => void
+  workbench: React.ComponentProps<typeof UsageCenter> & { imports: ImportTargets; plugins: SkillCenterProps }
 }
 
 interface SettingsContext {
-  isDesktop: boolean
   desktop: ReturnType<typeof useDesktopSettings>
-  form?: ConfigPageForm
+  form: ConfigPageForm
   status?: CeteStatusSnapshot
   statusError: string
   onStorageChanged: () => void
-  workbench?: ConfigPageProps['workbench']
+  workbench: ConfigPageProps['workbench']
 }
 
 interface SectionDefinition {
@@ -120,7 +62,6 @@ interface SectionDefinition {
   desktopLoading?: boolean
   /** Changes here are confirmed by a button of their own. */
   confirms?: boolean
-  shown?: (context: SettingsContext) => boolean
   render: (context: SettingsContext) => React.ReactNode
 }
 
@@ -138,12 +79,12 @@ const settingsSections = {
       ...(desktop.settings?.customProviders ?? []).flatMap(({ id, name, model }) => [id, name, model]),
       ...(status?.models ?? []).flatMap(({ provider, providerName, id, name }) => [provider, providerName, t(providerName), id, name]),
     ].join(' '),
-    render: ({ isDesktop, desktop, form, status }) => isDesktop ? <DesktopModels desktop={desktop} /> : <HostModels form={form} status={status} />,
+    render: ({ desktop }) => <DesktopModels desktop={desktop} />,
   },
   agents: {
     label: '智能体默认值', icon: 'users', desktopLoading: true,
     keywords: '智能体 默认 权限 审批 询问 工具 步数 工作目录 超时 上下文 附件 执行 agents defaults permissions approval tools steps workspace folder timeout context attachments',
-    render: ({ isDesktop, desktop, form }) => <AgentOptions form={form} desktop={isDesktop ? desktop : undefined} />,
+    render: ({ desktop, form }) => <AgentOptions form={form} desktop={desktop} />,
   },
   memory: {
     label: '记忆', icon: 'brain',
@@ -159,30 +100,30 @@ const settingsSections = {
   input: {
     label: '输入与通知', icon: 'edit', desktopLoading: true,
     keywords: '输入 发送 快捷键 启动 草稿 上下文 起始提示 通知 提示音 声音 音量 托盘 开机 窗口 sound volume input send shortcuts enter draft starters startup tray notifications login context',
-    render: ({ isDesktop, desktop }) => <><InputOptions />{isDesktop && <DesktopWindow desktop={desktop} />}</>,
+    render: ({ desktop }) => <><InputOptions /><DesktopWindow desktop={desktop} /></>,
   },
   plugins: {
     label: '插件', icon: 'wrench', lead: true,
     keywords: '工具 技能 已安装 MCP 服务 插件市场 授权 tools plugins skills installed marketplace extensions stdio HTTP',
-    confirms: true, shown: ({ isDesktop, workbench }) => isDesktop && Boolean(workbench),
-    render: ({ workbench }) => workbench && <PluginCenter {...workbench.plugins} />,
+    confirms: true,
+    render: ({ workbench }) => <PluginCenter {...workbench.plugins} />,
   },
   usage: {
     label: '用量与预算', icon: 'chart',
     keywords: '用量 费用 花费 预算 价格 上限 统计 缓存 usage tokens cost budget price limit',
-    confirms: true, shown: ({ workbench }) => Boolean(workbench),
-    render: ({ workbench }) => workbench && <UsageCenter bots={workbench.bots} sessions={workbench.sessions} />,
+    confirms: true,
+    render: ({ workbench }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions} />,
   },
   data: {
     label: '数据', icon: 'archive',
     keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 对话 恢复 Codex Claude data storage history diagnostics cleanup backup migration restore import export',
-    render: ({ isDesktop, status, statusError, onStorageChanged, workbench }) =>
-      <>{isDesktop && workbench && <ImportOptions {...workbench.imports} />}{isDesktop && <BackupOptions />}<StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
+    render: ({ status, statusError, onStorageChanged, workbench }) =>
+      <><ImportOptions {...workbench.imports} /><BackupOptions /><StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
   },
   about: {
     label: '关于', icon: 'info', lead: true,
-    keywords: '关于 版本 更新 反馈 问题 about version update release feedback issue',
-    confirms: true, shown: ({ isDesktop }) => isDesktop,
+    keywords: '关于 版本 更新 反馈 问题 许可 开源 about version update release feedback issue license open source',
+    confirms: true,
     render: () => <AboutOptions />,
   },
 } satisfies Record<string, SectionDefinition>
@@ -190,12 +131,9 @@ const settingsSections = {
 export type SettingsSection = keyof typeof settingsSections
 const settingsSectionOrder = Object.keys(settingsSections) as SettingsSection[]
 
-export function ConfigPage({ section = 'models', showPreview, view = 'page', form, openWorkbench, onBack, workbench }: ConfigPageProps) {
+export function ConfigPage({ section = 'models', form, onBack, workbench }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
-  const [showSettings, setShowSettings] = useState(false)
-  const preview = showPreview && !showSettings
-  const back = showPreview ? () => setShowSettings(false) : onBack
   const tabList = useRef<HTMLDivElement>(null)
   const panelId = React.useId()
   const prefs = useWorkbenchPreferences()
@@ -204,7 +142,6 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
   const [status, setStatus] = useState<CeteStatusSnapshot>()
   const [statusError, setStatusError] = useState('')
   const desktop = useDesktopSettings()
-  const isDesktop = typeof window !== 'undefined' && Boolean(window.ceteDesktop)
   const [saved, setSaved] = useState<boolean | 'saving'>()
   const fade = useRef<number | undefined>(undefined)
   const report = (value: boolean | 'saving') => {
@@ -223,35 +160,25 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
     }
   }
   useEffect(() => {
-    if (view === 'summary' || preview) return
     void loadStatus()
     const resume = () => void loadStatus()
     window.addEventListener('focus', resume)
     return () => window.removeEventListener('focus', resume)
-  }, [preview, view])
+  }, [])
 
   // Settings replace the whole workbench, so the keyboard starts in the section list.
-  const replaces = Boolean(onBack)
   useEffect(() => {
-    if (replaces) tabList.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
-  }, [replaces])
+    tabList.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
+  }, [])
   // What was saved belongs to the section it was saved in. In a narrow window the sections are one scrolling row.
   useEffect(() => {
     setSaved(undefined)
     tabList.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tab])
 
-  if (view === 'summary') {
-    return <span>{t("DSH 原生多智能体工作台，支持 Chat、Agent、技能和群聊。")}</span>
-  }
-  if (preview) {
-    return <WorkbenchPreview openWorkbench={openWorkbench} onSettings={() => setShowSettings(true)} />
-  }
-
-  const context: SettingsContext = { isDesktop, desktop, form, status, statusError, onStorageChanged: () => void loadStatus(), workbench }
+  const context: SettingsContext = { desktop, form, status, statusError, onStorageChanged: () => void loadStatus(), workbench }
   const needle = query.trim().toLowerCase()
-  const sections = settingsSectionOrder.filter(key => (settingsSections[key] as SectionDefinition).shown?.(context) ?? true)
-  const filtered = !needle ? sections : sections.filter(key => {
+  const filtered = !needle ? settingsSectionOrder : settingsSectionOrder.filter(key => {
     const { label, keywords } = settingsSections[key]
     const terms = typeof keywords === 'function' ? keywords(context) : keywords
     return (t(label) + ' ' + terms).toLowerCase().includes(needle)
@@ -264,9 +191,9 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
       <div className="cete_set_layout">
         <aside className="cete_set_nav">
           <div className="cete_set_top" data-window-drag="">
-            {back && <button type="button" className="cete_set_back" data-window-drag-controls="" onClick={back}>
-              <Icon name="arrowLeft" size={16} /><span>{showPreview ? t("返回预览") : t("返回")}</span>
-            </button>}
+            <button type="button" className="cete_set_back" data-window-drag-controls="" onClick={onBack}>
+              <Icon name="arrowLeft" size={16} /><span>{t("返回")}</span>
+            </button>
           </div>
           <label className="cete_set_search">
             <Icon name="search" size={16} />
@@ -308,9 +235,8 @@ export function ConfigPage({ section = 'models', showPreview, view = 'page', for
               <div className="cete_set_head" data-window-drag="">
                 <h2>{t(currentSection.label)}</h2>
                 {!currentSection.confirms && <SaveStatus state={saved} />}
-                {showPreview && openWorkbench && <button type="button" className="cete_btn cete_btn_primary" onClick={openWorkbench}>{t("打开工作台")}</button>}
               </div>
-              {isDesktop && !desktop.settings && currentSection.desktopLoading &&
+              {!desktop.settings && currentSection.desktopLoading &&
                 <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
               {currentSection.render(context)}
             </div>

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 
 function fixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-v011-test-')
@@ -127,11 +127,11 @@ test('a cold store invalidates the on-disk history summary after a different sto
   assert.equal(cold.listPublicBots().find(item => item.id === bot.id)?.lastMessagePreview, 'second')
 })
 
-test('the host tool catalog projects visible registration metadata and omits Cete internals', t => {
+test('the tool catalog shows names and descriptions and omits Cete internals', t => {
   const { store } = fixture(t)
   const ctx = {
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [
+      if (key === 'tools') return { getAll: () => [
         { name: 'sample_report', description: 'Read an external sample report', run() {} },
         { name: 'cete_ask' },
       ] }
@@ -139,7 +139,7 @@ test('the host tool catalog projects visible registration metadata and omits Cet
   } as never
   const runtime = new CeteRuntime(ctx, store)
   afterTest(t, () => runtime.dispose())
-  assert.deepEqual(runtime.listHostTools(), [{ name: 'sample_report', description: 'Read an external sample report' }])
+  assert.deepEqual(runtime.listTools(), [{ name: 'sample_report', description: 'Read an external sample report' }])
 })
 
 test('sync cursor detects clear, sequence reuse and a gap larger than a page', t => {
@@ -205,7 +205,7 @@ test('four independent writers retain all messages and allocate unique sequence 
   const { dir, store } = fixture(t)
   const bot = store.listBots()[0]!
   const worker = `
-    import { CeteStore } from ${JSON.stringify(new URL('../packages/dsh-plugin/lib/index.js', import.meta.url).href)}
+    import { CeteStore } from ${JSON.stringify(new URL('../packages/core/src/host.ts', import.meta.url).href)}
     const [directory, botId, writer] = process.argv.slice(1)
     const store = new CeteStore(directory)
     for (let i = 0; i < 50; i++) {
@@ -214,7 +214,7 @@ test('four independent writers retain all messages and allocate unique sequence 
   `
   const run = promisify(execFile)
   await Promise.all(Array.from({ length: 4 }, (_, index) =>
-    run(process.execPath, ['--input-type=module', '-e', worker, dir, bot.id, String(index)]),
+    run(process.execPath, ['--experimental-strip-types', '--no-warnings', '--input-type=module', '-e', worker, dir, bot.id, String(index)]),
   ))
   const history = store.readAllMessages(bot.id)
   assert.deepEqual(history.map(message => message.seq), Array.from({ length: 200 }, (_, i) => i + 1))

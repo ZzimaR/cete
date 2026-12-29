@@ -80,9 +80,9 @@ export const queueStyles = `
   transform: translateX(-50%) translateY(2px);
   padding: 4px 8px;
   border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-3);
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  color: var(--dsw-alias-label-primary);
+  background: var(--cete-surface-2);
+  border: 0.5px solid var(--cete-line);
+  color: var(--cete-fg);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;

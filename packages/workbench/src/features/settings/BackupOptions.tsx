@@ -5,7 +5,7 @@ import { t } from '../../i18n/index.ts'
 import { SettingGroup, SettingRow } from './rows.tsx'
 
 export function BackupOptions() {
-  const bridge = window.ceteDesktop!
+  const bridge = window.ceteDesktop
   const [preview, setPreview] = useState<BackupPreview>()
   const [status, setStatus] = useState<BackupStatus>()
   const [busy, setBusy] = useState(true)

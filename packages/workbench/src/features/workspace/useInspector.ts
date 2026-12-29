@@ -23,7 +23,7 @@ export function useInspector(key: string, room: boolean) {
     { id: home, label: room ? t("概览") : t("动态") },
     { id: 'files', label: t("文件") },
   ]
-  if (window.ceteDesktop) tabs.push(
+  tabs.push(
     { id: 'review', label: t("审查") }, { id: 'terminal', label: t("终端") },
     { id: 'tasks', label: t("任务") }, { id: 'question', label: t("追问") },
   )

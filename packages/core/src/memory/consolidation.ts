@@ -63,7 +63,13 @@ export function parseSummary(raw: string) {
 // Membership is exclusive. A draft carries only version references and never
 // creates a second active memory, support event or independent expiry clock.
 export class Consolidations {
-  constructor(private readonly database: () => DatabaseSync, private readonly service: CeteMemoryService) {}
+  private readonly database: () => DatabaseSync
+  private readonly service: CeteMemoryService
+
+  constructor(database: () => DatabaseSync, service: CeteMemoryService) {
+    this.database = database
+    this.service = service
+  }
 
   resolve(sources: MemorySource[]) {
     if (!Array.isArray(sources) || sources.length < 2 || sources.length > MAX_SOURCES) invalid()

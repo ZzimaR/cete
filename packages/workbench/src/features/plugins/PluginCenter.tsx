@@ -73,8 +73,10 @@ function Plugin({ plugin, installed, approve, cancel, manage, connect, added }: 
   </SettingGroup>
 }
 
+export type PluginTab = 'installed' | 'market' | 'skills' | 'services'
+
 /** The sidebar's page. Settings show the same content in a section of their own. */
-export function PluginPage(props: SkillCenterProps) {
+export function PluginPage(props: SkillCenterProps & { tab?: PluginTab }) {
   const prefs = useWorkbenchPreferences()
   return <section className="cete_page cete_cfg_shell" aria-label={t("插件")} {...prefs.attributes}>
     <PageHeader icon="wrench" title={t("插件")} />
@@ -83,8 +85,8 @@ export function PluginPage(props: SkillCenterProps) {
 }
 
 /** What is installed, what can be added, the skills and the connected services. */
-export function PluginCenter(props: SkillCenterProps) {
-  const [tab, setTab] = useState<'installed' | 'market' | 'skills' | 'services'>('installed')
+export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCenterProps & { tab?: PluginTab }) {
+  const [tab, setTab] = useState<PluginTab>(initial)
   const [state, setState] = useState<ExtensionDashboard>({ servers: [], plugins: [] })
   const [bots, setBots] = useState<PublicBotRecord[]>([])
   const [busy, setBusy] = useState(false)
@@ -99,7 +101,7 @@ export function PluginCenter(props: SkillCenterProps) {
     setProblem('')
     setDetail('')
     try {
-      const result = await window.ceteDesktop!.extensions(input)
+      const result = await window.ceteDesktop.extensions(input)
       if (result.error) { setProblem(t(result.error)); setDetail(result.detail ?? ''); return }
       setState(result)
       return result
@@ -116,20 +118,20 @@ export function PluginCenter(props: SkillCenterProps) {
   const change = (server: ServiceSummary) => void manage({ action: 'set', id: server.id, enabled: !server.enabled,
     roles: server.roles, selected: server.selected })
   const shared = { manage, connect, added: () => { loadBots(); void props.onChanged() } }
-  const open = (next: typeof tab) => {
+  const open = (next: PluginTab) => {
     reset(); setTab(next)
     if (next === 'market' && !state.market) void manage({ action: 'market' })
   }
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
     <Icon name="folder" size={15} />{t("从文件夹安装")}</button>
   return <fieldset className="cete_extensions" disabled={busy} aria-busy={busy}>
-    <Tabs<typeof tab> look="line" label={t("插件")} value={tab} onChange={open} items={[{ id: 'installed', label: t("已安装") }, { id: 'market', label: t("插件市场") },
+    <Tabs<PluginTab> look="line" label={t("插件")} value={tab} onChange={open} items={[{ id: 'installed', label: t("已安装") }, { id: 'market', label: t("插件市场") },
       { id: 'skills', label: t("技能") }, { id: 'services', label: t("MCP 服务") }]} />
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("处理中…")}</div>}
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
     {state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} cancel={reset} approve={async () => {
       if (await manage({ action: 'install', ticket: state.ticket! })) setTab('installed')
-    }} /> : tab === 'skills' ? <SkillCenter {...props} embedded /> : tab === 'services' ? draft ? <ServiceEditor initial={draft} bots={bots} manage={manage} close={reset}
+    }} /> : tab === 'skills' ? <SkillCenter {...props} /> : tab === 'services' ? draft ? <ServiceEditor initial={draft} bots={bots} manage={manage} close={reset}
       existing={state.servers.find(s => s.id === draft.id)} taken={state.servers.map(s => s.id)} /> :
       <SettingGroup title={t("服务列表")} note={t("只向获授权的智能体提供工具，每次调用仍需批准。")} action={
         <button type="button" className="cete_btn cete_btn_primary" onClick={() => setDraft({ id: '', command: '', args: [] })}>

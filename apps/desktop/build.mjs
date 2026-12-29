@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { basename, dirname, join } from 'node:path'
 import { rgPath } from '@vscode/ripgrep'
+import { collectLicenses } from './licenses.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const require = createRequire(import.meta.url)
@@ -37,32 +38,35 @@ async function buildIcons() {
 }
 
 await mkdir('dist', { recursive: true })
-await Promise.all([
-  build({
+const bundle = options => build({ ...options, bundle: true, metafile: true, define: { ...prod, ...options.define } })
+const bundles = await Promise.all([
+  bundle({
     entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts' },
-    bundle: true, external: ['electron'], platform: 'node', target: 'node22',
+    external: ['electron'], platform: 'node', target: 'node22',
     format: 'cjs', outdir: 'dist', outExtension: { '.js': '.cjs' },
-    define: { ...prod, 'import.meta.url': 'moduleURL' },
+    define: { 'import.meta.url': 'moduleURL' },
     banner: { js: "const moduleURL = require('node:url').pathToFileURL(__filename).href;" },
     legalComments: 'eof',
   }),
-  build({
-    entryPoints: ['src/preload/preload.ts', 'src/preload/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' }, bundle: true,
+  bundle({
+    entryPoints: ['src/preload/preload.ts', 'src/preload/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' },
     external: ['electron'], platform: 'node', target: 'node22', format: 'cjs',
   }),
-  build({
-    entryPoints: ['src/renderer/renderer.tsx'], outfile: 'dist/renderer.js', bundle: true,
+  bundle({
+    entryPoints: ['src/renderer/renderer.tsx'], outfile: 'dist/renderer.js',
     // Use the desktop React instance throughout the renderer and shared workbench.
     alias: { react: join(process.cwd(), 'node_modules/react') },
-    platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135', define: prod,
+    platform: 'browser', jsx: 'automatic', minify: true, target: 'chrome135',
   }),
-  build({
-    entryPoints: { diagram: require.resolve('@cete/workbench/diagram/asset') }, outdir: 'dist', bundle: true,
-    // Keep the same optional diagram parts out of both the desktop and plugin bundles.
+  bundle({
+    entryPoints: { diagram: require.resolve('@cete/workbench/diagram/asset') }, outdir: 'dist',
+    // Optional diagram parts that Cete does not offer.
     alias: { katex: require.resolve('@cete/workbench/diagram/omitted'),
       'elkjs/lib/elk.bundled.js': require.resolve('@cete/workbench/diagram/omitted') },
-    platform: 'browser', format: 'iife', minify: true, target: 'chrome135', define: prod, legalComments: 'eof',
+    platform: 'browser', format: 'iife', minify: true, target: 'chrome135', legalComments: 'eof',
   }),
+])
+await Promise.all([
   copyFile('../../docs/guide.md', 'dist/guide.md'),
   copyFile('../../docs/guide.en.md', 'dist/guide.en.md'),
   copyFile('src/renderer/tray.html', 'dist/tray.html'),
@@ -70,7 +74,7 @@ await Promise.all([
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
   copyFile(rgPath, join('dist', basename(rgPath))),
-  copyFile(join(dirname(rgPath), '../LICENSE'), 'dist/ripgrep-LICENSE'),
+  writeFile('dist/licenses.txt', collectLicenses(bundles.map(result => result.metafile), join(dirname(rgPath), '..'))),
   writeFile('dist/package.json', JSON.stringify({
     name: manifest.name, productName: 'Cete', main: 'main.cjs',
     version: manifest.version, description: manifest.description, private: true,

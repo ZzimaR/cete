@@ -489,8 +489,8 @@ export const knowledgeStyles = `
   overflow-wrap: anywhere;
   min-width: 0;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  background: var(--dsw-alias-bg-secondary);
+  border: 0.5px solid var(--cete-line-strong);
+  background: var(--cete-rail);
   padding: 10px 14px;
   display: flex;
   flex-direction: column;
@@ -510,16 +510,16 @@ export const knowledgeStyles = `
   gap: 6px;
   flex-wrap: wrap;
   font-size: 13px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--cete-fg-2);
 }
 .cete_mem_suggest_title strong {
-  color: var(--dsw-alias-label-primary);
+  color: var(--cete-fg);
   font-weight: 600;
 }
 .cete_mem_suggest_body {
   line-height: 1.5;
   white-space: pre-wrap;
-  color: var(--dsw-alias-label-primary);
+  color: var(--cete-fg);
 }
 .cete_mem_suggest_diff {
   container-type: inline-size;

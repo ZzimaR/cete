@@ -20,7 +20,14 @@ export class GoalService {
   private get db() { return this.tasks.database }
   private get store() { return this.runtime.getStore() }
 
-  constructor(private runtime: CeteRuntime, private stop: (id: string) => void, private start: (task: CollabTaskRecord) => void) {
+  private runtime: CeteRuntime
+  private stop: (id: string) => void
+  private start: (task: CollabTaskRecord) => void
+
+  constructor(runtime: CeteRuntime, stop: (id: string) => void, start: (task: CollabTaskRecord) => void) {
+    this.runtime = runtime
+    this.stop = stop
+    this.start = start
     this.db.exec(`CREATE TABLE IF NOT EXISTS goal_runs (
       id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, session_id TEXT, status TEXT NOT NULL,
       updated_at_ms INTEGER NOT NULL, data TEXT NOT NULL

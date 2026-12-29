@@ -22,9 +22,9 @@ export interface RoleMemoryConfig {
 }
 
 export interface BotModelConfig {
-  /** 'dsh' uses DSH's configured ctx.llm providers; 'custom' calls an OpenAI-compatible HTTP endpoint. */
+  /** 'dsh', a name kept from older data, uses the providers in settings. 'custom' calls an OpenAI-compatible endpoint directly. */
   source: ModelSource
-  /** DSH provider id (e.g. 'deepseek-official', 'openai', ...). Empty means inherit default. */
+  /** Provider id (e.g. 'deepseek-official', 'openai', ...). Empty means inherit default. */
   provider?: string
   /** Model id. Empty means inherit default. */
   model?: string
@@ -32,7 +32,7 @@ export interface BotModelConfig {
   baseUrl?: string
   /** Environment variable name holding the API key for custom endpoints. */
   apiKeyEnv?: string
-  /** Optional direct API key (stored locally in $DSH_HOME/cete/bots.json, never sent back to browser). */
+  /** Optional direct API key (stored locally in bots.json, never sent to the interface). */
   apiKey?: string
   /** Sampling temperature (0..2). */
   temperature?: number
@@ -222,7 +222,7 @@ export interface BotRecord {
   skillBindings?: SkillBinding[]
   /** Optional list of host/MCP tool names explicitly denied for this Agent role (bots only). */
   deniedTools?: string[]
-  /** Omit to keep the permission policy chosen by DSH for the new session. */
+  /** Omit to follow the default permission in settings. */
   permissionPreset?: AgentPermissionPreset
   /** When true, this Agent bot is allowed to invoke `cete_bot_manage` to create/edit bots and teams on user request. */
   canManageBots?: boolean
@@ -474,11 +474,6 @@ export interface AvailableModelInfo {
   unavailableReason?: string
 }
 
-export interface WorkspaceHost {
-  platform: string
-  systemDrive?: string
-}
-
 /** A data file that could not be read. The original is kept in the `damaged` folder. */
 export interface DamagedFile {
   id: string
@@ -495,8 +490,6 @@ export interface ModelSelection {
 
 export interface CeteStatusSnapshot {
   damaged?: DamagedFile[]
-  workspaceHost?: WorkspaceHost
-  permissionPresets?: AgentPermissionPreset[]
   ok: true
   version: string
   dataDir: string
@@ -508,10 +501,6 @@ export interface CeteStatusSnapshot {
   activeTasksCount?: number
   unreadInboxCount?: number
   activeRunsCount: number
-  hasLlm: boolean
-  hasAgents: boolean
-  hasJobs: boolean
-  hasApproval: boolean
   defaultSelection: ModelSelection | null
   models: AvailableModelInfo[]
 }
@@ -720,7 +709,6 @@ export type CollabTaskTerminationReason = 'completed' | 'timeout' | 'user_cancel
 export interface HostToolInfo {
   name: string
   description: string
-  source?: 'global' | 'preset'
   denied?: boolean
 }
 

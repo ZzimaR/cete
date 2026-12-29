@@ -51,13 +51,10 @@ export class CeteStore {
   private readonly workspacesDir: string
   readonly physicalDataDir: string
 
-  private readonly desktop: boolean
-
   /** Interface language, used for the text of roles created on the host. */
   readonly language: () => Language
 
-  constructor(dataDir: string, options?: { seedDefaults?: boolean; desktop?: boolean; language?: () => Language }) {
-    this.desktop = options?.desktop === true
+  constructor(dataDir: string, options?: { seedDefaults?: boolean; language?: () => Language }) {
     this.language = options?.language ?? (() => 'zh')
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
@@ -309,7 +306,7 @@ export class CeteStore {
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
-            systemPrompt: this.desktop ? item.prompt[this.language()].replaceAll('DeepSeek Harness', 'Cete Desktop') : item.prompt[this.language()],
+            systemPrompt: item.prompt[this.language()],
           }),
         }
         bots.unshift(bot)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 

@@ -1,13 +1,11 @@
 import type {
   BotDeletePayload,
   BotSavePayload,
-  CustomModelTestPayload,
   StarterPayload,
   TeamDraftRequest,
 } from '@cete/contracts/requests.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { TeamDraft } from '@cete/contracts/types.ts'
-import { testCustomModelEndpoint } from '../custom-model.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { toPublicBot } from '../store.ts'
@@ -35,32 +33,12 @@ export function botsRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.hostTools, { methods: ['GET'] }, async req => {
       const botId = new URL(req.url).searchParams.get('botId') ?? undefined
-      return jsonResponse({ ok: true, tools: await runtime.listEffectiveHostTools(botId) })
+      return jsonResponse({ ok: true, tools: runtime.listTools(botId) })
     }),
     defineRoute(cetePaths.botsSave, { methods: ['POST'] }, async req => {
       const body = await readJson<BotSavePayload>(req)
-      if (body.permissionPreset != null && !runtime.getPermissionPresets().includes(body.permissionPreset)) {
-        throw new CeteError('当前 DSH 不支持所选执行权限，请刷新后重新选择。', 'CETE_INVALID_ARGS')
-      }
       const saved = store.saveBot(body)
       return jsonResponse({ ok: true, bot: toPublicBot(saved) })
-    }),
-    defineRoute(cetePaths.customModelTest, { methods: ['POST'] }, async req => {
-      if (runtime.desktop) {
-        throw new CeteError('请在桌面设置中配置模型服务商。', 'CETE_INVALID_ARGS')
-      }
-      const body = await readJson<CustomModelTestPayload>(req)
-      const savedBot = body.botId ? store.getBot(body.botId) : undefined
-      const result = await testCustomModelEndpoint({
-        baseUrl: body.baseUrl,
-        apiKey: body.apiKey,
-        apiKeyEnv: body.apiKeyEnv,
-        savedBaseUrl: savedBot?.modelConfig.baseUrl,
-        savedApiKey: savedBot?.modelConfig.apiKey,
-        model: body.model,
-        signal: req.signal,
-      })
-      return jsonResponse({ ok: true, ...result })
     }),
     defineRoute(cetePaths.botsDelete, { methods: ['POST'] }, async req => {
       const body = await readJson<BotDeletePayload>(req)

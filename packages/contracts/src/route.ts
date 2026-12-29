@@ -13,8 +13,6 @@ export const cetePaths = {
   cancel: `${CETE_API_PREFIX}cancel`,
   changes: `${CETE_API_PREFIX}changes`,
   compact: `${CETE_API_PREFIX}compact`,
-  customModelTest: `${CETE_API_PREFIX}custom-model-test`,
-  diagram: `${CETE_API_PREFIX}diagram`,
   goals: `${CETE_API_PREFIX}goals`,
   historySearch: `${CETE_API_PREFIX}history-search`,
   hostTools: `${CETE_API_PREFIX}host-tools`,
@@ -51,12 +49,11 @@ export const cetePaths = {
   teamDraft: `${CETE_API_PREFIX}team-draft`,
   teamDraftSave: `${CETE_API_PREFIX}team-draft-save`,
   usage: `${CETE_API_PREFIX}usage`,
-  workbenchPreview: `${CETE_API_PREFIX}workbench-preview`,
   workspaceFiles: `${CETE_API_PREFIX}workspace-files`,
   workspacePreview: `${CETE_API_PREFIX}workspace-preview`,
 } as const
 
-/** HTTP and desktop IPC use the same routes and response streams. */
+/** Routes answer over the app's own channel with standard requests and response streams. */
 export interface FetchRoute {
   readonly path: string
   readonly methods: readonly ('GET' | 'POST' | 'HEAD')[]

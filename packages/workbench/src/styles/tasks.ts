@@ -36,7 +36,7 @@ export const taskStyles = `
   height: 32px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
+  border: 0.5px solid var(--cete-line-strong);
   background: var(--cete-surface);
   color: var(--cete-fg);
   font: inherit;
@@ -180,7 +180,7 @@ export const taskStyles = `
 .cete_review_request { margin-top: 8px; font-size: 13px; }
 .cete_review_request summary { cursor: pointer; }
 .cete_review_request > div { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12em; overflow: auto; margin-top: 6px; }
-.cete_reviews, .cete_room_tasks { font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-size: 13px; color: var(--cete-fg); }
+.cete_reviews, .cete_room_tasks { font-family: var(--cete-font); font-size: 13px; color: var(--cete-fg); }
 .cete_reviews { padding: 16px 18px 12px; border: 1px solid var(--cete-line); background: var(--cete-surface); overflow-wrap: anywhere; line-height: 1.6; }
 .cete_review_team, .cete_review_heading, .cete_review_summary, .cete_review_summary > span, .cete_reviews summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cete_task_card .cete_review_team { display: none; }

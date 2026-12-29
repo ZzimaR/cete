@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes, registerCeteTools } from '../packages/core/src/host.ts'
 
 function createTempDir(): string {
   return mkdtempSync(join(tmpdir(), 'dsh-cete-tasks-test-'))
@@ -292,7 +292,7 @@ test('Permission guidance separates web search from URL reading and respects den
   let system = ''
   const runtime = new CeteRuntime({
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [{name:'web_fetch'}, {name:'web_search'}] }
+      if (key === 'tools') return { getAll: () => [{name:'web_fetch'}, {name:'web_search'}] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{id:'mock', name:'Mock'}],
@@ -329,7 +329,7 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
   const executionOrder: string[] = []
   const runtime = new CeteRuntime({
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'tools') return { getAll: () => [] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{ id: 'mock', name: 'Mock' }],
@@ -416,50 +416,16 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
   assert.ok(leadMsg?.text.includes('Release approved by RouteLead'), 'Coordinator should be auto-woken to synthesize')
 })
 
-test('listEffectiveHostTools merges preset-mounted tools and reflects per-bot deniedTools', async (t) => {
-  const dir = testTempDir(t, 'dsh-cete-tasks-test-')
-  const store = new CeteStore(dir, { seedDefaults: false })
-  const reviewer = store.saveBot({
-    name: 'Reviewer',
-    kind: 'bot',
-    mode: 'agent',
-    deniedTools: ['write', 'bash'],
-  })
-
-  const runtime = new CeteRuntime({
-    get(key: string) {
-      if (key === 'tools') {
-        return {
-          definitions: () => [
-            { name: 'web_fetch', description: 'Fetch URL' },
-            { name: 'cete_ask', description: 'Internal Cete tool' },
-          ],
-        }
-      }
-      if (key === 'agentPresets') {
-        return {
-          resolve: async () => ({ id: 'default' }),
-          mount: async (probeCtx: { get: (k: string) => { register?: (d: unknown) => void } }) => {
-            const tools = probeCtx.get('tools')
-            tools?.register?.({ name: 'read', description: 'Read files' })
-            tools?.register?.({ name: 'write', description: 'Write files' })
-            tools?.register?.({ name: 'bash', description: 'Run shell commands' })
-          },
-        }
-      }
-    },
-  } as never, store)
+test('The tool list follows what the host offers and shows what one agent may not use', t => {
+  const store = new CeteStore(testTempDir(t, 'cete-tools-'), { seedDefaults: false })
+  const reviewer = store.saveBot({ name: 'Reviewer', kind: 'bot', mode: 'agent', deniedTools: ['write', 'bash'] })
+  const names = ['read', 'write', 'bash', 'web_fetch']
+  const tools = { getAll: () => names.map(name => ({ name, description: name })) }
+  const runtime = new CeteRuntime({ get: (key: string) => key === 'tools' ? tools : undefined } as never, store)
   afterTest(t, () => runtime.dispose())
 
-  const allTools = await runtime.listEffectiveHostTools()
-  assert.deepEqual(allTools.map(t => t.name), ['bash', 'read', 'web_fetch', 'write'])
-  assert.equal(allTools.find(t => t.name === 'read')?.source, 'preset')
-  assert.equal(allTools.find(t => t.name === 'web_fetch')?.source, 'global')
-
-  const reviewerTools = await runtime.listEffectiveHostTools(reviewer.id)
-  assert.equal(reviewerTools.find(t => t.name === 'read')?.denied, false)
-  assert.equal(reviewerTools.find(t => t.name === 'write')?.denied, true)
-  assert.equal(reviewerTools.find(t => t.name === 'bash')?.denied, true)
+  assert.deepEqual(runtime.listTools().map(tool => tool.name).sort(), [...names].sort())
+  assert.deepEqual(runtime.listTools(reviewer.id).filter(tool => tool.denied).map(tool => tool.name).sort(), ['bash', 'write'])
 })
 
 test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedup, restart reconciliation, and full stage summary', async (t) => {
@@ -482,7 +448,7 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
 
   const runtime = new CeteRuntime({
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'tools') return { getAll: () => [] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{ id: 'mock', name: 'Mock' }],
@@ -647,7 +613,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
 
   const runtime = new CeteRuntime({
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'tools') return { getAll: () => [] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{ id: 'mock', name: 'Mock' }],
@@ -721,7 +687,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
 
   const runtime1 = new CeteRuntime({
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'tools') return { getAll: () => [] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{ id: 'mock', name: 'Mock' }],
@@ -841,7 +807,7 @@ function controlledTeam(t: import('node:test').TestContext, partialOutput?: stri
   const turns: Array<{ name: string; prompt: string; release: () => void; signal?: AbortSignal }> = []
   const ctx = {
     get(key: string) {
-      if (key === 'tools') return { definitions: () => [] }
+      if (key === 'tools') return { getAll: () => [] }
       if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
       if (key === 'llm') return {
         listProviders: () => [{ id: 'mock', name: 'Mock' }],
@@ -1204,7 +1170,7 @@ test('Sequential dispatch waits for the previous assignee across recovery', asyn
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
 })
 
-test('Interrupted deliveries block HTTP and tool deletion by name or ID across hosts', async t => {
+test('Interrupted deliveries block deletion by name or ID across hosts', async t => {
   const { host, other, dev, store } = controlledTeam(t)
   const item = { id: 'delivery-block', text: 'retry me', attachmentIds: ['missing'], fileNames: [] }
   host.outbox.submit(dev.id, item)
@@ -1214,12 +1180,8 @@ test('Interrupted deliveries block HTTP and tool deletion by name or ID across h
   const post = (id: string) => remove.fetch(new Request('http://localhost/api/cete/bots-delete', {
     method: 'POST', body: JSON.stringify({ id }),
   }))
-  type Tool = { name: string; execute: (args: { action: string; name: string }) => Promise<unknown> }
-  const tools = new Map<string, Tool>()
-  registerCeteTools({ tools: { register(tool: Tool) { tools.set(tool.name, tool) } } } as never, other)
   assert.equal((await post(dev.id)).status, 409)
   assert.equal((await post(dev.name.toLowerCase())).status, 409)
-  await assert.rejects(tools.get('cete_bot_manage')!.execute({ action: 'delete', name: dev.name }), { code: 'CETE_RUN_ACTIVE' })
   assert.equal(store.requireBot(dev.id).id, dev.id)
   assert.throws(() => other.outbox.assertIdle(), { code: 'CETE_RUN_ACTIVE' })
   host.outbox.change(dev.id, item.id, 'remove')
@@ -1465,7 +1427,7 @@ test('Restart waits for the old lease, then delivers only untouched work without
   assert.equal(recovered.active?.id, 'untouched')
   assert.equal(recovered.active?.recoveryRemainingMs, undefined)
   assert.equal(recovered.queued[0]?.id, 'in-flight')
-  assert.match(recovered.queued[0]!.error!, /宿主中断/)
+  assert.match(recovered.queued[0]!.error!, /应用中断/)
   assert.match(turns[0]!.prompt, /untouched/)
   turns[0]!.release()
   await waitUntil(() => !other.outbox.snapshot(dev.id).active)
@@ -1510,7 +1472,7 @@ test('Outbox recovery flags uncertain work and continues untouched messages', as
   await waitUntil(() => !other.outbox.snapshot(dev.id).active)
 })
 
-test('Native execution slots serialize background, foreground and cross-host requests without leaking history', async t => {
+test('Execution slots serialize background, foreground and cross-host requests without leaking history', async t => {
   const { host, other, dev, room, ctx, store, lead, qa } = controlledTeam(t)
   store.saveBot({ ...dev, mode: 'agent' })
   const original = ctx.get.bind(ctx)
@@ -1523,9 +1485,10 @@ test('Native execution slots serialize background, foreground and cross-host req
       gates.push(gate)
       sessions.push(opts.sessionId)
       await opts.setup({
+        on() {},
         get: (key: string) => {
           if (key === 'tools') return {
-            definitions: () => [{ name: 'pwsh' }, { name: 'read' }],
+            getAll: () => [{ name: 'pwsh' }, { name: 'read' }],
             register(tool: { name: string; execute: (args: { bot: string; reason: string }) => void }) {
               if (tool.name === 'cete_handoff' && opts.sessionId.startsWith('cete-' + qa.id + '-')) {
                 tool.execute({ bot: dev.id, reason: 'Fix the failing check' })
@@ -1548,8 +1511,7 @@ test('Native execution slots serialize background, foreground and cross-host req
   })
   const first = job(host, 'first')
   await waitUntil(() => gates.length === 1)
-  assert.equal(host.canReadHistory(sessions[0]!, room.id), true)
-  assert.equal(host.canReadHistory(sessions[0]!, dev.id), false)
+  assert.equal(host.historyScope(sessions[0]!)?.targetId, room.id)
   type HistoryTool = { name: string; execute: (args: { bot: string }, exec: { agent: { id: string } }) => Promise<{ id: string }> }
   const registered = new Map<string, HistoryTool>()
   registerCeteTools({ tools: { register(tool: HistoryTool) { registered.set(tool.name, tool) } } } as never, host)
@@ -1568,7 +1530,7 @@ test('Native execution slots serialize background, foreground and cross-host req
   gates[0]!.resolve()
   await waitUntil(() => gates.length === 2)
   assert.equal(host.tasks.getTask(first.id)?.status, 'completed')
-  assert.equal(host.canReadHistory(sessions[0]!, room.id), false)
+  assert.equal(host.historyScope(sessions[0]!), undefined)
   const events: string[] = []
   const pending = other.ask({ botIdOrName: room.id, text: '@Developer 新的独立问题', onEvent: e => events.push(e.type) })
   await waitUntil(() => events.includes('agent-waiting'))
@@ -1662,7 +1624,7 @@ test('Expired checkpoint pauses once across hosts and resumes without replaying 
   await waitUntil(() => other.tasks.getTask(next.id)?.status === 'completed')
 })
 
-test('Native write conflict pauses before completion and resumes with redacted progress', async t => {
+test('A write conflict pauses before completion and resumes with redacted progress', async t => {
   const { host, store, ctx, dev, dispatch } = controlledTeam(t)
   store.saveBot({ ...dev, mode: 'agent' })
   const original = ctx.get.bind(ctx)
@@ -1682,8 +1644,8 @@ test('Native write conflict pauses before completion and resumes with redacted p
             const emit = listeners.get('session/event')!
             emit({}, { type: 'tool/call', data: { name: 'edit', callId: 'e', arguments: { content: 'private body' } } })
             emit({}, { type: 'tool/result', data: { message: {
-              toolCallId: 'e', isError: true, content: [{ type: 'text', text: 'retry after reading' }],
-            }, error: { code: 'FS_STALE_VERSION' } } })
+              toolCallId: 'e', isError: true, content: [{ type: 'text', text: 'FS_CONFLICT: retry after reading' }],
+            } } })
           },
         },
         dispose() {},

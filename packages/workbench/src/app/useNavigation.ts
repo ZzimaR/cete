@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import type { PluginTab } from '../features/plugins/PluginCenter.tsx'
 import type { SettingsSection } from '../features/settings/ConfigPage.tsx'
 import type { TaskView } from '../features/tasks/TasksInboxPanel.tsx'
 import type { MainView } from './WorkspaceNav.tsx'
@@ -33,6 +34,10 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
     closePanels()
     return true
   }, [setMainView, closePanels])
+  const [pluginTab, setPluginTab] = useState<{ tab: PluginTab; revision: number }>({ tab: 'installed', revision: 0 })
+  const openPlugins = useCallback((tab: PluginTab = 'installed') => {
+    if (openPage('plugins')) setPluginTab(previous => ({ tab, revision: previous.revision + 1 }))
+  }, [openPage])
   const openAgent = useCallback((id: string, tab: AgentTab = 'overview') => {
     if (mainView === 'agent' && agentPage?.id === id) return setAgentPage({ ...agentPage, tab })
     const show = () => {
@@ -63,12 +68,12 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
     return openPage('tasks')
   }
 
-  useEffect(() => window.ceteDesktop?.onOpenSettings(() => openSettings()), [openSettings])
+  useEffect(() => window.ceteDesktop.onOpenSettings(() => openSettings()), [openSettings])
 
   return {
     mainView, setMainView, openPage, memoryCloseGuard,
     agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,
-    settingsSection, openSettings, closeSettings,
+    settingsSection, openSettings, closeSettings, pluginTab, openPlugins,
     taskView, inboxRequest, setInboxRequest, openTasks,
   }
 }

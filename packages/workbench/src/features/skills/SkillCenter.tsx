@@ -1,6 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { getLocale, localize, t } from '../../i18n/index.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '@cete/contracts/types.ts'
@@ -26,8 +25,8 @@ const SOURCE_LABELS: Record<SkillSource, string> = localize({
   imported: t("导入"),
 })
 
-/** A page of its own, or one tab of the plugin page when `embedded`. */
-export function SkillCenter({ skills, bots, onChanged, embedded }: SkillCenterProps & { embedded?: boolean }) {
+/** One tab of the plugin page. */
+export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<SkillSavePayload | null>(null)
@@ -200,11 +199,11 @@ export function SkillCenter({ skills, bots, onChanged, embedded }: SkillCenterPr
       <Icon name="plus" size={14} /> {t("创建技能")}
     </button>
   </>
-  const body = (
-    <div className="cete_center_view" data-embedded={embedded}>
+  return (
+    <div className="cete_center_view" data-embedded="">
       <div className="cete_center_intro">
         <p className="cete_hint">{t("沉淀可复用的工作方法。技能支持「始终启用 / 智能匹配 / 手动调用」，也可以在输入框输入 / 直接调用。")}</p>
-        {embedded && actions}
+        {actions}
       </div>
       <div className="cete_center_toolbar">
         <Tabs label={t("技能来源筛选")} value={filter} onChange={setFilter} items={[
@@ -479,8 +478,4 @@ export function SkillCenter({ skills, bots, onChanged, embedded }: SkillCenterPr
       ) : null}
     </div>
   )
-  return embedded ? body : <section className="cete_page" aria-label={t("技能")}>
-    <PageHeader icon="layers" title={t("技能")}>{actions}</PageHeader>
-    {body}
-  </section>
 }

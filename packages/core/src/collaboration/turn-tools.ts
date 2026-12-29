@@ -2,7 +2,6 @@ import type { BotRecord, CollabTaskRecord, ToolStep } from '@cete/contracts/type
 import { CeteError } from '../errors.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import type { CollaborationContext } from '../tasks/executor.ts'
-import type { SessionId } from '../turns/protocol.ts'
 import { askUserTool, CONSULTATION_TOOL_NAME, delegationTool, handoffTool, taskStatusTool } from './tool-schemas.ts'
 
 export const MAX_DM_DEPTH = 3
@@ -86,7 +85,5 @@ export interface CollaborationTurnTools {
     cfg: ResolvedCeteConfig,
     signal: AbortSignal,
     dmCallStack: string[],
-    parentSessionId?: SessionId,
-    delegationDepth?: number,
   ): Promise<{ targetId: string; targetName: string; reply: string; reasoning?: string; steps?: ToolStep[] }>
 }

@@ -7,7 +7,7 @@ export const menuStyles = `
 }
 .cete_shell .cete_popover::-webkit-scrollbar-track { margin-block: 10px; }
 .cete_popover[data-ready=false] { opacity: 0; }
-:is(.cete_shell, .cete_cfg_shell, .cete_tool_card) {
+:is(.cete_shell, .cete_cfg_shell) {
   --cete-picker-shadow: 0 1px 2px light-dark(#1018200d, #00000066), 0 6px 16px -4px light-dark(#1018201a, #00000066),
     0 20px 44px -12px light-dark(#10182033, #000000b3);
 }

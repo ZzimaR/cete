@@ -125,7 +125,11 @@ export class CeteSchedules {
   private servicesReady = false
   private readonly activeRuns = new Map<string, { controller: AbortController; release: () => void }>()
 
-  constructor(private readonly runtime: CeteRuntime) {}
+  private readonly runtime: CeteRuntime
+
+  constructor(runtime: CeteRuntime) {
+    this.runtime = runtime
+  }
 
   private filename(): string {
     return join(this.runtime.getStore().dataDir, 'schedules.sqlite')
@@ -135,7 +139,7 @@ export class CeteSchedules {
     if (this.disposed) throw new CeteError('Schedule service is disposed.', 'CETE_ABORTED')
     if (this.db) return this.db
     const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
-    if (!sqlite) throw new CeteError('Schedules require SQLite in the DSH Node runtime.', 'CETE_AGENT_UNAVAILABLE')
+    if (!sqlite) throw new CeteError('Schedules require SQLite.', 'CETE_AGENT_UNAVAILABLE')
     const db = new sqlite.DatabaseSync(this.filename())
     db.exec(`
       PRAGMA busy_timeout=1500;

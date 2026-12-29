@@ -6,20 +6,20 @@ export const markdownStyles = `
 .cete_md h1 { font-size: 1.18em; }
 .cete_md h2 { font-size: 1.08em; }
 .cete_md h3, .cete_md h4 { font-size: 1em; }
-.cete_md h4 { color: var(--dsw-alias-label-secondary); }
+.cete_md h4 { color: var(--cete-fg-2); }
 .cete_md > :first-child { margin-top: 0; }
 .cete_md ul, .cete_md ol { margin: 6px 0; padding-left: 20px; }
 .cete_md li > ul, .cete_md li > ol { margin: 3px 0 0; }
 .cete_md li + li { margin-top: 3px; }
-.cete_md li::marker { color: var(--dsw-alias-label-tertiary); }
+.cete_md li::marker { color: var(--cete-fg-3); }
 .cete_md a, button.cete_md_ref {
   color: var(--cete-brand);
   text-decoration: underline 1px color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: .2em;
 }
 :is(.cete_md a, button.cete_md_ref):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
-.cete_md del { color: var(--dsw-alias-label-tertiary); }
-.cete_md hr { border: 0; border-top: 0.5px solid var(--dsw-alias-border-l3); margin: 14px 0; }
+.cete_md del { color: var(--cete-fg-3); }
+.cete_md hr { border: 0; border-top: 0.5px solid var(--cete-line-strong); margin: 14px 0; }
 button.cete_md_ref {
   background: none;
   border: 0;
@@ -37,41 +37,41 @@ button.cete_md_ref {
   margin: 12px 0;
   overflow-x: auto;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
+  border: 0.5px solid var(--cete-line-strong);
 }
 .cete_md_table table { border-collapse: collapse; width: 100%; font-size: 0.94em; }
 .cete_md_table th, .cete_md_table td {
   padding: 7px 12px;
   text-align: left;
   overflow-wrap: normal;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  border-bottom: 0.5px solid var(--cete-line);
   vertical-align: top;
 }
 .cete_md_table th {
   font-weight: 600;
-  color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-markdown-code-block);
+  color: var(--cete-fg-2);
+  background: color-mix(in srgb, var(--cete-fg) 3%, transparent);
   white-space: normal;
 }
 .cete_md_table tr:last-child td { border-bottom: 0; }
 .cete_md blockquote {
   margin: 8px 0;
   padding: 4px 12px;
-  border-left: 2px solid var(--dsw-alias-border-l4);
-  color: var(--dsw-alias-label-secondary);
+  border-left: 2px solid var(--cete-line-strong);
+  color: var(--cete-fg-2);
 }
 .cete_md code {
   font-family: var(--cete-mono);
   font-size: 0.9em;
   padding: 1px 5px;
   border-radius: 6px;
-  background: var(--dsw-alias-markdown-inline-code);
+  background: color-mix(in srgb, var(--cete-fg) 7%, transparent);
 }
 .cete_code_block {
   margin: 8px 0;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-markdown-code-block);
+  border: 0.5px solid var(--cete-line);
+  background: color-mix(in srgb, var(--cete-fg) 3%, transparent);
   overflow: hidden;
 }
 .cete_code_head {
@@ -82,7 +82,7 @@ button.cete_md_ref {
   padding: 4px 6px 4px 14px;
   font-size: 12px;
   color: var(--cete-fg-3);
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--cete-line);
 }
 .cete_code_head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cete_code_head .cete_icon_btn { width: 26px; height: 26px; border-radius: 6px; }
@@ -92,7 +92,7 @@ button.cete_md_ref {
   padding: 14px 16px;
   overflow-x: auto;
   font-family: var(--cete-mono);
-  font-size: max(13.5px, var(--dsh-code-font-size, 13.5px));
+  font-size: 13px;
   line-height: 1.55;
 }
 .cete_code_pre[data-wrap=true] { white-space: pre-wrap; overflow-wrap: anywhere; }

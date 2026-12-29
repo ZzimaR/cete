@@ -2,13 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
-import { createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
-function host(t, work) {
+function host(t, work, credentials) {
   const { runtime, store } = deliveryHost(testTempDir(t, 'cete-studios-'), async () => assert.fail('Unexpected agent'))
   trackDisposable(t, runtime)
+  if (credentials) {
+    const { get } = runtime.ctx
+    runtime.ctx.get = name => name === 'credentials' ? credentials : get(name)
+  }
   const seen = []
   runtime.teammate.run = async (_sender, owner, prompt) => {
     seen.push([owner.id, prompt])
@@ -100,7 +104,7 @@ test('XLSX analysis reads shared and inline strings, rejects formulas and invali
 })
 
 test('Search only sends the explicit query to fixed providers, blocks redirects and never forwards a DeepSeek key to Crossref', async t => {
-  const { call } = host(t)
+  const { call } = host(t, undefined, { resolve: async name => name === 'DEEPSEEK_API_KEY' ? { value: 'placeholder' } : undefined })
   const urls = []
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     urls.push(url)
@@ -116,20 +120,13 @@ test('Search only sends the explicit query to fixed providers, blocks redirects 
     return Response.json({ results: [{ url: 'javascript:alert(0)', title: 'invalid' },
       { url: 'https://example.edu/paper', title: 'Study', snippet: 'Summary' }] })
   })
-  const previous = process.env.DEEPSEEK_API_KEY
-  process.env.DEEPSEEK_API_KEY = 'placeholder'
-  try {
-    const query = provider => call({ action: 'search', provider, query: 'find paper' })
-    assert.equal((await (await query('crossref')).json()).sources[0].doi, '10.1234/example')
-    const response = await (await query('deepseek')).json()
-    assert.equal(response.sources.length, 1)
-    assert.equal(response.sources[0].access, 'snippet')
-    assert.equal((await query('elsewhere')).status, 400)
-    assert.equal(urls.length, 2)
-  } finally {
-    if (previous === undefined) delete process.env.DEEPSEEK_API_KEY
-    else process.env.DEEPSEEK_API_KEY = previous
-  }
+  const query = provider => call({ action: 'search', provider, query: 'find paper' })
+  assert.equal((await (await query('crossref')).json()).sources[0].doi, '10.1234/example')
+  const response = await (await query('deepseek')).json()
+  assert.equal(response.sources.length, 1)
+  assert.equal(response.sources[0].access, 'snippet')
+  assert.equal((await query('elsewhere')).status, 400)
+  assert.equal(urls.length, 2)
 })
 
 test('Opt-in topic discovery runs once, preserves its manifest and limits claims to accessible material', async t => {

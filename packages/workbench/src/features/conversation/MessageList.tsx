@@ -58,7 +58,8 @@ interface Props {
   setSaveSkillTarget: (value: { messageId?: string; text: string }) => void
   setSaveMemoryTarget: (value: { messageId?: string; text: string }) => void
   setLightboxUrl: (url: string) => void
-  setMainView: (view: 'memory' | 'skills') => void
+  openMemory: () => void
+  openSkills: () => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   conversation: Pick<Conversation,
     'sessionId' | 'messages' | 'compaction' | 'historyError' | 'hasEarlier' | 'loadingEarlier' | 'loadMessages' | 'resetHistory' | 'sending' | 'run' | 'drafts' | 'setBannerError' | 'quotes' | 'setQuotes' | 'handleSend' | 'handleResumeFromMessage'>
@@ -68,7 +69,7 @@ export function MessageList({
   archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
-  setMainView, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
+  openMemory, openSkills, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
@@ -189,11 +190,11 @@ export function MessageList({
             {blocked?.teammateId ? t("检查 {name} 的权限", { name: target.name }) : t("检查执行权限")}
           </button>
         ) : null}
-        {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && (issue === 'workspace' || issue === 'sandbox') ? (
+        {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && issue === 'sandbox' ? (
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
         ) : null}
       </>}>
-        {issue ? t(permissionAdvice[issue]) : t("请检查 DSH 插件或重新选择执行权限。")}
+        {issue ? t(permissionAdvice[issue]) : t("请在智能体主页的「文件与权限」中重新选择执行权限。")}
       </Notice>
     )
   }
@@ -311,8 +312,8 @@ export function MessageList({
           {msg.contextTrace && (
             <ContextTraceBar sessionId={conversation.sessionId} trace={msg.contextTrace} conversationId={selectedId} messageId={msg.id}
               onSource={(id, at) => messages.some(m => m.id === id) ? jumpToMessage(id) : onOpenMessage(id, at)}
-              onOpenMemoryCenter={() => setMainView('memory')}
-              onOpenSkillCenter={() => setMainView('skills')} />
+              onOpenMemoryCenter={openMemory}
+              onOpenSkillCenter={openSkills} />
           )}
           {usage}
           <MessageActions

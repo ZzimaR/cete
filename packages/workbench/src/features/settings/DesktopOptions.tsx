@@ -19,13 +19,13 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
   const pick = async () => {
     setPicking(true)
     try {
-      const folder = await window.ceteDesktop!.chooseFolder()
+      const folder = await window.ceteDesktop.chooseFolder()
       if (folder) await report(desktop.save({ defaultWorkspace: folder }))
     } catch { await report(Promise.resolve(false)) } finally { setPicking(false) }
   }
   return <>
     <Choice label={t("默认权限")} hint={t("没有单独设置权限的智能体都按这一项。除了查看，运行命令始终先问你。")} value={settings.defaultPermission} disabled={disabled}
-      options={standingPolicies.map(policy => [policy, permissionOptions(true)[policy].title] as const)}
+      options={standingPolicies.map(policy => [policy, permissionOptions[policy].title] as const)}
       onChange={defaultPermission => void report(desktop.save({ defaultPermission }))} />
     <TextSetting stacked label={t("默认工作目录")} hint={t("仅用于新建的智能体和群聊，已有工作区不受影响。")} value={settings.defaultWorkspace}
       disabled={disabled} placeholder={t("输入绝对路径或点击右侧选择目录")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>

@@ -2,13 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { roomTurns, settings, settingValue, withinLimits, type SettingKey } from '../packages/contracts/src/settings.ts'
 import { readCeteConfig } from '../packages/core/src/config.ts'
-import { Config } from '../packages/dsh-plugin/lib/index.js'
 
 const keys = Object.keys(settings) as SettingKey[]
 
 test('every general setting reaches the host configuration and the plugin form', () => {
   assert.deepEqual(Object.keys(readCeteConfig()), keys)
-  assert.deepEqual(Object.keys(Config.dict!).sort(), [...keys].sort())
   for (const key of keys) assert.equal(readCeteConfig()[key], settings[key].default)
 })
 

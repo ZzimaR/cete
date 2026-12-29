@@ -5,10 +5,10 @@ import test from 'node:test'
 import { logos } from '../packages/workbench/src/features/models/logos.ts'
 
 // Each part of the interface has one implementation. These checks name the file that owns it.
-const roots = ['workbench', 'dsh-plugin'].map(name => join(import.meta.dirname, '../packages', name, 'src'))
-const files = roots.flatMap(root => readdirSync(root, { recursive: true, encoding: 'utf8' })
+const root = join(import.meta.dirname, '../packages/workbench/src')
+const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
   .filter(file => /\.tsx?$/.test(file) && !file.startsWith('styles'))
-  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) })))
+  .map(file => ({ name: file.replaceAll('\\', '/'), path: join(root, file) }))
 const using = (pattern: RegExp) => files.filter(file => pattern.test(readFileSync(file.path, 'utf8')))
   .map(file => file.name).sort()
 

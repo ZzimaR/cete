@@ -11,7 +11,7 @@ export const conversationStyles = `
 }
 
 .cete_header {
-  height: max(52px, var(--dsh-frame-top-clearance, 52px));
+  height: 52px;
   border-bottom: 1px solid var(--cete-line);
   padding: 0 14px 0 12px;
   display: flex;
@@ -48,10 +48,10 @@ export const conversationStyles = `
   padding-right: 148px;
 }
 :root[data-cete-desktop='true'][data-cete-mac='true'] .cete_shell {
-  --dsh-frame-leading-clearance: 78px;
+  --cete-frame-leading: 78px;
 }
 .cete_shell[data-sidebar='false'] .cete_header {
-  padding-left: max(12px, var(--dsh-frame-leading-clearance, 12px));
+  padding-left: max(12px, var(--cete-frame-leading, 12px));
 }
 .cete_header_left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cete_header_title {
@@ -87,10 +87,9 @@ export const conversationStyles = `
 .cete_member_stack_item {
   display: inline-flex;
   border-radius: 10px;
-  box-shadow: 0 0 0 2px var(--dsw-alias-bg-base);
+  box-shadow: 0 0 0 2px var(--cete-canvas);
 }
 .cete_member_stack_item + .cete_member_stack_item { margin-left: -6px; }
-
 
 .cete_scroll {
   flex: 1;
@@ -179,7 +178,7 @@ export const conversationStyles = `
 .cete_connect header small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); }
 .cete_connect .cete_btn { flex: none; }
 .cete_connect_form { display: grid; gap: 10px; }
-.cete_connect_form small, .cete_connect_reason { font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); }
+.cete_connect_form small { font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); }
 .cete_connect_form small .cete_text_action { margin-inline-start: 6px; }
 .cete_connect_fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .cete_connect_fields .cete_input { height: 38px; }
@@ -188,9 +187,6 @@ export const conversationStyles = `
 .cete_connect_fields .cete_btn { height: 38px; }
 .cete_connect_dialog { width: min(560px, 100%); }
 .cete_connect_dialog .cete_hint { margin: 0 0 14px; }
-.cete_start_path { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.cete_start_path label { width: 100%; text-align: left; font-size: 13px; }
-.cete_start_path input { margin-top: 8px; width: 100%; }
 .cete_hero_title { font-size: 24px; font-weight: 680; letter-spacing: -.025em; overflow-wrap: anywhere; }
 /* Starters fill the message box, so they share its width and left edge. */
 .cete_starters { box-sizing: border-box; width: 100%; max-width: var(--cete-content-width); margin: 0 auto 10px; }
@@ -241,16 +237,6 @@ export const conversationStyles = `
 }
 .cete_hero_desc { text-wrap: balance; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); max-width: 420px; }
 .cete_hero_members { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
-.cete_hero_member {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px 3px 3px;
-  border-radius: 10px;
-  font-size: 12px;
-  color: var(--cete-fg-2);
-  background: var(--cete-subtle);
-}
 /* ── Turns ──────────────────────────────────────────────────────────────────── */
 .cete_turn { display: flex; flex-direction: column; min-width: 0; animation: cete_in var(--cete-move) ease-out both; }
 @keyframes cete_in {
@@ -270,7 +256,7 @@ export const conversationStyles = `
   max-width: min(78%, 620px);
   padding: 10px 14px;
   border-radius: 16px;
-  background: var(--dsw-specific-bubble, color-mix(in srgb, var(--cete-fg) 6%, transparent));
+  background: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
   color: var(--cete-fg);
   line-height: 1.6;
 }
@@ -411,7 +397,6 @@ export const conversationStyles = `
 }
 .cete_streaming > .cete_md:not(:has(> p:last-child)) + .cete_caret { display: none; }
 @keyframes cete_caret { 50% { opacity: 0; } }
-
 
 .cete_reply_footer {
   display: flex;
@@ -673,7 +658,7 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   height: 28px;
   padding: 0 6px 0 9px;
   border-radius: 10px;
-  background: var(--dsw-alias-bg-base);
+  background: var(--cete-canvas);
   box-shadow: inset 0 0 0 1px var(--cete-line-strong);
   color: var(--cete-fg-2);
   font-size: 12px;
@@ -709,7 +694,6 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.25);
   z-index: 3;
 }
-
 
 .cete_header_left > .cete_icon_btn { position: relative; }
 .cete_header_left .cete_nav_unread { position: absolute; top: 2px; right: 1px; margin: 0; }

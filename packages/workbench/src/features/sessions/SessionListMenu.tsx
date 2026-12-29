@@ -51,7 +51,7 @@ export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFil
         try { field.showPicker() } catch { /* Keep keyboard focus on the select. */ }
       }}>
       <Tabs fill label={t("侧栏内容")} value={inbox ? 'inbox' : 'sessions'} onChange={view => switchList(view === 'inbox')}
-        items={[{ id: 'sessions', icon: 'dshQueue', label: t("会话列表") }, { id: 'inbox', icon: 'mail', label: t("收件箱") }]} />
+        items={[{ id: 'sessions', icon: 'chat', label: t("会话列表") }, { id: 'inbox', icon: 'mail', label: t("收件箱") }]} />
       <hr />
       {inbox ? <div><Icon name="mail" size={15} />
         <Options label={t("通知状态")} value={Number(unreadOnly)} options={[[0, t("全部")], [1, t("未读")]]}
@@ -67,10 +67,10 @@ export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFil
             options={preferenceChoices(sessionSorts)}
             onChange={sessionSort => updatePreferences({ sessionSort })} />
         </div>
-        {window.ceteDesktop && <div><Icon name="grid" size={15} />
+        <div><Icon name="grid" size={15} />
           <Options label={t("颜色标签")} value={tag} onChange={setTag}
             options={[[-1, t("全部")], ...colorNames.map((name, index) => [index, t(name)] as const)]} />
-        </div>}
+        </div>
         <div><Icon name="archive" size={15} />
           <Options<SessionFilter> label={t("会话状态")} value={filter} onChange={setFilter}
             options={[['active', t("未归档")], ['archived', t("已归档")], ['all', t("全部")], ['pinned', t("仅置顶")], ['drafts', t("仅草稿")]]} />

@@ -215,17 +215,6 @@ export const editorStyles = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cete_folder_help summary { cursor: pointer; }
-.cete_folder_help[open] {
-  color: var(--cete-fg-2);
-  font-size: 12px;
-  padding: 8px 10px;
-  border-inline-start: 3px solid var(--cete-accent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--cete-accent) 6%, transparent);
-}
-.cete_folder_help[open] summary { color: var(--cete-fg); font-weight: 600; margin-bottom: 4px; }
-.cete_folder_help button { margin-top: 6px; }
 .cete_folder_promote {
   border: none;
   background: transparent;
@@ -294,10 +283,6 @@ export const editorStyles = `
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-}
-.cete_perm_default_btn {
-  font-size: 12px;
-  padding: 2px 9px;
 }
 .cete_perm_grid {
   display: grid;

@@ -3,45 +3,11 @@ import test from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { testCustomModelEndpoint } from '../packages/core/src/custom-model.ts'
 import { buildConversationEntries } from '../packages/core/src/context/conversation.ts'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { addQuote, buildQuotePreview, formatQuotedContext, MAX_QUOTES, quotesOf, sanitizeMessageQuote, sanitizeQuotes } from '../packages/contracts/src/quote.ts'
 import { countTokens } from '../packages/contracts/src/token-count.ts'
 import type { MessageRecord } from '../packages/contracts/src/types.ts'
-
-test('testCustomModelEndpoint scopes saved keys to exact URL and filters invalid/leaked IDs', async t => {
-  const calls: Array<{ url: string; auth: string | null }> = []
-  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
-    calls.push({ url, auth: new Headers(init?.headers).get('Authorization') })
-    assert.equal(init?.redirect, 'error')
-    return Response.json({
-      data: [{ id: 'gpt-4.1-mini' }, { id: 'secret-saved-key-echo' }, { id: '../escape' }, { id: 'deepseek-chat' }],
-    })
-  })
-
-  // Matching savedBaseUrl uses savedApiKey and strips any echoed secret from model IDs.
-  const ok = await testCustomModelEndpoint({
-    baseUrl: 'https://api.example.com/v1',
-    savedBaseUrl: 'https://api.example.com/v1/chat/completions',
-    savedApiKey: 'secret-saved-key',
-    model: 'deepseek-chat',
-  })
-  assert.equal(calls.at(-1)?.url, 'https://api.example.com/v1/models')
-  assert.equal(calls.at(-1)?.auth, 'Bearer secret-saved-key')
-  assert.deepEqual(ok, { status: 'listed', models: ['deepseek-chat', 'gpt-4.1-mini'] })
-
-  // Changed baseUrl NEVER receives savedApiKey.
-  const changed = await testCustomModelEndpoint({
-    baseUrl: 'https://other.example.com/v1',
-    savedBaseUrl: 'https://api.example.com/v1',
-    savedApiKey: 'secret-saved-key',
-    model: 'gpt-4.1-mini',
-  })
-  assert.equal(calls.at(-1)?.url, 'https://other.example.com/v1/models')
-  assert.equal(calls.at(-1)?.auth, null)
-  assert.equal(changed.status, 'listed')
-})
 
 test('quote helpers sanitize, preview, and format safely', () => {
   assert.equal(buildQuotePreview('Hello\n```ts\nconst x = 1\n```\nworld'), 'Hello [代码片段] world')

@@ -68,7 +68,7 @@ export const previewStyles = `
 .cete_preview_grip:is(:hover, :active, :focus-visible)::after { background: var(--cete-accent-ring); }
 .cete_preview_bar {
   display: flex; align-items: center; gap: 4px; padding: 0 10px;
-  height: max(52px, var(--dsh-frame-top-clearance, 52px)); border-bottom: 1px solid var(--cete-line);
+  height: 52px; border-bottom: 1px solid var(--cete-line);
 }
 .cete_preview_tabs {
   display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0;
@@ -90,17 +90,6 @@ export const previewStyles = `
 .cete_shell .cete_preview_tabs button:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .cete_preview_pane:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .cete_preview_pane[hidden] { display: none; }
-.cete_web_tools { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--cete-line); }
-.cete_web_tools label {
-  display: flex; gap: 7px; flex: 1; min-width: 0; padding: 0 11px; align-items: center;
-  background: var(--cete-subtle); color: var(--cete-fg-3); border-radius: 16px;
-}
-.cete_web_tools label:focus-within { box-shadow: 0 0 0 1px var(--cete-accent-ring); }
-.cete_web_tools input { flex: 1; min-width: 0; height: 32px; font-size: 13px; color: var(--cete-fg); border: none; background: none; }
-.cete_shell .cete_web_tools input:focus-visible { outline: none; }
-.cete_web_frame { flex: 1; min-height: 0; position: relative; }
-.cete_web_frame[aria-busy=true]::before { content: ''; position: absolute; inset-inline: 0; height: 2px; background: var(--cete-accent); }
-.cete_web_frame iframe { display: block; width: 100%; height: 100%; border: none; background: var(--cete-canvas); color-scheme: inherit; }
 .cete_file_preview footer a { color: var(--cete-accent); text-decoration: none; }
 .cete_file_preview footer a:hover { text-decoration: underline; }
 @container preview (max-width: 439px) {

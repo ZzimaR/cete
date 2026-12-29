@@ -2,20 +2,16 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { Context } from '@deepseek-ai/cordis'
-import {
-  CeteStore,
-  CeteMemoryService,
-  parseSkillMarkdown,
-  createCeteFetchRoutes,
-  CeteRuntime,
-  nextCronMs,
-  estimateTokens,
-} from '../packages/dsh-plugin/lib/index.js'
+import { CeteStore, createCeteFetchRoutes, CeteRuntime } from '../packages/core/src/host.ts'
+import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
+import { parseSkillMarkdown } from '../packages/core/src/skills/importer.ts'
+import { nextCronMs } from '../packages/core/src/schedules.ts'
+import { estimateTokens } from '../packages/core/src/context/budget.ts'
 import { truncateToTokenBudget } from '../packages/core/src/context/budget.ts'
 import { createMentionIndex, isDirectAssignment } from '../packages/contracts/src/mentions.ts'
 import { parseSpeakers } from '../packages/core/src/collaboration/router.ts'
 import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
+import type { AgentContext } from '../packages/core/src/services.ts'
 import { ceteApi } from '../packages/workbench/src/api/index.ts'
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 
@@ -124,7 +120,7 @@ test('M4: coordinateFileWrites enforces assertWriteAllowed on bash and pwsh tool
       if (event === 'tools/execute') handlers.push(fn)
     },
     get() { return undefined },
-  } as unknown as Context
+  } as unknown as AgentContext
 
   let leaseLost = false
   coordinateFileWrites(fakeCtx, dir, dir, () => {
@@ -149,10 +145,8 @@ test('M4: coordinateFileWrites enforces assertWriteAllowed on bash and pwsh tool
 
 test('M11: /api/cete/messages-clear checks outbox.assertIdle using canonical bot ID when called with display name', async (t) => {
   const dir = testTempDir(t, 'cete-clear-outbox-')
-  const ctx = new Context()
-  afterTest(t, () => ctx.scope?.dispose?.())
   const store = new CeteStore(dir)
-  const runtime = new CeteRuntime(ctx, store, { dataDir: dir })
+  const runtime = new CeteRuntime({ get() {} } as never, store, { dataDir: dir })
   const hold = Promise.withResolvers<never>()
   runtime.ask = () => hold.promise
   afterTest(t, () => {

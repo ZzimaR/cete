@@ -309,7 +309,7 @@ export function ConversationSidebar({
     const allTargetSessions = treeMode ? listed(bot.id) : []
     const hasTreeSessions = treeMode && (status !== 'active'
       ? allTargetSessions.length > 0
-      : allTargetSessions.length > 1 || (Boolean(window.ceteDesktop) && allTargetSessions.some(r => r.messageCount)) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
+      : allTargetSessions.length > 1 || allTargetSessions.some(r => r.messageCount) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
     const projects = expanded ? projectsOf(bot, allTargetSessions) : []
     // The sessions below already show their own marks and times.
@@ -448,7 +448,7 @@ export function ConversationSidebar({
             if (action === 'filters') return <SessionListMenu key={action} tag={tag} setTag={setTag} inbox={inbox}
               switchList={value => { setInbox(value); setCollapsed(c => ({ ...c, recent: false })) }}
               filter={status} setFilter={setStatus} unreadOnly={unreadOnly} setUnreadOnly={setUnreadOnly} />
-            return window.ceteDesktop && <SessionNavigation key={action} action={action} collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
+            return <SessionNavigation key={action} action={action} collapsed={!!collapsed.bots && !!collapsed.recent} fold={fold}
               hidden={!listed(globalRecent ? '*' : selectedId).some(row => row.id === sessions.key)}
               clear={() => { clearFilters(); if (sessions.active?.archivedAtMs) setStatus('all') }} locate={locate} />
           })}
@@ -531,7 +531,7 @@ export function ConversationSidebar({
             return (
               <button type="button" key={row.id} {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
                 title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="dshQueue" size={14} />}
+                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
                 <span className="cete_session_row_body">
                   <span className="cete_session_row_top">
                     <span className="cete_session_row_title">{titleFor(row)}</span>

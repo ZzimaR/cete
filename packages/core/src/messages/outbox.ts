@@ -53,13 +53,24 @@ export class MessageOutbox {
   private readonly timer: ReturnType<typeof setInterval>
   private disposed = false
 
+  private readonly db: DatabaseSync
+  private readonly store: CeteStore
+  private readonly ask: (options: AskOptions) => Promise<unknown>
+  private readonly dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void
+  private readonly activeRun: (target: string, sessionId?: string) => { sessionId?: string } | undefined
+
   constructor(
-    private readonly db: DatabaseSync,
-    private readonly store: CeteStore,
-    private readonly ask: (options: AskOptions) => Promise<unknown>,
-    private readonly dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void,
-    private readonly activeRun: (target: string, sessionId?: string) => { sessionId?: string } | undefined,
+    db: DatabaseSync,
+    store: CeteStore,
+    ask: (options: AskOptions) => Promise<unknown>,
+    dispatchParallel: (room: BotRecord, members: BotRecord[], item: OutgoingMessage) => void,
+    activeRun: (target: string, sessionId?: string) => { sessionId?: string } | undefined,
   ) {
+    this.db = db
+    this.store = store
+    this.ask = ask
+    this.dispatchParallel = dispatchParallel
+    this.activeRun = activeRun
     db.exec(`
       CREATE TABLE IF NOT EXISTS outbox (
         id TEXT PRIMARY KEY, target TEXT NOT NULL, payload TEXT, status TEXT NOT NULL,
@@ -105,7 +116,7 @@ export class MessageOutbox {
     const now = Date.now()
     this.db.prepare(`UPDATE outbox SET status='done',payload=NULL,updated=?,waiting=NULL
       WHERE cancelled=1 AND (status='queued' OR (status='running' AND (expires IS NULL OR expires <= ?)))`).run(now, now)
-    this.db.prepare(`UPDATE outbox SET status='interrupted', error='宿主中断，请核对历史后决定是否重发'
+    this.db.prepare(`UPDATE outbox SET status='interrupted', error='应用中断，请核对历史后决定是否重发'
       WHERE status IN ('running','dispatching') AND cancelled=0 AND (expires IS NULL OR expires <= ?)`).run(now)
     // Recheck at the lease deadline instead of waiting for the next 30s task sweep.
     const next = this.db.prepare("SELECT MIN(expires) AS deadline FROM outbox WHERE status IN ('running','dispatching')").get()

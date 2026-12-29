@@ -5,10 +5,10 @@ import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
 import type { ToolDefinition } from '@cete/core/tools'
 
 test('native history validates arguments before storage, bounds reads and respects expired scopes', async t => {
-  const store = new CeteStore(testTempDir(t, 'cete-native-'), { seedDefaults: false, desktop: true })
+  const store = new CeteStore(testTempDir(t, 'cete-native-'), { seedDefaults: false })
   const tools = new Map<string, ToolDefinition>()
   const ctx = {
-    get: (key: string) => key === 'ceteDesktop' ? true : undefined,
+    get: () => undefined,
     tools: { register(tool: ToolDefinition) { tools.set(tool.name, tool); return () => tools.delete(tool.name) } },
   }
   const runtime = trackDisposable(t, new CeteRuntime(ctx, store, { backgroundModelMode: 'off' }))
@@ -24,6 +24,8 @@ test('native history validates arguments before storage, bounds reads and respec
   }
   assert.equal(lookup.mock.callCount(), 0)
   await assert.rejects(run({ bot: bot.id }, 'cete-expired'), { code: 'CETE_INVALID_ARGS' }, 'an unbound Cete agent must not read history')
+  const session = store.createSession(bot.id, { title: 'Work' })
+  t.mock.method(runtime, 'historyScope', (id: string) => id === 'test' ? { targetId: bot.id, sessionId: session.id } : undefined)
   const read = t.mock.method(store, 'getMessages')
   await run({ bot: bot.id, extra: true })
   await run({ bot: bot.id, limit: 250 })

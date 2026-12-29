@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -174,27 +174,6 @@ test('A read-only Chat reviewer pages through assigned inputs, with bounded hist
   await until(() => done(third.id))
   assert.equal(rt.tasks.getTask(third.id).status, 'failed')
   assert.match(rt.tasks.getTask(third.id).error, /结束标记/)
-})
-
-test('Native Agent rejects truncated reports but accepts a completed continuation', async (t) => {
-  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-ceiling-'), async ({ prompt, finish, emit }) => {
-    finish('max-tokens')
-    const continued = prompt.includes('continue')
-    if (continued) finish('stop')
-    emit('turn/end', { reason: { kind: 'max-tokens' } })
-    return continued ? 'completed report' : 'partial report'
-  })
-  trackDisposable(t, runtime)
-  const owner = store.saveBot({ name: 'Author', kind: 'bot', mode: 'agent' })
-  for (const objective of ['draft', 'continue']) {
-    const { id } = runtime.dispatchAsyncTask({ ownerIdOrName: owner.id, objective })
-    await until(() => ['failed', 'completed'].includes(runtime.tasks.getTask(id).status))
-    const task = runtime.tasks.getTask(id)
-    if (objective === 'draft') {
-      assert.match(task.error, /输出上限/)
-      assert.equal(task.result, undefined)
-    } else assert.equal(task.result, 'completed report')
-  }
 })
 
 test('Task search preserves Unicode offsets, treats punctuation literally and respects review scope', (t) => {

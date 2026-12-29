@@ -60,7 +60,7 @@ test('the last step has no tools and asks for a summary instead of failing', asy
   await f.turn.whenIdle()
   assert.equal(f.inputs.length, 3)
   assert.match(words(f.inputs[2]!.messages.at(-1)), /\[Step limit\]/)
-  assert.equal(f.events.at(-1)!.type, 'turn/end')
+  assert.equal(f.events.at(-1)!.type, 'assistant/message')
 })
 
 test('the same call over and over is refused, and a different one still runs', async () => {
@@ -112,6 +112,21 @@ test('a request the provider calls too long is shortened and sent once more', as
   await assert.rejects(hopeless.turn.whenIdle(), /too long/)
 })
 
+test('a reply cut off at the output limit fails instead of counting as finished', async () => {
+  const events: string[] = []
+  const turn = createTurnRunner({
+    model: { async *stream() {
+      yield { type: 'text-delta' as const, text: 'half a rep' }
+      yield { type: 'finish' as const, reason: { kind: 'max-tokens' } }
+    } },
+    agentOptions: { model: 'm' }, tools: createToolRegistry(() => true), sessionId: 'test', signal: new AbortController().signal,
+    maxToolSteps: () => 5, systemPrompt: () => '', middleware: () => [], frame() {}, emit: type => events.push(type),
+  })
+  turn.steer(request('write it'))
+  await assert.rejects(turn.whenIdle(), /输出上限/)
+  assert.equal(events.includes('assistant/message'), false)
+})
+
 test('compaction leaves room for the reply and does nothing when there is nothing old', async () => {
   assert.equal(compactionLimit(200_000), 170_000)
   assert.equal(compactionLimit(32_000), 16_000)
@@ -125,7 +140,7 @@ test('compaction leaves room for the reply and does nothing when there is nothin
 
 test('a checklist is read from its call, and only the newest one stays on the reply', () => {
   const log = new StepLog({ args: 80, result: 20 })
-  const write = (todos: unknown) => log.call({ name: TODO_TOOL, arguments: { todos } }).step
+  const write = (todos: unknown) => log.call({ name: TODO_TOOL, arguments: { todos } })
   const first = write([{ content: 'Find it', status: 'in_progress' }, { content: 'Fix it', status: 'pending' }])
   assert.deepEqual(first.todos?.map(item => item.status), ['in_progress', 'pending'])
   const second = write([{ content: 'Find it', status: 'completed' }, { content: 'use sk-abcdefghijklmnopqrstuvwxyz123456', status: 'cancelled' },
@@ -137,7 +152,7 @@ test('a checklist is read from its call, and only the newest one stays on the re
     assert.equal(write(broken).todos, undefined)
     assert.ok(second.todos, 'a call that fails leaves the list as it was')
   }
-  assert.equal(log.call({ name: 'other', arguments: { todos: [{ content: 'x', status: 'pending' }] } }).step.todos, undefined)
+  assert.equal(log.call({ name: 'other', arguments: { todos: [{ content: 'x', status: 'pending' }] } }).todos, undefined)
 })
 
 test('a plan needs a title, which may follow a short introduction but not sit in a code block', () => {

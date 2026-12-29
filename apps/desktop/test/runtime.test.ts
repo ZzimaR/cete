@@ -9,7 +9,7 @@ import { isChatModel, normalizeProviderBaseUrl, providers, suggestedModels, vali
 import { checkConnection, ModelClient, parseStream, type Input } from '../src/runtime/providers.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { workspaceTools, checkedPath, guardProfile } from '../src/runtime/files.ts'
-import { localAgents, permissions } from '../src/runtime/agent.ts'
+import { localAgents } from '../src/runtime/agent.ts'
 
 function stream(...frames: object[]) {
   const body = ': keepalive\r\n' + frames.map(frame => 'data: ' + JSON.stringify(frame) + '\r\n\r\n').join('') + 'data: [DONE]'
@@ -184,7 +184,7 @@ test('local agent never executes a denied or read-only tool, even if requested b
     sessionId: 'sample', meta: { cwd: root }, agentOptions: { model }, signal: new AbortController().signal,
     async setup(ctx: any) { ctx.get('tools').restrict({ deny: ['read'] }) },
   })
-  permissions.set(agent.session, 'read-only')
+  agent.session.policy = 'read-only'
   await agent.whenIdle()
   assert.equal(step, 2)
   agent.cancel()

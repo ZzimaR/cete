@@ -173,7 +173,7 @@ export interface DesktopBridge {
 }
 
 declare global {
-  interface Window { ceteDesktop?: DesktopBridge }
+  interface Window { ceteDesktop: DesktopBridge }
 }
 
 export type ServiceDraft = {

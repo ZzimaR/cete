@@ -16,13 +16,13 @@ function beginWrite(db: DatabaseSync, until: number) {
 }
 
 /**
- * Serialize synchronous JSON read-modify-write operations across DSH hosts.
+ * Serialize synchronous JSON read-modify-write operations across processes.
  * SQLite does not queue waiters, so a host first takes the turn, then waits for the lock as the only one in line.
  * A host that just wrote has to take a new turn. The system frees both locks when a host crashes.
  */
 export function withStoreLock<T>(dir: string, write: () => T): T {
   const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
-  if (!sqlite) throw new CeteError('Writing Cete data requires SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+  if (!sqlite) throw new CeteError('Writing Cete data requires SQLite.', 'CETE_AGENT_UNAVAILABLE')
   const until = Date.now() + 15_000
   const db = new sqlite.DatabaseSync(join(dir, 'store-lock.sqlite'))
   try {
@@ -44,7 +44,7 @@ export function tryClaimConversation(dir: string, botId: string) {
 
 export function tryClaimExecution(dir: string, scope: 'agent' | 'conversation' | 'file' | 'workspace', identity: string): (() => void) | undefined {
   const sqlite = process.getBuiltinModule?.('node:sqlite') as typeof import('node:sqlite') | undefined
-  if (!sqlite) throw new CeteError('Conversation claims require SQLite in the DSH runtime.', 'CETE_AGENT_UNAVAILABLE')
+  if (!sqlite) throw new CeteError('Conversation claims require SQLite.', 'CETE_AGENT_UNAVAILABLE')
   const locksDir = join(dir, scope + '-locks')
   mkdirSync(locksDir, { recursive: true })
   const key = createHash('sha256').update(identity).digest('hex')

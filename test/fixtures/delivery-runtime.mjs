@@ -1,13 +1,13 @@
 import { resolve } from 'node:path'
 
-// The model and the external DSH tool body are scripted. The Cete agent setup,
+// The model and the tool body are scripted. The Cete agent setup,
 // dispatch wrapper, event stream, task executor, store and SQLite are production code.
-export function createDeliveryHost(api, directory, execute, jobs) {
+export function createDeliveryHost(api, directory, execute) {
   const store = new api.CeteStore(directory, { seedDefaults: false })
   const services = {
     agentDefaultModel: { currentSelection: () => ({ provider: 'fixture', model: 'delivery' }) },
     llm: { listProviders: () => [{ id: 'fixture' }], listModels: async () => [{ id: 'delivery', provider: 'fixture' }] },
-    tools: { definitions: () => [] },
+    tools: { getAll: () => [] },
     agents: {
       async create(options) {
         const listeners = new Map()
@@ -23,12 +23,10 @@ export function createDeliveryHost(api, directory, execute, jobs) {
           },
           get(name) {
             if (name === 'tools') return { register(def) { registered.set(def.name, def); return () => registered.delete(def.name) } }
-            if (name === 'jobs') return jobs
             if (name === 'systemPrompt') return {
               section(def) { system = def.text; return () => {} },
             }
-            if (name === 'fs') return { resolve: async (path, opts) => ({ targetKey: resolve(opts.cwd, path) }) }
-            if (name === 'workingDirectory') return { ensure: async () => cwd }
+            if (name === 'fs') return { resolve: path => ({ targetKey: resolve(cwd, path), displayPath: resolve(cwd, path) }) }
           },
         }
         await options.setup(ctx)

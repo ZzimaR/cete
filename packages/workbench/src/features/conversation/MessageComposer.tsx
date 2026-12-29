@@ -83,7 +83,7 @@ interface Props {
   onEditAccess: () => void
   onProjectMoved: () => void
   onBotSaved: (updated: PublicBotRecord) => void
-  modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection' | 'permissionPresets'> | null
+  modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection'> | null
   needsCredential?: boolean
   inlineStop: boolean
   arrangement: Arrangement
@@ -465,7 +465,7 @@ export function MessageComposer({
           <MenuButton label={t("消息工具")} className="cete_icon_btn cete_tools_toggle" side="above" align="start"
             face={uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}>{() => <>
             <div role="group">
-              {window.ceteDesktop && <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("窗口截图")}</MenuItem>}
+              <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("窗口截图")}</MenuItem>
               <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("添加附件")}</MenuItem>
               {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("点名成员 @")}</MenuItem>}
               {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("调用技能 /")}</MenuItem>}
@@ -488,7 +488,7 @@ export function MessageComposer({
             side="above" align="start" face={<><Icon name="layers" size={14} />{t("本条安排")}<Icon name="chevronDown" size={12} /></>}>
             {() => arrangements}
           </MenuButton>}
-          <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} presets={modelStatus?.permissionPresets ?? []} />
+          <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
           {planning && (
             <button type="button" className="cete_dispatch_tag" title={t("退出计划模式")} onClick={() => setPlanning(false)}>
               <Icon name="plan" size={13} />{t("计划模式")}<Icon name="close" size={12} />
@@ -513,7 +513,7 @@ export function MessageComposer({
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
-          onProviders={window.ceteDesktop ? onConfigure : undefined} />}
+          onProviders={onConfigure} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}

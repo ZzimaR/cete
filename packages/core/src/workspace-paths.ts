@@ -29,7 +29,7 @@ export type DirectoryIssue = {
   detail?: string
 }
 
-/** DSH additional grants require an existing directory with no symlink in its path. */
+/** An additional folder must exist and have no symlink in its path. */
 export function inspectPhysicalDirectory(dir: string): { ok: true; physical: string } | ({ ok: false } & DirectoryIssue) {
   try {
     const entry = lstatSync(dir, { throwIfNoEntry: false })

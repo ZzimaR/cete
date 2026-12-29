@@ -11,7 +11,7 @@ export function ChatGPTAccounts({ state }: { state?: ChatGPTState }) {
   async function run(action: ChatGPTAction) {
     setPending(action)
     setNotice('')
-    const result = await window.ceteDesktop!.chatGPT(action).catch(() => 'error')
+    const result = await window.ceteDesktop.chatGPT(action).catch(() => 'error')
     setPending(undefined)
     if (result === 'local') setNotice(t("已在本机退出。远端撤销未确认，可在 ChatGPT 设置中断开连接。"))
     if (result === 'disabled') setNotice(t("已登录，尚未允许使用 ChatGPT 方案。可重新授权或使用其他服务商。"))

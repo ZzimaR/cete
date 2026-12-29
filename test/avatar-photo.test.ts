@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { clampOffset, cropArea } from '../packages/workbench/src/components/avatars/crop.ts'
 import { AvatarPhotos, MAX_PHOTO_BYTES } from '../packages/core/src/avatars.ts'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const png = (seed: number) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(24, seed)])

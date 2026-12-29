@@ -1,13 +1,11 @@
 import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { pathToFileURL } from 'node:url'
-import { Context } from '@deepseek-ai/cordis'
-import { ToolsService, defineTool } from '@deepseek-ai/dsh-tools'
-import { CeteRuntime, CeteStore, createCeteFetchRoutes, nextCronMs } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { nextCronMs } from '../packages/core/src/schedules.ts'
+import { createToolRegistry } from '../packages/core/src/tools/registry.ts'
 
 function fixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-p1p2-e2e-')
@@ -25,12 +23,9 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
     get(key: string) {
       if (key === 'llm') {
         return {
-          listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-          listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }],
         }
-      }
-      if (key === 'deepseekAccount') {
-        return { getState: async () => ({ status: 'credential-stored' }) }
       }
       if (key === 'agents') {
         return {
@@ -42,6 +37,7 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
           }) {
             const denied: string[] = []
             const fakeAgentCtx = {
+              on() {},
               get(k: string) {
                 if (k === 'tools') {
                   return {
@@ -103,7 +99,6 @@ test('P1 E2E: per-role deniedTools, temperature forwarding, and QA hard read-onl
   const standaloneCall = restrictCalls.find(c => c.sessionId.includes(restrictedBot.id))!
   assert.ok(standaloneCall.deny.includes('bash'))
   assert.ok(standaloneCall.deny.includes('mcp__danger'))
-  assert.ok(standaloneCall.deny.includes('cete_ask'))
   assert.equal(standaloneCall.temperature, 0.3)
 })
 
@@ -115,8 +110,8 @@ test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 40
     get(key: string) {
       if (key === 'llm') {
         return {
-          listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-          listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }],
           async *stream() {
             await streamGate
             yield { type: 'text-delta', text: 'Finished' }
@@ -124,7 +119,6 @@ test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 40
           },
         }
       }
-      if (key === 'deepseekAccount') return { getState: async () => ({ status: 'credential-stored' }) }
       return undefined
     },
   }
@@ -188,8 +182,8 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
     get(key: string) {
       if (key === 'llm') {
         return {
-          listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-          listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }],
           async *stream(opts: { system?: string; tools?: {name:string}[] }) {
             if (!turnCounter && delegates.length && opts.tools?.some(t => t.name === 'cete_handoff')) {
               for (const [index, bot] of delegates.splice(0).entries()) {
@@ -210,7 +204,6 @@ test('P2 E2E: Coordinator room mode delegates, synthesizes, and handles all edge
           },
         }
       }
-      if (key === 'deepseekAccount') return { getState: async () => ({ status: 'credential-stored' }) }
       return undefined
     },
   }
@@ -314,8 +307,8 @@ test('P2 E2E: Cron parser, concurrent schedules, nextAtMs preservation, and safe
     get(key: string) {
       if (key === 'llm') {
         return {
-          listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-          listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }],
           async *stream(opts: { messages: Array<{ content: Array<{ text?: string }> }> }) {
             const prompt = opts.messages.at(-1)?.content[0]?.text ?? ''
             if (prompt.includes('TASK_A')) await gateA
@@ -325,7 +318,6 @@ test('P2 E2E: Cron parser, concurrent schedules, nextAtMs preservation, and safe
           },
         }
       }
-      if (key === 'deepseekAccount') return { getState: async () => ({ status: 'credential-stored' }) }
       return undefined
     },
   }
@@ -422,163 +414,42 @@ test('Storage cleanup & deleteBot workspace safety: removes managed workspace on
   assert.equal(existsSync(survivorWs), false)
 })
 
-test('Real DSH ToolsService: deniedTools and built-in guards still enforce when deny list contains unknown, scoped, or reserved names', async t => {
-  const req = createRequire(import.meta.resolve('@deepseek-ai/dsh-tools'))
-  const { createScope } = await import(pathToFileURL(req.resolve('@deepseek-ai/dsh-scope')).href) as {
-    createScope: (ctx: Context, key: object) => { ctx: Context; dispose: () => Promise<void> }
-  }
-
-  const makeDummyTool = (name: string) => defineTool({
-    name,
-    description: `Dummy ${name}`,
-    parameters: {},
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: { ok: { type: 'boolean', required: true } },
-      },
-      render: () => [{ type: 'text', text: 'ok' }],
-    },
-    execute: async () => ({ ok: true }),
-  })
-
-  async function inspectRestrictedScope(opts: {
-    globalTools: string[]
-    botDeniedTools: string[]
-    canManageBots?: boolean
-  }) {
+test('Denied tools stay denied when the list also names unknown or scoped ones, and only the butler manages agents', async t => {
+  const names = ['bash', 'write', 'edit', 'cete_bot_manage']
+  async function toolsOf(role: { deniedTools: string[]; canManageBots?: boolean; permissionPreset?: 'read-only' }) {
     const { store } = fixture(t)
-    const root = new Context()
-    root.provide('systemPrompt' as never)
-    root.set('systemPrompt' as never, {
-      tools: () => () => {},
-      section: () => () => {},
-    })
-    root.plugin(ToolsService as never)
-    await new Promise<void>(resolve => root.inject(['tools' as never], () => resolve()))
-    afterTest(t, async () => { await root.scope?.dispose?.() })
-
-    const toolsService = root.get('tools' as never) as ToolsService
-    if ('setRoot' in toolsService) {
-      const { NativeToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline')
-      toolsService.setRoot(new NativeToolRegistry())
-    }
-    for (const name of opts.globalTools) {
-      toolsService.register(makeDummyTool(name))
-    }
-
-    let capturedScope: object | undefined
-    let visibleTools: string[] = []
-    const executable = new Map<string, boolean>()
-
-    const hostCtx = {
-      get(key: string) {
-        if (key === 'llm') {
-          return {
-            listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-            listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash' }],
-          }
-        }
-        if (key === 'deepseekAccount') {
-          return { getState: async () => ({ status: 'credential-stored' }) }
-        }
-        if (key === 'agents') {
-          return {
-            async create(createOpts: {
-              sessionId: string
-              setup?: (agentCtx: Context) => Promise<void>
-            }) {
-              const scopeKey = { id: createOpts.sessionId }
-              const scope = createScope(root, scopeKey)
-              capturedScope = scopeKey
-              if (createOpts.setup) await createOpts.setup(scope.ctx, scopeKey)
-
-              visibleTools = ('getAll' in toolsService ? toolsService.getAll(scopeKey) : toolsService.definitions(scopeKey)).map(d => d.name)
-              for (const name of opts.globalTools) {
-                executable.set(name, ('getAll' in toolsService ? toolsService.get(name, scopeKey) : toolsService.executable(name, scopeKey)) !== undefined)
-              }
-
-              const listeners = new Map<string, Array<(...args: unknown[]) => void>>()
-              return {
-                agent: {
-                  ctx: {
-                    on(ev: string, fn: (...args: unknown[]) => void) {
-                      const list = listeners.get(ev) ?? []
-                      list.push(fn)
-                      listeners.set(ev, list)
-                      return () => {}
-                    },
-                  },
-                  followup() {
-                    for (const fn of listeners.get('session/event') ?? []) {
-                      fn(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
-                    }
-                  },
-                  async whenIdle() {},
-                  cancel() {},
-                },
-                async dispose() {
-                  await scope.dispose()
-                },
-              }
-            },
-          }
-        }
-        return root.get(key as never)
+    const registry = createToolRegistry(() => true)
+    for (const name of names) registry.register({ name, description: name, parameters: {}, execute: async () => 'ok' })
+    let visible: string[] = []
+    const services: Record<string, unknown> = {
+      llm: { listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }], listModels: () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash' }] },
+      agents: {
+        async create({ setup }: { setup(ctx: object): Promise<void> }) {
+          const listeners = new Map<string, (...args: unknown[]) => void>()
+          const ctx = { on: (event: string, listener: (...args: unknown[]) => void) => { listeners.set(event, listener) },
+            get: (key: string) => key === 'tools' ? registry : key === 'systemPrompt' ? { section() {} } : undefined }
+          await setup(ctx)
+          const turn = registry.snapshot()
+          visible = turn.tools.map(tool => tool.name)
+          for (const name of names) if (!visible.includes(name)) assert.throws(() => turn.resolve(name), /未授权/)
+          return { agent: { ctx, session: {}, cancel() {}, async whenIdle() {}, followup() {
+            listeners.get('session/event')!(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
+          } }, dispose() {} }
+        },
       },
     }
-
-    const runtime = new CeteRuntime(hostCtx as never, store)
+    const runtime = new CeteRuntime({ get: (key: string) => services[key] } as never, store)
     afterTest(t, () => runtime.dispose())
-
-    const bot = store.saveBot({
-      name: opts.canManageBots ? 'ButlerCheck' : 'RestrictedAgent',
-      kind: 'bot',
-      mode: 'agent',
-      canManageBots: opts.canManageBots,
-      deniedTools: opts.botDeniedTools,
-      modelConfig: { source: 'dsh' },
-    })
-    await runtime.ask({ botIdOrName: bot.id, text: 'Hello' })
-    assert.ok(capturedScope)
-    return { visibleTools, executable }
+    const bot = store.saveBot({ name: 'Restricted', kind: 'bot', mode: 'agent', ...role })
+    const { replies } = await runtime.ask({ botIdOrName: bot.id, text: 'Hello' })
+    assert.equal(replies[0]?.status, 'done')
+    return visible
   }
-
-  // Case 1: Host does not register `ask_user_question` (included in AGENT_DENIED_TOOLS)
-  const case1 = await inspectRestrictedScope({
-    globalTools: ['bash', 'write', 'edit', 'cete_ask', 'cete_ask_team', 'cete_bot_manage'],
-    botDeniedTools: ['bash'],
-  })
-  assert.equal(case1.executable.get('bash'), false, 'bash must be blocked even when ask_user_question is absent')
-  assert.equal(case1.executable.get('cete_ask'), false, 'cete_ask recursion guard must stay active')
-  assert.equal(case1.executable.get('cete_ask_team'), false, 'cete_ask_team recursion guard must stay active')
-  assert.equal(case1.executable.get('cete_bot_manage'), false, 'cete_bot_manage must stay blocked for non-butler')
-  assert.equal(case1.executable.get('write'), true)
-  assert.equal(case1.executable.get('edit'), true)
-
-  // Case 2: User mixes unknown MCP tool, Cete-scoped tool (`cete_dm`), and reserved `run_code` with `bash`
-  const case2 = await inspectRestrictedScope({
-    globalTools: ['bash', 'write', 'edit', 'cete_ask', 'cete_ask_team', 'cete_bot_manage', 'ask_user_question'],
-    botDeniedTools: ['bash', 'mcp__danger', 'cete_dm', 'run_code'],
-  })
-  assert.equal(case2.executable.get('bash'), false, 'bash must stay blocked alongside unknown/scoped/reserved names')
-  assert.equal(case2.executable.get('ask_user_question'), false)
-  assert.equal(case2.executable.get('cete_ask'), false)
-  assert.equal(case2.executable.get('cete_bot_manage'), false)
-  assert.equal(case2.visibleTools.includes('cete_dm'), false, 'scoped cete_dm must not be registered when denied')
-  assert.equal(case2.executable.get('write'), true)
-  assert.equal(case2.executable.get('edit'), true)
-
-  // Case 3: Butler keeps `cete_bot_manage` while other denied tools still apply despite unknown entries
-  const case3 = await inspectRestrictedScope({
-    globalTools: ['bash', 'write', 'cete_ask', 'cete_ask_team', 'cete_bot_manage'],
-    botDeniedTools: ['bash', 'mcp__missing'],
-    canManageBots: true,
-  })
-  assert.equal(case3.executable.get('bash'), false)
-  assert.equal(case3.executable.get('cete_ask'), false)
-  assert.equal(case3.executable.get('cete_ask_team'), false)
-  assert.equal(case3.executable.get('cete_bot_manage'), true, 'butler must retain cete_bot_manage')
-  assert.equal(case3.executable.get('write'), true)
+  const mixed = await toolsOf({ deniedTools: ['bash', 'mcp__missing', 'cete_dm', 'run_code'] })
+  assert.deepEqual(names.filter(name => mixed.includes(name)), ['write', 'edit'])
+  assert.equal(mixed.includes('cete_dm'), false)
+  const butler = await toolsOf({ deniedTools: ['bash', 'mcp__missing'], canManageBots: true })
+  assert.deepEqual(names.filter(name => butler.includes(name)), ['write', 'edit', 'cete_bot_manage'])
+  const reader = await toolsOf({ deniedTools: [], permissionPreset: 'read-only' })
+  assert.deepEqual(names.filter(name => reader.includes(name)), ['bash'])
 })

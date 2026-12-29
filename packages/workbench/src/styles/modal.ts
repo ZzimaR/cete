@@ -1,6 +1,6 @@
 export const modalStyles = `
 /* ── Modal ──────────────────────────────────────────────────────────────────── */
-/* DSH can reserve another panel beside Cete. Fixed overlays belong to our shell. */
+/* Fixed overlays are laid out inside the shell. */
 .cete_shell { contain: layout; }
 .cete_shell .cete_backdrop { padding: clamp(8px, 2vw, 24px); }
 /* The backdrop now holds only the enlarged picture. Windows use the dialog element, see Dialog.tsx. */
@@ -15,8 +15,8 @@ export const modalStyles = `
   justify-content: center;
   padding: 24px;
   animation: cete_fade var(--cete-fast) ease-out both;
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  color: var(--cete-fg);
+  font-family: var(--cete-font);
 }
 @keyframes cete_fade { from { opacity: 0; } to { opacity: 1; } }
 .cete_lightbox_img {
@@ -60,7 +60,7 @@ export const modalStyles = `
 }
 .cete_modal_title_wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cete_modal_title { font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
-.cete_modal_sub { font-size: 12px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cete_modal_sub { font-size: 12px; color: var(--cete-fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cete_modal_head, .cete_modal_foot { flex-shrink: 0; }
 .cete_modal_body > * { flex-shrink: 0; }
 .cete_modal_body {
@@ -74,7 +74,7 @@ export const modalStyles = `
 }
 .cete_modal_foot {
   padding: 12px 18px 12px 22px;
-  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--cete-line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -99,14 +99,14 @@ export const modalStyles = `
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--cete-fg-3);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
   transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 @media (hover: hover) {
-  .cete_av_pick:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+  .cete_av_pick:hover { background: var(--cete-hover); color: var(--cete-fg); }
 }
 .cete_av_pick[data-active='true'] {
   color: var(--cete-accent);
@@ -174,9 +174,9 @@ export const modalStyles = `
   gap: 9px;
   padding: 7px 9px;
   border-radius: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--cete-line);
   background: transparent;
-  color: var(--dsw-alias-label-primary);
+  color: var(--cete-fg);
   font: inherit;
   font-size: 13px;
   text-align: left;
@@ -202,7 +202,7 @@ export const modalStyles = `
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l4);
+  box-shadow: inset 0 0 0 1px var(--cete-line-strong);
 }
 .cete_member_pick[data-active='true'] .cete_check { color: var(--cete-on-accent); background: var(--cete-accent); box-shadow: none; }
 

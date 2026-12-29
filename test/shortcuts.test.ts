@@ -6,35 +6,23 @@ import { holdOrder } from '../packages/workbench/src/components/ui/useSteadyOrde
 const press = (code: string, held: { ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; shiftKey?: boolean } = {}) => ({
   altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...held, code, key: code.replace(/^(Key|Digit)/, '').toLowerCase(),
 })
-const desktop = { mac: false, desktop: true }
-const browser = { mac: false, desktop: false }
 
-test('the desktop app uses Ctrl for every shortcut', () => {
-  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true }), desktop), 'find')
-  assert.equal(shortcutFor(press('KeyN', { ctrlKey: true }), desktop), 'new')
-  assert.equal(shortcutFor(press('Comma', { ctrlKey: true }), desktop), 'settings')
-  assert.equal(shortcutFor(press('Digit3', { ctrlKey: true }), desktop), 3)
-  assert.equal(shortcutKeys(3, desktop), 'Ctrl+3')
-})
-
-test('a browser keeps its own Ctrl+N and Ctrl+1', () => {
-  assert.equal(shortcutFor(press('KeyN', { ctrlKey: true }), browser), undefined)
-  assert.equal(shortcutFor(press('Digit1', { ctrlKey: true }), browser), undefined)
-  assert.equal(shortcutFor(press('KeyN', { altKey: true }), browser), 'new')
-  assert.equal(shortcutFor(press('Digit1', { altKey: true }), browser), 1)
-  assert.equal(shortcutKeys('new', browser), 'Alt+N')
-  assert.equal(shortcutKeys('find', browser), 'Ctrl+K')
+test('Windows and Linux use Ctrl for every shortcut', () => {
+  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true }), false), 'find')
+  assert.equal(shortcutFor(press('KeyN', { ctrlKey: true }), false), 'new')
+  assert.equal(shortcutFor(press('Comma', { ctrlKey: true }), false), 'settings')
+  assert.equal(shortcutFor(press('Digit3', { ctrlKey: true }), false), 3)
+  assert.equal(shortcutKeys(3, false), 'Ctrl+3')
 })
 
 test('macOS uses Command, and other combinations stay free', () => {
-  const mac = { mac: true, desktop: true }
-  assert.equal(shortcutFor(press('KeyK', { metaKey: true }), mac), 'find')
-  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true }), mac), undefined)
-  assert.equal(shortcutKeys('settings', mac), '⌘,')
+  assert.equal(shortcutFor(press('KeyK', { metaKey: true }), true), 'find')
+  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true }), true), undefined)
+  assert.equal(shortcutKeys('settings', true), '⌘,')
   // AltGr reports Ctrl+Alt on Windows and types a character.
-  assert.equal(shortcutFor(press('KeyN', { ctrlKey: true, altKey: true }), desktop), undefined)
-  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true, shiftKey: true }), desktop), undefined)
-  assert.equal(shortcutFor(press('KeyN'), desktop), undefined)
+  assert.equal(shortcutFor(press('KeyN', { ctrlKey: true, altKey: true }), false), undefined)
+  assert.equal(shortcutFor(press('KeyK', { ctrlKey: true, shiftKey: true }), false), undefined)
+  assert.equal(shortcutFor(press('KeyN'), false), undefined)
 })
 
 test('rows keep their place while the pointer is over the list', () => {

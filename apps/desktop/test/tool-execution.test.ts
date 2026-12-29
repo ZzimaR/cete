@@ -3,7 +3,7 @@ import { existsSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
-import { desktopTool, localAgents, permissions } from '../src/runtime/agent.ts'
+import { desktopTool, localAgents } from '../src/runtime/agent.ts'
 import type { Call, Input, Message } from '../src/runtime/providers.ts'
 import type { Approve, Tool } from '../src/runtime/files.ts'
 import type { ToolMiddleware } from '@cete/core/runtime/tool-execution.ts'
@@ -115,7 +115,7 @@ test('desktop rechecks registration identity, deny rules and role permissions at
       return next()
     })
   } })
-  makeReadOnly = () => permissions.set(agent.session, 'read-only')
+  makeReadOnly = () => { agent.session.policy = 'read-only' }
   await agent.whenIdle()
   assert.deepEqual(toolResults(results), [
     ['1', true, '未授权的工具。'], ['2', true, '未授权的工具。'], ['3', true, '未授权的工具。'], ['4', false, 'probe'],

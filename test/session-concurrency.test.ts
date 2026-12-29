@@ -3,7 +3,7 @@ import test from 'node:test'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CeteRuntime, CeteStore } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { acquireDirectoryWriteLock } from '../packages/core/src/execution/dir-lock.ts'
 import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
 

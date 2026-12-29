@@ -18,13 +18,13 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const sid = store.resolveSessionId(target, params.get('sessionId') ?? undefined, write)
       const message = params.get('message') ?? ''
       const id = params.get('change') ?? ''
-      if (!write) return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop))
+      if (!write) return jsonResponse(inspectChange(store, target, sid, message, id))
       const body = await readJson<WorkspaceChangePayload>(req)
       if (body?.confirm !== id || !['undo', 'redo'].includes(body.action)) throw new CeteError('Confirm a file version.', 'CETE_INVALID_ARGS')
       runtime.outbox.assertIdle(target, { sessionId: sid })
       if (runtime.tasks.countActiveTasks(target, sid)) throw new CeteError('请等待任务结束后再操作。', 'CETE_RUN_ACTIVE')
       const release = store.claimSession(historyTarget(target, sid))
-      try { return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop, body.action)) }
+      try { return jsonResponse(inspectChange(store, target, sid, message, id, body.action)) }
       finally { release() }
     }),
     defineRoute(cetePaths.workspacePreview, { methods: ['GET'], sessionQuery: ['GET'] }, async req => {
@@ -32,7 +32,7 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const file = params.get('file') ?? ''
       const { workspaceDir, isCustomCwd, status } = store.listWorkspaceFiles(params.get('botId') ?? '', true,
         params.get('sessionId') ?? undefined, undefined, params.get('root') ?? undefined)
-      const text = status === 'ok' && (!isCustomCwd || outsideData(store, join(workspaceDir, file), runtime.desktop))
+      const text = status === 'ok' && (!isCustomCwd || outsideData(store, join(workspaceDir, file)))
         ? await previewWorkspaceFile(workspaceDir, file) : undefined
       return jsonResponse({ text: text ?? null })
     }),

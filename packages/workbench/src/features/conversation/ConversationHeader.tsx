@@ -1,8 +1,7 @@
 import { roomTurns } from '@cete/contracts/settings.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
-import { OpenPage } from '../../components/markdown/WorkspaceLink.tsx'
-import React, { useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type RoomMode } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { withKeys } from '../../components/ui/shortcuts.ts'
@@ -50,7 +49,6 @@ export function ConversationHeader({
   conversation,
 }: Props) {
   const { messages, loadingEarlier, sending, setBannerError } = conversation
-  const openPage = useContext(OpenPage)
   const handleQuickRoomMode = async (nextMode: RoomMode) => {
     if (!selectedBot || selectedBot.kind !== 'room' || sending) return
     if ((selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === nextMode) return
@@ -195,10 +193,6 @@ export function ConversationHeader({
               rename={() => { setName(sessionTitle); setEditing(true) }} />}
             <div role="group">
               <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("编辑")}</MenuItem>
-              {openPage && !window.ceteDesktop && <MenuItem icon="globe" onClick={() => {
-                const button = document.querySelector<HTMLElement>('.cete_header_more')
-                if (button) openPage(undefined, button)
-              }}>{t("打开网页")}</MenuItem>}
               <MenuItem icon="layers" disabled={!onCompact} onClick={() => onCompact?.()}>
                 {compacting ? t("正在整理…") : t("整理较早的内容")}</MenuItem>
               <MenuItem icon="trash" disabled={archived || sending || loadingEarlier || messages.length === 0}

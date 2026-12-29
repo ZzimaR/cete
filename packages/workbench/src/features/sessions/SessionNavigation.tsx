@@ -9,7 +9,6 @@ import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 export function useSessionMenu(sessions: WorkSessions) {
   const [menu, setMenu] = useState<{ point: MenuPoint; row: WorkSession }>()
   const bindings = (row: WorkSession) => {
-    if (!window.ceteDesktop) return {}
     function show(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLButtonElement>) {
       event.preventDefault()
       const anchor = event.currentTarget

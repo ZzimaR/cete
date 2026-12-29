@@ -9,8 +9,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 
 import { ChangePreview, CsvTable } from './FileChanges.tsx'
 import { imageName } from '@cete/contracts/workspacePreview.ts'
-import { WebPreview } from './WebPreview.tsx'
-import { OpenPage, OpenFile, type Selection } from '../../components/markdown/WorkspaceLink.tsx'
+import { OpenFile, type Selection } from '../../components/markdown/WorkspaceLink.tsx'
 import { SafeMarkdown, copyCodeText } from '../../components/markdown/markdown.tsx'
 import { SourceLines, canFormat, fileInfo } from '../../components/markdown/SourceLines.tsx'
 
@@ -32,12 +31,11 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
 type Tab = {
   id: number
   trigger: HTMLElement
-  file?: Selection
-  url?: URL
+  file: Selection
 }
 
 function label(tab: Tab) {
-  return tab.file?.file.split(/[\\/]/).at(-1) ?? tab.url?.host ?? t("新网页")
+  return tab.file.file.split(/[\\/]/).at(-1)!
 }
 
 export function DeliveryPreview({ view, children, sessionId, panel, content }: {
@@ -79,9 +77,7 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
   function open(next: Omit<Tab, 'id'>) {
     panel.openPreview()
     const file = next.file
-    const existing = tabs.find(tab => file
-      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.root === file.root && tab.file.file === file.file
-      : !tab.file && tab.url?.href === next.url?.href)
+    const existing = tabs.find(tab => tab.file.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.root === file.root && tab.file.file === file.file)
     if (existing) {
       setTabs(tabs.map(tab => tab === existing ? { ...tab, trigger: next.trigger } : tab))
       setCurrent(existing.id)
@@ -114,13 +110,12 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
   const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
   const expand = wide ? t("恢复分栏") : t("放大预览")
   return <OpenFile.Provider value={file => open({ file: file.taskId ? file : { ...file, sessionId }, trigger: file.trigger })}>
-    <OpenPage.Provider value={window.ceteDesktop ? undefined : (url, trigger) => open({ url, trigger })}>
       <div className="cete_inspect" ref={host}>
         {children}
         {section && <aside className={'cete_file_preview' + (panel.roomView ? ' cete_proj_drawer' : '')}
           data-view={section} data-wide={wide}
           style={{ '--preview-width': width + '%' } as React.CSSProperties}
-          aria-label={!showing || !currentTab ? panel.room ? t("群聊面板") : t("会话侧栏") : currentTab.file ? currentTab.file.taskId ? t("交付文件") : t("工作区文件") : t("网页预览")}
+          aria-label={!showing || !currentTab ? panel.room ? t("群聊面板") : t("会话侧栏") : currentTab.file.taskId ? t("交付文件") : t("工作区文件")}
           onKeyDown={event => {
             if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
               event.stopPropagation()
@@ -161,7 +156,7 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
                   <button role="tab" type="button" ref={selected ? activeTab : undefined}
                     id={id + '-tab-' + tab.id} aria-controls={id + '-pane-' + tab.id}
                     tabIndex={selected ? 0 : -1} aria-selected={selected}
-                    title={tab.url?.href ?? tab.file?.file ?? label(tab)} onClick={() => setCurrent(tab.id)}
+                    title={tab.file.file} onClick={() => setCurrent(tab.id)}
                     onKeyDown={e => {
                       const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
                         : e.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
@@ -169,28 +164,23 @@ export function DeliveryPreview({ view, children, sessionId, panel, content }: {
                       if (target >= 0) { e.preventDefault(); setCurrent(tabs[target]!.id) }
                       if (e.key === 'Delete') close(tab)
                     }}>
-                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name="globe" size={15} />}
+                    <FileIcon path={tab.file.file} />
                     <bdi>{label(tab)}</bdi>
-                    {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
+                    {tab.file.change && <span className="cete_chip">{t("差异")}</span>}
                   </button>
                   {tabs.length > 1 && <button className="cete_icon_btn" type="button"
                     aria-label={t("关闭标签页 {name}", { name: label(tab) })} onClick={() => close(tab)}><Icon name="close" size={13} /></button>}
                 </div>
               })}
             </div>
-            {!window.ceteDesktop && <button className="cete_icon_btn" type="button" title={t("新网页")} aria-label={t("新网页")}
-              onClick={() => open({ trigger: currentTab.trigger })}><Icon name="plus" size={16} /></button>}
           </header>
           {tabs.map(tab => <div key={tab.id} className="cete_preview_pane" role="tabpanel" hidden={tab.id !== current}
             id={id + '-pane-' + tab.id} aria-labelledby={id + '-tab-' + tab.id}>
-            {tab.file?.change ? <ChangePreview selection={tab.file} /> : tab.file ? <FilePreview selection={tab.file} /> :
-              <WebPreview url={tab.url} active={tab.id === current} onNavigate={url =>
-                setTabs(items => items.map(item => item.id === tab.id ? { ...item, url } : item))} />}
+            {tab.file.change ? <ChangePreview selection={tab.file} /> : <FilePreview selection={tab.file} />}
           </div>)}
           </>}
         </aside>}
       </div>
-    </OpenPage.Provider>
   </OpenFile.Provider>
 }
 

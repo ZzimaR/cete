@@ -69,15 +69,31 @@ export class ConversationMaintenance {
   }
 
 
+  private readonly ctx: Context
+  private readonly store: CeteStore
+  private readonly memory: CeteMemoryService
+  private readonly chatRunner: ChatTurnRunner
+  private readonly usage: import('../usage.ts').UsageLedger
+  private readonly getConfig: () => ResolvedCeteConfig
+  private readonly isDisposed: () => boolean
+
   constructor(
-    private readonly ctx: Context,
-    private readonly store: CeteStore,
-    private readonly memory: CeteMemoryService,
-    private readonly chatRunner: ChatTurnRunner,
-    private readonly usage: import('../usage.ts').UsageLedger,
-    private readonly getConfig: () => ResolvedCeteConfig,
-    private readonly isDisposed: () => boolean,
-  ) {}
+    ctx: Context,
+    store: CeteStore,
+    memory: CeteMemoryService,
+    chatRunner: ChatTurnRunner,
+    usage: import('../usage.ts').UsageLedger,
+    getConfig: () => ResolvedCeteConfig,
+    isDisposed: () => boolean,
+  ) {
+    this.ctx = ctx
+    this.store = store
+    this.memory = memory
+    this.chatRunner = chatRunner
+    this.usage = usage
+    this.getConfig = getConfig
+    this.isDisposed = isDisposed
+  }
 
   async buildContext(input: BuildTurnContextInput, signal: AbortSignal) {
     const cfg = this.getConfig()
@@ -681,7 +697,7 @@ export class ConversationMaintenance {
     const slice = messages.slice(startIdx, safeEnd + 1).map(withoutSharedResult)
 
     // In follow_bot mode for a Room, prefer the speaker bot of the target message (or first room member)
-    // so conversations using a custom/local model stay on that model instead of silently falling back to DSH default.
+    // so conversations using a custom/local model stay on that model instead of silently falling back to the default.
     const speakerBot = target.kind === 'bot'
       ? target
       : (() => {

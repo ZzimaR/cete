@@ -4,9 +4,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, renameSync, 
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { CeteStore, normalizeAndValidateExtraCwds } from '../packages/core/src/store.ts'
-import { buildWorkspaceHint, resolveWorkingDirectory } from '../packages/core/src/context/workspace.ts'
+import { resolveWorkingDirectory } from '../packages/core/src/context/workspace.ts'
 import { coordinateFileWrites, isPathWithinRoots } from '../packages/core/src/execution/file-writes.ts'
-import { registerAdditionalWritableRoots } from '../packages/core/src/turns/permissions.ts'
 import { permissionIssue } from '../packages/contracts/src/permissionIssues.ts'
 
 // Windows needs an explicit directory type and may deny symlinks without
@@ -20,6 +19,8 @@ function createTestLink(target: string, path: string, type: 'dir' | 'file' = 'di
     symlinkSync(target, path, 'junction')
   }
 }
+
+type Handler = (exec: object, next: () => Promise<string>) => Promise<string>
 
 function physicalTempDir(prefix: string): string {
   return mkdtempSync(join(realpathSync.native(tmpdir()), prefix))
@@ -127,38 +128,6 @@ test('CeteStore persists extraCwds, distinguishes uncreated managed dir, reports
     assert.deepEqual(resolved.extraCwds, [extraDir, missingDir, fileAsDir])
     assert.ok(!resolved.extraCwds.includes(botPrivateDir))
 
-    // Permission hints accurately reflect actual registered vs skipped roots
-    const partialHint = buildWorkspaceHint(resolved.cwd, true, [extraDir, missingDir], 'workspace-write', {
-      supported: true,
-      registered: [extraDir],
-      skipped: [{ dir: missingDir, reason: 'missing' }],
-    })
-    assert.match(partialHint, /DSH writable roots registered for this session:/)
-    assert.ok(partialHint.includes(extraDir))
-    assert.match(partialHint, /Additional directories NOT registered with DSH:/)
-    assert.match(partialHint, /directory does not exist/)
-
-    const allSkippedHint = buildWorkspaceHint(resolved.cwd, true, [missingDir], 'workspace-write', {
-      supported: true,
-      registered: [],
-      skipped: [{ dir: missingDir, reason: 'missing' }],
-    })
-    assert.match(allSkippedHint, /registered for this session: none/)
-
-    const fallbackHint = buildWorkspaceHint(resolved.cwd, true, [extraDir], 'workspace-write', {
-      supported: false,
-      registered: [],
-      skipped: [],
-    })
-    assert.match(fallbackHint, /did not expose native multi-root sandbox registration/)
-
-    const autoHint = buildWorkspaceHint(resolved.cwd, false, [extraDir], 'auto')
-    assert.match(autoHint, /DSH auto-review mode/)
-    const roHint = buildWorkspaceHint(resolved.cwd, false, [extraDir], 'read-only')
-    assert.match(roHint, /DSH read-only sandbox/)
-    const fullHint = buildWorkspaceHint(resolved.cwd, false, [extraDir], 'danger-full-access')
-    assert.match(fullHint, /full access enabled/)
-
     // Directory status reporting: ok / missing / not_dir
     const snapshot = store.listWorkspaceFiles(room.id)
     assert.equal(snapshot.workspaceDir, primaryDir)
@@ -206,84 +175,7 @@ test('CeteStore persists extraCwds, distinguishes uncreated managed dir, reports
   }
 })
 
-test('registerAdditionalWritableRoots rejects swapped symlinks, handles host throws, and isolates/disposes sessions', () => {
-  const root = physicalTempDir('cete-sandbox-reg-')
-  const realDir = join(root, 'real-extra')
-  const throwingDir = join(root, 'host-reject-dir')
-  const swappedDir = join(root, 'originally-real')
-  const redirectedTarget = join(root, 'redirected-elsewhere')
-  const missingDir = join(root, 'missing')
-  const filePath = join(root, 'file.txt')
-  mkdirSync(realDir, { recursive: true })
-  mkdirSync(throwingDir, { recursive: true })
-  mkdirSync(swappedDir, { recursive: true })
-  mkdirSync(redirectedTarget, { recursive: true })
-  writeFileSync(filePath, 'hi')
-
-  try {
-    // Replace a previously real directory with a symlink pointing elsewhere
-    rmSync(swappedDir, { recursive: true, force: true })
-    createTestLink(redirectedTarget, swappedDir)
-
-    const grantsBySession = new Map<object, Set<string>>()
-    const sessionA = { id: 'sess-a' } as never
-    const sessionB = { id: 'sess-b' } as never
-    const ctxWithPolicy = {
-      get(key: string) {
-        if (key !== 'sandboxPolicy') return undefined
-        return {
-          registerWritableRoot(session: object, directory: string) {
-            if (directory === throwingDir) throw new Error('host refused root')
-            let set = grantsBySession.get(session)
-            if (!set) {
-              set = new Set()
-              grantsBySession.set(session, set)
-            }
-            set.add(directory)
-            return () => {
-              set!.delete(directory)
-              if (set!.size === 0) grantsBySession.delete(session)
-            }
-          },
-        }
-      },
-    }
-
-    const regA = registerAdditionalWritableRoots(
-      ctxWithPolicy as never,
-      sessionA,
-      [realDir, swappedDir, throwingDir, missingDir, filePath],
-    )
-    assert.equal(regA.supported, true)
-    assert.deepEqual(regA.registered, [realDir])
-    assert.deepEqual(regA.skipped, [
-      { dir: swappedDir, reason: 'symlink', physical: redirectedTarget },
-      { dir: throwingDir, reason: 'error', detail: 'host refused root' },
-      { dir: missingDir, reason: 'missing' },
-      { dir: filePath, reason: 'not_dir' },
-    ])
-    assert.equal(grantsBySession.get(sessionA)?.has(realDir), true)
-    assert.equal(grantsBySession.has(sessionB), false)
-
-    // Session A disposal does not affect Session B
-    const regB = registerAdditionalWritableRoots(ctxWithPolicy as never, sessionB, [realDir])
-    regA.dispose()
-    assert.equal(grantsBySession.has(sessionA), false)
-    assert.equal(grantsBySession.get(sessionB)?.has(realDir), true)
-    regB.dispose()
-    regB.dispose()
-    assert.equal(grantsBySession.size, 0)
-
-    const ctxWithoutPolicy = { get() { return undefined } }
-    const unsupported = registerAdditionalWritableRoots(ctxWithoutPolicy as never, sessionA, [realDir])
-    assert.equal(unsupported.supported, false)
-    assert.deepEqual(unsupported.registered, [])
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces, ..-prefixed names, ~/, symlinks, dangling links, and apply_patch', async () => {
+test('coordinateFileWrites preserves trailing spaces and ..-prefixed names and refuses ~/, outside links and dangling links', async () => {
   const root = physicalTempDir('cete-fw-guard-')
   const dataDir = join(root, 'data')
   const primaryDir = join(root, 'primary')
@@ -321,22 +213,17 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
     assert.equal(isPathWithinRoots(danglingOutside, [primaryDir, extraDir]), false)
     assert.equal(isPathWithinRoots(loopA, [primaryDir, extraDir]), false)
 
-    type Handler = (exec: { name: string; arguments: unknown; signal: AbortSignal }, next: () => Promise<string>) => Promise<string>
     let handler: Handler | undefined
     const seenResolvedInputs: string[] = []
 
-    // Simulate real DSH FileSystem returning { targetKey, displayPath } and processPath(target)
     const fakeFs = {
-      async resolve(rawPath: string, opts: { cwd: string }) {
+      resolve(rawPath: string) {
         seenResolvedInputs.push(rawPath)
         const expanded = rawPath === '~'
           ? homedir()
           : (rawPath.startsWith('~/') || rawPath.startsWith('~\\') ? join(homedir(), rawPath.slice(2)) : rawPath)
-        const abs = isAbsolute(expanded) ? resolve(expanded) : resolve(opts.cwd, expanded)
-        return { targetKey: `file:${abs}`, displayPath: rawPath }
-      },
-      processPath(target: { targetKey: string }) {
-        return target.targetKey.replace(/^file:/, '')
+        const abs = isAbsolute(expanded) ? resolve(expanded) : resolve(primaryDir, expanded)
+        return { targetKey: `file:${abs}`, displayPath: abs }
       },
     }
 
@@ -352,7 +239,6 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
 
     coordinateFileWrites(fakeCtx as never, dataDir, primaryDir, undefined, {
       allowedRoots: [primaryDir, extraDir],
-      enforceRoots: true,
     })
     assert.ok(handler)
 
@@ -366,7 +252,7 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
     assert.equal(await handler!({ name: 'write', arguments: { file_path: join(extraDir, 'ok.ts') }, signal }, async () => 'ok'), 'ok')
     assert.equal(await handler!({ name: 'write', arguments: { file_path: join(linkToExtra, 'ok.ts') }, signal }, async () => 'ok'), 'ok')
 
-    // Rejected: ~/... outside workspace (resolved via DSH fs.processPath!)
+    // Rejected: ~/... outside workspace 
     await assert.rejects(
       () => handler!({ name: 'write', arguments: { file_path: '~/outside-cete-test.txt' }, signal }, async () => 'ok'),
       (err: Error & { code?: string }) => {
@@ -382,38 +268,12 @@ test('coordinateFileWrites uses DSH fs.processPath and preserves trailing spaces
       (err: Error & { code?: string }) => err.code === 'FS_WORKSPACE_DENIED',
     )
 
-    // Rejected: apply_patch moving a file outside configured roots
-    const patchOutside = [
-      '*** Begin Patch',
-      '*** Update File: src/ok.ts',
-      `*** Move to: ${join(outsideDir, 'moved.ts')}`,
-      '@@',
-      '-old',
-      '+new',
-      '*** End Patch',
-    ].join('\n')
-    await assert.rejects(
-      () => handler!({ name: 'apply_patch', arguments: { input: patchOutside }, signal }, async () => 'ok'),
-      (err: Error & { code?: string }) => err.code === 'FS_WORKSPACE_DENIED',
-    )
-
-    // Allowed: apply_patch moving a file from primary to extraDir
-    const patchToExtra = [
-      '*** Begin Patch',
-      '*** Update File: src/ok.ts',
-      `*** Move to: ${join(extraDir, 'moved.ts')}`,
-      '@@',
-      '-old',
-      '+new',
-      '*** End Patch',
-    ].join('\n')
-    assert.equal(await handler!({ name: 'apply_patch', arguments: { input: patchToExtra }, signal }, async () => 'patched'), 'patched')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('A stale directory stays editable without exposing its target or blocking other workspaces', t => {
+test('A stale directory stays editable without exposing its target or blocking other workspaces', async t => {
   const root = physicalTempDir('cete-stale-root-')
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const store = new CeteStore(join(root, 'data'))
@@ -440,12 +300,14 @@ test('A stale directory stays editable without exposing its target or blocking o
   assert.equal(snapshot.extraDirs?.[1]?.files[0]?.name, 'guide.md')
 
   const workspace = resolveWorkingDirectory(store, edited)
-  const grants: string[] = []
-  const policy = { registerWritableRoot(_: unknown, dir: string) { grants.push(dir); return () => {} } }
-  const reg = registerAdditionalWritableRoots({ get: () => policy } as never, {} as never, workspace.extraCwds)
-  assert.deepEqual(grants, [valid])
-  assert.equal(reg.skipped[0]?.reason, 'symlink')
-  reg.dispose()
+  assert.deepEqual(workspace.extraCwds, [stale, valid])
+  let rule: Handler
+  coordinateFileWrites({ on: (_: string, fn: Handler) => { rule = fn }, get() {} } as never, root, primary, undefined,
+    { allowedRoots: [workspace.cwd, ...workspace.extraCwds] })
+  const write = (dir: string) => rule({ name: 'write', arguments: { file_path: join(dir, 'new.md') }, signal: new AbortController().signal }, async () => 'ok')
+  await assert.rejects(write(stale), { code: 'FS_WORKSPACE_DENIED' })
+  await assert.rejects(write(outside), { code: 'FS_WORKSPACE_DENIED' })
+  assert.equal(await write(valid), 'ok')
   store.saveBot({ id: bot.id, name: edited.name, extraCwds: [valid] })
   assert.throws(() => store.saveBot({ id: bot.id, name: edited.name, extraCwds: [stale, valid] }), /symlink/i)
 })
@@ -459,18 +321,20 @@ test('Replacing an additional directory mid-turn never transfers the original gr
   for (const dir of [main, extra, other]) mkdirSync(dir)
 
   for (const withResolver of [false, true]) {
-    let handler: (exec: object, next: () => Promise<string>) => Promise<string>
+    let handler: Handler
     const ctx = {
       on(_: string, fn: typeof handler) { handler = fn },
       get(key: string) {
         if (key !== 'fs' || !withResolver) return
         return {
-          async resolve(path: string) { return { targetKey: join(realpathSync.native(dirname(path)), basename(path)) } },
-          processPath(target: { targetKey: string }) { return target.targetKey },
+          resolve(path: string) {
+            const physical = join(realpathSync.native(dirname(path)), basename(path))
+            return { targetKey: physical, displayPath: physical }
+          },
         }
       },
     }
-    coordinateFileWrites(ctx as never, root, main, undefined, { allowedRoots: [main, extra], enforceRoots: true })
+    coordinateFileWrites(ctx as never, root, main, undefined, { allowedRoots: [main, extra] })
     const write = (dir: string) => handler({
       name: 'write', arguments: { file_path: join(dir, 'file') }, signal: new AbortController().signal,
     }, async () => 'ok')

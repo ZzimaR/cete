@@ -26,7 +26,7 @@ export function Handbook() {
       {sections.map((s, i) => <option key={i} value={i}>{s.split('\n')[0]}</option>)}
     </select>
     <article className="cete_handbook" key={index}>
-      <SafeMarkdown botMentions={false} text={'## ' + sections[index]!.replace(/\]\(((?:\.\.\/)?[\w.-]+\.md(?:#[^)]+)?)\)/g,
+      <SafeMarkdown botMentions={false} text={'## ' + sections[index]!.replace(/\]\(((?:\.\.\/)?[\w./-]+\.md(?:#[^)]+)?)\)/g,
         (_, file: string) => '](https://github.com/ZzimaR/cete/blob/main/' + (file.startsWith('../') ? file.slice(3) : 'docs/' + file) + ')')} />
     </article>
   </>

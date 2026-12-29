@@ -1,6 +1,6 @@
 import { diffLines } from 'diff'
 
-/** Use the same bounded line comparison for the change journal and desktop approval previews. */
+/** Use the same bounded line comparison for the change journal and approval previews. */
 export function compareLines(before: string, after: string) {
   return diffLines(before, after, { maxEditLength: 3000, timeout: 75 })
 }

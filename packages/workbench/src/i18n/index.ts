@@ -70,7 +70,7 @@ export function subscribeLocale(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
-/** Where the language comes from until one is chosen: DSH Settings → General, or the computer on Desktop. */
+/** The computer's language, used until one is chosen. */
 let hostLanguage = (): string | undefined => undefined
 
 function apply(choice = getLanguageChoice()): void {
@@ -144,7 +144,7 @@ export function localize<T>(value: T): T {
   }) as T
 }
 
-/** Re-render this tree when DSH changes language. Call once at each mounted root. */
+/** Re-render this tree when the language changes. Call once at each mounted root. */
 export function useLocaleRefresh(): void {
   useSyncExternalStore(subscribeLocale, getLocale, getLocale)
 }

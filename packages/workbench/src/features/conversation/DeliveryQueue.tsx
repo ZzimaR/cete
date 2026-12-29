@@ -41,7 +41,7 @@ export function DeliveryQueue({
         return (
           <div key={item.id} className="cete_queue_item">
             <span className="cete_queue_lead" aria-hidden="true">
-              <Icon name="dshQueue" size={14} />
+              <Icon name="chat" size={14} />
             </span>
             {isEditing ? (
               <input
@@ -100,7 +100,7 @@ export function DeliveryQueue({
                     aria-label={t("编辑排队消息")}
                     onClick={() => setEditingQueue({ id: item.id, text: item.text })}
                   >
-                    <Icon name="dshEdit" size={14} />
+                    <Icon name="edit" size={14} />
                   </button>
                   <button
                     type="button"
@@ -109,7 +109,7 @@ export function DeliveryQueue({
                     aria-label={t("删除排队消息")}
                     onClick={() => removeQueuedMessage(item.id)}
                   >
-                    <Icon name="dshTrash" size={14} />
+                    <Icon name="trash" size={14} />
                   </button>
                   <button
                     type="button"
@@ -118,7 +118,7 @@ export function DeliveryQueue({
                     aria-label={item.error ? t("重新发送") : t("优先发送")}
                     onClick={() => sendQueuedNow(item.id)}
                   >
-                    <Icon name="dshSend" size={14} />
+                    <Icon name="arrowUp" size={14} />
                   </button>
                 </>
               )}

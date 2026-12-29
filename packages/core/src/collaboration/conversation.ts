@@ -14,7 +14,6 @@ import { CeteError, errorMessage } from '../errors.ts'
 import type { BackgroundTasks } from '../tasks/background.ts'
 import { taskCommandReply } from '../tasks/commands.ts'
 import { MAX_DM_CALLS_PER_RUN, type CollaborationContext } from '../tasks/executor.ts'
-import type { SessionId } from '../turns/protocol.ts'
 import { executeSpeakerTurn, type SpeakerRun, type SpeakerServices } from '../turns/speaker.ts'
 import type { ToolCatalog } from '../turns/tool-catalog.ts'
 import { openingTurns, planRoomContinuation, takeTurns, type QueuedTurn } from './room-queue.ts'
@@ -47,10 +46,6 @@ export interface AskOptions {
   replyOrder?: ReplyOrder
   signal?: AbortSignal
   onEvent?: (event: CeteStreamEvent) => void
-  /** Optional parent DSH session id for native approval routing when invoked from a DSH agent tool. */
-  parentSessionId?: SessionId
-  /** Optional delegation depth when invoked from a DSH agent tool. */
-  delegationDepth?: number
   /** Explicit skill IDs invoked by the user via /skill picker. */
   explicitSkillIds?: string[]
   /** Optional quoted message reference attached to the user's message. */
@@ -359,7 +354,7 @@ export class ConversationRuns {
     })
     emit({ type: 'run-start', runId, botId: target.id, userMessage })
 
-    const hostToolNames = new Set((await this.host.catalog.effective()).map(t => t.name))
+    const hostToolNames = new Set(this.host.catalog.list().map(t => t.name))
     signal.throwIfAborted()
     const mentions = target.kind === 'room' ? extractExplicitRoomMentions(text, request.members) : []
     const { speakers, stages } = await this.chooseSpeakers(request, mentions, hostToolNames)

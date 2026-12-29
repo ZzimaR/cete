@@ -2,18 +2,10 @@ import { createContext, useContext, type ReactNode } from 'react'
 
 import { previewUrl } from './previewUrl.ts'
 
-export const OpenPage = createContext<((url: URL | undefined, trigger: HTMLElement) => void) | undefined>(undefined)
-
 export function WebLink({ href, children }: { href: string; children: ReactNode }) {
-  const open = useContext(OpenPage)
   const url = previewUrl(href)
   if (!url) return <span>{children}</span>
-  return <a href={url.href} target="_blank" rel="noopener noreferrer" onClick={event => {
-    if (!open || event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (url.origin === window.location.origin) return
-    event.preventDefault()
-    open(url, event.currentTarget)
-  }}>{children}</a>
+  return <a href={url.href} target="_blank" rel="noopener noreferrer">{children}</a>
 }
 
 export type Selection = {

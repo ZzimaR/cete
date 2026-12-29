@@ -34,18 +34,19 @@ function lockKey(path: string) {
   return 'cete-path:' + (process.platform === 'win32' ? key.toLowerCase() : key)
 }
 
-export function outsideData(store: CeteStore, path: string, desktop: boolean) {
+/** The folder around the data directory holds settings and keys, so it is off limits too. */
+export function outsideData(store: CeteStore, path: string) {
   return [store.dataDir, store.physicalDataDir].every(dir => {
-    const rel = relative(desktop ? dirname(dir) : dir, path)
+    const rel = relative(dirname(dir), path)
     return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)
   })
 }
 
-function checkedLocation(store: CeteStore, session: SessionRecord, root: string, file: string, desktop: boolean) {
+function checkedLocation(store: CeteStore, session: SessionRecord, root: string, file: string) {
   if (!isPreviewPath(file) || imageName.test(file) || containsSecretPattern(file)) return false
   const path = join(root, file)
   const owner = session.project ?? store.requireBot(session.targetId)
-  return !owner.cwd || outsideData(store, path, desktop)
+  return !owner.cwd || outsideData(store, path)
 }
 
 // Keep missing files distinct from empty ones. Only regular, bounded, exact UTF-8
@@ -106,23 +107,21 @@ export class ChangeJournal {
   private session: SessionRecord
   private root: string
   private actor: string
-  private desktop: boolean
-  constructor(store: CeteStore, session: SessionRecord, root: string, actor: string, desktop: boolean) {
+  constructor(store: CeteStore, session: SessionRecord, root: string, actor: string) {
     this.store = store
     this.session = session
     this.root = store.physicalWorkspacePath(root)
     this.actor = actor
-    this.desktop = desktop
   }
   lock = (path: string) => lockKey(this.store.physicalWorkspacePath(path))
 
   begin(destinations: string[], name: string, args: unknown) {
-    const { store, session, root, actor, desktop } = this
+    const { store, session, root, actor } = this
     const entries = new Map<string, Snapshot>()
     for (const path of destinations) {
       if (entries.size + this.versions.size >= 64 || this.bytes >= 4 * 1024 * 1024) break
       const file = relative(root, store.physicalWorkspacePath(path)).split(sep).join('/')
-      if (this.skipped.has(file) || !checkedLocation(store, session, root, file, desktop)) continue
+      if (this.skipped.has(file) || !checkedLocation(store, session, root, file)) continue
       const before = snapshot(root, file)
       if (before) entries.set(file, before)
     }
@@ -188,7 +187,7 @@ function replace(root: string, file: string, expected: Snapshot, next: Snapshot)
 // The request only identifies a published receipt. Paths and replacement bytes
 // always come from the private, session-bound record.
 export function inspectChange(store: CeteStore, target: string, sid: string | undefined, message: string,
-  id: string, desktop: boolean, action?: 'undo' | 'redo'): ChangeDetail {
+  id: string, action?: 'undo' | 'redo'): ChangeDetail {
   const session = store.getSession(target, sid)
   const msg = store.getMessagesAround(historyTarget(target, sid), message, 0)?.[0]
   const receipt = msg?.changes?.find(c => c.id === id)
@@ -196,14 +195,14 @@ export function inspectChange(store: CeteStore, target: string, sid: string | un
   const v = readJsonFile<Version | null>(storage(store, target, id), null)
   const root = store.physicalWorkspacePath(store.listWorkspaceFiles(target, false, sid).workspaceDir)
   if (!v || v.session !== session.id || msg.senderId !== v.actor || v.file !== receipt.file ||
-    relative(root, v.root) || !checkedLocation(store, session, root, v.file, desktop)) conflict()
+    relative(root, v.root) || !checkedLocation(store, session, root, v.file)) conflict()
   const actor = store.requireBot(v.actor)
   const owner = store.requireBot(target)
   const writable = session.archivedAtMs === undefined && actor.permissionPreset !== 'read-only' &&
     session.permission !== 'read-only' && (target === actor.id || owner.memberIds.includes(actor.id)) &&
-    (!desktop || (session.project ? grantsWrite(session.permission) :
+    (session.project ? grantsWrite(session.permission) :
       !owner.cwd || (grantsWrite(session.permission) && target === actor.id) ||
-      (owner.workspaceWriteCwds ?? [owner.cwd]).includes(root)))
+      (owner.workspaceWriteCwds ?? [owner.cwd]).includes(root))
   const release = tryClaimExecution(store.dataDir, 'file', lockKey(join(root, v.file)))
   if (!release) conflict()
   try {

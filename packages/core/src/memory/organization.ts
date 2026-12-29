@@ -124,7 +124,13 @@ export function parseFindings(raw: string, pool: MemoryRecord[]) {
 }
 
 export class MemoryOrganization {
-  constructor(private readonly database: () => DatabaseSync, private readonly service: CeteMemoryService) {}
+  private readonly database: () => DatabaseSync
+  private readonly service: CeteMemoryService
+
+  constructor(database: () => DatabaseSync, service: CeteMemoryService) {
+    this.database = database
+    this.service = service
+  }
 
   // A persisted claim prevents repeated model calls on every turn, including
   // after restart. A failed request becomes eligible again after the lease.

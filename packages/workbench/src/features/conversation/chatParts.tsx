@@ -169,8 +169,6 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
       </header>
       {command && <pre className="cete_command_line">$ {command}</pre>}
       {step.subSteps && step.subSteps.length > 0 && <ToolSteps steps={step.subSteps} live={live && step.status === 'running'} workspace={workspace} />}
-      {kind === 'child' && !window.ceteDesktop && step.status === 'done' && !step.subSteps &&
-        <div className="cete_hint">{t("已收到派出请求的返回信息，子智能体的完成情况请查看宿主结果。")}</div>}
       {step.subSteps && step.status === 'done' ? <div className="cete_step_report"><SafeMarkdown text={result || t("(空)")} /></div>
         : result !== undefined && !(kind === 'child' && step.status === 'running') && <pre>{result || t("(空)")}</pre>}
       {raw && raw !== '{}' && (!command || Object.keys(args ?? {}).length > 1) &&
@@ -345,7 +343,7 @@ function copyViaSelection(text: string): boolean {
   return ok
 }
 
-// navigator.clipboard is missing on non-secure origins (e.g. DSH opened via a LAN IP).
+// The clipboard can refuse while the window is not focused.
 export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
     try {

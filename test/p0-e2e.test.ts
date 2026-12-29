@@ -2,7 +2,7 @@ import { afterTest, testTempDir } from './fixtures/cleanup.ts'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { CeteRuntime, CeteStore, Config, createCeteFetchRoutes } from '../packages/dsh-plugin/lib/index.js'
+import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 
 // Valid 1x1 transparent PNG
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
@@ -13,49 +13,23 @@ function fixture(t: TestContext) {
   return { dir, store }
 }
 
-function makeMockAttachments() {
-  const saved: Array<{ mediaType: string; name?: string; byteLength: number }> = []
-  return {
-    saved,
-    service: {
-      async saveImage(input: { data: Uint8Array; mediaType: string; name?: string }) {
-        saved.push({ mediaType: input.mediaType, name: input.name, byteLength: input.data.byteLength })
-        return {
-          attachmentId: `sha256:mock-${saved.length}`,
-          mediaType: input.mediaType,
-          bytes: input.data.byteLength,
-          width: 1,
-          height: 1,
-          name: input.name,
-        }
-      },
-    },
-  }
-}
-
-test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as multimodal image blocks', async t => {
+test('E2E: an attached image reaches a chat, an agent and a custom endpoint', async t => {
   const { store } = fixture(t)
-  const attachmentsMock = makeMockAttachments()
-
   const llmRequests: Array<{ messages: Array<{ role: string; content: Array<{ type: string; [k: string]: unknown }> }> }> = []
   const agentFollowups: Array<{ content: Array<{ type: string; [k: string]: unknown }> }> = []
 
   const ctx = {
     get(key: string) {
-      if (key === 'attachments') return attachmentsMock.service
       if (key === 'llm') {
         return {
-          listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek' }],
-          listModels: async () => [{ provider: 'deepseek-account', id: 'deepseek-flash', name: 'Flash', inputModalities: ['text', 'image'] }],
+          listProviders: () => [{ id: 'deepseek', name: 'DeepSeek' }],
+          listModels: async () => [{ provider: 'deepseek', id: 'deepseek-flash', name: 'Flash', inputModalities: ['text', 'image'] }],
           async *stream(opts: { messages: Array<{ role: string; content: Array<{ type: string; [k: string]: unknown }> }> }) {
             llmRequests.push({ messages: opts.messages })
             yield { type: 'text-delta', text: 'I see the image.' }
             yield { type: 'finish', reason: { kind: 'stop' } }
           },
         }
-      }
-      if (key === 'deepseekAccount') {
-        return { getState: async () => ({ status: 'credential-stored' }) }
       }
       if (key === 'agents') {
         return {
@@ -108,7 +82,7 @@ test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as mu
   const { attachment } = await uploadRes.json() as { attachment: { id: string; isImage: boolean } }
   assert.equal(attachment.isImage, true)
 
-  // 2. DSH Chat bot receives an ImageBlock via ctx.llm.stream
+  // 2. A chat sends it to the model
   const chatBot = store.saveBot({ name: 'VisionChat', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh' } })
   const chatRes = await sendRoute.fetch(new Request('http://localhost/api/cete/send', {
     method: 'POST',
@@ -119,10 +93,10 @@ test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as mu
   assert.equal(llmRequests.length, 1)
   const chatUserMsg = llmRequests[0]!.messages.at(-1)!
   const chatImageBlock = chatUserMsg.content.find(b => b.type === 'image')
-  assert.ok(chatImageBlock, 'DSH Chat turn must send a native ImageBlock to ctx.llm.stream')
-  assert.equal((chatImageBlock.attachment as { mediaType: string }).mediaType, 'image/png')
+  const picture = { url: `data:image/png;base64,${TINY_PNG_BASE64}` }
+  assert.deepEqual(chatImageBlock?.attachment, picture)
 
-  // 3. DSH Agent bot receives an ImageBlock via agent.followup
+  // 3. An agent gets it with the request
   const agentBot = store.saveBot({ name: 'VisionAgent', kind: 'bot', mode: 'agent', modelConfig: { source: 'dsh' } })
   const agentRes = await sendRoute.fetch(new Request('http://localhost/api/cete/send', {
     method: 'POST',
@@ -132,8 +106,7 @@ test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as mu
   assert.equal(agentRes.status, 200)
   assert.equal(agentFollowups.length, 1)
   const agentImageBlock = agentFollowups[0]!.content.find(b => b.type === 'image')
-  assert.ok(agentImageBlock, 'DSH Agent turn must pass a native ImageBlock to agent.followup')
-  assert.equal((agentImageBlock.attachment as { mediaType: string }).mediaType, 'image/png')
+  assert.deepEqual(agentImageBlock?.attachment, picture)
 
   // 4. Custom OpenAI-compatible endpoint receives OpenAI Vision content array with data URI
   const customBodies: Array<{ messages: Array<{ role: string; content: unknown }> }> = []
@@ -163,8 +136,3 @@ test('E2E: image attachment reaches DSH Chat, DSH Agent, and Custom OpenAI as mu
   assert.equal(imgPart.image_url?.url, `data:image/png;base64,${TINY_PNG_BASE64}`)
 })
 
-test('Config.dict.dataDir is not falsely marked volatile because dataDir requires restart', () => {
-  const dataDirSchema = Config.dict?.dataDir as { meta?: { volatile?: boolean } } | undefined
-  assert.ok(dataDirSchema, 'dataDir schema must exist')
-  assert.notEqual(dataDirSchema.meta?.volatile, true, 'dataDir is read once at apply() and must not be marked volatile')
-})
