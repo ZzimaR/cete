@@ -312,6 +312,10 @@ export function ConversationSidebar({
       : allTargetSessions.length > 1 || (Boolean(window.ceteDesktop) && allTargetSessions.some(r => r.messageCount)) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || Boolean(r.tags?.length) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
     const projects = expanded ? projectsOf(bot, allTargetSessions) : []
+    // The sessions below already show their own marks and times.
+    const shownBelow = projects.some(group => group.shown.length)
+    const unreadRows = projects.flatMap(group => group.rows.filter(isSessionUnread).map(row => group.shown.includes(row)))
+    const unreadBelow = unreadRows.length > 0 && !unreadRows.includes(false)
     return (
       <div key={bot.id} className="cete_tree_node">
         <div
@@ -350,7 +354,7 @@ export function ConversationSidebar({
             {preview && <div className="cete_item_sub" data-live={live.label !== undefined && !live.need} data-need={live.need}>{preview}</div>}
           </div>
           <div className="cete_item_tail">
-            {live.need ? <NeedMark need={live.need} /> : unread ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
+            {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : !shownBelow && <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
             <span className="cete_item_actions">
               <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")}
                 onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>

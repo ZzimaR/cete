@@ -6,6 +6,7 @@ import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApp
 import { ceteApi } from '../../api/index.ts'
 import { ApprovalCard } from '../attention/ApprovalCard.tsx'
 import { displayBotName, t } from '../../i18n/index.ts'
+import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { SettingGroup } from '../settings/rows.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
@@ -203,7 +204,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
       {filesIncomplete && retry(t("部分会话暂时无法读取，文件列表可能不完整。"))}
       {files.map(file => <button type="button" className="cete_agent_row" key={file.key} title={[file.project, file.file].filter(Boolean).join(' · ')}
         onClick={() => openConversation(file.targetId, file.sessionId)}>
-        <Icon name="file" size={16} />
+        <FileIcon path={file.file} size={18} />
         <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{file.place}</small></span>
         <em className="cete_agent_delta">{file.kind === 'delete' ? t("已删除") : <>{file.added > 0 && <ins>+{file.added}</ins>} {file.removed > 0 && <del>−{file.removed}</del>}</>}</em>
         <time>{formatTime(file.at)}</time>

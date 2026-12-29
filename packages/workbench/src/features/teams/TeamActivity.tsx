@@ -33,12 +33,11 @@ export function TeamActivity({
         </div>
         <button
           type="button"
-          className="cete_btn"
+          className="cete_icon_btn" title={t("刷新")} aria-label={activityLoading ? t("刷新中…") : t("刷新")}
           disabled={activityLoading}
           onClick={() => void loadTeamActivity(bot.id)}
         >
-          <Icon name="refresh" size={13} />
-          <span>{activityLoading ? t("刷新中…") : t("刷新")}</span>
+          <Icon name="refresh" size={15} />
         </button>
       </div>
 
@@ -99,8 +98,7 @@ export function TeamActivity({
                     onClick={() => selectItem(item.roomId, item.sessionId)}
                     title={t("打开来源群聊「{name}」", { name: item.roomName })}
                   >
-                    <span>{t("打开来源群聊")}</span>
-                    <Icon name="arrowRight" size={12} />
+                    <span>{t("打开")}</span>
                   </button>
                 </div>
                 <div className="cete_activity_body">

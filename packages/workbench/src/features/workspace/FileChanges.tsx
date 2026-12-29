@@ -3,11 +3,11 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeDetail, FileChange } from '@cete/contracts/types.ts'
 import { OpenFile, type Selection } from '../../components/markdown/WorkspaceLink.tsx'
 import { ceteApi } from '../../api/index.ts'
+import { FileLabel } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 import { SafeMarkdown, copyCodeText } from '../../components/markdown/markdown.tsx'
-
-type DiffRow = { kind: 'context' | 'add' | 'delete'; oldNo?: number; newNo?: number; text: string }
+import type { DiffRow } from './diffText.ts'
 
 function buildDiffRows(chunks: ChangeDetail['lines']): DiffRow[] {
   const rows: DiffRow[] = []
@@ -63,6 +63,14 @@ function Counts({ added, removed }: { added: number; removed: number }) {
   </span>
 }
 
+export function DiffLine({ row }: { row: DiffRow }) {
+  return <div className="cete_diff_row" data-kind={row.kind}>
+    <span className="cete_diff_no" aria-hidden="true">{row.oldNo ?? ''}</span>
+    <span className="cete_diff_no" aria-hidden="true">{row.newNo ?? ''}</span>
+    <span className="cete_diff_code">{(row.kind === 'add' ? '+ ' : row.kind === 'delete' ? '− ' : '  ') + row.text}</span>
+  </div>
+}
+
 export function ChangeCard({ changes, message, target }: { changes: FileChange[]; message: string; target: string }) {
   const [all, setAll] = useState(false)
   const open = useContext(OpenFile)
@@ -75,8 +83,8 @@ export function ChangeCard({ changes, message, target }: { changes: FileChange[]
     </header>
     {(all ? changes : changes.slice(0, 3)).map(c => <button type="button" className="cete_change_entry" key={c.id}
       onClick={e => show(c, e.currentTarget)}>
-      <Icon name="file" size={15} /><span title={c.file} dir="auto">{c.file}</span>
-      <small>{c.kind === 'add' ? t("新增") : c.kind === 'delete' ? t("删除") : t("修改")}</small><Counts {...c} />
+      <FileLabel path={c.file} />
+      {c.kind !== 'edit' && <small>{c.kind === 'add' ? t("新增") : t("删除")}</small>}<Counts {...c} />
     </button>)}
     {changes.length > 3 && <button className="cete_text_action" type="button" onClick={() => setAll(!all)} aria-expanded={all}>
       {all ? t("收起") : t("显示全部 {count} 项", { count: changes.length })}</button>}
@@ -122,6 +130,7 @@ export function ChangePreview({ selection }: { selection: Selection }) {
   const text = version && mode !== 'diff' ? version[mode] : null
   const undo = version?.state === 'applied'
   const label = undo ? t("撤销此文件") : t("重新应用")
+  const copyLabel = copied === undefined ? t("复制") : copied ? t("已复制") : t("复制失败")
   const copyContent = async () => {
     if (!version) return
     const payload = mode === 'diff'
@@ -132,30 +141,15 @@ export function ChangePreview({ selection }: { selection: Selection }) {
     setCopied(ok)
     copyTimer.current = setTimeout(() => setCopied(undefined), 1800)
   }
-  const renderDiffRow = (row: DiffRow, key: string) => {
-    const prefix = row.kind === 'add' ? '+ ' : row.kind === 'delete' ? '− ' : '  '
-    return (
-      <div key={key} className="cete_diff_row" data-kind={row.kind}>
-        <span className="cete_diff_no" aria-hidden="true">{row.oldNo ?? ''}</span>
-        <span className="cete_diff_no" aria-hidden="true">{row.newNo ?? ''}</span>
-        <span className="cete_diff_code">{prefix + row.text}</span>
-      </div>
-    )
-  }
   return <>
     <div className="cete_file_tools">
       <div className="cete_file_modes">
         {(['diff','before','after'] as const).map(key => <button type="button" key={key} aria-pressed={mode === key}
           onClick={() => { setMode(key); setConfirm(false) }}>{key === 'diff' ? t("差异") : key === 'before' ? t("改动前") : t("改动后")}</button>)}
       </div>
-      <button type="button" aria-pressed={wrap} onClick={() => setWrap(v => !v)}>
-        <Icon name="wrap" size={14} />{t("自动换行")}
-      </button>
+      <button type="button" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(v => !v)}><Icon name="wrap" size={15} /></button>
       <button type="button" aria-label={t("刷新")} title={t("刷新")} disabled={busy} onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" size={14} /></button>
-      <button type="button" onClick={() => void copyContent()} title={t("复制")}>
-        <Icon name={copied ? 'check' : 'copy'} size={14} />
-        <span>{copied === undefined ? t("复制") : copied ? t("已复制") : t("复制失败")}</span>
-      </button>
+      <button type="button" onClick={() => void copyContent()} aria-label={copyLabel} title={copyLabel}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
     {!version ? <div className="cete_file_notice">{!error && t("加载中…")}</div>
@@ -165,7 +159,7 @@ export function ChangePreview({ selection }: { selection: Selection }) {
             onClick={() => setExpandedFolds(prev => new Set(prev).add(seg.id))}>
             {t("展开 {count} 行未改动代码", { count: seg.rows.length })}
           </button>
-        ) : seg.rows.map((row, rIdx) => renderDiffRow(row, `${sIdx}-${rIdx}`)))}
+        ) : seg.rows.map((row, rIdx) => <DiffLine key={`${sIdx}-${rIdx}`} row={row} />))}
       </div> : text === null ? <div className="cete_file_notice">{t("该版本中没有此文件")}</div>
       : /\.mdx?$/i.test(file) ? <div className="cete_file_doc"><SafeMarkdown text={text} botMentions={false} /></div>
       : /\.csv$/i.test(file) ? <CsvTable text={text} />

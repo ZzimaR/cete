@@ -89,7 +89,7 @@ export const projectStyles = `
 .cete_work .cete_product_meta small:first-child {
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.cete_product_head strong, .cete_flow_map strong, .cete_work .cete_delivery_files button span {
+.cete_product_head strong, .cete_flow_map strong {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   line-height: 1.4; overflow-wrap: anywhere; text-wrap: balance;
 }
@@ -103,8 +103,6 @@ export const projectStyles = `
 .cete_findings strong { font-weight: 550; }
 .cete_proj_drawer_body.cete_work { gap: 12px; font-size: 13px; color: var(--cete-fg); overflow-wrap: anywhere; }
 .cete_work > * { flex: none; min-width: 0; }
-.cete_work .cete_proj_drawer_sec_head { font-size: 14px; color: var(--cete-fg); }
-.cete_work .cete_delivery_files button span { text-wrap: wrap; }
 .cete_work [role=alert] { color: var(--cete-err); }
 .cete_work .cete_timeline { padding: 11px; }
 .cete_work .cete_timeline li > :first-child { min-width: 0; }
@@ -293,49 +291,51 @@ export const projectStyles = `
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: 260px;
+  max-height: 280px;
   overflow-y: auto;
 }
 .cete_tree_node { display: flex; flex-direction: column; }
-.cete_tree_dir_btn { width: 100%; text-align: left; }
-.cete_tree_chev { color: var(--cete-fg-4); flex: none; margin-right: -2px; }
-.cete_tree_status { font-size: 12px; color: var(--cete-fg-4); padding: 3px 6px; }
+.cete_tree_chev { color: var(--cete-fg-4); flex: none; margin-inline: 1px -2px; }
+.cete_tree_status { font-size: 12px; line-height: 28px; color: var(--cete-fg-4); padding-left: calc(25px + var(--depth) * 16px); }
+.cete_file_icon { flex: none; display: block; }
+.cete_file_label { display: inline-flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
+.cete_file_label > bdi { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_file_label > small { flex: 1 9 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--cete-fg-4); font-size: 12px; font-weight: 400; }
 .cete_proj_file_item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex: none;
   gap: 8px;
-  padding: 4px 6px;
+  height: 28px;
+  padding-right: 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--cete-fg);
+  /* A guide line under the arrow of every open folder above. The hover color covers it. */
+  background: repeating-linear-gradient(to right, transparent 0 11px, var(--cete-line) 11px 12px, transparent 12px 16px) 0 0 / calc(var(--depth) * 16px) 100% no-repeat;
 }
-.cete_proj_file_item:hover {
-  background: var(--cete-hover);
-}
+.cete_proj_file_item:hover { background-color: var(--cete-hover); }
 .cete_proj_file_name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  flex: 1;
   min-width: 0;
+  height: 100%;
+  /* Files line up with the icons of folders beside them, which have an arrow first. */
+  padding-left: calc(23px + var(--depth) * 16px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-button.cete_proj_file_name { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: underline; }
+button.cete_proj_file_name { padding-block: 0; padding-right: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cete_proj_file_name:has(.cete_tree_chev) { padding-left: calc(5px + var(--depth) * 16px); }
+span.cete_proj_file_name { color: var(--cete-fg-3); }
+.cete_shell button.cete_proj_file_name:focus-visible { outline-offset: -2px; }
 .cete_proj_file_name > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cete_proj_file_ico {
-  display: inline-flex;
-  align-items: center;
-  color: var(--cete-fg-3);
-  flex: none;
-}
-.cete_proj_file_ico[data-dir='true'] { color: var(--cete-accent); }
 .cete_proj_memo_title {
   display: inline-flex;
   align-items: center;

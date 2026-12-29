@@ -105,6 +105,12 @@ export const sessionStyles = `
   .cete_sidebar .cete_project_head:is(:hover,:has(:focus-visible)) .cete_icon_btn,
   .cete_sidebar .cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_agent_mark { opacity: 1; }
 }
+/* An open list shows by itself that it is open. The arrow appears when the pointer or the keyboard gets there. */
+@media (hover: hover) {
+  .cete_sidebar :is(.cete_tree_toggle, .cete_section_toggle > svg:first-child, .cete_recent_head > svg:first-child) { transition: opacity var(--cete-fast) ease; }
+  .cete_sidebar .cete_item:not(:hover, :focus-visible, :has(:focus-visible)) .cete_tree_toggle[aria-expanded=true],
+  .cete_sidebar :is(.cete_section_toggle, .cete_recent_head)[aria-expanded=true]:not(:hover, :focus-visible) > svg:first-child { opacity: 0; }
+}
 @media (max-height: 520px) {
   .cete_sessions_recent { margin-bottom: 5px; }
   .cete_sidebar .cete_section + .cete_section { margin-top: 5px; }
@@ -224,7 +230,7 @@ export const sessionStyles = `
   gap: 1px;
   /* Session titles start below the name they belong to. */
   --cete-tree-x: calc(var(--cete-row-lead) + var(--cete-row-gap));
-  margin: 1px 0 4px var(--cete-tree-x);
+  margin: 1px 0 8px var(--cete-tree-x);
 }
 .cete_tree_sessions::before {
   content: '';

@@ -103,7 +103,7 @@ try {
     await shot('keys')
     await page.getByRole('tab', { name: '使用手册' }).click()
     await page.getByLabel('指南章节').selectOption({ label: '用量与预算' })
-    await page.locator('.cete_handbook').getByText(/热力图/).first().waitFor()
+    await page.locator('.cete_handbook').getByText(/过去一年/).first().waitFor()
     await shot('handbook')
     await page.getByRole('tab', { name: '常用操作' }).click()
     await app.evaluate(({ shell }) => {

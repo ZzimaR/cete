@@ -179,6 +179,9 @@ importers:
       '@types/react':
         specifier: ^19.1.0
         version: 19.3.3
+      material-icon-theme:
+        specifier: 5.41.0
+        version: 5.41.0
       react:
         specifier: ^19.1.0
         version: 19.2.7
@@ -1096,6 +1099,9 @@ packages:
     resolution: {integrity: sha512-Qgzu8kfBvo+cA4962jnP1KkS6Dop5NS6g7R5LFYJr4b8Ub94PPQXUksCw9PvXoeXPRRddRNC5C1JQUR2SMGtnA==}
     engines: {node: '>= 14.16.0'}
 
+  chroma-js@3.3.1:
+    resolution: {integrity: sha512-OzGdylIgK3a5XZHrWxpajE9AbyclNjz0Uo5sT6z+RD5e5vGwyvohhFV/ddU+v41cEGxc4kcN5AyV0R6lYdz6MA==}
+
   commander@15.1.0:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
@@ -1476,6 +1482,10 @@ packages:
     resolution: {integrity: sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==}
     engines: {node: '>= 20'}
     hasBin: true
+
+  material-icon-theme@5.41.0:
+    resolution: {integrity: sha512-IRjOqhhqX0ELmXCVMvNcnLmvE/ARlSTfTF7OtiFQWQSMcD9F0uZSZY/5og+CphDZaIbifITHpNIOldiev7/NYw==}
+    engines: {vscode: ^1.55.0}
 
   mermaid@12.4.1:
     resolution: {integrity: sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==}
@@ -2617,6 +2627,8 @@ snapshots:
     dependencies:
       readdirp: 4.1.2
 
+  chroma-js@3.3.1: {}
+
   commander@15.1.0: {}
 
   commander@7.2.0: {}
@@ -2996,6 +3008,10 @@ snapshots:
   lru-cache@11.6.6: {}
 
   marked@16.4.2: {}
+
+  material-icon-theme@5.41.0:
+    dependencies:
+      chroma-js: 3.3.1
 
   mermaid@12.4.1:
     dependencies:

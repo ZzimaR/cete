@@ -10,13 +10,13 @@ export const deliveryStyles = `
 .cete_project_choice { display: flex; align-items: center; }
 .cete_project_choice > button + button { width: 34px; }
 .cete_project_choices textarea { width: 100%; margin-block: 6px; }
-.cete_changes { border: 1px solid var(--cete-line); border-radius: 16px; padding: 4px; margin-block: 14px 6px; font-size: 13px; }
-.cete_changes header, .cete_change_entry { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
-.cete_changes header { border-bottom: 1px solid var(--cete-line); flex-wrap: wrap; }
+.cete_changes { border: 1px solid var(--cete-line); border-radius: 10px; overflow: hidden; background: var(--cete-surface); margin-block: 8px 4px; padding-bottom: 4px; font-size: 13px; }
+.cete_changes header, .cete_change_entry { display: flex; align-items: center; gap: 8px; min-height: 34px; box-sizing: border-box; padding: 0 12px; }
+.cete_changes header { padding: 6px 6px 6px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--cete-line); flex-wrap: wrap; }
+.cete_changes strong { font-weight: 600; }
 .cete_changes header button { margin-left: auto; }
-.cete_change_entry { background: transparent; color: inherit; width: 100%; border: 0; border-radius: 10px; font: inherit; cursor: pointer; text-align: left; }
+.cete_change_entry { background: transparent; color: inherit; width: 100%; border: 0; font: inherit; cursor: pointer; text-align: left; }
 .cete_change_entry:hover { background: var(--cete-hover); }
-.cete_change_entry > span:first-of-type { overflow-wrap: anywhere; flex: 1; }
 .cete_counts { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cete_changes > .cete_text_action { margin-left: 10px; }
 :is(.cete_counts,.cete_diff) [data-kind=add] { color: var(--cete-ok); }

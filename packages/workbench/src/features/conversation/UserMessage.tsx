@@ -4,6 +4,7 @@ import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contract
 import { quotesOf } from '@cete/contracts/quote.ts'
 import { MentionText } from '../../components/markdown/markdown.tsx'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { formatTime } from '../../components/ui/time.ts'
 
@@ -158,7 +159,7 @@ export function UserMessage({
                   <img key={att.id} src={att.url} alt={att.fileName} className="cete_att_img" onClick={() => setLightboxUrl(att.url)} />
                 ) : (
                   <a key={att.id} href={`${att.url}&download=1`} className="cete_att_chip" download={att.fileName}>
-                    <Icon name="file" size={13} /> {att.fileName}
+                    <FileIcon path={att.fileName} /> {att.fileName}
                   </a>
                 ))}
               </div>

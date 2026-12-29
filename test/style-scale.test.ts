@@ -11,7 +11,8 @@ const read = (file: (typeof files)[number]) => readFileSync(file.path, 'utf8')
 
 test('Text and corners use one short scale', () => {
   const sizes = new Set(['11px', '12px', '13px', '14px', '16px', '24px'])
-  const radii = new Set(['0', '6px', '10px', '16px', '999px', '50%', 'inherit'])
+  // 3px is for marks of about 12px, where 6px would turn a square into a dot.
+  const radii = new Set(['0', '3px', '6px', '10px', '16px', '999px', '50%', 'inherit'])
   // The user picks the reading size, and message text scales from it.
   const reading = /^(?:inherit|0|[\d.]+em|max\(.+\)|var\(.+\))$/
   const off: string[] = []

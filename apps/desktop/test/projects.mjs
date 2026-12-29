@@ -91,7 +91,7 @@ try {
 
     await preview.getByText('与 HEAD 比较', { exact: true }).click()
     await preview.locator('.cete_change_entry').filter({ hasText: 'demo.ts' }).click()
-    await preview.locator('.cete_review_code').getByText('+ after', { exact: true }).waitFor()
+    await preview.locator('.cete_diff_row[data-kind=add]').getByText('+ after', { exact: true }).waitFor()
     await shot('head')
     for (const [label, name] of [['终端', 'terminal'], ['任务', 'tasks'], ['追问', 'ask'], ['文件', 'files']]) {
       await section(label)

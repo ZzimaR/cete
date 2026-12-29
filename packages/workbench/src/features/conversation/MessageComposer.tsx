@@ -7,6 +7,7 @@ import { WindowCapture } from './WindowCapture.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
 import { DEFAULT_ROOM_MODE, type CeteStatusSnapshot, type DispatchMode, type PublicBotRecord, type SkillRecord } from '@cete/contracts/types.ts'
+import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
@@ -322,7 +323,7 @@ export function MessageComposer({
         <div className="cete_att_list">
           {pendingAtts.map(att => (
             <span key={att.id} className="cete_att_chip">
-              <Icon name={att.isImage ? 'image' : 'file'} size={13} />
+              <FileIcon path={att.fileName} />
               <span>{att.fileName}</span>
               <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
                 <Icon name="close" size={11} />

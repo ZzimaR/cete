@@ -32,7 +32,7 @@ export const activityStyles = `
 }
 
 
-.cete_side_body { min-height: 0; flex: 1; padding: 6px 18px 20px; overflow: auto; overflow-wrap: anywhere; }
+.cete_side_body { min-height: 0; flex: 1; padding: 12px 16px 16px; overflow: auto; overflow-wrap: anywhere; }
 .cete_side_body .cete_activity_bar { border: none; padding: 0; background: none; }
 .cete_side_body .cete_activity_bar button { flex: none; border: none; background: transparent; }
 .cete_side_body .cete_activity_note { font-size: 12px; color: var(--cete-fg-3); }
@@ -40,13 +40,15 @@ export const activityStyles = `
 .cete_side_body .cete_activity_empty > svg { color: var(--cete-fg-3); margin-bottom: 4px; }
 .cete_side_body .cete_activity_empty .cete_hero_title { font-size: 16px; }
 .cete_side_body .cete_activity_card { box-shadow: none; padding: 12px 0; background: none; border: none; border-radius: 0; border-bottom: 1px solid var(--cete-line); }
-.cete_side_files > div:first-child { display: flex; align-items: center; gap: 9px; font-size: 13px; padding: 7px 0; justify-content: space-between; border-bottom: 1px solid var(--cete-line); margin-bottom: 8px; }
-.cete_side_files :is(button, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_side_files .cete_text_action { padding: 0; display: flex; gap: 6px; align-items: center; }
-.cete_side_files svg { flex: none; }
+.cete_side_folder {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 30px; margin-left: -8px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: none; color: var(--cete-fg); font: inherit; font-size: 13px; cursor: pointer;
+}
+.cete_side_folder:hover { background: var(--cete-hover); }
+.cete_side_folder strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+.cete_side_folder svg { flex: none; color: var(--cete-fg-3); }
 /* The panel scrolls by itself. */
 .cete_side_files > .cete_proj_file_list { max-height: none; }
-.cete_side_files p { margin: 18px 0; color: var(--cete-fg-3); font-size: 13px; }
 .cete_activity_wrap {
   display: flex;
   flex-direction: column;
@@ -116,9 +118,9 @@ export const activityStyles = `
   gap: 4px;
   height: 26px;
   padding: 0 10px;
-  border-radius: 999px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: transparent;
+  border-radius: 6px;
+  border: 0;
+  background: var(--cete-subtle);
   color: var(--cete-fg-2);
   font: inherit;
   font-size: 12px;
@@ -130,9 +132,8 @@ export const activityStyles = `
 }
 @media (hover: hover) {
   .cete_activity_open_btn:hover {
-    background: var(--cete-accent-soft);
-    border-color: var(--cete-accent-ring);
-    color: var(--cete-accent);
+    background: var(--cete-hover);
+    color: var(--cete-fg);
   }
 }
 .cete_activity_body {

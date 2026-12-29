@@ -214,8 +214,8 @@ export const taskStyles = `
 .cete_review_plan > summary { font-size: 13px; color: var(--cete-fg-2); font-weight: 600; gap: 5px; }
 .cete_review_plan[open] { background: var(--cete-subtle); border-radius: 10px; padding: 10px 13px; }
 .cete_reviews .cete_delivery_files, .cete_delivery_files details[open] { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.cete_delivery_files button { font: inherit; font-weight: 500; background: var(--cete-accent-soft); color: var(--cete-accent); display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
-.cete_delivery_files button:hover { text-decoration: underline; }
+.cete_delivery_files button { font: inherit; font-weight: 500; background: var(--cete-subtle); color: var(--cete-fg); display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 6px; padding: 4px 8px; cursor: pointer; min-width: 0; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.cete_delivery_files button:hover { background: var(--cete-hover); }
 .cete_delivery_files button svg { flex: none; }
 .cete_review_plan dt { align-self: start; line-height: 25px; }
 .cete_review_plan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; margin: 10px 0 2px; font-size: 13px; }
@@ -257,7 +257,7 @@ export const taskStyles = `
 }
 @media (max-width: 767px) {
   .cete_tasks_panel { padding: 8px 10px; gap: 6px; overflow-y: auto; }
-  .cete_tasks_panel :is(button:not(.cete_md_bot_chip, .cete_year *), select, input:not([type=checkbox])) { min-height: 44px; min-width: 44px; }
+  .cete_tasks_panel :is(button:not(.cete_md_bot_chip, .cete_year *, .cete_usage_chart *), select, input:not([type=checkbox])) { min-height: 44px; min-width: 44px; }
   .cete_task_inspect { min-height: 44px; }
   .cete_task_inspect input { width: 16px; height: 16px; }
   .cete_tasks_list { flex: 1 0 175px; overscroll-behavior: auto; }
