@@ -46,8 +46,18 @@ try {
   await page.waitForFunction(() => document.querySelector('.cete_composer_input')?.value.includes('截止日期'))
   assert.equal(await shell.locator('.cete_item').count(), 2)
   assert.equal(await shell.locator('.cete_item[data-channel=true]').count(), 0)
-  await shell.locator('.cete_viewer').click()
+  const pressWithoutShrinking = async button => {
+    await button.hover()
+    const before = await button.boundingBox()
+    await page.mouse.down()
+    try {
+      await button.evaluate(async el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+      assert.deepEqual(await button.boundingBox(), before)
+    } finally { await page.mouse.up() }
+  }
+  await pressWithoutShrinking(shell.locator('.cete_viewer'))
   const menu = shell.locator('.cete_viewer_options')
+  await pressWithoutShrinking(menu.locator('.cete_viewer_portraits button').nth(1))
   await menu.getByRole('button', { name: '切换到深色' }).click()
   await menu.getByRole('button', { name: '切换到浅色' }).click()
   await menu.getByRole('button', { name: '切换到深色' }).waitFor()

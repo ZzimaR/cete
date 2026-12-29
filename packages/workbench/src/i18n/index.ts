@@ -32,10 +32,20 @@ const starterDescriptions: Record<string, string[]> = {
   'bot-scribe': ['白鲸 · 文案润色与总结'],
 }
 
-export function displayBotDescription(bot?: { id: string; description?: string }) {
+// A restored Butler keeps its role but has a new history ID.
+function profileId(bot: { id: string; canManageBots?: boolean }) {
+  return bot.canManageBots ? BUTLER_ID : bot.id
+}
+
+export function displayRosterName(bot?: { id: string; name: string; canManageBots?: boolean } | null) {
+  return bot ? displayBotName(profileId(bot), bot.name) : ''
+}
+
+export function displayBotDescription(bot?: { id: string; description?: string; canManageBots?: boolean }) {
   if (!bot?.description) return ''
-  return starters.some(item => item.id === bot.id && item.description === bot.description) ||
-    Object.hasOwn(starterDescriptions, bot.id) && starterDescriptions[bot.id]!.includes(bot.description)
+  const id = profileId(bot)
+  return starters.some(item => item.id === id && item.description === bot.description) ||
+    Object.hasOwn(starterDescriptions, id) && starterDescriptions[id]!.includes(bot.description)
     ? t(bot.description) : bot.description
 }
 

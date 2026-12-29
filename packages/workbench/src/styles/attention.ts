@@ -3,7 +3,6 @@ export const attentionStyles = `
 .cete_need { display: grid; place-items: center; width: 20px; height: 20px; flex: none; }
 .cete_need:is([data-need=approval],[data-need=task]) { color: var(--cete-amber); }
 .cete_need[data-need=failed] { color: var(--cete-err); }
-.cete_item:is(:hover,:focus-visible,:has(:focus-visible)) .cete_item_tail .cete_need { opacity: 0; }
 .cete_item_sub:is([data-need=approval],[data-need=task]) { color: var(--cete-amber); font-weight: 500; }
 .cete_item_sub[data-need=failed] { color: var(--cete-err); font-weight: 500; }
 .cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: var(--cete-canvas); }
