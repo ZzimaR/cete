@@ -365,6 +365,7 @@ try {
   await form.getByRole('button', { name: '移除例外' }).last().click()
   for (const width of [320, 360, 1360]) {
     await page.setViewportSize({ width, height: 980 })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
     assert.deepEqual(await form.evaluate(el => [el, ...el.querySelectorAll('.cete_rule_editor,.cete_rule_inputs,.cete_field')]
       .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
     if (process.env.CETE_SHOTS && width > 320) await form.screenshot({ path: process.env.CETE_SHOTS + '/conditions-editor-' + width + '.png', animations: 'disabled' })

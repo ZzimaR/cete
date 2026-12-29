@@ -1,6 +1,6 @@
 import { executablePath } from './packed.mjs'
 // Exercise the packaged renderer, preload, worker routes and real on-disk versions.
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -39,7 +39,7 @@ try {
   store.configureSession(role.id, session.id, { permission: 'workspace-write' })
   store.openProject(alpha)
   await runtime.dispose()
-  app = await electron.launch({
+  app = await launch({
     executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })

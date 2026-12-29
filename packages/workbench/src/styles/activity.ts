@@ -112,30 +112,6 @@ export const activityStyles = `
   font-weight: 600;
   color: var(--cete-fg);
 }
-.cete_activity_open_btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 6px;
-  border: 0;
-  background: var(--cete-subtle);
-  color: var(--cete-fg-2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  flex: none;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
-}
-@media (hover: hover) {
-  .cete_activity_open_btn:hover {
-    background: var(--cete-hover);
-    color: var(--cete-fg);
-  }
-}
 .cete_activity_body {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { Notice } from '../components/ui/Notice.tsx'
 import { BUTLER_ID, BUTLER_SYSTEM_PROMPT, butlerProfile } from '@cete/contracts/butler.ts'
 import { visibleSessions } from '../features/sessions/sessionList.ts'
+import type { WindowCommand } from '@cete/contracts/desktop.ts'
 import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
 import { usePersistedDrafts } from '../features/sessions/usePersistedDrafts.ts'
@@ -326,6 +327,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  const runCommand = useRef<(command: WindowCommand) => void>(() => {})
+  runCommand.current = command => command === 'new' ? runShortcut.current('new') : openSettings()
+  // A new session needs the agents, so commands wait for them.
+  useEffect(() => loaded ? window.ceteDesktop.onCommand(command => runCommand.current(command)) : undefined, [loaded])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

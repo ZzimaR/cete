@@ -584,7 +584,8 @@ try {
   assert.equal(await bar.locator('input').inputValue(), '')
   await control('取消').click()
   await bar.locator('.cete_bg_tasks_title').click()
-  await bar.locator('.cete_bg_task_cancel').click()
+  if (process.env.CETE_SHOTS) await page.screenshot({ path: process.env.CETE_SHOTS + '/background-tasks.png' })
+  await bar.getByTitle('取消任务').click()
   await bar.waitFor({ state: 'detached' })
   assert.deepEqual(actions, [
     ['pause', task.id, undefined], ['resume', task.id, undefined],

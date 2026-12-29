@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { standingPolicies, type SettingsPatch } from '@cete/contracts/desktop.ts'
+import { onMac } from '../../components/ui/shortcuts.ts'
 import { subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
@@ -58,6 +59,6 @@ export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
     {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
     <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
     <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
-    <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />
+    {!onMac() && <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
   </SettingGroup>
 }

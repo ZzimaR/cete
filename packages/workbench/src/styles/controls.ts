@@ -15,6 +15,7 @@ export const controlsStyles = `
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
   transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, opacity var(--cete-fast) ease, scale var(--cete-fast) ease;
 }
@@ -82,4 +83,27 @@ select.cete_input { padding-right: 28px; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
 .cete_btn_sm { height: 27px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 500; }
+/* A quiet action inside text or under a list. */
+.cete_text_action {
+  font: inherit;
+  font-size: 13px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  /* The label lines up with the text around it, and the hover shape reaches past it. */
+  padding: 0 7px;
+  margin: 0 auto 0 -7px;
+  background: transparent;
+  color: var(--cete-accent);
+  text-decoration: none;
+  transition: background var(--cete-fast) ease;
+}
+.cete_text_action:hover:not(:disabled) { background: var(--cete-hover); }
+.cete_text_action:disabled { opacity: 0.45; cursor: not-allowed; }
+.cete_text_action svg { transition: transform var(--cete-fast) ease; }
+.cete_text_action[aria-expanded=true] svg { transform: rotate(180deg); }
 `

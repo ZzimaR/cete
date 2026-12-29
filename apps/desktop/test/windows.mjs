@@ -1,6 +1,6 @@
 import { executablePath } from './packed.mjs'
 // Run from the repository root after desktop:pack. No network or user profile needed.
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -35,7 +35,7 @@ async function captureTray(app) {
 
 async function boot(dir, run) {
   mkdirSync(dir, { recursive: true })
-  const app = await electron.launch({
+  const app = await launch({
     executablePath, args: ['--lang=zh-CN'], timeout: 20000,
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: dir },
   })

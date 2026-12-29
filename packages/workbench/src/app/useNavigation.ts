@@ -68,8 +68,6 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
     return openPage('tasks')
   }
 
-  useEffect(() => window.ceteDesktop.onOpenSettings(() => openSettings()), [openSettings])
-
   return {
     mainView, setMainView, openPage, memoryCloseGuard,
     agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,

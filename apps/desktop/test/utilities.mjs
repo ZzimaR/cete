@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -21,7 +21,7 @@ writeFileSync(join(folder, 'rollout-2026-11-03-12345678-1111-4444-aaaa-123456789
   })).join('\n'))
 let app
 try {
-  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+  app = await launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, HOME: temp, USERPROFILE: temp, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
   assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), profile)
   const page = await app.firstWindow()

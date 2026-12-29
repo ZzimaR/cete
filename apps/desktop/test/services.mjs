@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -46,7 +46,7 @@ await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port
 let app
 try {
-  app = await electron.launch({
+  app = await launch({
     executablePath,
     args: ['--lang=zh-CN'], env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile },
   })

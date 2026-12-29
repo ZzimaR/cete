@@ -67,17 +67,17 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
     {error && <Notice tone="error">{error}</Notice>}
     {task.error && <Notice tone="error">{t(task.error)}</Notice>}
     <div className="cete_work_actions">
-      {onFlow && <button className="cete_text_action" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("查看流程")}</button>}
-      {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_text_action"
+      {onFlow && <button className="cete_btn cete_btn_sm" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("查看流程")}</button>}
+      {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_btn cete_btn_sm"
         href={ceteApi.taskTextDownloadUrl({ id: task.id, conversationId: task.conversationId, field: 'result' })}
         download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("下载正文")}</a>}
       {task.status === 'completed' && task.postResultToConversation !== false &&
-        <button type="button" className="cete_text_action" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("定位群消息")}</button>}
+        <button type="button" className="cete_btn cete_btn_sm" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("定位群消息")}</button>}
       {active && !(steer && task.status === 'paused') && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
-        <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_proj_btn"} disabled={busy} onClick={() => void change('toggle')}>
+        <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_btn cete_btn_sm"} disabled={busy} onClick={() => void change('toggle')}>
           {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
         </button>}
-      {active && !steer && <button type="button" className="cete_text_action" onClick={() => setSteer(true)}>{t("补充指令")}</button>}
+      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>{t("补充指令")}</button>}
     </div>
     {steer && <GuidanceForm recipient={task} draft={draft} setDraft={setDraft} active={active} busy={busy}
       onDismiss={() => setSteer(false)} onSubmit={() => void change('steer')} />}
@@ -235,7 +235,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
         </div>}
       </article>
     })}
-    {more && !loading && <button type="button" className="cete_proj_btn" onClick={() => {
+    {more && !loading && <button type="button" className="cete_btn cete_btn_sm" onClick={() => {
       if (error) reload(n => n + 1)
       else setBefore(entries.at(-1)?.id ?? '')
     }}>{error ? t("重试") : t("加载更早的成果")}</button>}

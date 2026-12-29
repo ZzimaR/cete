@@ -268,7 +268,6 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   .cete_viewer > svg { transition: transform var(--cete-move) ease; }
 }
 .cete_viewer:focus-visible,
-.cete_activity_open_btn:focus-visible,
 .cete_segment_opt:focus-visible {
   outline: 2px solid var(--cete-accent-ring);
   outline-offset: 1px;

@@ -429,7 +429,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
                         <span className="cete_hint">v{snap.version} · {new Date(snap.savedAtMs).toLocaleString(getLocale())}</span>
                         <button
                           type="button"
-                          className="cete_link_btn"
+                          className="cete_text_action"
                           disabled={saving}
                           onClick={() => void handleRollback(skill, snap.version)}
                         >

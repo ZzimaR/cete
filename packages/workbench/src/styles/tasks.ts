@@ -123,23 +123,6 @@ export const taskStyles = `
   color: var(--cete-fg-2);
 }
 .cete_task_result,.cete_inbox_body { min-width: 0; font-size: 14px; line-height: 1.65; }
-.cete_text_action {
-  font: inherit;
-  font-size: 13px;
-  min-height: 30px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  border: none;
-  padding: 0;
-  margin-right: auto;
-  background: transparent;
-  color: var(--cete-accent);
-}
-.cete_text_action:hover { text-decoration: underline; }
-.cete_text_action svg { transition: transform var(--cete-fast) ease; }
-.cete_text_action[aria-expanded=true] svg { transform: rotate(180deg); }
 @keyframes cete_notice_in {
   from { transform: scale(0.65); box-shadow: 0 0 0 5px var(--cete-accent-soft); }
   to { transform: scale(1); box-shadow: 0 0 0 0 transparent; }

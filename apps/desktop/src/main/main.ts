@@ -1,15 +1,18 @@
 import {
-  app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, session, shell, Tray, utilityProcess,
+  app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, screen, session, shell, Tray, utilityProcess,
   type IpcMainInvokeEvent, type UtilityProcess,
 } from 'electron'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget, type RecoveryNotice } from './recovery.ts'
-import { readFileSync, renameSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
 import { Questions } from './questions.ts'
 import { attachPeek } from './tray.ts'
+import { commandFrom, hiddenArgument } from './launch.ts'
+import { minimum, placeWindow, WindowMemory } from './placement.ts'
+import { claimShortcut, openAtLogin, setLaunchTasks, setMenuBar, textMenu, trayMenu } from './system.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
 import { ChatGPTAccounts } from './chatgpt.ts'
@@ -17,17 +20,24 @@ import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
-import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '@cete/contracts/desktop.ts'
+import type { DesktopAppearance, SettingsPatch, TestConnectionInput, WindowCommand } from '@cete/contracts/desktop.ts'
 import { languageOf } from '@cete/contracts/language.ts'
 import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
 import { official, isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
+const mac = process.platform === 'darwin'
 const environmentKey = process.env.DEEPSEEK_API_KEY
 delete process.env.DEEPSEEK_API_KEY
 const developmentProfile = process.env.CETE_DESKTOP_PROFILE
-if (developmentProfile) app.setPath('userData', developmentProfile)
+// Every file check compares physical paths, so a data folder that was moved behind a link goes by its real name.
+const dataFolder = developmentProfile ?? app.getPath('userData')
+mkdirSync(dataFolder, { recursive: true })
+app.setPath('userData', realpathSync.native(dataFolder))
+/** Tests open a window nobody can see, so they do not disturb whoever is using the computer. */
+const unseen = !!developmentProfile && process.env.CETE_DESKTOP_UNSEEN === '1'
+const unseenOptions = unseen ? { opacity: 0, skipTaskbar: true } : {}
 app.setAppUserModelId('org.cete.desktop')
 protocol.registerSchemesAsPrivileged([{
   scheme: 'cete', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
@@ -41,7 +51,7 @@ function syncWindowChrome() {
   const dark = isDarkTheme()
   const { canvas, fg } = themes[appearance.palette].colors
   window.setBackgroundColor(canvas[dark ? 1 : 0])
-  if (process.platform !== 'darwin' && typeof window.setTitleBarOverlay === 'function') {
+  if (!mac && typeof window.setTitleBarOverlay === 'function') {
     window.setTitleBarOverlay({
       color: '#00000000',
       symbolColor: fg[dark ? 1 : 0],
@@ -77,11 +87,36 @@ function notify(title: string, body?: string) {
   notification.on('click', show)
   notification.show()
 }
+let memory: WindowMemory
+/** The window was maximized last time but has not been shown yet. Maximizing would show it. */
+let maximizeFirst = false
 function show() {
   peek?.hide()
+  setTrayIcon(false)
   if (window?.isMinimized()) window.restore()
+  if (maximizeFirst) { maximizeFirst = false; window?.maximize() }
   window?.show()
   window?.focus()
+}
+/** Asked for outside the window. The workbench collects it, at once or when it has loaded. */
+let pending: WindowCommand | undefined
+function run(command: WindowCommand) {
+  pending = command
+  show()
+  window?.webContents.send('window:command')
+}
+/** Closing keeps agents and schedules running where the user can still reach them. */
+function closeWindow() {
+  if (!window) return
+  if (window.isFullScreen()) {
+    // macOS leaves an empty space behind when a full screen window is hidden.
+    window.once('leave-full-screen', closeWindow)
+    return window.setFullScreen(false)
+  }
+  window.hide()
+  if (mac || memory.value.trayExplained) return
+  memory.save({ trayExplained: true })
+  notify(text('Cete 仍在运行', 'Cete is still running'), text('点托盘图标回到窗口，右键可以退出。', 'Click the tray icon to return. Right-click it to quit.'))
 }
 
 function fail(id: number) {
@@ -179,6 +214,7 @@ function receive(message: Reply) {
   if (message.kind === 'attention') {
     // The workbench shows the request. Only call the user back when they cannot see it.
     if (!window || quitting || window.isFocused()) return
+    if (!window.isVisible()) setTrayIcon(true)
     window.flashFrame(true)
     window.once('focus', () => window?.flashFrame(false))
     if (!preferences.publicSettings().notifications) return
@@ -247,22 +283,44 @@ function setTray(enabled: boolean) {
     return
   }
   if (tray) return
-  tray = new Tray(icon)
-  peek = attachPeek(tray, () => post({ kind: 'overview' }), settings => {
-    show()
-    if (settings) window?.webContents.send('settings:open')
-  })
+  tray = new Tray(trayIcon(false))
+  peek = attachPeek(tray, () => post({ kind: 'overview' }), settings => settings ? run('settings') : show())
   if (process.platform !== 'win32') tray.setToolTip('Cete')
   tray.on('click', show)
   refreshTrayMenu()
 }
 
+/** Windows picks a sharp size from the icon file. macOS recolors a black template for its menu bar. */
+const trayIcon = (waiting: boolean) => join(__dirname, mac ? 'trayTemplate.png'
+  : (waiting ? 'icon-waiting' : 'icon') + (process.platform === 'win32' ? '.ico' : '.png'))
+/** Marks the icon while an agent waits for approval and there is no window to say so. */
+function setTrayIcon(waiting: boolean) {
+  if (mac) tray?.setTitle(waiting ? '•' : '')
+  else tray?.setImage(trayIcon(waiting))
+}
+
 function refreshTrayMenu() {
-  const english = appearance.language === 'en'
-  tray?.setContextMenu(Menu.buildFromTemplate([
-    { label: english ? 'Open Cete' : '打开 Cete', click: show },
-    { label: english ? 'Quit' : '退出', click: () => app.quit() },
-  ]))
+  tray?.setContextMenu(Menu.buildFromTemplate(trayMenu(text, preferences.publicSettings().startAtLogin, {
+    open: show, run, login: startAtLogin => { saveSettings({ startAtLogin }) },
+  })))
+}
+
+/** Menus outside the window. Test profiles leave the taskbar of the computer alone. */
+function refreshSystemMenus() {
+  refreshTrayMenu()
+  setMenuBar(text, run)
+  if (!developmentProfile) setLaunchTasks(text, run)
+}
+
+function saveSettings(patch: SettingsPatch) {
+  const result = preferences.save(patch)
+  configure()
+  // Tests only show an icon while they look at it.
+  if (unseen && typeof patch.closeToTray === 'boolean') setTray(patch.closeToTray)
+  if (typeof patch.startAtLogin === 'boolean' && !unseen) openAtLogin(result.startAtLogin, true)
+  refreshTrayMenu()
+  window?.webContents.send('settings:changed', result)
+  return result
 }
 
 function registerSettings(backups: BackupManager) {
@@ -294,7 +352,7 @@ function registerSettings(backups: BackupManager) {
     if (switched) configure()
     nativeTheme.themeSource = theme
     syncWindowChrome()
-    refreshTrayMenu()
+    if (switched) refreshSystemMenus()
     peek?.hide()
   })
   ipcMain.handle('backup:status', event => { trusted(event); return backups.status() })
@@ -344,14 +402,13 @@ function registerSettings(backups: BackupManager) {
   ipcMain.handle('settings:get', event => { trusted(event); return preferences.publicSettings() })
   ipcMain.handle('settings:save', (event, patch: SettingsPatch) => {
     trusted(event)
-    const result = preferences.save(patch)
-    configure()
-    setTray(result.closeToTray)
-    if (typeof patch.startAtLogin === 'boolean') {
-      app.setLoginItemSettings({ openAtLogin: result.startAtLogin, args: app.isPackaged ? [] : [app.getAppPath()] })
-    }
-    window?.webContents.send('settings:changed', result)
-    return result
+    return saveSettings(patch)
+  })
+  ipcMain.handle('window:pending', event => {
+    trusted(event)
+    const command = pending
+    pending = undefined
+    return command
   })
   ipcMain.handle('data:open', async event => {
     trusted(event)
@@ -485,7 +542,7 @@ function showFailure(kind: Failure) {
   recordFailure(app.getPath('userData'), kind)
   setTray(false)
   if (!window || window.isDestroyed()) {
-    window = new BrowserWindow({ width: 560, height: 360, title: 'Cete', icon, webPreferences: { sandbox: true } })
+    window = new BrowserWindow({ width: 560, height: 360, title: 'Cete', icon, ...unseenOptions, webPreferences: { sandbox: true } })
     interceptNavigation(window)
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.on('closed', () => app.quit())
@@ -564,11 +621,20 @@ async function start() {
     await session.defaultSession.clearStorageData({ storages: ['localstorage', 'indexdb'] })
   }
   registerSettings(backups)
-  Menu.setApplicationMenu(null)
+  refreshSystemMenus()
+  const settings = preferences.publicSettings()
+  if (settings.startAtLogin && !unseen) openAtLogin(true, false)
+  if (!developmentProfile) claimShortcut()
+  memory = new WindowMemory(app.getPath('userData'))
+  const main = screen.getPrimaryDisplay()
+  const { maximized, ...bounds } = placeWindow(memory.value,
+    [main, ...screen.getAllDisplays().filter(display => display.id !== main.id)].map(display => display.workArea))
+  maximizeFirst = maximized
   window = new BrowserWindow({
-    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: themes[defaultTheme].colors.canvas[nativeTheme.shouldUseDarkColors ? 1 : 0],
+    ...bounds, minWidth: minimum.width, minHeight: minimum.height, backgroundColor: themes[defaultTheme].colors.canvas[nativeTheme.shouldUseDarkColors ? 1 : 0],
     title: 'Cete', icon, show: false,
-    ...(process.platform === 'darwin'
+    ...unseenOptions,
+    ...(mac
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 18 } }
       : {
           titleBarStyle: 'hidden' as const,
@@ -591,20 +657,45 @@ async function start() {
     if (details.isMainFrame && !details.isSameDocument) questions.lost()
   })
   window.webContents.on('render-process-gone', () => questions.lost())
-  window.once('ready-to-show', () => window?.show())
+  window.webContents.on('context-menu', (_event, params) => {
+    const items = window ? textMenu(window, params, text) : []
+    if (items.length) Menu.buildFromTemplate(items).popup({ window })
+  })
+  const remember = () => {
+    if (!window || window.isDestroyed() || window.isMinimized() || window.isFullScreen() || !window.isVisible()) return
+    memory.save({ ...window.getNormalBounds(), maximized: window.isMaximized() })
+  }
+  let settle: NodeJS.Timeout | undefined
+  const moved = () => { clearTimeout(settle); settle = setTimeout(remember, 400) }
+  window.on('resize', moved)
+  window.on('move', moved)
+  pending = commandFrom(process.argv)
+  const quiet = !pending && (process.argv.includes(hiddenArgument) || (mac && app.getLoginItemSettings().wasOpenedAtLogin))
+  window.once('ready-to-show', () => {
+    if (unseen) window?.showInactive()
+    // Some Linux desktops have no tray, so the window stays on the taskbar there.
+    else if (quiet) { if (process.platform === 'linux') window?.minimize() }
+    else show()
+  })
   window.on('close', event => {
     if (!worker || quitting) return
     event.preventDefault()
-    if (tray) window?.hide()
+    remember()
+    if (mac || (tray && preferences.publicSettings().closeToTray)) closeWindow()
     else app.quit()
   })
   window.on('closed', () => { window = undefined; app.quit() })
-  setTray(preferences.publicSettings().closeToTray)
+  if (!unseen) setTray(true)
   launchWorker()
 }
 
 if (app.requestSingleInstanceLock()) {
-  app.on('second-instance', show)
+  app.on('second-instance', (_event, argv) => {
+    const command = commandFrom(argv)
+    if (command) run(command)
+    else if (!argv.includes(hiddenArgument)) show()
+  })
+  app.on('activate', show)
   app.on('before-quit', event => {
     if (!worker) return
     event.preventDefault()

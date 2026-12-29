@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -26,7 +26,7 @@ for (let i = 0; i < 365; i++) {
 await runtime.dispose()
 let app
 try {
-  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+  app = await launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
   const page = await app.firstWindow()
   page.setDefaultTimeout(9000)

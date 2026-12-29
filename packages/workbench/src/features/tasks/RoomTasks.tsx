@@ -102,7 +102,7 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
             <TaskTimeline task={task} tasks={linked} />
           </>}
           {!task.question && (task.status === 'paused' || (open === task.id && (task.status === 'running' || task.reviewPhase))) &&
-            <button type="button" className="cete_proj_btn" disabled={state.pending.has(task.id)} onClick={async () => {
+            <button type="button" className="cete_btn cete_btn_sm" disabled={state.pending.has(task.id)} onClick={async () => {
               setError('')
               try {
                 if (await state.change(task, 'toggle')) setFilter(undefined)

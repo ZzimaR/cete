@@ -160,7 +160,7 @@ export function ProjectDrawer({
                 <span className="cete_chip" data-tone="warn">{t("未保存")}</span>
               ) : null}
             </span>
-            <button type="button" className="cete_proj_btn" onClick={onEditMemory}>{t("群聊记忆")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditMemory}>{t("群聊记忆")}</button>
           </div>
           <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
           <textarea
@@ -199,7 +199,7 @@ export function ProjectDrawer({
             <div className="cete_proj_drawer_sec_acts">
               {!folders && <button
                 type="button"
-                className="cete_proj_btn"
+                className="cete_btn cete_btn_sm"
                 disabled={bound || savingCwd}
                 onClick={() => {
                   setCwdError('')
@@ -222,7 +222,7 @@ export function ProjectDrawer({
               <div className="cete_proj_drawer_row">
                 <span className="cete_hint">{t("群聊中的智能体共用这个工作区。")}</span>
                 <div className="cete_workspace_actions">
-                  <button type="button" className="cete_btn cete_proj_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
+                  <button type="button" className="cete_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
                     {t("取消")}
                   </button>
                   <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
@@ -253,7 +253,7 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span>{t("群成员")} · {members.length}</span>
-            <button type="button" className="cete_proj_btn" onClick={onEditRoom}>{t("增减成员")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditRoom}>{t("增减成员")}</button>
           </div>
           <div className="cete_proj_member_list">
             {members.map(m => {
@@ -286,10 +286,10 @@ export function ProjectDrawer({
                     <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
                   </div>
                   <div className="cete_roster_pop_acts">
-                    <button type="button" className="cete_mini_btn" title={t("点击在输入框 @{name}", { name: m.name })}
+                    <button type="button" className="cete_icon_btn" title={t("点击在输入框 @{name}", { name: m.name })}
                       aria-label={t("点击在输入框 @{name}", { name: m.name })} onClick={() => onMention(m.name)}>@</button>
-                    <button type="button" className="cete_mini_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
-                      <Icon name="mail" size={12} />
+                    <button type="button" className="cete_icon_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
+                      <Icon name="mail" size={15} />
                     </button>
                   </div>
                 </div>

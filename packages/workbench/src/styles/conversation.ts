@@ -179,7 +179,6 @@ export const conversationStyles = `
 .cete_connect .cete_btn { flex: none; }
 .cete_connect_form { display: grid; gap: 10px; }
 .cete_connect_form small { font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); }
-.cete_connect_form small .cete_text_action { margin-inline-start: 6px; }
 .cete_connect_fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .cete_connect_fields .cete_input { height: 38px; }
 .cete_connect_fields select { flex: 0 1 170px; min-width: 0; }
@@ -410,7 +409,7 @@ export const conversationStyles = `
 .cete_turn[data-role=bot]:has(+ .cete_turn[data-role=bot]) { margin-bottom: -14px; }
 .cete_turn[data-role=user]:has(+ .cete_turn) { margin-bottom: -8px; }
 .cete_turn > .cete_process { margin-bottom: 8px; }
-.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
+.cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { display: none; }
 .cete_process { min-width: 0; max-width: 100%; }
 /* Working and finished replies share this line, so nothing moves when a reply ends. */
 .cete_process_line {

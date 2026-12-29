@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { DesktopBridge, DesktopQuestion, DesktopSettings } from '@cete/contracts/desktop.ts'
+import type { DesktopBridge, DesktopQuestion, DesktopSettings, WindowCommand } from '@cete/contracts/desktop.ts'
 
 const bridge: DesktopBridge = {
   version: () => ipcRenderer.invoke('desktop:version'),
@@ -19,10 +19,11 @@ const bridge: DesktopBridge = {
   openDataFolder: () => ipcRenderer.invoke('data:open'),
   saveTranscript: (format, content) => ipcRenderer.invoke('session:export', format, content),
   chooseFolder: () => ipcRenderer.invoke('workspace:choose'),
-  onOpenSettings(callback) {
-    const listener = () => callback()
-    ipcRenderer.on('settings:open', listener)
-    return () => { ipcRenderer.removeListener('settings:open', listener) }
+  onCommand(callback) {
+    const collect = () => void ipcRenderer.invoke('window:pending').then((command?: WindowCommand) => { if (command) callback(command) })
+    ipcRenderer.on('window:command', collect)
+    collect()
+    return () => { ipcRenderer.removeListener('window:command', collect) }
   },
   onQuestion(callback) {
     const listener = (_event: unknown, question: DesktopQuestion) => {

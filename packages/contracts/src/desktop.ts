@@ -144,6 +144,9 @@ export interface BackupStatus {
 
 export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
+/** What the menus outside the window can ask the workbench to do. */
+export type WindowCommand = 'new' | 'settings'
+
 export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
 /** Asked by the main process and shown as one of Cete's own dialogs. */
 export type DesktopQuestion = { id: number; kind: 'quit' } | { id: number; kind: 'link'; url: string }
@@ -166,7 +169,8 @@ export interface DesktopBridge {
   saveTranscript(format: 'json' | 'md', content: string): Promise<boolean>
   chooseFolder(): Promise<string | undefined>
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
-  onOpenSettings(callback: () => void): () => void
+  /** Asked for from the tray, the taskbar or the menu bar. */
+  onCommand(callback: (command: WindowCommand) => void): () => void
   onQuestion(callback: (question: DesktopQuestion) => void): () => void
   answer(id: number, yes: boolean): Promise<void>
   onSettings(callback: (settings: DesktopSettings) => void): () => void

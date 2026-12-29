@@ -3,17 +3,18 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron } from 'playwright'
+import { launch } from '../launch.mjs'
 import { executablePath } from '../packed.mjs'
 
 const require = createRequire(import.meta.url)
 const direct = 'x-cete-direct'
 
-export async function openApp({ language = 'zh-CN', width = 1360, height = 850, colorScheme = 'light', reducedMotion = 'no-preference' } = {}) {
-  const profile = mkdtempSync(join(tmpdir(), 'cete-ui-'))
+export async function openApp({ language = 'zh-CN', width = 1360, height = 850, colorScheme = 'light', reducedMotion = 'no-preference', profile } = {}) {
+  const temporary = !profile
+  profile ??= mkdtempSync(join(tmpdir(), 'cete-ui-'))
   const [file, first] = process.env.CETE_TEST_PACKAGE === '1' ? [executablePath, []]
     : [require('electron'), [resolve(import.meta.dirname, '../../dist')]]
-  const app = await electron.launch({ executablePath: file, 
+  const app = await launch({ executablePath: file,
     // A scaled display would also scale the wheel and round boxes differently on each machine.
     args: [...first, '--lang=' + language, '--force-device-scale-factor=1'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
@@ -49,7 +50,7 @@ export async function openApp({ language = 'zh-CN', width = 1360, height = 850, 
   await page.locator('.cete_shell').waitFor()
 
   return {
-    app, page,
+    app, page, command: [file, first], profile,
     /** Connects a model service, so agents can be asked. Without an address, nothing answers them. */
     connect: (origin = 'http://127.0.0.1:9', models = ['fixture']) => page.evaluate(([baseUrl, models]) => window.ceteDesktop.saveSettings({
       upsertCustomProvider: { name: 'Fixture', baseUrl, model: models[0], models, enabled: models, protocol: 'openai', apiKey: 'fixture-only-key' },
@@ -59,7 +60,7 @@ export async function openApp({ language = 'zh-CN', width = 1360, height = 850, 
       // A request still in flight must not fail a finished test.
       await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
       await app.close()
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+      if (temporary) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
     },
   }
 }

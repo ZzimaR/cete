@@ -41,47 +41,6 @@ export const collaborationStyles = `
   gap: 4px;
   flex: none;
 }
-.cete_mini_btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  color: var(--cete-fg-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
-}
-.cete_proj_btn {
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  color: var(--cete-fg-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
-}
-@media (hover: hover) {
-  .cete_proj_btn:hover:not(:disabled) {
-    background: var(--cete-hover);
-    color: var(--cete-fg);
-  }
-}
-.cete_proj_btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cete_proj_drawer_sec_acts {
   display: flex;
   flex-wrap: wrap;
@@ -94,14 +53,6 @@ export const collaborationStyles = `
   flex-direction: column;
   gap: 6px;
 }
-@media (hover: hover) {
-  .cete_mini_btn:hover {
-    background: var(--cete-accent-soft);
-    border-color: var(--cete-accent-ring);
-    color: var(--cete-accent);
-  }
-}
-
 /* Live Pod Relay Ribbon */
 .cete_relay_ribbon {
   display: flex;

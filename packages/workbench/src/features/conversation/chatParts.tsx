@@ -438,8 +438,8 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
           <span className="cete_use_from"><span>{TRACE_REASON_LABEL[s.reason]}</span></span>
         </div>)}
         <div className="cete_trace_manage">
-          {(remembered || gap) && onOpenMemoryCenter && <button type="button" className="cete_link_btn" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>}
-          {skills.length > 0 && onOpenSkillCenter && <button type="button" className="cete_link_btn" onClick={onOpenSkillCenter}>{t("管理技能")}</button>}
+          {(remembered || gap) && onOpenMemoryCenter && <button type="button" className="cete_text_action" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>}
+          {skills.length > 0 && onOpenSkillCenter && <button type="button" className="cete_text_action" onClick={onOpenSkillCenter}>{t("管理技能")}</button>}
         </div>
       </div>}
     </div>

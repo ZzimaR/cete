@@ -7,7 +7,7 @@ export const shortcutDescriptions = [
 
 type KeyInput = Pick<KeyboardEvent, 'altKey' | 'code' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>
 
-const onMac = () => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+export const onMac = () => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
 
 export function shortcutFor(event: KeyInput, mac = onMac()): Shortcut | undefined {
   if (event.shiftKey || event.altKey || event.ctrlKey === mac || event.metaKey !== mac) return

@@ -12,17 +12,17 @@ const require = createRequire(import.meta.url)
 const manifest = require('./package.json')
 const prod = { 'process.env.NODE_ENV': '"production"' }
 
-async function buildIcons() {
-  // Render the transparent source directly. The market screenshot has a white matte.
-  const svg = await readFile('../../icon.svg')
+const render = (svg, size) => new Resvg(svg, { fitTo: { mode: 'width', value: size }, font: { loadSystemFonts: false } }).render().asPng()
+
+/** One Windows icon file with a picture for every size, so each place it appears stays sharp. */
+function windowsIcon(svg) {
   const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
   const directory = Buffer.alloc(6 + 16 * sizes.length)
   directory.writeUInt16LE(1, 2)
   directory.writeUInt16LE(sizes.length, 4)
   let offset = directory.length
   const frames = sizes.map((size, index) => {
-    const image = new Resvg(svg, { fitTo: { mode: 'width', value: size }, font: { loadSystemFonts: false } }).render()
-    const png = image.asPng()
+    const png = render(svg, size)
     const entry = 6 + 16 * index
     // ICO stores a dimension of 256 as zero.
     directory[entry] = directory[entry + 1] = size % 256
@@ -33,8 +33,41 @@ async function buildIcons() {
     offset += png.length
     return png
   })
-  await writeFile('dist/icon.png', frames.at(-1))
-  await writeFile('dist/icon.ico', Buffer.concat([directory, ...frames]))
+  return Buffer.concat([directory, ...frames])
+}
+
+/** The macOS application icon. Each entry names its size, then holds a PNG. */
+function macIcon(svg) {
+  const entries = [['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic08', 256], ['ic09', 512], ['ic10', 1024]].map(([type, size]) => {
+    const png = render(svg, size)
+    const head = Buffer.alloc(8)
+    head.write(type, 'latin1')
+    head.writeUInt32BE(png.length + 8, 4)
+    return Buffer.concat([head, png])
+  })
+  const body = Buffer.concat(entries)
+  const head = Buffer.alloc(8)
+  head.write('icns', 'latin1')
+  head.writeUInt32BE(body.length + 8, 4)
+  return Buffer.concat([head, body])
+}
+
+async function buildIcons() {
+  // Render the transparent source directly. The market screenshot has a white matte.
+  const svg = await readFile('../../icon.svg', 'utf8')
+  const waiting = svg.replace('</svg>', '<circle cx="37" cy="11" r="9.5" fill="#e5484d" stroke="#fff" stroke-width="3"/></svg>')
+  // The wave from the tray panel. macOS only reads its shape and picks the color itself.
+  const wave = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 27 26" fill="none" stroke="#000" stroke-width="2.6"
+    stroke-linecap="round"><path d="M2 8 Q7 3 12 8 T23 8 M2 14 Q7 9 12 14 T23 14"/></svg>`
+  await Promise.all([
+    writeFile('dist/icon.png', render(svg, 256)),
+    writeFile('dist/icon.ico', windowsIcon(svg)),
+    writeFile('dist/icon.icns', macIcon(svg)),
+    writeFile('dist/icon-waiting.png', render(waiting, 256)),
+    writeFile('dist/icon-waiting.ico', windowsIcon(waiting)),
+    writeFile('dist/trayTemplate.png', render(wave, 18)),
+    writeFile('dist/trayTemplate@2x.png', render(wave, 36)),
+  ])
 }
 
 await mkdir('dist', { recursive: true })
@@ -83,10 +116,12 @@ await Promise.all([
 if (process.argv.includes('--pack')) {
   const { packager } = await import('@electron/packager')
   const output = await packager({
-    dir: join(process.cwd(), 'dist'), out: process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete', platform: 'win32',
-    arch: 'x64', electronVersion: manifest.devDependencies.electron,
-    icon: 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,rg.exe}' }, prune: false,
+    dir: join(process.cwd(), 'dist'), out: process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
+    // The bundled search program only fits the computer that builds it.
+    platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
+    icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,rg,rg.exe}' }, prune: false,
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
+    appBundleId: 'org.cete.desktop', appCategoryType: 'public.app-category.productivity',
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },
   })
   console.log(output)

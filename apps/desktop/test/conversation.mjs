@@ -8,7 +8,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { _electron as electron } from 'playwright'
+import { launch } from './launch.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -81,7 +81,7 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 let app
 try {
-  app = await electron.launch({ executablePath, args: ['--lang=zh-CN'],
+  app = await launch({ executablePath, args: ['--lang=zh-CN'],
     env: { ...process.env, DEEPSEEK_API_KEY: '', CETE_DESKTOP_PROFILE: profile } })
   await app.evaluate(({ Notification, dialog, shell }) => {
     dialog.showMessageBox = async () => { globalThis.system = true; return { response: 0 } }
