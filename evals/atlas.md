@@ -1,6 +1,6 @@
 # Atlas Value offline replay
 
-Run from the repository root on Node 22.6+ after `pnpm run build`. No API key, network, DSH profile or user database is needed. These commands print quoted material to stdout. Supply synthetic or explicitly authorized fixtures only. The core bridge is read-only. Product replay writes to a new temporary profile per case and removes it on exit.
+Run from the repository root on Node.js 24. No API key, network or user database is needed. These commands print quoted material to stdout. Supply synthetic or explicitly authorized fixtures only. The core bridge is read-only. Product replay writes to a new temporary profile per case and removes it on exit.
 
 ## Compare a candidate
 

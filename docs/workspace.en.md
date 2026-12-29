@@ -14,10 +14,10 @@ Where agents work, what they can change and how to undo it.
 
 The sidebar follows these three levels. With a single project the project level is left out. **Groups** only tidy the sidebar on this computer. They do not affect members, files or memory.
 
-1. Click the folder in the composer and choose **Open folder…**. Desktop opens the system picker. In DSH enter a path on the host. Opening a folder for the first time creates a project session for this agent or room. Existing conversations keep using the agent or room directory.
+1. Click the folder in the composer and choose **Open folder…**. Opening a folder for the first time creates a project session for this agent or room. Existing conversations keep using the agent or room directory.
 2. Switching projects resumes the latest unarchived session for that agent or room in the selected project. New conversations keep the current project. The **+** beside a project in the sidebar starts one there. Removing a recent project only tidies the menu. Its files, sessions and conventions stay. Choose **Managed workspace** for the Cete-managed directory.
 3. To reference another repository in the same task, add it under **Extra** in a saved project session. The primary directory stays the same. Desktop treats additional folders as read-only.
-4. The permission button changes the current session only. Desktop projects start read-only. In a direct chat choose **Always ask**, **Auto-edit** or **Full access**. Full access requires confirmation. Unsandboxed commands can reach outside the workspace. File tools stay restricted to authorized folders. DSH lists the presets available on the host. Chat mode has no file tools. Read-only agent restrictions still apply. New sessions and branches do not copy temporary permission increases.
+4. The permission button changes the current session only. Newly opened projects start read-only. In a direct chat choose **Always ask**, **Auto-edit** or **Full access**. Full access requires confirmation. Unsandboxed commands can reach outside the workspace. File tools stay restricted to authorized folders. Chat mode has no file tools. Read-only agent restrictions still apply. New sessions and branches do not copy temporary permission increases.
 5. Use **Project conventions** for up to 2,400 characters of build instructions, delivery formats or other notes. Every agent and room working in the project shares one copy. Clean sessions skip it. If an earlier version saved different notes for different agents, they are listed when you open it and you decide what to keep.
 6. After renaming or moving the folder, choose **The folder has moved…** and pick its new location. Sessions, conventions and memories follow. No files are moved.
 
@@ -37,19 +37,15 @@ If your frontend and backend live in separate repositories, open **Room panel �
 
 - Add up to 10 directories, one absolute path or `~/` path per line. Use physical paths without symbolic links. If a saved directory becomes unavailable, the panel shows why. Correct the path before starting a new task that needs it.
 - Rooms use their own primary and additional directories. They do not inherit members’ DM directories. Configure those separately under **Agent page → Files and access**.
-- In workspace-write mode, Cete requests write access to additional directories for the current session on supported DSH hosts. On Windows, these additional grants apply only to file tools. Shell commands remain subject to DSH process sandbox and approval rules.
 
 ## Execution permissions
 
-For commands, web access and subagents on Desktop, see [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents). The rest of this section is about the DSH plugin.
+On the agent page, open **Files and access** to choose **Read-only**, **Always ask**, **Auto-edit** or **Full access** for each agent. Agents without a choice use the one under **Settings → Agent defaults**. Blocked tools always stay blocked.
 
-On the agent page, open **Files and access** to select a DSH preset for each native Agent. Existing agents follow DSH by default. The page lists supported read-only, workspace-write and full-access presets. Auto review appears only when its integration is active. Full access allows changes outside the workspace without DSH approval. Auto review uses a full-access sandbox with plugin-mediated approvals. Tool restrictions still apply.
-
-Changes affect new sessions for that agent, including DMs, room turns, consultations and background tasks. Members share the room directory but retain individual permissions. If a selected preset becomes unavailable, Cete blocks execution until the integration returns or you select another option.
+Members share the room directory but keep their own permissions. For commands, web access and subagents, see [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents).
 
 ## Troubleshooting
 
-- **After a host restart**, the workbench shows how long the previous delivery lease has left. If the original host renews it, the Stop control returns. If the lease expires, Cete leaves the interrupted message for review and automatically sends only messages that have yet to start.
-- **Workspace permissions** reflect the DSH host OS. Windows may show a reminder for a non-system drive even when access works. Where supported, select **Switch to Auto** in the agent’s advanced settings and save to apply it. On macOS, check Files & Folders for the app launching DSH. On Linux, check directory access and read-only mounts. Auto cannot override OS permissions.
-- **Shell startup failures** on Windows with `SetNamedSecurityInfoW (Win32 5)` indicate that DSH could not prepare directory permissions. File operations may still work. Expand the tool details to check the path. Select **Check permissions** and try **View only** for queries. For writes, check the Windows permissions of the workspace and temp folder, or use a managed workspace. In rooms, open **Room workspace** to check the shared path. Cete never raises permissions or retries the operation automatically. Switching to a managed workspace does not move existing files.
+- **After an unexpected exit**, Cete shows how long the previous delivery is still held. Once that ends, it leaves the interrupted message for review and automatically sends only messages that have yet to start.
+- **When an action is denied**, the message says why. If the target is outside the authorized folders, check the path, the workspace and the agent’s permission. If the system refused it, changing the agent does not help. On macOS check Files & Folders for Cete, and on Windows and Linux check directory access and read-only settings. Cete never raises permissions or retries on its own.
 - **Test worker launch failures** can sometimes be diagnosed with `node --test --test-isolation=none` if the project runs plain `node --test` and the installed Node version supports it. Preserve the original test arguments and report this run separately from the default multiprocess test.

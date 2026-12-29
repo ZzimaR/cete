@@ -2,50 +2,21 @@
 
 [Home](../README.md) · [简体中文](guide.md) · [Changelog](../CHANGELOG.md#english)
 
-> The DSH plugin is the only officially released edition. DSH Desktop is a plugin host. The standalone Cete desktop app is planned for Windows and macOS and has no public release yet. Standalone desktop instructions below apply to development builds.
+> Cete Desktop has no public release yet and runs from source. For the DeepSeek Harness plugin, see the [guide on the `dsh-plugin` branch](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.en.md#install).
 
 [Get started](#get-started) · [Demos](#demos) · [Atlas trial](#trying-atlas-quote-recall) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
 
-## Desktop quick start
+## Quick start
 
-Open Settings from your avatar and add a provider under Models. Use the plus beside Agents to create an agent, or pick one from Crew Dock. Open a chat, select a project folder and ask the agent to read a file. Check permissions and the response before requesting changes. Use the plus beside Rooms to choose people for a group chat.
-
-## Install
-
-Cete supports DSH Web and Desktop with DeepSeek Harness `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`.
-
-1. In DSH, open **Plugins → Add plugin**.
-2. Enter `dsh-cete` as the package name, then select **Install**.
-3. Enable the plugin if prompted, then open **Cete** in the sidebar. Restart DSH if prompted.
-
-Use the links at the top of this page to switch the documentation language. The workbench follows the language in DSH Settings → General: Simplified Chinese or English.
-
-**Upgrading from v0.2.3** — Wait for file writes to finish. Stop every host sharing the profile and back up `$DSH_HOME/cete` and external project folders. Start DSH, update Cete in Plugins and restart. SQLite upgrades on first use. Your messages stay in their original sessions. Check rooms, folders and Inbox before resuming interrupted work. To downgrade, keep a separate copy of the new data and restore the old package with its pre-upgrade backup.
-
-<details>
-<summary>Install from a GitHub release or a local build</summary>
-
-If Cete is missing from search, enter `dsh-cete` directly or paste the [latest release package](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz) URL into the package field. To build from source, run these commands in Bash.
-
-```bash
-git clone https://github.com/ZzimaR/cete.git
-cd cete
-pnpm install --frozen-lockfile
-pnpm run plugin:pack
-version="$(node -p 'require("./packages/dsh-plugin/package.json").version')"
-```
-
-The build writes `dsh-cete-<version>.tgz` to the repository root. For Web, run `dsh plugin --profile web add "$(pwd)/dsh-cete-$version.tgz"` and restart the Web host. In Desktop, select the local package or enter its download URL in the app.
-
-</details>
+See [Desktop setup](../apps/desktop/README.md#start) to run it from source. Open Settings from your avatar and add a provider under Models. Use the plus beside Agents to create an agent, or pick one from Crew Dock. Open a chat, select a project folder and ask the agent to read a file. Check permissions and the response before requesting changes. Use the plus beside Rooms to choose people for a group chat.
 
 ## Get started
 
 ![Butler and model setup on a fresh profile](screenshots/en/butler-home.png)
 
-A fresh Desktop or DSH profile starts with **Cete Butler**. Connect a model when asked, then type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
+A fresh profile starts with **Cete Butler**. Connect a model when asked, then type your goal or choose a task. Examples fill in a draft and wait for you to send it. You can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
 
-- **Open a project** starts a read-only session with Orca. Choose a folder on Desktop or enter an absolute host path in DSH. This action requires host support for read-only permissions. Canceling the picker leaves the roster unchanged.
+- **Open a project** asks for a folder and starts a read-only session with Orca. Canceling the picker leaves the roster unchanged.
 - **Turn notes into key points and action items** opens a fresh session with Lumi. Paste your material or attach a file.
 - **Watch two agents write a notice together** opens the review room with a draft for Lumi to write and Moby to review. Edit the request before sending.
 
@@ -54,7 +25,7 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 **Crew Dock** opens on the agents you have, with their state and last work. Select one to open its page. Find new ones under **Hire** and **Team templates**. Every entry previews first: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
 
 1. Ask **Cete Butler** to set up a room or start from blank in **Crew Dock**.
-2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
+2. Choose **Chat** for analysis and writing, or **Agent** for work that needs tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. Sessions are listed below, under their projects. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
 Settings, the light and dark switch and the guide are in the profile menu at the bottom left. `Ctrl+,` opens Settings directly. **Usage and budgets** in that menu opens the section of the same name in Settings. Under **Settings → Appearance**, **Theme** offers **Sea mist** (default) and **Warm white**, and **Mode** sets light or dark.
@@ -65,7 +36,7 @@ Select your profile at the bottom left and open **Guide** to try parallel work, 
 
 ![Team templates in Crew Dock](screenshots/en/templates.png)
 
-Open **Crew Dock** and choose **Hire** or **Team templates**. Describe what you need to generate a draft with the DSH model, or use a built-in template offline. For a team template, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing agent, preview a role template under **Instructions** on its page. You can undo a replacement before saving.
+Open **Crew Dock** and choose **Hire** or **Team templates**. Describe what you need to generate a draft with the default model, or use a built-in template offline. For a team template, add or remove members, choose the lead and edit each role before saving everything together. Cete opens the new conversation. For an existing agent, preview a role template under **Instructions** on its page. You can undo a replacement before saving.
 
 Every agent has its own page. Hover over it in the sidebar and select edit, or select it in Crew Dock. The page has five tabs:
 
@@ -83,7 +54,7 @@ The agent page distinguishes changes to identically named files in different pro
 
 ## Demos
 
-These recordings show v0.3.2 in DSH Web with sample conversations, files, approvals and tasks in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
+These recordings show the web interface of v0.3.2. The desktop app works the same way and looks slightly different. The conversations, files, approvals and tasks are samples in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
 
 ### 1. Diagnose a problem in a DM
 
@@ -291,8 +262,7 @@ Select a passage in a reply, choose **Quote and ask**, and write your question. 
 **Context** below the message box shows how much room the last model input took. In a longer conversation, select **Summarize earlier messages** in its card. The original messages remain available.
 
 - **History search.** Search saved direct messages and room messages, preview matches in context, and jump to a conversation.
-- **Scheduled tasks.** Send a prompt to an agent or room on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Missed runs coalesce into one when the host comes back online. Run records identify partial completion and failed speakers.
-- **Host tools.** View globally registered DSH tools. Configure external plugins and MCP apps in DSH. Availability in a turn depends on the session's permissions and approvals.
+- **Scheduled tasks.** Send a prompt to an agent or room on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Nothing runs while Cete is closed. Missed runs coalesce into one when you open it again. Run records identify partial completion and failed speakers.
 
 ## Usage and budgets
 
@@ -300,32 +270,21 @@ Open **Settings → Usage and budgets**. New calls are tracked locally in SQLite
 
 - Flash and V4 Pro estimates use [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) as of 2026-12-14, including UTC weekday peak rates without holiday adjustments or discounts. Cache writes use the uncached input rate. Set USD per million tokens by `provider/model`. Custom endpoints sharing a model name share rates. Changes apply only to future calls.
 - Set daily, monthly or per-task spending limits globally or for an agent or room. Inbox alerts fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.
-- Costs exclude records missing prices or complete usage. An asterisk marks partial estimates. Internal retries and unreported work may be missing. Check provider invoices for actual charges.
-
-## Tool interface
-
-| DSH tools | Purpose |
-| --- | --- |
-| `cete_status`, `cete_bot_list` | Inspect runtime status, models, agents, and rooms |
-| `cete_bot_manage`, `cete_history` | Manage agents and rooms, and read recent messages |
-| `cete_ask`, `cete_ask_team` | Ask a single agent, a room, or multiple agents. Background execution is available with DSH jobs. |
-| `cete_attachment_upload`, `cete_attachment_download` | Save attachments, inspect metadata, and preview text |
-
-When creating or updating an agent or room with `cete_bot_manage`, set `cwd` to the primary directory and pass an array of paths such as `["~/work/backend", "~/work/docs"]` in `extraCwds`. On update, omit `extraCwds` to keep the current list or pass `[]` to clear it.
+- Costs exclude records missing prices or complete usage. An asterisk marks partial estimates. Unreported work may be missing. Check provider invoices for actual charges.
 
 ## Data and custom endpoints
 
-**Before upgrading**, stop all hosts sharing the profile and back up the entire data folder. Each session now stores its history in SQLite. The old 1,000-message retention limit is gone. Context limits still apply to what the model sees. The first write verifies and migrates the old history, preserving the original as `.json.pre-sqlite` until you delete a message from that session or clear it. Already discarded messages cannot be recovered this way. Avoid concurrent writes by old and new builds. Restore the pre-upgrade backup to downgrade. Deleting a message erases its text from the history file, but not from automatic snapshots or exported backups.
+**Before upgrading**, quit Cete completely and back up the entire data folder. Each session now stores its history in SQLite. The old 1,000-message retention limit is gone. Context limits still apply to what the model sees. The first write verifies and migrates the old history, preserving the original as `.json.pre-sqlite` until you delete a message from that session or clear it. Already discarded messages cannot be recovered this way. Avoid concurrent writes by old and new builds. Restore the pre-upgrade backup to downgrade. Deleting a message erases its text from the history file, but not from automatic snapshots or exported backups.
 
-If a session shows “History unavailable”, preserve its files, check other sessions and recover from a known good backup. Desktop and DSH profiles are separate. See [Desktop recovery](../apps/desktop/README.md#recovery) for snapshots, restarts and diagnostics.
+If a session shows “History unavailable”, preserve its files, check other sessions and recover from a known good backup. See [recovery](../apps/desktop/README.md#recovery) for snapshots, restarts and diagnostics.
 
-Desktop and Cete-managed custom model calls in the plugin retry up to five times when the network drops, the service is busy or throttled, or a reply breaks off halfway. Waits double from about 1 to 16 seconds, and the reply shows “Reconnecting 2/5”. Reconnecting rewrites that part of the reply and never repeats a tool that already ran. Stopping the run cancels the wait. Rejected keys, spent accounts and certificate errors are not retried. Native DSH models use the host’s retry policy.
+Model calls retry up to five times when the network drops, the service is busy or throttled, or a reply breaks off halfway. Waits double from about 1 to 16 seconds, and the reply shows “Reconnecting 2/5”. Reconnecting rewrites that part of the reply and never repeats a tool that already ran. Stopping the run cancels the wait. Rejected keys, spent accounts and certificate errors are not retried.
 
-A damaged memory or skills file is replaced with an empty one. A damaged session list is rebuilt from the chat history, and those sessions become read-only. The original stays in the `damaged` folder of the data directory. On Desktop you can get the content back from an automatic snapshot.
+A damaged memory or skills file is replaced with an empty one. A damaged session list is rebuilt from the chat history, and those sessions become read-only. The original stays in the `damaged` folder of the data directory. You can also get the content back from an automatic snapshot.
 
-- **Where it is stored.** Conversations, agents, skills, attachments and room notes stay on the host, under `$DSH_HOME/cete` by default. Back up that whole folder, and separately any local folders you linked.
-- **Who receives it.** Chat messages go to the model service you chose. Agent uses the models and tools configured in DSH.
+- **Where it is stored.** Conversations, agents, skills, attachments and room notes stay on your computer, under `%APPDATA%\Cete` on Windows. See [other systems](../apps/desktop/README.md#data-and-backups). Back up that whole folder, and separately any local folders you linked.
+- **Who receives it.** Messages and the context for each turn go to the model service you chose for the agent.
 - **After changing the address of a custom endpoint,** enter its API key again. Use the final address, because custom requests reject redirects.
-- **Keys in environment variables.** Host administrators can set `CETE_MODEL_ENV_BINDINGS` when starting DSH to bind permitted variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Then enter the variable name under **Instructions** on the agent page. Cete reads a variable only when the address matches.
+- **Keys in environment variables.** Set `CETE_MODEL_ENV_BINDINGS` before starting Cete to bind permitted variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Then enter the variable name under **Instructions** on the agent page. Cete reads a variable only when the address matches.
 
 To learn how Cete works or to contribute, see [Developing Cete](../CONTRIBUTING.en.md). Cete is released under the [MIT License](../LICENSE).

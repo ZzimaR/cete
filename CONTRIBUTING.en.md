@@ -2,7 +2,7 @@
 
 [简体中文](CONTRIBUTING.md) · [Desktop setup](apps/desktop/README.md) · [Extensions and permissions](apps/desktop/EXTENSIONS.md)
 
-Develop with Node.js 24 and pnpm 11 or later. The plugin supports Node.js 22 and up, and CI runs both versions.
+Develop with Node.js 24 and pnpm 11 or later.
 
 Run these commands at the repository root. Install the whole workspace at once, because installing a single package leaves local modules missing.
 
@@ -16,31 +16,31 @@ pnpm run desktop:dev
 | Folder | Contents |
 | --- | --- |
 | `packages/contracts` | Shared types, settings, request definitions and built-in agents |
-| `packages/core` | Runtime shared by Desktop and the plugin |
-| `packages/workbench` | React interface shared by both |
-| `packages/dsh-plugin` | The published `dsh-cete` package |
-| `apps/desktop` | Electron app, with its own build and tests |
-| `test` | Unit tests, with browser tests in `browser/` and slow tests in `long/` |
+| `packages/core` | Runtime: agents, rooms, tasks, memory and storage |
+| `packages/workbench` | React interface |
+| `apps/desktop` | Electron app, with its own build and tests. Interface tests are in `test/ui/` |
+| `test` | Unit tests for the packages, with slow tests in `long/` |
 | `evals` | Paid evaluations with a live model |
 | `docs` | User guides, topic pages and screenshots |
 
-The root `package.json` is private and only holds the workspace commands. The published manifest is `packages/dsh-plugin/package.json`. The DSH Market reads `icon.svg` and `screenshots.json` at the root.
+The root `package.json` is private and only holds the workspace commands.
+
+The DeepSeek Harness (DSH) plugin lives on the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), with its own copy of the packages, tests and release workflow. Its changes and `v*` tags go to that branch. The DSH Market reads `icon.svg` and `screenshots.json` at the root of `main`, so both files stay here.
 
 ## Where to start
 
 | Change | Entry point |
 | --- | --- |
 | Windows, tray, IPC or computer control | [Desktop](apps/desktop/src) under `main/`, `preload/`, `worker/` and `extensions/` |
-| DSH injection, tool cards or plugin builds | [dsh-plugin](packages/dsh-plugin) under `src/adapter.ts`, `src/ToolCard.tsx` and `tsdown.config.ts` |
 | Messages, sessions, teams, agents, tasks, memory or skills | [Workbench map](packages/workbench/README.md) and [features](packages/workbench/src/features) |
 | Shared data, request types, permissions or providers | [Contracts](packages/contracts/src) |
 | Room orchestration, background delivery, storage or authorization | [Core map](packages/core/README.md) |
 
-Both hosts use the same React interface and runtime through `@cete/workbench` and `@cete/core/host`. The UI and runtime communicate through [shared contracts](packages/contracts/src). Host adapters own Electron and DSH integrations. Use explicit package exports across package boundaries and relative paths internally. Adding an internal file requires no new package export.
+Desktop uses the interface through `@cete/workbench` and the runtime through `@cete/core/host`. The UI and runtime communicate through [shared contracts](packages/contracts/src). Only `apps/desktop` touches Electron. Use explicit package exports across package boundaries and relative paths internally. Adding an internal file requires no new package export.
 
 ## How a message flows
 
-Cete assembles context for each speaker. Memory brings in relevant information, skills supply reusable instructions, and Agent mode connects to DSH tools.
+Cete assembles context for each speaker. Memory brings in relevant information, skills supply reusable instructions, and Agent mode uses tools.
 
 ```mermaid
 flowchart TD
@@ -51,7 +51,7 @@ flowchart TD
     Skills["Skill selection<br/>Always enabled · Smart match · Manual invocation"]
     Context["Per-turn context"]
     Run["Chat or Agent execution"]
-    Tools["DSH tools<br/>Workspace files · Commands · Approvals"]
+    Tools["Tools<br/>Workspace files · Commands · Approvals"]
     Replies["Conversation reply<br/>Loaded memories and skills"]
     Inbox["Background task result<br/>Task Center · Inbox"]
     Entry --> Routing --> Context
@@ -64,32 +64,23 @@ flowchart TD
     Run -->|"Background task"| Inbox
 ```
 
-The workbench calls the host-side Runtime through `/api/cete/*` and receives run events over SSE. Direct messages, rooms and scheduled runs share one context builder. SQLite FTS5 retrieves structured memory by scope. The task service manages background delegation, and the scheduler manages recurring runs.
+The workbench calls the Runtime in the worker process through `/api/cete/*` and receives run events over SSE. Direct messages, rooms and scheduled runs share one context builder. SQLite FTS5 retrieves structured memory by scope. The task service manages background delegation, and the scheduler manages recurring runs.
 
 ## Common changes
 
 - **Add a palette** by creating one file in [themes](packages/workbench/src/themes) and registering it in the adjacent `index.ts`. Settings, content, diagrams and tray share this list. Warning, success and code colors live in [shared.ts](packages/workbench/src/themes/shared.ts), and a theme may replace any of them. Style sheets use the variables, and a test fails on a hard-coded color. Update the Desktop [initial HTML](apps/desktop/src/renderer/index.html) only when changing the default palette’s first-paint background or foreground.
 - **Add a choice to an existing preference** such as [recentSessionLimits](packages/workbench/src/preferences/workbenchPreferences.ts). Settings, the sidebar and stored-value validation use that same list. For a new settings section, put the title, search terms and renderer in [settingsSections](packages/workbench/src/features/settings/ConfigPage.tsx).
-- **Add a general setting** by writing its default and its limits or choices in [settings.ts](packages/contracts/src/settings.ts), its description in the [plugin configuration](packages/dsh-plugin/src/config.ts) and its control in [AgentOptions](packages/workbench/src/features/settings/AgentOptions.tsx). Types, validation and saving on Desktop follow from that definition.
-- **Add an API** by naming its path in [route.ts](packages/contracts/src/route.ts) and defining any request type in [requests.ts](packages/contracts/src/requests.ts). Implement the matching [server](packages/core/src/routes) and [client](packages/workbench/src/api) modules. Validate inputs, authority and session scope on the server. Routes in an existing domain need no per-host registration. Wire up both composition points when creating a new domain.
+- **Add a general setting** by writing its default and its limits or choices in [settings.ts](packages/contracts/src/settings.ts) and its control in [AgentOptions](packages/workbench/src/features/settings/AgentOptions.tsx). Types, validation and saving follow from that definition.
+- **Add an API** by naming its path in [route.ts](packages/contracts/src/route.ts) and defining any request type in [requests.ts](packages/contracts/src/requests.ts). Implement the matching [server](packages/core/src/routes) and [client](packages/workbench/src/api) modules. Validate inputs, authority and session scope on the server. Routes in an existing domain need no extra registration.
 - **Add providers or tools**. Start with [providers.ts](packages/contracts/src/providers.ts) for compatible providers. See [reasoning.ts](packages/contracts/src/reasoning.ts) for model capabilities. Keep credentials in the host. See the [Core map](packages/core/README.md) for collaboration tools and [Desktop extensions](apps/desktop/EXTENSIONS.md) for external MCP tools.
 
-## Debug the DSH plugin
+## Test the interface
 
-Build first, then link the plugin into a separate DSH Web environment. Rebuild and restart DSH after each change.
+The interface tests open the built desktop app with a temporary profile and scripted replies. They need no key and never touch your own data. Run all of them, or name the ones you need after a build.
 
-```bash
-pnpm run build
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
-dsh web
-```
-
-Browser tests need a disposable environment, never your everyday data. Install Chromium once, then use the local address DSH prints when it starts.
-
-```bash
-pnpm exec playwright install chromium
-CETE_WEB_URL="..." pnpm run test:browser
-CETE_WEB_URL="..." node test/browser/wizard.mjs
+```sh
+pnpm run desktop:test:ui
+node apps/desktop/test/ui/run.mjs wizard memory
 ```
 
 The [live model evaluations](evals/README.md) make paid API calls and are not part of `pnpm run verify`.
@@ -106,7 +97,7 @@ The [live model evaluations](evals/README.md) make paid API calls and are not pa
 
 ## Before opening a PR
 
-Run `pnpm run verify:all` for boundaries, type checks, builds and tests for both targets. Run `pnpm run test:long` after changes to recovery, heartbeats or expiry. Plugin tests load the built artifacts, so build first when running them separately. See [AGENTS.md](AGENTS.md#checks) and the [Desktop guide](apps/desktop/README.md) for browser and Windows fixtures.
+Run `pnpm run verify` for boundaries, type checks, the build and tests, then `pnpm run desktop:test:ui` when the interface changed. Run `pnpm run test:long` after changes to recovery, heartbeats or expiry. [AGENTS.md](AGENTS.md#checks) lists the checks for each area, and the [Desktop guide](apps/desktop/README.md) covers the packaged tests.
 
 Write interface copy in Simplified Chinese and place English translations in the appropriate [i18n](packages/workbench/src/i18n) dictionary. Write prompts, tool descriptions and tool results in English. [AGENTS.md](AGENTS.md#standards) lists the full standards.
 

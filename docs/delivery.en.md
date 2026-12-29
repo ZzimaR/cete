@@ -12,7 +12,7 @@ Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to
 
 For independent review, choose **This message → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the agents above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
 
-- Both members share one background task. The reviewer cannot run commands, write files or delegate. Choose a DSH Agent with read access to check workspace files. Chat and custom models can only check the supplied content. Reviews and revisions use additional model calls.
+- Both members share one background task. The reviewer cannot run commands, write files or delegate. Choose an Agent with read access to check workspace files. Chat and custom models can only check the supplied content. Reviews and revisions use additional model calls.
 - The room receives the approved result. Open **Inbox → Tasks → View result** for submission previews, feedback, evidence and the approved text download. The archive excludes workspace files. Model judgments can be wrong. The worker runs the tests and the reviewer checks the evidence read-only.
 - Each reviewer handles one review at a time. Queued tasks show **Waiting for review planning** or **Submitted, awaiting review**. The worker can take other work. Review starts automatically when the reviewer is free. Waiting consumes no revisions and does not repeat commands. SQLite temporarily holds the submission and receipts. Cete rechecks declared files before and after review. Command-only receipts cover the run at submission time.
 - Pause, resume or cancel queued work. Additional instructions invalidate the old submission and return it to the worker. Queued work survives restart. Interrupted read-only reviews can retry after the lease expires. Exhausted revisions, changed files or invalid verdicts pause the task. Check the inbox and workspace before resuming. Previous file changes are not rolled back.
@@ -27,7 +27,7 @@ The **collaboration mode** at the top of the room controls who replies and how m
 
 ## Answer a background task
 
-When a fact or decision blocks work, a tool-enabled DSH Chat or native Agent worker can call `cete_ask_user`. For example, “Should repeat purchases count orders or payments?” The task shows **Awaiting your answer**. Dependent tasks wait while unrelated work continues.
+When a fact or decision blocks work, the worker can ask you. For example, “Should repeat purchases count orders or payments?” The task shows **Awaiting your answer**. Dependent tasks wait while unrelated work continues.
 
 Click a choice above the conversation composer, in **Room tasks**, Tasks or the Inbox. You can also enter a custom answer and select **Answer and resume**. A new turn resumes the original task with its review plan and revision history. Questions and answers stay in the task timeline and go to the worker and reviewer. Keep credentials out of your answers. Questions survive refreshes and restarts, and accept only one answer each.
 
@@ -60,30 +60,30 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 
 ## When a review pauses
 
-- A sandbox denial, a blocked child process or an unverifiable command result pauses the task without spending a revision. Cete follows the original job if the host moves it to the background. Inspect the job before rerunning it.
+- A sandbox denial, a blocked child process or an unverifiable command result pauses the task without spending a revision. Cete follows the original job if it moves to the background. Inspect the job before rerunning it.
 - A malformed verdict triggers one more read-only review, which may incur model charges. A second invalid verdict pauses the task. Check the environment before resuming. Send a new assignment to change the command.
 
 ## Plan checks for a project
 
-Use **Review delivery** in an existing project room, e.g. `@Dev @QA Support paragraphs in help text while keeping old behavior`. Without explicit checks, the reviewer inspects the workspace read-only before a native worker starts. Expand the task or receipt to see the saved plan. Rework and resume reuse it, and a changed workspace pauses delivery. Coverage is limited to selected files and tests. Missing regression coverage is marked. Empty managed workspaces and non-native workers keep the original review flow. DSH permissions and approvals still apply.
+Use **Review delivery** in an existing project room, e.g. `@Dev @QA Support paragraphs in help text while keeping old behavior`. Without explicit checks, the reviewer inspects the workspace read-only before the worker starts. Expand the task or receipt to see the saved plan. Rework and resume reuse it, and a changed workspace pauses delivery. Coverage is limited to selected files and tests. Missing regression coverage is marked. Empty managed workspaces keep the original review flow. Permissions and approvals still apply.
 
 To **override the plan**, add separate lines such as `Deliverable file: src/login.ts` and/or `Check command: pnpm test` to the review request.
 
 - List up to 64 paths relative to the primary room workspace, one per line, up to 64 MiB combined. Each regular file must be nonempty and unlinked. The check records size and SHA-256 without archiving file contents. Changes during review pause delivery. A hash alone proves neither correctness nor authorship.
 - For cross-module changes, add a line such as `Project check: pnpm test:integration` using an existing regression command and declare at least one deliverable file. Each task accepts one local and one project check. Identical commands count once. Failed checks return the task to its owner within the retry limit. Every revision must pass all checks and independent review before dependent work starts. Foreground failures may include a redacted excerpt. Avoid sensitive output. Only listed files are fingerprinted. Coverage depends on the suite.
-- Use repeatable commands only. A Desktop agent or native DSH Agent must run each verbatim via bash or pwsh in the primary workspace. Cete never launches it independently. The host must report a successful exit in this attempt. Background jobs require a settlement event and a numeric exit code tied to the original invocation, session and command. Terminal output and model claims cannot certify success. Declared files must exist before the command and match at review. Missing proof triggers revision or pause.
+- Use repeatable commands only. The worker must use Agent mode and run each verbatim in the primary workspace. Cete never launches it independently. The command must exit successfully in this attempt. Background commands need an exit code tied to the original invocation, session and command. Terminal output and model claims cannot certify success. Declared files must exist before the command and match at review. Missing proof triggers revision or pause.
 - When no test command is available, check the scope in the plan. Resuming repeats execution and review. Dispatch a new request to add checks.
 
 ## Queueing and parallel work
 
 While a member is replying, paste a screenshot and press **Enter** to queue it. To start work with another member at the same time, begin your message with a mention such as `@QA Check the login flow` and click **Run in parallel**. Expand the background tasks above the composer to check progress or add instructions.
 
-The host saves submissions and continues when the tab disconnects. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
+Messages you send are saved on this device first. Reopen the conversation to edit, remove or prioritize queued messages. Prioritizing leaves current work running. Busy native agents take turns across conversations. Check history before resending an interrupted message. Ordinary mentions start independent requests. Use **Steer** or include the task ID to update an existing task.
 
 - Use `@Dev progress` for a status update or **Steer** on a task to add instructions.
-- Cete agents sharing a data directory coordinate native DSH writes by file target. Patches claim all destinations before writing. Other files can proceed independently. This does not cover shell commands, external editors or separate data directories. A patch that has started writing has no automatic rollback.
-- Select **Read-only review** in Tasks to limit a task to inspection tools in DSH. Shell commands, writes and delegation are blocked. Assign any fixes separately. Other processes can still change files.
-- Task objectives and final results are stored in full in local SQLite. The task panel and Inbox load long text on demand and offer a plain-text download. DSH agents with tool access can read task instructions and upstream results using `cete_task_status` and continue at `nextOffset`. Page size does not limit model output.
+- Agents coordinate their file tools by file target. Patches claim all destinations before writing. Other files can proceed independently. This does not cover shell commands or external editors. A patch that has started writing has no automatic rollback.
+- Select **Read-only review** in Tasks to limit a task to inspection tools. Shell commands, writes and delegation are blocked. Assign any fixes separately. Other processes can still change files.
+- Task objectives and final results are stored in full in local SQLite. The task panel and Inbox load long text on demand and offer a plain-text download. Agents with tool access can read task instructions and upstream results using `cete_task_status` and continue at `nextOffset`. Page size does not limit model output.
 - Background tasks checkpoint the last five tool names and statuses plus a redacted output excerpt after tool results and once per second when output changes. An expired host lease or a reported file version conflict pauses the task and triggers an Inbox notice. Check workspace changes and external actions before resuming. Checkpoints cannot roll back files or guarantee exactly-once effects.
 - Use `@Dev pause` and `@Dev resume`. Resuming starts a new turn with the original task, additional instructions and existing workspace files. Dependent tasks keep waiting during a pause.
 - Use `@Dev cancel` to stop the task and its waiting dependents. If a member has several tasks, specify the task ID shown in chat or use the controls on the task card.

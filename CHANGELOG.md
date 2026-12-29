@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
+- **侧栏入口不再重复。** 「记忆」直接显示在左侧栏，不用先点「更多」。技能统一放在「插件」里。
+- **可以查看开源许可。** 「设置 → 关于 → 开源许可」列出安装包里用到的开源组件和它们的许可证全文。
+- 修复桌面版智能体在使用工具时不知道今天日期的问题。查看回复用到的记忆时，带例外的规则显示你自己的原话。英文界面的记忆页显示内置智能体的英文名。
 - **重做模型设置。** 左边列出已连接的服务商，右边直接开关它的模型，不用再打开弹窗。OpenRouter 这类汇集多家的服务按厂商分组。更换密钥和断开连接收进「…」菜单，断开前会先确认。DeepSeek、OpenRouter 和 LM Studio 显示官方图标，其他服务商显示首字母。
 - **接入真实的 MCP 服务。** 常见的官方参考服务现在能直接测试和使用，以前大多数工具会因为参数结构被拒绝。命令可以只写 `npx`、`uvx` 这样的程序名，也可以直接粘贴服务说明里的 JSON 配置。服务需要的密钥作为环境变量加密保存。测试失败时显示程序自己的报错。市场会标出已安装和可更新，更新前显示新增和改动的内容。
 - **文件列表能看完整了。** 以前超过 60 项的文件夹会悄悄少列，现在分批显示，最多 2000 项，再多会写明还有多少没列出。附加目录里的子文件夹和文件也能打开预览。
@@ -78,6 +82,10 @@
 
 ### English
 
+- **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.
+- **No more duplicate entries in the sidebar.** Memory has its own row instead of sitting under More. Skills are found in Plugins.
+- **See the open source licenses.** **Settings → About → Open source licenses** lists the open source components in the app with their full license texts.
+- Fixed Desktop agents not knowing today's date when they use tools. When you look at the memories behind a reply, rules with an exception now show your own wording. The memory page uses the English names of built-in agents in English.
 - **New model settings.** Connected providers are listed on the left, and the models of the open one are switched on and off on the right, without a separate window. Services with models from many makers, such as OpenRouter, group them by maker. Replacing a key and disconnecting are in the “…” menu, and disconnecting asks first. DeepSeek, OpenRouter and LM Studio show their official logos. Other providers show their first letter.
 - **Real MCP services connect.** The common official reference servers can now be tested and used. Most of their tools used to be rejected because of their parameter schemas. A command can be a program name such as `npx` or `uvx`, or you can paste the JSON configuration from a service's instructions. Keys a service needs are stored encrypted as environment variables. A failed test shows what the program printed. The marketplace marks installed items and updates, and shows what an update adds or changes.
 - **File lists are complete.** Folders with more than 60 entries used to be cut off without notice. They now load in steps, up to 2,000 entries, and say how many are left out beyond that. Files and folders inside additional directories open too.

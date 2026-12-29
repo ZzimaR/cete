@@ -4,13 +4,11 @@
 
 ### Cete 是一个以 Agent 为核心的开源桌面运行框架。
 
-[![Release](https://img.shields.io/github/v/release/ZzimaR/cete?style=flat-square&color=3973ed)](https://github.com/ZzimaR/cete/releases)
-[![npm](https://img.shields.io/npm/v/dsh-cete?style=flat-square&color=3973ed)](https://www.npmjs.com/package/dsh-cete)
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
 [English](README.md) · 简体中文
 
-[启动桌面版](#启动桌面版) · [安装 DSH 插件](#安装-dsh-插件) · [使用手册](docs/guide.md) · [参与贡献](CONTRIBUTING.md)
+[快速开始](#快速开始) · [使用手册](docs/guide.md) · [参与贡献](CONTRIBUTING.md)
 
 </div>
 
@@ -83,11 +81,7 @@
 
 ## 快速开始
 
-**Cete 桌面版**可以独立运行，目前可从源码启动 Windows x64 开发版。**DeepSeek Harness（DSH）插件**是目前唯一正式发布的版本。两者默认使用独立的数据目录。
-
-### 启动桌面版
-
-在 Windows x64 上准备好 Git、Node.js 24 和 pnpm 11 或更新版本，无需安装 DSH。
+Cete 桌面版还没有正式发布，目前可以从源码启动 Windows x64 开发版。请先准备好 Git、Node.js 24 和 pnpm 11 或更新版本。
 
 ```powershell
 git clone https://github.com/ZzimaR/cete.git
@@ -100,15 +94,7 @@ pnpm run desktop:dev
 
 [桌面版配置、打包与数据导入](apps/desktop/README.md) · [可选的 MCP 工具、网页读取和 Windows 操作](apps/desktop/EXTENSIONS.md)
 
-### 安装 DSH 插件
-
-在 DSH Web 或 DSH Desktop 中打开 **插件 → 添加插件**，输入 `dsh-cete`，安装并启用 **Cete**。使用 DSH Web 时，也可以运行下面的命令，然后重启宿主。
-
-```sh
-dsh plugin --profile web add dsh-cete
-```
-
-[查看 DSH 兼容版本和升级步骤](docs/guide.md#安装)。如果从 v0.2.3 升级，请先停止宿主，备份整个 `$DSH_HOME/cete` 和外部项目目录。
+要用 **DeepSeek Harness（DSH）插件**？它已经移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin#安装-dsh-插件)，以后单独发布。已发布的版本仍可从 npm 安装。
 
 ## 试一次双人验收
 
@@ -126,6 +112,6 @@ dsh plugin --profile web add dsh-cete
 
 ## 参与贡献
 
-桌面版和 DSH 插件共用界面和运行时。可以先看[代码地图](CONTRIBUTING.md)，找到要改的模块。在仓库根目录运行 `pnpm run verify:all` 可一起检查两个版本。
+可以先看[代码地图](CONTRIBUTING.md)，找到要改的模块。改完后在仓库根目录运行 `pnpm run verify` 检查。
 
 [反馈问题](https://github.com/ZzimaR/cete/issues) · [更新日志](CHANGELOG.md#简体中文) · [MIT 许可证](LICENSE)
