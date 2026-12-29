@@ -1,4 +1,4 @@
-import { createMentionIndex, extractExplicitRoomMentions, NAME_JOINER } from './mentions.ts'
+import { createMentionIndex, NAME_JOINER } from './mentions.ts'
 
 /** How the members addressed in one message take the floor. */
 export type ReplyOrder = 'together' | 'in-order'
@@ -7,6 +7,8 @@ export type ReplyOrder = 'together' | 'in-order'
 export type SpeakerStages<T> = T[][]
 
 const JOINED = new RegExp('^(?:' + NAME_JOINER + ')*$', 'iu')
+const ALTERNATIVE = /^[\s,，、]*(?:或(?:者)?|or)\s*$/iu
+const NEW_TASK = /^[\s,，:：]*(?:请|来|负责|帮忙|修复|回答|回复|(?:please|fix|answer|reply|write)\b)/iu
 const CLAUSE_END = /[，,。；;！!？?：:\n(（]|\.\s/u
 const THANKED = /(?:感谢|谢谢|\bthanks?(?: to)?)\s*$/iu
 
@@ -51,14 +53,18 @@ export function maskQuotedText(text: string): string {
 export function planSpeakers<T extends { id: string; name: string }>(
   text: string, members: readonly T[], order?: ReplyOrder,
 ): SpeakerStages<T> {
+  return planRoomReply(text, members, order).stages
+}
+
+/** Keep exclusions even when no one was addressed and the room needs a fallback speaker. */
+export function planRoomReply<T extends { id: string; name: string }>(
+  text: string, members: readonly T[], order?: ReplyOrder,
+): { stages: SpeakerStages<T>; excluded: ReadonlySet<T> } {
   // A quoted @Name is an example, not an address.
   const source = markNamedSteps(maskQuotedText(text), members)
-  if (order) {
-    // The choice changes when members answer. It only adds someone when one member would answer alone.
-    const addressed = [...new Set(planSpeakers(text, members).flat())]
-    const speakers = addressed.length > 1 ? addressed : extractExplicitRoomMentions(source, [...members])
-    return !speakers.length ? [] : order === 'in-order' ? speakers.map(member => [member]) : [speakers]
-  }
+  const mentioned = new Set<T>()
+  const excluded = new Set<T>()
+  let excluding = false
   const stages: SpeakerStages<T> = []
   const inParallel = AT_ONCE.test(source)
   const called = new Set<T>()
@@ -70,16 +76,24 @@ export function planSpeakers<T extends { id: string; name: string }>(
     const after = source.slice(end)
     const segment = before.split(CLAUSE_END).at(-1)!
     const bounded = segment !== before || position === 0
-    const joined = position > 0 && JOINED.test(before)
+    // A bare comma can introduce a new request: "Without @A, @B please review".
+    const newTask = excluding && /^\s*[,，]\s*$/u.test(before) && (NEW_TASK.test(after) || DEPENDS.test(after))
+    const joined = position > 0 && !newTask && (JOINED.test(before) || (excluding && ALTERNATIVE.test(before)))
     const clauseStart = bounded && CLAUSE_START.test(segment)
     previousEnd = end
 
+    // A negative instruction covers the whole list in "without @A and @B".
+    if (!joined) excluding = EXCLUDED.test(before)
+    if (excluding) {
+      excluded.add(member)
+      previousAddressed = false
+      continue
+    }
+    mentioned.add(member)
     let addressed = true
     let later = false
     if (joined) {
       addressed = previousAddressed && !(POSSESSIVE.test(after) && !/[和与跟及]|and/iu.test(before))
-    } else if (EXCLUDED.test(before)) {
-      addressed = false
     } else if (HANDED_OVER.test(before)) {
       later = true
     } else if (CONSULTED.test(before) || (position > 0 && !clauseStart && RELAYED.test(before) && !AFTERWARDS.test(before))) {
@@ -95,7 +109,7 @@ export function planSpeakers<T extends { id: string; name: string }>(
     }
     previousAddressed = addressed
     if (!addressed) {
-      if (!EXCLUDED.test(before) && !THANKED.test(before) && !POSSESSIVE.test(after)) called.add(member)
+      if (!THANKED.test(before) && !POSSESSIVE.test(after)) called.add(member)
       continue
     }
     if (STARTS_ORDER.test(before)) ordered = true
@@ -108,6 +122,15 @@ export function planSpeakers<T extends { id: string; name: string }>(
     }
   }
   // "Ask @Lumi about this" with nobody else addressed is a request to Lumi.
-  if (!stages.length) return called.size ? [[...called]] : []
-  return ONE_BY_ONE.test(source) ? stages.flatMap(stage => stage.map(member => [member])) : stages
+  const initial = stages.length || !called.size ? stages : [[...called]]
+  const eligible = (member: T) => !excluded.has(member)
+  const planned = excluded.size ? initial.map(stage => stage.filter(eligible)).filter(stage => stage.length) : initial
+  if (order) {
+    // An explicit choice can invite a member who was only mentioned, but never one ruled out.
+    const addressed = [...new Set(planned.flat())]
+    const speakers = addressed.length > 1 ? addressed : [...mentioned].filter(eligible)
+    return { stages: !speakers.length ? [] : order === 'in-order' ? speakers.map(member => [member]) : [speakers], excluded }
+  }
+  const sequential = stages.length && ONE_BY_ONE.test(source)
+  return { stages: sequential ? planned.flatMap(stage => stage.map(member => [member])) : planned, excluded }
 }
