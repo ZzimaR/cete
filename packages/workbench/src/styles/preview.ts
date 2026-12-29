@@ -1,5 +1,5 @@
 export const previewStyles = `
-.cete_inspect { container: inspect / inline-size; flex: 1; min-width: 0; display: flex; position: relative; }
+.cete_inspect { container: inspect / size; flex: 1; min-width: 0; display: flex; position: relative; }
 .cete_file_preview {
   display: flex; flex-direction: column; position: relative; flex: none;
   width: clamp(360px, var(--preview-width), calc(100% - 390px)); min-width: 0; min-height: 0;
@@ -135,8 +135,8 @@ export const previewStyles = `
 @container inspect (width > 790px) {
   .cete_main:has(+ .cete_file_preview[data-wide=true]) { visibility: hidden; }
 }
-.cete_inspect { --cete-inspector-height: 43dvh; }
-.cete_inspect:has(> .cete_proj_drawer:not([data-view=overview])) { --cete-inspector-height: max(43dvh, min(68dvh, 100dvh - 235px)); }
+.cete_inspect { --cete-inspector-height: 43cqh; }
+.cete_inspect:has(> .cete_proj_drawer:not([data-view=overview])) { --cete-inspector-height: max(43cqh, min(68cqh, 100cqh - 235px)); }
 @container inspect (max-width: 790px) {
   .cete_main:has(+ .cete_file_preview) { margin-top: var(--cete-inspector-height); }
   .cete_file_preview .cete_preview_grip { display: none; }
