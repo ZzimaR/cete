@@ -329,7 +329,7 @@ try {
   await openUtility(shell, '用量与预算')
   const usage = shell.locator('.cete_usage')
   await usage.getByText('预估费用', { exact: true }).first().waitFor()
-  assert.equal(await usage.locator('.cete_usage_row_share').innerText(), '25%')
+  assert.equal(await usage.locator('.cete_usage_share').innerText(), '25%')
   await usage.locator('summary').filter({ hasText: '费用预算' }).click()
   await usage.locator('[name=limit]').fill('3.25')
   await usage.getByText('保存预算').click()
@@ -345,7 +345,7 @@ try {
   await usage.getByText('移除自定义价格').waitFor({ state: 'detached' })
   await page.setViewportSize({ width: 360, height: 800 })
   await page.waitForFunction(() => {
-    const body = document.querySelector('.cete_usage_scroll')
+    const body = document.querySelector('.cete_set_scroll')
     return body && body.scrollWidth <= body.clientWidth + 1
   })
   await page.setViewportSize({ width: 1360, height: 850 })
