@@ -80,8 +80,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         !refs.some(ref => ref.id === m.id && ref.updatedAtMs === m.updatedAtMs)) {
       refs.push({ id: m.id, updatedAtMs: m.updatedAtMs })
     }
-    const caution = m.type === 'fact' || m.type === 'summary' ? '，历史记录不能证明现状' : ''
-    return `- [${m.id}] (${m.scope}/${m.type}${m.projectId ? ', 仅本项目' : ''}${m.pinned ? ', 置顶' : ''}${caution}) ${m.content}`
+    const caution = m.type === 'fact' || m.type === 'summary' ? ', a past record does not prove the current state' : ''
+    return `- [${m.id}] (${m.scope}/${m.type}${m.projectId ? ', this project only' : ''}${m.pinned ? ', pinned' : ''}${caution}) ${m.content}`
   }
 
   // 1. cete_memory_search
@@ -118,7 +118,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       })
       const matched = visible(candidates)
       if (matched.length === 0) {
-        return { summary: '未找到相关记忆。' }
+        return { summary: 'No related memory found.' }
       }
       memoryService.markUsed(matched.map(m => m.id))
       const summary = matched
@@ -156,7 +156,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
       const items = (['user', 'bot', 'room'] as const).filter(scope => !reqScope || scope === reqScope)
         .flatMap(scope => memoryService.list({ scope, audience, limit }))
       const clipped = visible(items).slice(0, limit)
-      if (clipped.length === 0) return { summary: '当前作用域暂无活跃记忆。' }
+      if (clipped.length === 0) return { summary: 'No active memory in this scope.' }
       return {
         summary: clipped
           .map(describe)
@@ -226,8 +226,8 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
         })
         return {
           summary: isPending
-            ? `已提交记忆建议 [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', 仅本项目' : ''})，等待用户确认后生效: ${saved.content}`
-            : `已保存记忆 [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', 仅本项目' : ''}): ${saved.content}`,
+            ? `Suggested memory [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', this project only' : ''}). It takes effect once the user confirms it: ${saved.content}`
+            : `Saved memory [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', this project only' : ''}): ${saved.content}`,
         }
       },
     }))
@@ -280,7 +280,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           lessonKind: existing.lessonKind,
           lessonTaskId: existing.lessonTaskId,
         })
-        return { summary: `已提交记忆更新建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效: ${content}` }
+        return { summary: `Suggested an update [${sug.id}] to ${existing.id}. It takes effect once the user confirms it: ${content}` }
       },
     }))
 
@@ -325,7 +325,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           lessonKind: existing.lessonKind,
           lessonTaskId: existing.lessonTaskId,
         })
-        return { summary: `已提交归档记忆建议 [${sug.id}]（目标 ${existing.id}），等待用户确认后生效。` }
+        return { summary: `Suggested archiving [${sug.id}] for ${existing.id}. It takes effect once the user confirms it.` }
       },
     }))
   }

@@ -86,7 +86,7 @@ test('A chat work record stays private and the recipient gets the exact JSON the
   const input = { conversationId: room.id, ownerIdOrName: worker.id, objective: 'Send the customer JSON' }
   const { id } = runtime.dispatchAsyncTask({ ...input, reviewerId: reviewer.id, objective: input.objective + '\nReview item: rows' })
   await until(() => runtime.tasks.getTask(id).status === 'completed')
-  assert.match(turns[0], /交付接口/)
+  assert.match(turns[0], /\[Delivery format\]/)
   assert.doesNotMatch(turns[1], /worker-only calculation/)
   assert.equal(JSON.parse(turns[1].match(/^\{"taskId":.*$/m)[0]).submission, original)
   assert.deepEqual(previews, [undefined, undefined])
@@ -94,7 +94,7 @@ test('A chat work record stays private and the recipient gets the exact JSON the
   assert.equal(runtime.tasks.runs.artifacts(id)['delivery.txt'], original)
   const plain = runtime.dispatchAsyncTask(input)
   await until(() => runtime.tasks.getTask(plain.id).status === 'completed')
-  assert.doesNotMatch(turns[2], /交付接口/)
+  assert.doesNotMatch(turns[2], /\[Delivery format\]/)
   assert.equal(runtime.tasks.getTask(plain.id).result, original)
 })
 
@@ -102,11 +102,11 @@ test('Room outbox preserves manual items through planning, invalid vote, rework 
   const turns = []
   let votes = 0
   const { runtime, store, room, read } = setup(t, ({ prompt }) => {
-    if (prompt.includes('[制定验收方案]')) {
+    if (prompt.includes('[Review plan]')) {
       turns.push('plan')
       return JSON.stringify({ scope: 'content', summary: 'Inspect the source tables', criteria: ['wrong'] })
     }
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       turns.push('review')
       assert.match(prompt, /"criteria":\[\{"id":1,"text":"rows"\},\{"id":2,"text":"dates"\}/)
       if (++votes === 1) return vote([a])
@@ -138,8 +138,8 @@ test('Room outbox preserves manual items through planning, invalid vote, rework 
 test('Automatically planned criteria gate completion and downstream execution after two malformed reviews', async t => {
   let calls = 0
   const { runtime, store, room, owner, reviewer } = setup(t, ({ prompt }) => {
-    if (prompt.includes('[制定验收方案]')) return JSON.stringify({ scope: 'content', summary: 'Check', criteria: ['rows', 'dates'] })
-    if (prompt.includes('[独立只读验收]')) return vote([a])
+    if (prompt.includes('[Review plan]')) return JSON.stringify({ scope: 'content', summary: 'Check', criteria: ['rows', 'dates'] })
+    if (prompt.includes('[Independent read-only review]')) return vote([a])
     calls++
     return 'incomplete'
   })

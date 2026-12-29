@@ -4,7 +4,7 @@ import type { ResolvedRoute } from '../model-routing.ts'
 import { estimateTokens } from '@cete/contracts/token-estimate.ts'
 export { estimateTokens }
 
-const TRUNCATION_SUFFIX = '\n…(已按上下文预算截断)'
+const TRUNCATION_SUFFIX = '\n…(cut to fit the context budget)'
 
 export function truncateToTokenBudget(text: string, maxTokens: number): string {
   if (!text || maxTokens <= 0) return ''

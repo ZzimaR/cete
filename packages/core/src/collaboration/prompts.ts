@@ -63,11 +63,11 @@ export function buildRoomContextHint(
     const caps = m.id === speaker.id ? undefined : describeBotCapabilities(m, hostToolNames)
     if (caps?.hasWeb) webPeers.push('@' + m.name)
     const summary = caps?.summary ?? speakerCapabilityHint(m)
-    const capDetail = m.mode === 'agent' ? summary.replace(/^Agent\s*·\s*/, '') : '无联网/终端/文件权限'
+    const capDetail = m.mode === 'agent' ? summary.replace(/^Agent\s*·\s*/, '') : 'no web, terminal or file access'
     const coordTag = roomMode === 'coordinator' && idx === 0 ? ', Coordinator' : ''
     const selfTag = m.id === speaker.id ? ', you' : ''
     const desc = m.description ? `: ${m.description}` : ''
-    return `- ${m.name} (${roleTag}${coordTag}${selfTag}; ${capDetail}；${communicationProfile(m)})${desc}`
+    return `- ${m.name} (${roleTag}${coordTag}${selfTag}; ${capDetail}; ${communicationProfile(m)})${desc}`
   }).join('\n')
 
   let modeRule: string

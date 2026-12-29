@@ -44,7 +44,7 @@ export function buildConversationEntries(
 
     const images = msg.attachments?.filter(a => a.isImage)
     if (msg.role === 'user') {
-      const prefix = msg.dmFromBotName ? `[来自同事 ${msg.dmFromBotName} 的私信]: ` : ''
+      const prefix = msg.dmFromBotName ? `[Private message from teammate ${msg.dmFromBotName}]: ` : ''
       out.push({
         kind: 'user',
         authorName: msg.dmFromBotName ? `Teammate ${msg.dmFromBotName}` : 'User',
@@ -121,10 +121,10 @@ export function buildChatHistory(input: ConversationPromptInput): ChatHistoryIte
   const summaryItem: ChatHistoryItem[] = compaction?.summary
     ? [{
         role: 'user',
-        content: `[早期对话压缩摘要（已压缩 ${compaction.summarizedCount} 条历史消息，截至 #${compaction.upToSeq}）]\n${compaction.summary}`,
+        content: `[Summary of the earlier conversation (${compaction.summarizedCount} messages, up to #${compaction.upToSeq})]\n${compaction.summary}`,
       }]
     : []
-  if (input.earlier) summaryItem.push({ role: 'user', content: `[早期对话摘录]\n${input.earlier}` })
+  if (input.earlier) summaryItem.push({ role: 'user', content: `[Excerpts from the earlier conversation]\n${input.earlier}` })
   if (!isRoom) {
     return [
       ...summaryItem,

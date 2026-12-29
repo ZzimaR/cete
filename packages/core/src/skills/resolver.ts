@@ -130,14 +130,14 @@ export function formatSkillBlock(skill: SkillRecord): string {
     skill.description ? `### ${skill.name} — ${skill.description}` : `### ${skill.name}`,
   ]
   if (skill.inputs && skill.inputs.length > 0) {
-    lines.push('**必要输入**: ' + skill.inputs.map(i => `${i.name}${i.required ? '(必填)' : ''}${i.description ? `: ${i.description}` : ''}`).join('；'))
+    lines.push('**Inputs**: ' + skill.inputs.map(i => `${i.name}${i.required ? ' (required)' : ''}${i.description ? `: ${i.description}` : ''}`).join('; '))
   }
   lines.push(skill.instructions.trim())
   if (skill.outputFormat?.trim()) {
-    lines.push(`**输出格式**:\n${skill.outputFormat.trim()}`)
+    lines.push(`**Output format**:\n${skill.outputFormat.trim()}`)
   }
   if (skill.validation && skill.validation.length > 0) {
-    lines.push('**验证要求**:\n' + skill.validation.map(v => `- ${v}`).join('\n'))
+    lines.push('**Checks**:\n' + skill.validation.map(v => `- ${v}`).join('\n'))
   }
   return lines.join('\n')
 }

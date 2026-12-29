@@ -86,7 +86,7 @@ test('DSH Chat retains SDK message identity and source across a tool call', asyn
   assert.ok(messages.every(message => Object.isFrozen(message) && Object.isFrozen(message.content)))
   const result = messages[2]
   assert.ok(result?.role === 'tool')
-  assert.deepEqual(result.content, [{ type: 'text', text: '[私信回复 · Teammate]:\nTask is ready.' }])
+  assert.deepEqual(result.content, [{ type: 'text', text: '[Reply from Teammate]:\nTask is ready.' }])
   assert.equal(result.toolCallId, 'call-1')
 })
 

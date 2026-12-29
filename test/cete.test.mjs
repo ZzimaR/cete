@@ -955,7 +955,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   const alphaCountBefore = store.getMessages(botA.id, { limit: 10 }).length
   const dmReply = await registeredDmTool.execute({ bot: 'Alpha', message: '帮我确认一下接口' }, { signal: new AbortController().signal })
   assert.equal(dmReply.targetName, 'Alpha')
-  assert.match(dmReply.reply, /来自同事 Worker/)
+  assert.match(dmReply.reply, /from teammate Worker/)
 
   // Verify Alpha's standalone persisted history was NOT polluted by the room DM
   const alphaMsgs = store.getMessages(botA.id, { limit: 10 })

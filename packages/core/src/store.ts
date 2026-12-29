@@ -7,6 +7,7 @@ import {
 import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, HistorySummary, MessageInput, SessionHistory } from './sessions/history.ts'
 import { roomTurns } from '@cete/contracts/settings.ts'
+import { withoutDmHeader } from '@cete/contracts/tools.ts'
 import type { Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
@@ -964,7 +965,7 @@ export class CeteStore {
           for (const step of msg.steps) {
             if (step.name !== 'cete_dm') continue
             if (step.dmTargetId !== bot.id) continue
-            const replyText = String(step.resultPreview || '').replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '').trim()
+            const replyText = withoutDmHeader(String(step.resultPreview || '')).trim()
             let dmPrompt = ''
             try {
               const parsed = JSON.parse(step.argsPreview) as { message?: string }

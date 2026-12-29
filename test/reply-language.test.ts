@@ -15,6 +15,5 @@ test('every turn is told to reply in the language of the request', () => {
 })
 
 test('an acceptance plan follows the language of the task', () => {
-  assert.doesNotMatch(reviewPlanPrompt, /用一句中文/)
-  assert.match(reviewPlanPrompt, /使用原任务的语言/)
+  assert.match(reviewPlanPrompt, /in the language of the task/)
 })

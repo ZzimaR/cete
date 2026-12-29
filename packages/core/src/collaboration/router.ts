@@ -35,8 +35,8 @@ interface BotCapabilityProfile {
 
 export function speakerCapabilityHint(bot: BotRecord): string {
   return bot.mode === 'agent' && bot.modelConfig.source !== 'custom'
-    ? '以本轮实际挂载的工具为准'
-    : 'Chat · 纯对话（无联网搜索/终端/文件工具权限）'
+    ? 'the tools mounted in this turn'
+    : 'Chat · conversation only (no web search, terminal or file tools)'
 }
 
 export function describeBotCapabilities(
@@ -55,23 +55,23 @@ export function describeBotCapabilities(
   const hasWeb = available('web_search')
   const hasShell = shellTools.some(available)
   const caps: string[] = []
-  if (hasWeb) caps.push('联网搜索')
-  if (available('web_fetch')) caps.push('读取指定网页')
-  if (hasShell) caps.push('终端执行')
-  if (available('glob')) caps.push('查找文件')
-  if (available('read')) caps.push('读取文件')
-  if (available('write')) caps.push('写入文件')
-  if (available('edit')) caps.push('编辑文件')
+  if (hasWeb) caps.push('web search')
+  if (available('web_fetch')) caps.push('reading a given URL')
+  if (hasShell) caps.push('terminal')
+  if (available('glob')) caps.push('finding files')
+  if (available('read')) caps.push('reading files')
+  if (available('write')) caps.push('writing files')
+  if (available('edit')) caps.push('editing files')
   const summary = caps.length > 0
-    ? `Agent · 支持${caps.join('、')}`
-    : 'Agent · 工具能力尚未确认，以当前会话挂载为准'
+    ? `Agent · ${caps.join(', ')}`
+    : 'Agent · tools not confirmed, use those mounted in the session'
   return { summary, hasWeb, hasShell }
 }
 
 export function communicationProfile(bot: BotRecord): string {
   return bot.modelConfig.source !== 'custom' && !bot.deniedTools?.includes('cete_dm')
-    ? '可用 cete_dm 私信同事；收到委托后也可在剩余深度和预算内继续咨询'
-    : '未启用代问工具'
+    ? 'can message teammates with cete_dm, also within the remaining depth and budget when working on a request'
+    : 'cannot consult teammates'
 }
 
 // Limit this to standalone prohibitions. Quoted examples do not set policy.

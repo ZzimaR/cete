@@ -49,7 +49,7 @@ test('A busy reviewer queues a sealed submission without occupying the worker or
   t.after(gate.resolve)
   let workers = 0, commands = 0, votes = 0, downstream = 0
   const { dispatch, task, runtime, store, room, a, b } = setup(t, async ({ prompt, tool, cwd, registered }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       assert.equal(registered.has('cete_ask_user'), false)
       if (++votes === 1) await gate.promise
       else assert.match(prompt, /sealed memo.*exit 0/)
@@ -97,7 +97,7 @@ test('Submissions advance in order without manual recovery when the reviewer bec
   const reviews = [], workers = []
   const { a, b, dispatch, task } = setup(t, async ({ prompt }) => {
     const name = prompt.match(/draft-[123]/)[0]
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       reviews.push(name)
       if (reviews.length === 1) await gate.promise
       return accept
@@ -129,7 +129,7 @@ test('A Chat reviewer handles one submission at a time across hosts and releases
       listProviders: () => [{ id: 'mock' }],
       listModels: async () => [{ provider: 'mock', id: 'm1' }],
       async *stream(opts) {
-        const reviewing = JSON.stringify(opts.messages).includes('[独立只读验收]')
+        const reviewing = JSON.stringify(opts.messages).includes('[Independent read-only review]')
         if (reviewing) {
           assert.ok(!opts.tools?.some(tool => tool.name === 'cete_ask_user'))
           if (++reviews === 1) await gate.promise
@@ -162,11 +162,11 @@ test('Queued files are rechecked before any reviewer call, and a waiting plan ne
   t.after(gate.resolve)
   let votes = 0, plans = 0, writers = 0, file
   const { dispatch, task, a, b } = setup(t, async ({ prompt, cwd }) => {
-    if (prompt.includes('[制定验收方案]')) {
+    if (prompt.includes('[Review plan]')) {
       plans++
       return JSON.stringify({ scope: 'content', summary: 'Read only' })
     }
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       if (++votes === 1) await gate.promise
       return accept
     }
@@ -197,7 +197,7 @@ test('Cross-review, queued cancellation and steering cannot deadlock or approve 
   let workers = 0
   const reviewed = []
   const { dispatch, task, runtime, a, b } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       reviewed.push(prompt)
       if (prompt.includes('hold review')) await gate.promise
       return accept
@@ -228,7 +228,7 @@ test('An expired review lease can be recovered by competing hosts without replay
   t.after(gate.resolve)
   let votes = 0, workers = 0
   const { dispatch, runtime, a, open, room } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       if (++votes === 1) await gate.promise
       return accept
     }
@@ -252,7 +252,7 @@ test('An expired review lease can be recovered by competing hosts without replay
 test('A scoped native question survives restart and resumes the original review chain once', async t => {
   let workers = 0, downstream = 0, reviews = 0
   const { runtime, dispatch, a, b, room, task, open } = setup(t, async ({ prompt, registered, signal }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       assert.match(prompt, /Settled payments/)
       reviews++
       return accept
@@ -305,7 +305,7 @@ test('A scoped native question survives restart and resumes the original review 
 test('Questions during a revision keep the same plan, feedback and retry budget', async t => {
   let workers = 0, reviews = 0
   const { dispatch, task, a, runtime } = setup(t, async ({ prompt, registered, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       if (++reviews === 1) return JSON.stringify({ decision: 'return', evidence: 'Missing payment dates' })
       assert.match(prompt, /Use UTC/)
       return accept

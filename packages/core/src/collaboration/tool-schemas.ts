@@ -77,3 +77,14 @@ export const taskStatusTool = {
 export function chatToolSchema(tool: { name: string; description: string; parameters: ParameterSpec }): ToolSchema {
   return { ...tool, parameters: toolParameters(tool.parameters, true) }
 }
+
+/** Tool results are read by the model, so they are written once in English for Chat and Agent turns. */
+export function assignedReceipt(taskId: string, owner: string, timeoutSec = 180, waiting = false): string {
+  return `Background task ${taskId} is assigned to @${owner}${waiting ? ' and starts when the tasks it depends on finish' : ''}` +
+    ` (stops after ${timeoutSec}s without progress, never while it is making progress).` +
+    ' The result is posted back here and wakes whoever is waiting for it. Do not wait. Finish your report for this turn.'
+}
+
+export function handoffReceipt(target: string, reason: string): string {
+  return `@${target} speaks publicly after you (reason: ${reason}). End this reply briefly.`
+}

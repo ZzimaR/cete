@@ -33,9 +33,9 @@ export function buildSkillDraftPrompt(messages: MessageRecord[], hint?: string):
       return `[${who}]: ${clipped}`
     })
     .join('\n\n')
-  const hintBlock = hint?.trim() ? `\n\n用户补充要求：${hint.trim()}` : ''
+  const hintBlock = hint?.trim() ? `\n\nUser note: ${hint.trim()}` : ''
   // Final unified local redaction pass across the ENTIRE prompt
-  return redactSecrets(`请将以下对话中验证有效的工作方法沉淀为一个可复用技能：\n\n${excerpt}${hintBlock}`)
+  return redactSecrets(`Turn the working method proven in this conversation into one reusable skill:\n\n${excerpt}${hintBlock}`)
 }
 
 export function parseSkillDraft(rawText: string): SkillDraft {

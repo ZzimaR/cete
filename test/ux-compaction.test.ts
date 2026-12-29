@@ -357,7 +357,7 @@ test('long-context compaction summarizes older history, injects summary into LLM
   const dir = testTempDir(t, 'cete-ux-compaction-')
   let lastMessagesPayload: unknown[] = []
   const ctx = createMockCtx(({ system, messages }) => {
-    if (system?.includes('上下文压缩助手')) {
+    if (system?.includes('compress conversations')) {
       return '### 核心目标\n完成独立咖啡店小程序 MVP\n### 已达成决策\n采用 149 元/月订阅制'
     }
     lastMessagesPayload = messages
@@ -402,7 +402,7 @@ test('long-context compaction summarizes older history, injects summary into LLM
   // Subsequent ask must inject the compaction summary and skip already-compacted turns
   await runtime.ask({ botIdOrName: bot.id, text: 'Continue with next step' })
   const serialized = JSON.stringify(lastMessagesPayload)
-  assert.match(serialized, /早期对话压缩摘要/)
+  assert.match(serialized, /Summary of the earlier conversation/)
   assert.match(serialized, /149 元\/月/)
   assert.equal(serialized.includes('Turn message #2'), false, 'Already-compacted message #2 should not be resent verbatim')
   assert.equal(serialized.includes('Turn message #10'), true, 'Recent message #10 should be included verbatim')
@@ -498,7 +498,7 @@ test('automatic checkpoints cover the first overflow, keep tail constraints and 
   const summaries: string[] = []
   const ctx = createMockCtx(({ system, messages }) => {
     const text = JSON.stringify(messages)
-    if (system?.includes('上下文压缩助手')) {
+    if (system?.includes('compress conversations')) {
       summaries.push(text)
       return text.includes('TAIL_RULE') ? 'KEPT_RULE' : 'MISSING_RULE'
     }
@@ -528,7 +528,7 @@ test('a failed automatic checkpoint falls back once per room run and preserves t
   const prompts: string[] = []
   let attempts = 0
   const ctx = createMockCtx(({ system, messages }) => {
-    if (system?.includes('上下文压缩助手')) {
+    if (system?.includes('compress conversations')) {
       attempts++
       throw new Error('offline')
     }
@@ -562,7 +562,7 @@ test('deliveries after the user request cannot enter the current checkpoint or l
   const prompts: string[] = []
   const ctx = createMockCtx(({ system, messages }) => {
     prompts.push(JSON.stringify(messages))
-    return system?.includes('上下文压缩助手') ? 'checkpoint' : 'ok'
+    return system?.includes('compress conversations') ? 'checkpoint' : 'ok'
   })
   const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
   for (let i = 0; i < 6; i++) store.appendMessage(bot.id, { role: 'user', status: 'done', text: 'prior-' + i })
@@ -599,7 +599,7 @@ test('a short thread with large prior messages respects the selected model windo
   assert.equal(prompts.length, 2)
   const small = prompts[0]!
   assert.ok(small.length < 10_000, 'old text exceeded the small model budget')
-  assert.match(small, /HEAD.*省略.*TAIL.*short decision/)
+  assert.match(small, /HEAD.*middle omitted.*TAIL.*short decision/)
   assert.ok(small.includes(task))
   assert.ok(prompts[1]!.includes(oversized))
   assert.equal(store.getCompaction(bot.id), null)
@@ -620,7 +620,7 @@ test('the summary request itself respects small model windows and preserves each
   }
   const result = await rt.compactHistory(bot.id, { keepRecent: 2 })
   assert.equal(result.summarizedNow, 5)
-  assert.ok(submitted.length < 8500)
+  assert.ok(estimateTokens(submitted) < 8192 - 1024)
   for (let i = 0; i < 5; i++) {
     assert.ok(submitted.includes('START-' + i) && submitted.includes('END-' + i))
   }
@@ -660,7 +660,7 @@ test('early attachments reach checkpoints and fallback excerpts with redacted te
     let summary = ''
     let prompt = ''
     const ctx = createMockCtx(({ system, messages }) => {
-      if (system?.includes('上下文压缩助手')) {
+      if (system?.includes('compress conversations')) {
         summary = requestText(messages)
         if (offline) throw new Error('offline')
         return summary.includes('FINAL_RULE') ? 'KEPT_RULE' : 'MISSING_RULE'
@@ -678,7 +678,7 @@ test('early attachments reach checkpoints and fallback excerpts with redacted te
     await rt.ask({ botIdOrName: bot.id, text: 'Recall' })
     for (const input of offline ? [summary, prompt] : [summary]) {
       assert.match(input, /contract\.txt.*text\/plain/)
-      assert.match(input, /FIRST_RULE[\s\S]*省略[\s\S]*FINAL_RULE/)
+      assert.match(input, /FIRST_RULE[\s\S]*middle omitted[\s\S]*FINAL_RULE/)
       assert.match(input, /chart\.pdf/)
       assert.doesNotMatch(input, /SensitiveFixtureOnly|BINARY_PAYLOAD|local path:/)
     }
@@ -711,7 +711,7 @@ test('small windows compact a contiguous backlog one bounded batch per run and n
   const batches: string[] = []
   const costs: number[] = []
   const ctx = createMockCtx(({ system, messages }) => {
-    if (!system?.includes('上下文压缩助手')) return 'ok'
+    if (!system?.includes('compress conversations')) return 'ok'
     const text = requestText(messages)
     batches.push(text)
     costs.push(estimateTokens(system) + estimateTokens(text))
@@ -751,6 +751,6 @@ test('an exhausted summary budget preserves the previous checkpoint without a do
   const previous = store.saveCompaction(bot.id, { upToSeq: 1, summarizedCount: 1, summary: '文'.repeat(900), updatedAtMs: 1 })
   await rt.ask({ botIdOrName: bot.id, text: 'CURRENT' })
   assert.equal(requests.length, 1)
-  assert.doesNotMatch(requests[0]!, /上下文压缩助手/)
+  assert.doesNotMatch(requests[0]!, /compress conversations/)
   assert.deepEqual(store.getCompaction(bot.id), previous)
 })

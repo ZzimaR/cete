@@ -359,8 +359,8 @@ test('Deleting a Bot or Room archives its scoped memories, and Room useRoleMemor
     memoryService: runtime.memory,
   })
   assert.ok(built.systemPrompt.includes('全局偏好保留'))
-  assert.match(built.systemPrompt, /\[默认约定\].*全局偏好保留/)
-  assert.match(built.systemPrompt, /只补充本轮未指定的要求/)
+  assert.match(built.systemPrompt, /\[default agreement\].*全局偏好保留/)
+  assert.match(built.systemPrompt, /only fill in what this turn leaves unspecified/)
   assert.ok(built.systemPrompt.includes('频道共享决策'))
   assert.ok(!built.systemPrompt.includes('旧版角色私密指令'), 'legacy roleMemory must be suppressed')
   assert.ok(!built.systemPrompt.includes('结构化角色偏好'), 'structured bot memory must be suppressed')
@@ -976,7 +976,7 @@ test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite 
   })
   assert.ok(!fullPrompt.includes('sk-abcdef1234567890abcdef'), 'existing memory secret must be redacted')
   assert.ok(!fullPrompt.includes('mysecretpass99'), 'conversation name secret must be redacted')
-  assert.ok(fullPrompt.includes('可用作用域: room）'))
+  assert.ok(fullPrompt.includes('available scope: room)'))
 
   // 5. Exact messageId lookup in draftSkillFromConversation works beyond 200 messages and throws on nonexistent id
   const captured: string[] = []

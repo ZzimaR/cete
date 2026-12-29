@@ -76,7 +76,7 @@ for (const limit of [0, 1]) test('Reviewer can withdraw a disputed example after
   const probe = { input: 'amount=0', expected: '0.00' }
   const worker = [], peer = [], commands = []
   const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       peer.push(prompt)
       return peer.length === 1 ? JSON.stringify({ decision: 'return', evidence: 'Check rounding', probe })
         : JSON.stringify({ decision: 'accept', evidence: 'Same version produces 0.00' })
@@ -116,7 +116,7 @@ test('HTTP dependency chains wait for independent review before releasing succes
   t.after(() => release())
   let reviewing = false
   const { runtime, store, room, reviewer, worker, other } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       reviewing = true
       await gate
       return accepted
@@ -147,7 +147,7 @@ test('HTTP dependency chains wait for independent review before releasing succes
 test('Downstream review identifies the current objective separately from upstream references', async t => {
   let votePrompt
   const { runtime, input } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       votePrompt = prompt
       return accepted
     }
@@ -158,16 +158,16 @@ test('Downstream review identifies the current objective separately from upstrea
   const next = runtime.dispatchAsyncTask({ ...input, dependsOnTaskIds: [first.id], objective: 'stage three' })
   await until(() => runtime.tasks.getTask(next.id).status === 'completed')
   assert.ok(votePrompt.includes('"taskId":"' + next.id + '","objective":"stage three"'))
-  assert.ok(votePrompt.includes('[上游参考]') && votePrompt.includes(first.id))
-  assert.ok(votePrompt.endsWith(next.id + '，以本次 objective 和补充要求为准。'))
-  assert.doesNotMatch(votePrompt, /原文引用|摘要不能代替原文/)
+  assert.ok(votePrompt.includes('[Upstream reference]') && votePrompt.includes(first.id))
+  assert.ok(votePrompt.endsWith(next.id + ', judged by its own objective and follow-ups.'))
+  assert.doesNotMatch(votePrompt, /Original text|does not replace the original/)
 })
 
 test('Room review sends only one task and only publishes the revised delivery', async t => {
   const calls = []
   const { runtime, store, room, reviewer } = setup(t, async ({ prompt, tool }) => {
     calls.push(prompt)
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       for (const name of ['write', 'bash', 'cete_delegate_async', 'cete_dm', 'cete_handoff']) {
         await assert.rejects(tool(name, {}, async () => assert.fail('unexpected tool')), /只读复核/)
       }
@@ -224,10 +224,10 @@ test('Review assignment rejects ambiguous names, self review, nonmembers and inv
 test('A malformed verdict retries only the reader, without repeating a command or spending a revision', async t => {
   let workers = 0, votes = 0
   const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       votes++
       if (votes === 1) return '{"decision":"accept","evidence":["ambiguous"]}'
-      assert.match(prompt, /上次回复格式无效/)
+      assert.match(prompt, /The last reply had an invalid format/)
       return accepted
     }
     workers++
@@ -245,7 +245,7 @@ test('A malformed verdict retries only the reader, without repeating a command o
 
 test('Malformed votes and exhausted rework pause without unlocking downstream tasks, manual resume retains history', async t => {
   let vote = 'approved'
-  const { runtime, input } = setup(t, async ({ prompt }) => prompt.includes('[独立只读验收]') ? vote : 'memo')
+  const { runtime, input } = setup(t, async ({ prompt }) => prompt.includes('[Independent read-only review]') ? vote : 'memo')
   const id = runtime.dispatchAsyncTask({ ...input, reviewReworks: 0 }).id
   const next = runtime.dispatchAsyncTask({ ...input, reviewerId: undefined, dependsOnTaskIds: [id] })
   const task = () => runtime.tasks.getTask(id)
@@ -266,7 +266,7 @@ test('Malformed votes and exhausted rework pause without unlocking downstream ta
 for (const kind of ['malformed', 'offline']) test('Resume just the interrupted review after ' + kind + ', including command receipts', async t => {
   let workers = 0, votes = 0, checks = 0
   const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       votes++
       assert.match(prompt, /"submission":"one sealed memo"/)
       assert.match(prompt, /"verifiedByHost":\["unit · exit 0"\]/)
@@ -301,7 +301,7 @@ for (const kind of ['malformed', 'offline']) test('Resume just the interrupted r
 for (const change of ['member', 'workspace']) test('Restoring the original ' + change + ' only resumes the sealed review', async t => {
   let workers = 0, votes = 0
   const { runtime, input, store, room, worker, other } = setup(t, ({ prompt }) => {
-    if (!prompt.includes('[独立只读验收]')) { workers++; return 'original' }
+    if (!prompt.includes('[Independent read-only review]')) { workers++; return 'original' }
     if (++votes === 1) throw Error('interrupted')
     assert.match(prompt, /"submission":"original"/)
     return accepted
@@ -327,7 +327,7 @@ for (const change of ['member', 'workspace']) test('Restoring the original ' + c
 test('A direct progress request and resume command respect the review stage', async t => {
   let workers = 0, votes = 0
   const { runtime, room, input, worker } = setup(t, ({ prompt }) => {
-    if (!prompt.includes('[独立只读验收]')) { workers++; return 'original' }
+    if (!prompt.includes('[Independent read-only review]')) { workers++; return 'original' }
     if (++votes === 1) throw Error('interrupted')
     return accepted
   })
@@ -345,7 +345,7 @@ test('A stale resume-review action cannot silently restart a worker after steeri
   const { createCeteFetchRoutes } = await import('../packages/dsh-plugin/lib/index.js')
   let edits = 0
   const { runtime, input } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[独立只读验收]')) return edits === 1 ? 'invalid' : accepted
+    if (prompt.includes('[Independent read-only review]')) return edits === 1 ? 'invalid' : accepted
     edits++
     return prompt.includes('latest input') ? 'v2' : 'v1'
   })
@@ -375,7 +375,7 @@ test('Interrupted review still checks the sealed file before asking for a new vo
   const { join } = await import('node:path')
   let file, edits = 0, votes = 0
   const { runtime, input } = setup(t, async ({ prompt, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) return ++votes < 3 ? 'invalid' : accepted
+    if (prompt.includes('[Independent read-only review]')) return ++votes < 3 ? 'invalid' : accepted
     edits++
     file = join(cwd, 'note.txt')
     writeFileSync(file, 'one')
@@ -403,7 +403,7 @@ test('Guidance during background settlement reaches the next worker turn', async
     wait() { waiting.resolve(); return done.promise },
   }
   const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) return accepted
+    if (prompt.includes('[Independent read-only review]')) return accepted
     const revised = prompt.includes('new condition')
     await tool('bash', { command: 'check' }, async () => ({ value: revised
       ? { cwd, kind: 'foreground', exitCode: 0 }
@@ -421,7 +421,7 @@ test('Guidance during background settlement reaches the next worker turn', async
 test('Steering invalidates a pending review and cancellation discards a late approval', async t => {
   const gates = []
   const { runtime, input } = setup(t, async ({ prompt }) => {
-    if (!prompt.includes('[独立只读验收]')) return prompt.includes('new condition') ? 'version two' : 'version one'
+    if (!prompt.includes('[Independent read-only review]')) return prompt.includes('new condition') ? 'version two' : 'version one'
     const gate = Promise.withResolvers()
     gates.push({ gate, prompt })
     return gate.promise
@@ -487,7 +487,7 @@ test('Host checks use the exact native command and current file, reject spoofed 
   let attempts = 0, reviews = 0, workspace
   const { runtime, room, store, input } = setup(t, async ({ prompt, tool, cwd }) => {
     workspace = cwd
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       reviews++
       assert.match(prompt, /verifiedByHost.*SHA-256.*exit 0/)
       return accepted
@@ -532,7 +532,7 @@ test('Host checks use the exact native command and current file, reject spoofed 
 for (const limit of [0, 1]) test('Only the repairing worker gets bounded local failure evidence, budget ' + limit, async t => {
   let attempts = 0, reviews = 0
   const { runtime, input, store, room } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       reviews++
       assert.doesNotMatch(prompt, /private-witness|sk-abcdefghijklmnopqrst/)
       return accepted
@@ -642,7 +642,7 @@ test('A file changed during review invalidates approval and blocks publication',
   const { writeFileSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { runtime, input } = setup(t, async ({ prompt, cwd }) => {
-    const checking = prompt.includes('[独立只读验收]')
+    const checking = prompt.includes('[Independent read-only review]')
     writeFileSync(join(cwd, 'memo.txt'), checking ? 'later edit' : 'original')
     return checking ? accepted : 'see memo.txt'
   })
@@ -658,7 +658,7 @@ test('A project regression returns to the worker before review and blocks depend
   const events = []
   let attempts = 0
   const { runtime, input } = setup(t, async ({ prompt, tool, cwd }) => {
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       events.push('review')
       assert.match(prompt, /unit · exit 0.*integration · exit 0/)
       return accepted
@@ -698,12 +698,12 @@ test('A natural room request locks the read-only plan before edits and reuses it
   const events = []
   let revision = 0
   const { runtime, store, room } = setup(t, async ({ prompt, cwd, tool }) => {
-    if (prompt.includes('[制定验收方案]')) {
+    if (prompt.includes('[Review plan]')) {
       events.push('plan')
       await assert.rejects(tool('pwsh', {}, async () => assert.fail()), /只读复核/)
       return JSON.stringify({ scope: 'project', summary: 'check callers', files: ['lib.js'], command: 'unit', projectCommand: 'suite' })
     }
-    if (prompt.includes('[独立只读验收]')) {
+    if (prompt.includes('[Independent read-only review]')) {
       events.push('vote')
       assert.match(prompt, /suite · exit 0/)
       return accepted
@@ -731,7 +731,7 @@ test('An invalid project plan cannot silently switch to text review or start an 
   const { join } = await import('node:path')
   let plans = 0
   const { runtime, store, room, input } = setup(t, async ({ prompt }) => {
-    assert.match(prompt, /制定验收方案/)
+    assert.match(prompt, /\[Review plan\]/)
     plans++
     return JSON.stringify({ scope: 'project', files: ['a'], summary: 'tests', projectCommand: 'unit && extra' })
   })
@@ -747,11 +747,11 @@ test('A limited plan survives pause and resume without implying a project pass',
   const { join } = await import('node:path')
   let plans = 0, vote = returned
   const { runtime, store, room, input } = setup(t, async ({ prompt }) => {
-    if (prompt.includes('[制定验收方案]')) {
+    if (prompt.includes('[Review plan]')) {
       plans++
       return JSON.stringify({ scope: 'limited', summary: 'No runnable tests', files: ['memo.txt'] })
     }
-    return prompt.includes('[独立只读验收]') ? vote : 'memo'
+    return prompt.includes('[Independent read-only review]') ? vote : 'memo'
   })
   writeFileSync(join(store.ensureManagedWorkspaceDir('room', room.id), 'memo.txt'), 'existing')
   const { id } = runtime.dispatchAsyncTask({ ...input, reviewReworks: 0 })

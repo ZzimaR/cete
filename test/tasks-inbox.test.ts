@@ -94,7 +94,7 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
       assert.equal(task.status, 'completed')
       assert.equal(task.objective, '请 Orca 公开汇报详细数据')
       const query = (handoffRuntime as unknown as { collaboration: { queryTaskStatusSummary(id: string, ctx: { conversationId: string }): string } }).collaboration
-      assert.match(query.queryTaskStatusSummary(task.id, {conversationId: botA.id}), /未找到任务/)
+      assert.match(query.queryTaskStatusSummary(task.id, {conversationId: botA.id}), /not found/)
       assert.match(query.queryTaskStatusSummary(task.id, {conversationId: room.id}), /公开汇报详细数据/)
     } finally {
       handoffRuntime.dispose()
@@ -307,7 +307,7 @@ test('Permission guidance separates web search from URL reading and respects den
   } as never, store)
   afterTest(t, () => runtime.dispose())
   await runtime.ask({botIdOrName: writer.id, text:'查一下最新天气'})
-  assert.match(system, /@Reader .Agent · 支持读取指定网页\)/)
+  assert.match(system, /@Reader .Agent · reading a given URL\)/)
   assert.match(system, /Verified search teammates: @Researcher\n|Verified search teammates: @Researcher$/)
   assert.match(system, /Wait for consent/)
 })
@@ -1558,7 +1558,7 @@ test('Native execution slots serialize background, foreground and cross-host req
   const separate = store.saveBot({ kind: 'room', name: 'Separate', memberIds: [dev.id] })
   await assert.rejects(readHistory(separate.name), /授权/)
   await assert.rejects(readHistory(dev.id), /授权/)
-  assert.match(systems[0]!, /终端执行、读取文件/)
+  assert.match(systems[0]!, /terminal, reading files/)
   const next = job(other, 'pending')
   assert.equal(next.status, 'pending')
   const cancelled = job(other, 'cancelled')

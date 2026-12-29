@@ -64,7 +64,7 @@ test('a tight window protects recent short handoffs while bounding large replies
   const fitted = fitConversation(input, route, '')
   assert.equal(fitted.entries.at(-1)!.content, peer.content)
   assert.doesNotMatch(fitted.entries[0]!.content, /MIDDLE_RULE/)
-  assert.match(fitted.entries.at(-2)!.content, /FIRST[\s\S]*省略[\s\S]*LAST/)
+  assert.match(fitted.entries.at(-2)!.content, /FIRST[\s\S]*middle omitted[\s\S]*LAST/)
   assert.equal(fitted.entries.at(-3)!.content, task.content)
   assert.ok(fitted.entries.reduce((sum, e) => sum + estimateTokens(e.content), 0) <= textBudget(route)!)
   assert.equal(entries.at(-2)!.content, long.content)
@@ -75,7 +75,7 @@ test('room rosters avoid duplicating the profile and retain it for DMs and unlis
   const speaker = { ...alpha, mode: 'chat' as const, modelConfig: { source: 'dsh' as const } }
   const room = { name: 'Team', kind: 'room' } as BotRecord
   const roster = buildRoomContextHint(speaker, room, [speaker], 'once', 1)
-  assert.match(roster, /Alpha \(Chat, you; 无联网\/终端\/文件权限/)
+  assert.match(roster, /Alpha \(Chat, you; no web, terminal or file access/)
   assert.doesNotMatch(roster, /Your current capability/)
   assert.match(buildRoomContextHint(speaker, room, [], 'once', 1), /Your current capability/)
   assert.match(buildDmRosterHint(speaker, [], new Set(), false), /Your current capability/)
