@@ -5,7 +5,7 @@ import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { inspectChange, outsideData } from '../execution/changes.ts'
-import { previewWorkspaceFile } from '../tasks/delivery-audit.ts'
+import { previewWorkspaceFile } from '../tasks/file-preview.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {

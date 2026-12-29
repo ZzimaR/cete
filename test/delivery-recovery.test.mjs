@@ -44,7 +44,7 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
       return 'audit initialized'
     }
     if (stage === 'import') {
-      assert.match(prompt, /恢复检查点/)
+      assert.match(prompt, /Resume checkpoint/)
       assert.ok(prompt.includes('correction committed by ' + winner))
       assert.match(prompt, /publish net balance/)
       assert.doesNotMatch(prompt, /fixture_secret/)

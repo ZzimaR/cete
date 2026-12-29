@@ -52,7 +52,7 @@ export interface RecalledMemoryItem {
 }
 
 export function dueLine(content: string) {
-  return `[用户今天到期的待办] ${content}（相对日期以发言时为准，最新原话优先）。先回应本轮，若仍需履约且未提醒过，顺带简短说明时间、具体事项和已知去向。已完成、再次改期、不想被提醒或要求严格输出格式时不打扰。切勿代办。`
+  return `[User commitment due today] ${content} (relative dates count from when they were said, and the latest words win). Answer this turn first. If it still needs doing and has not been mentioned, briefly add the time, what to do and any known destination. Stay silent if it is done, moved again, the user wants no reminder or a strict output format is required. Never do it for the user.`
 }
 
 export interface RecallMemoriesResult {
@@ -345,7 +345,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     due = service.agreements.nextCommitment(options.botId, history, now)
     if (due) {
       const details = service.agreements.commitmentDetails(due, history)
-      dueContent = details.length ? `最新原话：${due.content}；原事项摘录（仅补充未变部分）：${details.join('、')}` : due.content
+      dueContent = details.length ? `Latest words: ${due.content}; excerpts of the original commitment (unchanged parts only): ${details.join(' / ')}` : due.content
     }
   }
 
@@ -500,7 +500,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const rule = (rec.lessonKind || sourceIds) && readRule(text)
     const conditional = Boolean(rule && rule.exceptions.length)
     const content = rule && conditional
-      ? [rule.base, ...rule.exceptions.map(e => '  例外：' + e.when + ' → ' + e.action)].join('\n')
+      ? [rule.base, ...rule.exceptions.map(e => '  Exception: ' + e.when + ' → ' + e.action)].join('\n')
       : text
     const rawCost = estimateTokens(rec === due ? dueLine(content) : content) + OVERHEAD_TOKENS
     // Background edits need the complete source. Never expand an excerpt

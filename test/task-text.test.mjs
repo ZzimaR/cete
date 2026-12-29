@@ -164,7 +164,7 @@ test('A read-only Chat reviewer pages through assigned inputs, with bounded hist
   assert.match(JSON.parse(last(1)).text, /中段指令/)
   assert.match(JSON.parse(last(2)).text, /例外清单/)
   assert.equal(JSON.parse(last(3)).nextOffset, 18000)
-  assert.match(last(4), /仅可读取/)
+  assert.match(last(4), /can be read/)
   assert.doesNotMatch(JSON.stringify(requests.at(-1)), /unassigned-data|中段指令/)
   const second = rt.dispatchAsyncTask({ ownerIdOrName: owner.id, objective: '写出报告' })
   await until(() => done(second.id))
@@ -230,7 +230,7 @@ test('Task search preserves Unicode offsets, treats punctuation literally and re
     assert.throws(() =>
       runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, conversationId: 'unrelated' }, field, 0, query),
     )
-    assert.match(runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, taskReadIds: [] }, field, 0, query), /仅可读取/)
+    assert.match(runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, taskReadIds: [] }, field, 0, query), /can be read/)
   }
 })
 

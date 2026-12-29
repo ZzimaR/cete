@@ -108,12 +108,12 @@ export class CollaborationService implements CollaborationTurnTools {
   queryTaskStatusSummary(rawTaskId: string, collabContext: CollaborationContext, field?: unknown, offset: unknown = 0, query?: unknown): string {
     const taskId = rawTaskId.trim()
     const current = (id: string) => this.services.tasks.canReuseResult(id, collabContext.conversationId, collabContext.decisionRefs)
-    const stale = '这份交付所依据的群决定已变化或待核实。请依据当前材料独立处理。'
-    if (collabContext.reviewOnly && !collabContext.taskReadIds?.includes(taskId)) return '仅可读取分配给本次复核的任务。'
+    const stale = 'The room decision behind this delivery has changed or needs checking. Work independently from the current material.'
+    if (collabContext.reviewOnly && !collabContext.taskReadIds?.includes(taskId)) return 'Only tasks assigned to this review can be read.'
     if (collabContext.freshEvidence && taskId !== collabContext.parentTaskId &&
         !collabContext.taskReadIds?.includes(taskId) && (!taskId || !collabContext.parentTaskId ||
           this.services.tasks.getTask(taskId, true)?.parentTaskId !== collabContext.parentTaskId)) {
-      return '历史交付无法证明本次结论。请核对本次材料、指定依赖或向用户求证。'
+      return 'A past delivery cannot prove this conclusion. Check this turn’s material or the named dependencies, or ask the user.'
     }
     if (field !== undefined || query !== undefined) {
       if (!taskId || (field !== 'objective' && field !== 'result') || typeof offset !== 'number') {
@@ -131,34 +131,34 @@ export class CollaborationService implements CollaborationTurnTools {
     }
     if (taskId) {
       const task = this.services.tasks.getTask(taskId, true)
-      if (!task || task.conversationId !== collabContext.conversationId || task.sessionId !== collabContext.sessionId) return `未找到任务 ${taskId}。`
+      if (!task || task.conversationId !== collabContext.conversationId || task.sessionId !== collabContext.sessionId) return `Task ${taskId} not found.`
       const live = this.getTaskLiveProgress(task.id)
       const parts = [
-        `任务 ${task.id}（${task.status}${task.terminationReason ? `/${task.terminationReason}` : ''} · ${task.mode}${task.timeoutSec ? ` · 无进展超时阈值 ${task.timeoutSec}s` : ''}）`,
-        `负责人：@${task.ownerName}（由 @${task.requesterName} 发起）`,
-        ...(task.question ? ['等待用户答复：' + task.question.question] : []),
-        ...(task.reviewPhase ? [task.reviewPhase === 'plan' ? '验收方案阶段' : '已交稿，等待验收结论'] : []),
-        ...(task.dependsOnTaskIds?.length ? [`前置依赖：${task.dependsOnTaskIds.join(', ')}`] : []),
-        ...(task.notifyBotName ? [`完成后唤醒：@${task.notifyBotName}`] : []),
+        `Task ${task.id} (${task.status}${task.terminationReason ? `/${task.terminationReason}` : ''} · ${task.mode}${task.timeoutSec ? ` · stops after ${task.timeoutSec}s without progress` : ''})`,
+        `Owner: @${task.ownerName} (requested by @${task.requesterName})`,
+        ...(task.question ? ['Waiting for the user: ' + task.question.question] : []),
+        ...(task.reviewPhase ? [task.reviewPhase === 'plan' ? 'Planning the review' : 'Submitted, waiting for the review'] : []),
+        ...(task.dependsOnTaskIds?.length ? [`Depends on: ${task.dependsOnTaskIds.join(', ')}`] : []),
+        ...(task.notifyBotName ? [`Notifies when done: @${task.notifyBotName}`] : []),
         ...(live
           ? [
-              `实时进度：已运行 ${Math.max(1, Math.round(live.elapsedMs / 1000))}s，已发起 ${live.stepCount} 次工具调用${live.currentStep ? `，当前步骤：${live.currentStep}` : ''}${live.previewText ? `\n最近输出：${live.previewText}` : ''}`,
+              `Progress: running for ${Math.max(1, Math.round(live.elapsedMs / 1000))}s, ${live.stepCount} tool calls${live.currentStep ? `, current step: ${live.currentStep}` : ''}${live.previewText ? `\nLatest output: ${live.previewText}` : ''}`,
             ]
           : []),
-        `目标：${task.objectiveMore ? task.objective + ' (field=objective, offset=0)' : task.objective}`,
+        `Objective: ${task.objectiveMore ? task.objective + ' (field=objective, offset=0)' : task.objective}`,
       ]
-      if (task.result) parts.push(!current(task.id) ? stale : `结果：\n${task.resultMore ? task.result + ' (field=result, offset=0)' : task.result}`)
-      if (task.error) parts.push(`错误：${task.error}`)
+      if (task.result) parts.push(!current(task.id) ? stale : `Result:\n${task.resultMore ? task.result + ' (field=result, offset=0)' : task.result}`)
+      if (task.error) parts.push(`Error: ${task.error}`)
       return parts.join('\n')
     }
     const recent = this.services.tasks.listTasks({ conversationId: collabContext.conversationId, sessionId: collabContext.sessionId, limit: 8, preview: true })
-    if (recent.length === 0) return '当前会话暂无协作任务记录。'
+    if (recent.length === 0) return 'No collaboration tasks in this session yet.'
     return recent.map(t => {
       const live = this.getTaskLiveProgress(t.id)
       const liveTag = live
-        ? ` | 实时: ${Math.max(1, Math.round(live.elapsedMs / 1000))}s, ${live.stepCount}步${live.currentStep ? ` (${live.currentStep})` : ''}`
+        ? ` | live: ${Math.max(1, Math.round(live.elapsedMs / 1000))}s, ${live.stepCount} steps${live.currentStep ? ` (${live.currentStep})` : ''}`
         : ''
-      return `- ${t.id} [${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${liveTag}${t.dependsOnTaskIds?.length ? ` (依赖: ${t.dependsOnTaskIds.join(',')})` : ''}${t.result ? !current(t.id) ? ` | ${stale}` : ` | 结果: ${clip(t.result, 120)}` : ''}${t.error ? ` | 错误: ${clip(t.error, 100)}` : ''}`
+      return `- ${t.id} [${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''}/${t.mode}] @${t.requesterName} → @${t.ownerName}: ${clip(t.objective, 120)}${liveTag}${t.dependsOnTaskIds?.length ? ` (depends on: ${t.dependsOnTaskIds.join(',')})` : ''}${t.result ? !current(t.id) ? ` | ${stale}` : ` | result: ${clip(t.result, 120)}` : ''}${t.error ? ` | error: ${clip(t.error, 100)}` : ''}`
     }).join('\n')
   }
 
@@ -260,7 +260,7 @@ export class CollaborationService implements CollaborationTurnTools {
     const releaseAgent = this.services.scheduler.tryAcquire(targetBot)
     if (!releaseAgent) return {
       targetId: targetBot.id, targetName: targetBot.name,
-      reply: '对方正在忙，本次同步咨询未投递。需要稍后处理时请使用后台委托。',
+      reply: 'This teammate is busy, so the consultation was not delivered. Use a background task if it can wait.',
     }
     let syncTask: CollabTaskRecord | undefined
     try {
@@ -300,10 +300,10 @@ export class CollaborationService implements CollaborationTurnTools {
         applied = dm.guidance
         dm.rounds++
         const revised = await run([
-          '原始协作任务：', dmText,
-          '上一轮阶段性结果：', clip(dmOut.text, 4000),
-          '用户补充要求：', applied,
-          '请落实补充要求，返回更新后的完整结果。',
+          'Original request:', dmText,
+          'Result so far:', clip(dmOut.text, 4000),
+          'User follow-up:', applied,
+          'Carry out the follow-up and return the complete updated result.',
         ].join('\n'))
         dmOut = { ...revised, steps: [...(dmOut.steps ?? []), ...(revised.steps ?? [])] }
       }

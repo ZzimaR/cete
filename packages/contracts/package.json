@@ -8,6 +8,7 @@
     "./consolidation.ts": "./src/consolidation.ts",
     "./desktop.ts": "./src/desktop.ts",
     "./goals.ts": "./src/goals.ts",
+    "./language.ts": "./src/language.ts",
     "./lesson-rules.ts": "./src/lesson-rules.ts",
     "./memory-use.ts": "./src/memory-use.ts",
     "./mentions.ts": "./src/mentions.ts",

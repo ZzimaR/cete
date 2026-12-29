@@ -21,6 +21,19 @@ Shared execution and persistence for Desktop and DSH. See [the contribution guid
 
 [CeteTaskInboxService](src/tasks/service.ts) creates and changes tasks. `tasks.runs` in [runs.ts](src/tasks/runs.ts) covers claims, leases, checkpoints and reviews. `tasks.inbox` in [inbox.ts](src/tasks/inbox.ts) covers messages to the user. Each folder keeps its tables and migrations in `schema.ts` and its row types in `records.ts`.
 
+[Acceptance](src/tasks/acceptance.ts) states what a review must decide. [Delivery audit](src/tasks/delivery-audit.ts) verifies the declared files and commands. [File preview](src/tasks/file-preview.ts) shows file contents in the interface.
+
+## Other folders
+
+| Folder | Contents |
+| --- | --- |
+| `context` | Builds the context of each turn, keeps it within the token budget and compacts long chats |
+| `runtime`, `tools` | Model streams, the agent loop, tool definitions and validation |
+| `execution` | Run queue, folder locks, file writes, text edits and change history |
+| `messages`, `sessions` | Outgoing queue and the message history of each session |
+| `skills` | Choosing, drafting, importing and exporting skills |
+| `studios` | Research and data studios, API only and in development |
+
 ## Change data safely
 
 [CeteStore](src/store.ts) coordinates cross-domain writes, session history and workspace access. [Roster](src/storage/roster.ts) owns bot edits and public projections. [Projects](src/storage/projects.ts) give each folder a fixed id and one copy of its notes, and sessions and memories refer to that id. [Grants](src/storage/grants.ts) validate directories and write access. [Attachments](src/storage/attachments.ts) own files and their index. [SkillStore](src/skills/store.ts) keeps version history and removes deleted bindings under the store lock.

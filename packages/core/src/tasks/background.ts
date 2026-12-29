@@ -269,7 +269,7 @@ export class BackgroundTasks {
     if (!task) {
       throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
     }
-    if (!this.host.tasks.runs.addGuidance(taskId, `\n\n[用户补充指令] ${guidance}`)) {
+    if (!this.host.tasks.runs.addGuidance(taskId, `\n\n[User follow-up] ${guidance}`)) {
       throw new CeteError('任务已结束或补充指令超出长度限制，未发送。', 'CETE_INVALID_ARGS')
     }
     const delivered = this.host.executor.steer(taskId) ? 'live' : 'queued'

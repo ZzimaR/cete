@@ -1,7 +1,7 @@
-import { useContext } from 'react'
+import { useContext, useSyncExternalStore } from 'react'
 import { themeNames, themes } from '../../themes/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
-import { getLocale, setDesktopLocale, t } from '../../i18n/index.ts'
+import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Toggle } from './rows.tsx'
 import { defaults, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
@@ -18,6 +18,7 @@ export function AppearanceOptions() {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
   const expanded = useExpandedReplies()
+  const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
     <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
@@ -30,8 +31,8 @@ export function AppearanceOptions() {
       <Choice<WorkbenchPreferences['theme']> label={t("显示模式")} value={prefs.theme}
         options={[['system', window.ceteDesktop ? t("跟随系统") : t("跟随 DSH")], ['light', t("浅色")], ['dark', t("深色")]]}
         onChange={theme => set({ theme })} />
-      {window.ceteDesktop && <Choice<'zh' | 'en'> label={t("界面语言")} value={getLocale()}
-        options={[['zh', '简体中文'], ['en', 'English']]} onChange={language => report(setDesktopLocale(language) ?? false)} />}
+      {window.ceteDesktop && <Choice<LanguageChoice> label={t("界面语言")} value={language}
+        options={[['system', t("跟随系统")], ['zh', '简体中文'], ['en', 'English']]} onChange={choice => report(setDesktopLanguage(choice))} />}
       <Choice<WorkbenchPreferences['fontSize']> label={t("消息字号")} value={prefs.fontSize}
         options={[['small', t("较小")], ['default', t("默认")], ['large', t("较大")]]} onChange={fontSize => set({ fontSize })} />
       <Toggle label={t("减少动效")} hint={t("系统已开启减少动效时，头像和界面将保持静止。")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />

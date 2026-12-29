@@ -1,4 +1,5 @@
 import type { DesktopAppearance, DesktopSettings } from '@cete/contracts/desktop.ts'
+import type { Language } from '@cete/contracts/language.ts'
 import type { ThemeName } from '@cete/workbench/themes'
 
 export type TrayAppearance = DesktopAppearance & { palette: ThemeName }
@@ -10,7 +11,7 @@ export type TraySummary = {
 export type Command =
   | { kind: 'page'; id: number; text?: string }
   | { kind: 'overview' }
-  | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string> }
+  | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string>; language: Language }
   | { kind: 'request'; id: number; url: string; contentType: string; method: string; body?: Uint8Array }
   | { kind: 'cancel'; id: number }
   | { kind: 'check-exit' }

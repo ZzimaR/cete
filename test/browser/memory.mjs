@@ -15,9 +15,12 @@ page.setDefaultTimeout(10000)
 const shell = page.locator('.cete_shell')
 const editor = shell.locator('.cete_agent_page, .cete_editor_modal')
 async function checkLayout() {
-  assert.deepEqual(await editor.evaluate(root => [root, ...root.querySelectorAll(
+  const overflowing = () => editor.evaluate(root => [root, ...root.querySelectorAll(
     '.cete_modal_body, .cete_editor_memory, .cete_memory_line, .cete_memory_entry, .cete_memory_control, .cete_mem_suggest, .cete_line_tabs'
-  )].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className)), [])
+  )].filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className))
+  // The compact layout follows a viewport change a few frames later.
+  for (let i = 0; i < 20 && (await overflowing()).length; i++) await page.waitForTimeout(50)
+  assert.deepEqual(await overflowing(), [])
 }
 async function shot(name) {
   await checkLayout()
@@ -44,8 +47,14 @@ async function showDetails(card) {
 
 async function edit(name, tab) {
   const item = shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
-  await item.hover()
-  await item.locator('.cete_item_edit').click()
+  // Closing a host dialog moves the pointer away, and the button only works while the row is hovered.
+  for (let left = 3; ; left--) {
+    await item.hover()
+    try {
+      await item.locator('.cete_item_edit').click({ timeout: 2000 })
+      break
+    } catch (error) { if (!left) throw error }
+  }
   await editor.getByRole('tab', { name: tab, exact: true }).click()
   await editor.locator('.cete_memory_entry').first().waitFor()
 }

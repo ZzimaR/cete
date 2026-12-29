@@ -123,13 +123,13 @@ function runtime(t, policy = 'suggest') {
       if (req.system.includes('[Memory judgment]')) {
         state.judges.push(req)
         text = JSON.stringify([state.label])
-      } else if (req.system.includes('[独立只读验收]')) {
+      } else if (req.system.includes('[Independent read-only review]')) {
         text = JSON.stringify({ decision:state.verdict,evidence:'Larchwood independently checked' })
       } else if (req.system.includes('memory curator') || req.system.includes('[Memory organization]')) {
         text = '{}'
       } else {
         state.calls.push(req)
-        if (req.system.includes('[需要新依据]')) {
+        if (req.system.includes('[New evidence needed]')) {
           text = 'unknown'
           if (req.tools?.some(tool => tool.name === 'cete_ask_user')) {
             yield { type:'block-end',index:0,block:{ type:'tool-call',id:'q',name:'cete_ask_user',
@@ -190,7 +190,7 @@ test('Independent rejection supersedes accepted evidence and blocks reuse on the
   state.label = 'current'
   const next = await task()
   assert.ok(next.question?.memoryRef)
-  assert.match(state.calls.at(-1).system,/反馈有分歧/)
+  assert.match(state.calls.at(-1).system,/Feedback disagrees/)
   assert.ok(!state.calls.at(-1).tools.some(t=>t.name==='cete_task_status'))
   assert.doesNotMatch(state.calls.at(-1).system,/Larchwood/)
 })
@@ -206,7 +206,7 @@ test('A useful clarification is learned only after acceptance. Explicit opt-out 
   assert.equal(state.judges.length,1)
   const second = await task()
   assert.ok(second.question)
-  assert.match(state.calls.at(-1).system,/上次同样任务/)
+  assert.match(state.calls.at(-1).system,/Last time the same task/)
   assert.equal(rt.answerTask(second.id,room.id,second.question.id,'Larchwood',true),true)
   assert.throws(() => rt.answerTask(second.id,room.id,second.question.id,'late',true))
   await settle(second.id)
@@ -316,9 +316,9 @@ test('Rework sees its current review once, while a separate task learns from the
   assert.equal(revision.status,'paused')
   assert.deepEqual(revision.acceptance.reviews.map(r=>r.outcome),['returned','paused'])
   assert.equal(revision.question,undefined)
-  assert.doesNotMatch(state.calls[1].system,/需要新依据/)
+  assert.doesNotMatch(state.calls[1].system,/New evidence needed/)
   assert.deepEqual(counts(),{ returned:1 })
   const next = await task()
   assert.ok(next.question?.memoryRef)
-  assert.match(state.calls.at(-1).system,/需要新依据/)
+  assert.match(state.calls.at(-1).system,/New evidence needed/)
 })

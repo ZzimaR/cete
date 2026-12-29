@@ -45,6 +45,18 @@ import { runCustomOpenAiTurn } from '../turns/custom-openai.ts'
 import type { ChatTurnRunner } from '../turns/chat.ts'
 import { combineSignals } from '../watchdog.ts'
 
+const COMPACTION_SYSTEM = 'You compress conversations with high fidelity into structured summaries.'
+const COMPACTION_RULES = [
+  'Merge the text above into one concise, structured checkpoint in the language of the conversation, within 600 Chinese characters or 400 English words. Always include:',
+  '1. Main goal and background',
+  '2. Decisions, constraints and exceptions in force, with user corrections kept and replaced requirements marked',
+  '3. Key files and output paths, if any',
+  '4. Open questions and next steps',
+  'Keep user requirements, teammate suggestions and verified results apart. Keep specific numbers, paths and who does what, and do not infer what was omitted.',
+].join('\n')
+// Section labels and message framing come on top of the fixed text.
+const COMPACTION_OVERHEAD_TOKENS = estimateTokens(COMPACTION_SYSTEM + COMPACTION_RULES) + 64
+
 export class ConversationMaintenance {
   readonly atlas = new AtlasReader()
   readonly localRecall = LocalRecall.configured()
@@ -387,7 +399,7 @@ export class ConversationMaintenance {
         buildMemoryExtractionPrompt({
           isRoom: target.kind === 'room',
           conversationName: target.name,
-          userText: topic ? '上轮用户问题（仅用于确定主题）：' + topic + '\n本次纠正：' + userMessage.text : userMessage.text,
+          userText: topic ? 'Previous user question (only to identify the topic): ' + topic + '\nCorrection in this turn: ' + userMessage.text : userMessage.text,
           replies: correction || reference ? [] : doneReplies,
           reference,
           correction,
@@ -729,21 +741,16 @@ export class ConversationMaintenance {
     const available = textBudget(route)
     const previous = redactSecrets(existing?.summary ?? '')
     const transcriptBudget = available === undefined ? 24_000
-      : Math.min(24_000, Math.floor((available - estimateTokens(previous) - 256) / 0.65))
+      : Math.min(24_000, Math.floor((available - estimateTokens(previous) - COMPACTION_OVERHEAD_TOKENS) / 0.65))
     const { transcript, count } = checkpointTranscript(this.store, candidates, transcriptBudget)
     if (!count) {
       throw new CeteError('模型上下文窗口不足，无法在保留已有摘要的同时压缩新消息。', 'CETE_RUN_FAILED')
     }
 
     const compactPrompt = [
-      existing?.summary ? `【已有历史摘要（截至 #${existing.upToSeq}）】\n${previous}\n` : '',
-      `【待合并的新增早期对话（共 ${count} 条）】\n${transcript}\n`,
-      '请将上述内容合并压缩为一份精炼的结构化上下文检查点（600 字以内，使用对话原本的语言），固定包含：',
-      '1. 核心目标与背景',
-      '2. 当前有效的决策、约束和例外，保留用户纠正，标明已被取代的旧要求',
-      '3. 关键文件/产物路径（如有）',
-      '4. 待决问题与下一步',
-      '区分用户要求、同事建议和已验证结果。保留具体数字、路径与角色分工，不推断省略部分。',
+      existing?.summary ? `[Existing summary up to #${existing.upToSeq}]\n${previous}\n` : '',
+      `[Earlier messages to merge (${count})]\n${transcript}\n`,
+      COMPACTION_RULES,
     ].filter(Boolean).join('\n')
 
     let summaryText: string
@@ -751,8 +758,8 @@ export class ConversationMaintenance {
     const { controller, cleanup } = combineSignals(options?.signal, 45_000)
     try {
       const out = route.source === 'custom'
-        ? await runCustomOpenAiTurn(this.store, route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
-        : await this.chatRunner.run(route, '你是高精度上下文压缩助手，负责生成结构化对话摘要。', [{ role: 'user', content: compactPrompt }], controller.signal)
+        ? await runCustomOpenAiTurn(this.store, route, COMPACTION_SYSTEM, [{ role: 'user', content: compactPrompt }], controller.signal)
+        : await this.chatRunner.run(route, COMPACTION_SYSTEM, [{ role: 'user', content: compactPrompt }], controller.signal)
       summaryText = out.text.trim()
     } finally {
       cleanup()

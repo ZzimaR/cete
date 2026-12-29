@@ -4,6 +4,7 @@ import { cetePaths } from '@cete/contracts/route.ts'
 import { CeteStore, CeteRuntime, createCeteFetchRoutes, readCeteConfig, registerCeteTools } from '@cete/core/host'
 import manifest from '../../package.json' with { type: 'json' }
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
+import type { Language } from '@cete/contracts/language.ts'
 import { desktopTool, localAgents, permissions } from '../runtime/agent.ts'
 import { DeepSeek } from '../runtime/deepseek.ts'
 import type { Command, Reply } from '../transport.ts'
@@ -26,6 +27,7 @@ const approve: Approve = async (request, signal) =>
 
 let settings: DesktopSettings
 let keys: Record<string, string> = {}
+let language: Language
 let runtime: CeteRuntime | undefined
 let extensions: ReturnType<typeof extensionCatalog> | undefined
 let routes: ReturnType<typeof createCeteFetchRoutes>
@@ -59,9 +61,10 @@ const services: Record<string, unknown> = {
 function configure(data: Extract<Command, { kind: 'configure' }>) {
   settings = data.settings
   keys = data.keys
+  language = data.language
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
   if (runtime) return
-  const store = new CeteStore(settings.dataDir, { desktop: true })
+  const store = new CeteStore(settings.dataDir, { desktop: true, language: () => language })
   const profile = realpathSync.native(dirname(settings.dataDir))
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,

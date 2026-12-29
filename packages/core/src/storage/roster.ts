@@ -2,6 +2,7 @@ import {
   BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION, BUTLER_SYSTEM_PROMPT,
   LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT,
 } from '@cete/contracts/butler.ts'
+import type { Language } from '@cete/contracts/language.ts'
 import type { BotSavePayload as SaveBotInput } from '@cete/contracts/requests.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import type { AvatarPhotos } from '../avatars.ts'
@@ -123,13 +124,13 @@ export function migrateButlerBrand(bots: BotRecord[]): boolean {
     // Only replace the exact previous stock prompt, never a user's edited version.
     if (bot.id === BUTLER_ID && createHash('sha256').update(bot.systemPrompt).digest('hex') ===
         '836caf49f3a7ba229d8d25ef995f291c2e480c32670bbbd1582bf0a1a653d4ef') {
-      bot.systemPrompt = BUTLER_SYSTEM_PROMPT
+      bot.systemPrompt = BUTLER_SYSTEM_PROMPT.zh
       changed = true
     }
     for (const brand of legacyBrands) {
       const intro = `你是「${brand}管家（Cete Butler）」，${brand}（Cete）`
       if (bot.systemPrompt.trim() === LEGACY_BUTLER_PROMPT.replace('鲸歌', brand)) {
-        bot.systemPrompt = BUTLER_SYSTEM_PROMPT
+        bot.systemPrompt = BUTLER_SYSTEM_PROMPT.zh
         changed = true
       } else if (bot.systemPrompt.startsWith(intro)) {
         bot.systemPrompt = bot.systemPrompt.replace(intro, `你是「${BUTLER_NAME}」，Cete `)
@@ -141,10 +142,9 @@ export function migrateButlerBrand(bots: BotRecord[]): boolean {
   return changed
 }
 
-export function createButler(now: number, desktop: boolean): BotRecord {
+export function createButler(now: number, language: Language): BotRecord {
   return {
-    id: BUTLER_ID, ...butlerProfile,
-    systemPrompt: desktop ? BUTLER_SYSTEM_PROMPT.replaceAll('DeepSeek Harness', 'Cete Desktop') : BUTLER_SYSTEM_PROMPT,
+    id: BUTLER_ID, ...butlerProfile, systemPrompt: BUTLER_SYSTEM_PROMPT[language],
     modelConfig: { source: 'dsh' }, memberIds: [], createdAtMs: now, updatedAtMs: now,
   }
 }

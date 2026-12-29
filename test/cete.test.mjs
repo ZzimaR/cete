@@ -955,7 +955,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   const alphaCountBefore = store.getMessages(botA.id, { limit: 10 }).length
   const dmReply = await registeredDmTool.execute({ bot: 'Alpha', message: '帮我确认一下接口' }, { signal: new AbortController().signal })
   assert.equal(dmReply.targetName, 'Alpha')
-  assert.match(dmReply.reply, /来自同事 Worker/)
+  assert.match(dmReply.reply, /from teammate Worker/)
 
   // Verify Alpha's standalone persisted history was NOT polluted by the room DM
   const alphaMsgs = store.getMessages(botA.id, { limit: 10 })
@@ -1930,7 +1930,8 @@ test('history cursor pages are exclusive and remain stable when a message arrive
 test('Butler creates a specialized team without transferring project context into reusable roles or overwriting custom prompts', async t => {
   const dir = testTempDir(t, 'cete-butler-roles-')
   const ctx = createMockCtx()
-  const store = new CeteStore(dir)
+  let language = 'zh'
+  const store = new CeteStore(dir, { language: () => language })
   const runtime = trackDisposable(t, new CeteRuntime(ctx, store))
   registerCeteTools(ctx, runtime)
   const manage = ctx.registeredTools.find(tool => tool.name === 'cete_bot_manage')
@@ -1948,6 +1949,10 @@ test('Butler creates a specialized team without transferring project context int
   assert.equal(reviewer.mode, 'chat')
   assert.equal(reviewer.description, 'Inspect supplied diffs.')
   assert.match(reviewer.systemPrompt, /不修改文件/)
+  language = 'en'
+  const editor = await create('Copy editor', 'editor')
+  assert.equal(editor.mode, 'chat')
+  assert.doesNotMatch(editor.systemPrompt + editor.description, /\p{Script=Han}/u)
   const members = [lead.id, dev.id, reviewer.id]
   await invoke({ action: 'create', kind: 'room', name: 'Migration review', memberIds: members,
     roomMode: 'coordinator', channelMemory: 'Freeze schema at revision 41.' })

@@ -3,6 +3,7 @@ import { JudgmentNote, ReportMisuse } from '../memory/JudgmentFeedback.tsx'
 import { MemoryUseHint } from '../memory/MemoryUseHint.tsx'
 import { getLocale, localize, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
+import { withoutDmHeader } from '@cete/contracts/tools.ts'
 import type { ContextTrace, ToolStep } from '@cete/contracts/types.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
@@ -283,7 +284,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                           {dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} avatarSize={22} /> : recipientName}
                         </div>
                         <div className="cete_dm_reply">
-                          <SafeMarkdown text={step.resultPreview.replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '') || t("(空)")} />
+                          <SafeMarkdown text={withoutDmHeader(step.resultPreview) || t("(空)")} />
                         </div>
                       </div>
                     ) : null}

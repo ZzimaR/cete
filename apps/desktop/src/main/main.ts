@@ -13,6 +13,7 @@ import { checkConnection } from '../runtime/deepseek.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
 import type { DesktopAppearance, SettingsPatch, TestConnectionInput } from '@cete/contracts/desktop.ts'
+import { languageOf } from '@cete/contracts/language.ts'
 import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
 import { isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
 
@@ -59,7 +60,8 @@ const streams = new Map<number, {
   controller?: ReadableStreamDefaultController<Uint8Array>
 }>()
 const post = (message: Command) => worker?.postMessage(message)
-const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), keys: preferences.credentials() })
+const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), keys: preferences.credentials(),
+  language: appearance.language })
 /** Native surfaces follow the workbench language. */
 const text = (zh: string, en: string) => appearance.language === 'en' ? en : zh
 function notify(title: string, body?: string) {
@@ -230,7 +232,9 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
+    const switched = language !== appearance.language
     appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme }
+    if (switched) configure()
     nativeTheme.themeSource = theme
     syncWindowChrome()
     refreshTrayMenu()
@@ -429,6 +433,8 @@ function launchWorker() {
 }
 
 async function start() {
+  // The window reports a chosen language once it loads. Until then follow the computer.
+  appearance.language = languageOf(app.getLocale())
   try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
   catch { showFailure('settings'); return }
   protocol.handle('cete', handle)

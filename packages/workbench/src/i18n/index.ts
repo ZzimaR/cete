@@ -1,29 +1,27 @@
 import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
+import { languageOf, type Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { useSyncExternalStore } from 'react'
 import { en } from './en-strings.ts'
 import { enHost } from './en-host.ts'
 
-export type CeteLocale = 'zh' | 'en'
+/** A chosen language, or `system` to follow the computer. */
+export type LanguageChoice = Language | 'system'
 
-let locale: CeteLocale = 'zh'
+let locale: Language = 'zh'
 const listeners = new Set<() => void>()
 
-function normalize(id: string | undefined): CeteLocale {
-  return id && id.toLowerCase().startsWith('en') ? 'en' : 'zh'
-}
-
-function readOverride(): CeteLocale | null {
+export function getLanguageChoice(): LanguageChoice {
   try {
     const stored = localStorage.getItem('cete.locale')
     if (stored === 'en' || stored === 'zh') return stored
   } catch {
     // Storage can be unavailable in embedded previews.
   }
-  return null
+  return 'system'
 }
 
-export function getLocale(): CeteLocale {
+export function getLocale(): Language {
   return locale
 }
 
@@ -72,31 +70,33 @@ export function subscribeLocale(listener: () => void): () => void {
   return () => { listeners.delete(listener) }
 }
 
-function emit(next: CeteLocale): void {
-  if (next === locale) return
-  locale = next
+/** Where the language comes from until one is chosen: DSH Settings → General, or the computer on Desktop. */
+let hostLanguage = (): string | undefined => undefined
+
+function apply(choice = getLanguageChoice()): void {
+  locale = choice === 'system' ? languageOf(hostLanguage()) : choice
   for (const listener of [...listeners]) listener()
 }
 
-export function setDesktopLocale(locale: CeteLocale) {
-  if (!window.ceteDesktop) return
-  emit(locale)
+export function setDesktopLanguage(choice: LanguageChoice): boolean {
+  apply(choice)
   try {
-    localStorage.setItem('cete.locale', locale)
+    if (choice === 'system') localStorage.removeItem('cete.locale')
+    else localStorage.setItem('cete.locale', choice)
     return true
   } catch {
     return false
   }
 }
 
-/** Follow DSH Settings → General, unless `cete.locale` is set for a recording or preview. */
+/** A language stored in `cete.locale` wins over the host's. */
 export function installLocaleBridge(bridge?: {
   getLocale: () => string
   subscribe: (listener: () => void) => () => void
 }): () => void {
-  const apply = () => emit(readOverride() ?? normalize(bridge?.getLocale()))
+  hostLanguage = () => bridge?.getLocale()
   apply()
-  const off = bridge?.subscribe(apply)
+  const off = bridge?.subscribe(() => apply())
   return () => off?.()
 }
 

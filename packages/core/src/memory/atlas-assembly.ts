@@ -8,7 +8,7 @@ type Projection = NonNullable<ReturnType<AtlasRead>>
 export function atlasLine(content: string, source: AtlasSource) {
   const d = new Date(source.spans[0]!.at)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `【${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}】用户：${content}`
+  return `[${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}] User: ${content}`
 }
 
 /** Fit whole quotes and the instruction for the evidence actually delivered. A reminder chain is indivisible. */

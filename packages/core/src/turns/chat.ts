@@ -1,9 +1,11 @@
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { validateToolArguments, type ToolSchema } from '../tools/index.ts'
+import { dmReply } from '@cete/contracts/tools.ts'
 import type { BotRecord, ToolStep } from '@cete/contracts/types.ts'
 import { ReplyTelemetry } from './telemetry.ts'
 import {
   askUserTool, chatToolSchema, CONSULTATION_TOOL_NAME, consultationTool, delegationTool, handoffTool, taskStatusTool,
+  assignedReceipt, handoffReceipt,
 } from '../collaboration/tool-schemas.ts'
 import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -256,7 +258,7 @@ export class ChatTurnRunner {
                 String(parsedArgs.reason ?? ''),
                 dmToolOpts.collabContext,
               )
-              resultText = `已安排 @${hRes.targetName} 在你之后公开发言（原因：${hRes.reason}）。请简洁结束本轮回复。`
+              resultText = handoffReceipt(hRes.targetName, hRes.reason)
               step.status = 'done'
             } else if (tc.name === delegationTool.name) {
               const task = this.collaboration.executeDelegateAsync(
@@ -266,8 +268,7 @@ export class ChatTurnRunner {
                 dmToolOpts.collabContext,
                 delegationOptions(parsedArgs),
               )
-              const depNote = task.dependsOnTaskIds?.length ? `（等待前置任务 ${task.dependsOnTaskIds.join(', ')} 完成后自动启动）` : ''
-              resultText = `已将后台异步任务 ${task.id} 派发给 @${task.ownerName}${depNote}（无进展超时阈值 ${task.timeoutSec ?? 180}s，持续有进展不会被硬切）。完成后会自动回填群聊并推进后续依赖/唤醒协调者；请勿原地等待，直接结束本轮汇报即可。`
+              resultText = assignedReceipt(task.id, task.ownerName, task.timeoutSec, task.status === 'waiting')
               step.status = 'done'
               step.dmTargetId = task.ownerId
               step.dmTargetName = task.ownerName
@@ -286,7 +287,7 @@ export class ChatTurnRunner {
                 dmToolOpts.parentSessionId,
                 dmToolOpts.delegationDepth,
               )
-              resultText = `[私信回复 · ${dmRes.targetName}]:\n${dmRes.reply}`
+              resultText = dmReply(dmRes.targetName, dmRes.reply)
               step.status = 'done'
               step.dmTargetId = dmRes.targetId
               step.dmTargetName = dmRes.targetName
@@ -310,7 +311,7 @@ export class ChatTurnRunner {
               pageTokens -= old.tokens
               requestMessages[old.index] = messages.createToolResultMessage({
                 callId: old.callId,
-                content: [{ type: 'text', text: '该段已移出上下文，可按原参数重新读取。' }],
+                content: [{ type: 'text', text: 'This part was dropped from the context. Read it again with the same arguments.' }],
                 isError: false,
               })
             }

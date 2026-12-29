@@ -7,6 +7,8 @@ import {
 import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, HistorySummary, MessageInput, SessionHistory } from './sessions/history.ts'
 import { roomTurns } from '@cete/contracts/settings.ts'
+import { withoutDmHeader } from '@cete/contracts/tools.ts'
+import type { Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { imageName, isPreviewName } from '@cete/contracts/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
@@ -51,8 +53,12 @@ export class CeteStore {
 
   private readonly desktop: boolean
 
-  constructor(dataDir: string, options?: { seedDefaults?: boolean; desktop?: boolean }) {
+  /** Interface language, used for the text of roles created on the host. */
+  readonly language: () => Language
+
+  constructor(dataDir: string, options?: { seedDefaults?: boolean; desktop?: boolean; language?: () => Language }) {
     this.desktop = options?.desktop === true
+    this.language = options?.language ?? (() => 'zh')
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
     this.photos = new AvatarPhotos(this.dir)
@@ -68,7 +74,7 @@ export class CeteStore {
       const seedStateFile = join(this.dir, 'seed-state.json')
       if (options?.seedDefaults !== false) {
         if (!existsSync(this.botsFile)) {
-          atomicWriteJson(this.botsFile, [createButler(Date.now(), this.desktop)])
+          atomicWriteJson(this.botsFile, [createButler(Date.now(), this.language())])
           atomicWriteJson(seedStateFile, { assistantSeeded: true })
         } else {
           const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
@@ -77,7 +83,7 @@ export class CeteStore {
           if (!seedState.assistantSeeded) {
             const hasAssistant = bots.some(b => b.id === BUTLER_ID || b.canManageBots)
             if (!hasAssistant) {
-              const assistant = createButler(Date.now(), this.desktop)
+              const assistant = createButler(Date.now(), this.language())
               assistant.updatedAtMs = Date.now()
               bots.unshift(assistant)
               rosterChanged = true
@@ -294,7 +300,7 @@ export class CeteStore {
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
-            systemPrompt: this.desktop ? item.prompt.replaceAll('DeepSeek Harness', 'Cete Desktop') : item.prompt,
+            systemPrompt: this.desktop ? item.prompt[this.language()].replaceAll('DeepSeek Harness', 'Cete Desktop') : item.prompt[this.language()],
           }),
         }
         bots.unshift(bot)
@@ -959,7 +965,7 @@ export class CeteStore {
           for (const step of msg.steps) {
             if (step.name !== 'cete_dm') continue
             if (step.dmTargetId !== bot.id) continue
-            const replyText = String(step.resultPreview || '').replace(/^\[私信回复\s*·\s*[^\]]+\]:\s*/u, '').trim()
+            const replyText = withoutDmHeader(String(step.resultPreview || '')).trim()
             let dmPrompt = ''
             try {
               const parsed = JSON.parse(step.argsPreview) as { message?: string }

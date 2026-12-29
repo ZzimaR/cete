@@ -35,6 +35,7 @@ pnpm run desktop:dev
 - **新会话** 有两种模式。标准模式可使用获授权的记忆，全新上下文不读也不写长期记忆。两种模式共用同一个工作目录。
 - **分支和交接** 前先看顶部标题，确认当前会话。交接只把选定的文字带入新草稿，需要你手动发送。
 - **草稿** 保存在桌面配置中。含有疑似密钥、本地路径、附件或文字过长时不保存。请勿把应用当作密码管理器。
+- **界面语言** 默认跟随系统，可以在「设置 → 外观」里固定为简体中文或 English。
 - **鱼才码头** 可以离线预览智能体与团队模板。
 - **用量。** 悬停输入框下方的状态栏可查看上下文和会话用量。开启关闭到托盘后，悬停托盘图标可查看当日用量（按 UTC）和任务概览。
 
@@ -156,6 +157,7 @@ You can write a message before you have a key. Sending opens the same form, and 
 - **New session** has two modes. Standard sessions may use permitted memories. Clean context neither reads nor writes long-term memory. Both share the same working directory.
 - **Before branching or handing off,** check the title at the top. A handoff copies only the selected text into a new draft, which you send yourself.
 - **Drafts** are kept in the desktop profile. Drafts with suspected secrets, local paths, attachments or excessive length are not saved. Do not use the app as a password manager.
+- **Interface language** follows the system. You can fix it to 简体中文 or English in **Settings → Appearance**.
 - **Crew Dock** previews agents and team templates offline.
 - **Usage.** Hover over the status line below the message box for context and session usage. With close-to-tray enabled, hover over the tray icon for the day's usage (UTC) and task counts.
 

@@ -20,7 +20,7 @@ test('Agent preserves the first overflow and attachment tail when the summary se
   await runtime.ask({ botIdOrName: bot.id, text: 'CURRENT_TASK', attachmentIds: [file.id] })
   assert.equal(prompts.length, 1)
   assert.match(prompts[0], /ORIGINAL_CONSTRAINT[\s\S]*item-15[\s\S]*CURRENT_TASK/)
-  assert.match(prompts[0], /BEGIN[\s\S]*省略[\s\S]*FINAL_EXCEPTION/)
+  assert.match(prompts[0], /BEGIN[\s\S]*middle omitted[\s\S]*FINAL_EXCEPTION/)
   assert.doesNotMatch(prompts[0], /OTHER_PRIVATE/)
   assert.equal(store.getCompaction(bot.id), null)
   assert.equal(store.readAttachmentBytes(file.id).buffer.length, file.size)

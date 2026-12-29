@@ -17,7 +17,7 @@ function attachmentReader(store: CeteStore) {
   return (att: PublicAttachment) => {
     const cached = cache.get(att.id)
     if (cached !== undefined) return cached
-    const label = redactSecrets(`[附件 ${att.fileName} (${att.mime})]`)
+    const label = redactSecrets(`[Attachment ${att.fileName} (${att.mime})]`)
     let line = label
     if (att.isText && att.size <= bytesLeft) {
       bytesLeft -= att.size
@@ -44,8 +44,8 @@ function historyTranscript(
   let remaining = budget
   let count = 0
   for (const m of messages) {
-    const who = m.dmFromBotName ? `同事私信 ${m.dmFromBotName}` : m.role === 'user' ? '用户' : m.senderName || '助手'
-    const steps = m.steps?.length ? `（执行了 ${m.steps.length} 步工具）` : ''
+    const who = m.dmFromBotName ? `Private message from ${m.dmFromBotName}` : m.role === 'user' ? 'User' : m.senderName || 'Assistant'
+    const steps = m.steps?.length ? ` (${m.steps.length} tool calls)` : ''
     const line = redactSecrets(`#${m.seq} [${who}]${steps}: ${m.text}`).replace(/\s+/g, ' ').trim()
     const attachments = m.attachments ?? []
     // Reserve each line's minimum before sharing spare space. Only checkpoint
@@ -68,7 +68,7 @@ function historyTranscript(
 export function withoutSharedResult(m: MessageRecord): MessageRecord {
   if (!m.sharedDecisionRefs?.length || m.role !== 'bot') return m
   const { id, seq, role, senderName, senderId, timestampMs, status } = m
-  return { id, seq, role, senderName, senderId, timestampMs, status, text: '（历史回复依赖共享结论，请以当前可用资料为准。）' }
+  return { id, seq, role, senderName, senderId, timestampMs, status, text: '(This past reply relied on a shared conclusion. Go by the material available now.)' }
 }
 
 export function checkpointTranscript(store: CeteStore, messages: readonly MessageRecord[], budget: number) {

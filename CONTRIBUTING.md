@@ -11,6 +11,21 @@ pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
 
+## 目录结构
+
+| 目录 | 内容 |
+| --- | --- |
+| `packages/contracts` | 共用的类型、设置、请求定义和内置智能体 |
+| `packages/core` | 桌面版和插件共用的运行时 |
+| `packages/workbench` | 两端共用的 React 界面 |
+| `packages/dsh-plugin` | 对外发布的 `dsh-cete` 包 |
+| `apps/desktop` | Electron 应用，有自己的构建和测试 |
+| `test` | 单元测试，浏览器测试在 `browser/`，耗时较长的在 `long/` |
+| `evals` | 调用付费模型的评测 |
+| `docs` | 使用手册、专题说明和截图 |
+
+根目录的 `package.json` 不发布，只放工作区命令。发布用的清单是 `packages/dsh-plugin/package.json`。DSH 市场读取根目录的 `icon.svg` 和 `screenshots.json`。
+
 ## 从哪里开始
 
 | 想改的功能 | 入口 |
@@ -91,6 +106,6 @@ CETE_WEB_URL="..." node test/browser/wizard.mjs
 
 ## 提交前
 
-运行 `pnpm run verify:all` 检查包边界、类型、插件与 Desktop 构建和测试。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。插件测试会加载构建产物，单独运行测试前需要先构建。浏览器和 Windows 测试的环境见 [AGENTS.md](AGENTS.md) 和 [Desktop 说明](apps/desktop/README.md)。
+运行 `pnpm run verify:all` 检查包边界、类型、插件与 Desktop 构建和测试。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。插件测试会加载构建产物，单独运行测试前需要先构建。浏览器和 Windows 测试的环境见 [AGENTS.md](AGENTS.md#checks) 和 [Desktop 说明](apps/desktop/README.md)。
 
-界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。请在 PR 中使用中英双语标题与摘要，说明行为变化、兼容性和验证方式。不要提交密钥、真实用户配置或测试生成的工作区。
+界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。请在 PR 中使用中英双语标题与摘要，说明行为变化、兼容性和验证方式。不要提交密钥、真实用户配置或测试生成的工作区。

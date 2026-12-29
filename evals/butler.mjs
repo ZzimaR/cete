@@ -49,7 +49,7 @@ try {
     return { name, description, parameters: { type: 'object', properties,
       required: Object.keys(parameters).filter(k => parameters[k].required) } }
   })
-  const messages = [{ role: 'system', content: BUTLER_SYSTEM_PROMPT + '\n\n' + BUTLER_CREATION_GUIDANCE }]
+  const messages = [{ role: 'system', content: BUTLER_SYSTEM_PROMPT.zh + '\n\n' + BUTLER_CREATION_GUIDANCE }]
   async function turn(content) {
     messages.push({ role: 'user', content })
     for (let i = 0; i < 10; i++) {

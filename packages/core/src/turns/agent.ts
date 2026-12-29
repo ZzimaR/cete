@@ -9,9 +9,10 @@ import { applyAgentPermission, registerAdditionalWritableRoots, type WritableRoo
 import { describeBotCapabilities } from '../collaboration/router.ts'
 import { randomUUID } from 'node:crypto'
 import { defineTool, type ToolDefinition } from '../tools/index.ts'
+import { dmReply } from '@cete/contracts/tools.ts'
 import type { BotRecord, PublicAttachment, RetryNotice, ToolStep } from '@cete/contracts/types.ts'
 import { registerAgentExperienceTools } from '../agent-tools.ts'
-import { askUserTool, consultationTool, delegationTool, handoffTool, taskStatusTool } from '../collaboration/tool-schemas.ts'
+import { askUserTool, assignedReceipt, consultationTool, delegationTool, handoffReceipt, handoffTool, taskStatusTool } from '../collaboration/tool-schemas.ts'
 import type { ApprovalDesk } from '../approvals.ts'
 import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -261,7 +262,7 @@ export class AgentTurnRunner {
                 execute: async () => {
                   const skills = this.deps.store.listSkills()
                   const summary = skills.length === 0
-                    ? '当前技能库为空，用户可在「Cete 设置 → 技能中心」安装模板或自定义技能。'
+                    ? 'The skill library is empty. The user can install templates or create skills in Cete Settings → Skill center.'
                     : skills.map(s => `- ${s.name} (id: ${s.id})${s.description ? `: ${s.description}` : ''}`).join('\n')
                   return { summary }
                 },
@@ -290,7 +291,7 @@ export class AgentTurnRunner {
                   },
                   render(_args, value) {
                     const v = value as { targetName: string; reply: string }
-                    return [{ type: 'text', text: `[私信回复 · ${v.targetName}]:\n${v.reply}` }]
+                    return [{ type: 'text', text: dmReply(v.targetName, v.reply) }]
                   },
                 },
                 execute: async (args, exec) => {
@@ -334,8 +335,7 @@ export class AgentTurnRunner {
                   },
                   render(_args, value) {
                     const v = value as { taskId: string; ownerName: string; status: string; timeoutSec?: number }
-                    const statusHint = v.status === 'waiting' ? '（排队等待前置依赖完成后自动启动）' : ''
-                    return [{ type: 'text', text: `已将后台异步任务 ${v.taskId} 派发给 @${v.ownerName}${statusHint}（无进展超时阈值 ${v.timeoutSec ?? 180}s，持续有进展不会被硬切）。完成后会自动回填群聊并推进后续依赖/唤醒协调者；请勿原地等待，直接结束本轮汇报即可。` }]
+                    return [{ type: 'text', text: assignedReceipt(v.taskId, v.ownerName, v.timeoutSec, v.status === 'waiting') }]
                   },
                 },
                 execute: async (args) => {
@@ -366,7 +366,7 @@ export class AgentTurnRunner {
               timeoutMs: 10_000,
               output: {
                 schema: { type: 'object', additionalProperties: false, properties: { paused: { type: 'boolean', required: true } } },
-                render: () => [{ type: 'text', text: '等待用户答复。' }],
+                render: () => [{ type: 'text', text: 'Waiting for the user to answer.' }],
               },
               execute: async args => {
                 signal.throwIfAborted()
@@ -415,7 +415,7 @@ export class AgentTurnRunner {
                   },
                   render(_args, value) {
                     const v = value as { targetName: string; reason: string }
-                    return [{ type: 'text', text: `已安排 @${v.targetName} 在你之后公开发言（原因：${v.reason}）。请简洁结束本轮回复。` }]
+                    return [{ type: 'text', text: handoffReceipt(v.targetName, v.reason) }]
                   },
                 },
                 execute: async (args) => this.deps.collaboration.executeRoomHandoff(

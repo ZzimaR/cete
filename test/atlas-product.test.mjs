@@ -227,7 +227,7 @@ test('A private commitment written to the existing calendar uses Value timing an
   assert.match((await read('早安')).systemPrompt, /看展/)
   assert.equal(db.agreements.commitments(bot.id).length, 1)
   cfg.memoryAtlas = false
-  assert.match((await read('早安')).systemPrompt, /今天到期.*看展/)
+  assert.match((await read('早安')).systemPrompt, /due today.*看展/)
 })
 
 test('After local encoding starts, a different host can still revoke the exact source', async t => {
