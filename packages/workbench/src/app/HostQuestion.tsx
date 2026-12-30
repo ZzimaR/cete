@@ -23,7 +23,7 @@ export function HostQuestion() {
   try { host = new URL(question.url).host } catch {}
   return <ConfirmDialog key={question.id}
     title={t("在浏览器中打开这个链接？") + count}
-    message={host ? `${t("目标站点")}：${host}\n${question.url}` : question.url}
+    message={host ? `${t("目标站点")}: ${host}\n${question.url}` : question.url}
     danger={false}
     confirmLabel={t("打开")} onConfirm={() => answer(true)} onCancel={() => answer(false)} />
 }

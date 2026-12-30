@@ -5,10 +5,11 @@ import { fileLocations, recentFiles, type RecentChange } from '../workspace/rece
 import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApproval, PublicBotRecord, ScheduledTask } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ApprovalCard } from '../attention/ApprovalCard.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { Notice } from '../../components/ui/Notice.tsx'
+import { displayRosterName, t } from '../../i18n/index.ts'
 import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { SettingGroup } from '../settings/rows.tsx'
+import { SaveStatus, SettingGroup } from '../settings/rows.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { formatTime } from '../../components/ui/time.ts'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
@@ -42,38 +43,36 @@ const tabs: readonly { id: AgentTab; label: () => string }[] = [
   { id: 'instructions', label: () => t("设定") },
 ]
 
-export function AgentPageFrame({ page, title, sub, avatar, sections, changed, saving, error, onSave, onDiscard, children }: {
+export function AgentPageFrame({ page, title, sub, avatar, sections, saveState, error, bodyRef, children }: {
   page: AgentPage; title: string; sub: string; avatar: ReactNode
   sections: Record<AgentTab, ReactNode>
-  changed: boolean; saving: boolean; error: string
-  onSave: (root: ParentNode) => void
-  onDiscard: () => void
+  saveState?: boolean | 'saving'; error: string
+  bodyRef?: MutableRefObject<HTMLDivElement | null>
   children?: ReactNode
 }) {
   const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (bodyRef) bodyRef.current = body.current
+    return () => { if (bodyRef) bodyRef.current = null }
+  }, [bodyRef])
   useEffect(() => { body.current?.scrollTo(0, 0) }, [page.tab])
   return <div className="cete_page cete_agent_page">
     <PageHeader title={title} lead={<>
       <button type="button" className="cete_icon_btn" title={t("返回")} aria-label={t("返回")} onClick={page.onBack}><Icon name="arrowLeft" size={17} /></button>
       {avatar}
     </>}>
+      <SaveStatus state={saveState} />
       <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="chat" size={14} />{t("发消息")}</button>
     </PageHeader>
     <Tabs look="line" className="cete_agent_tabs" label={t("智能体主页")} panel="cete-agent-panel" value={page.tab} onChange={page.setTab}
       items={tabs.map(({ id, label }) => ({ id, label: label() }))} />
     <div className="cete_agent_scroll" ref={body} role="tabpanel" id="cete-agent-panel" aria-labelledby={'cete-agent-panel-tab-' + page.tab}>
       <div className="cete_set_body">
+        {error && <Notice tone="error">{error}</Notice>}
         {page.tab === 'overview' && sub && <p className="cete_agent_about">{sub}</p>}
         {sections[page.tab]}
       </div>
     </div>
-    {(changed || error) && <div className="cete_agent_save" role="region" aria-label={t("未保存的修改")}>
-      <span role={error ? 'alert' : 'status'} data-error={Boolean(error)}>{error || t("有未保存的修改")}</span>
-      <button type="button" className="cete_btn" disabled={saving} onClick={onDiscard}>{t("撤销修改")}</button>
-      <button type="button" className="cete_btn cete_btn_primary" disabled={saving} onClick={() => body.current && onSave(body.current)}>
-        {saving ? t("保存中…") : t("保存")}
-      </button>
-    </div>}
     {children}
   </div>
 }
@@ -213,7 +212,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     {rooms.length > 0 && <SettingGroup title={t("所在群聊")}>
       <div className="cete_agent_rooms">
         <span>{rooms.map(room => <button type="button" key={room.id} onClick={() => openConversation(room.id)}>
-          {avatarFor(room, 18)}{displayBotName(room.id, room.name)}
+          {avatarFor(room, 18)}{displayRosterName(room)}
         </button>)}</span>
       </div>
     </SettingGroup>}

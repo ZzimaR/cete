@@ -53,7 +53,6 @@ import { useNavigation } from './useNavigation.ts'
 import { ensureCeteStyles } from '../styles/index.ts'
 import { DamageNotice } from '../features/attention/DamageNotice.tsx'
 import { ApprovalCard } from '../features/attention/ApprovalCard.tsx'
-import { TodoList } from '../features/conversation/TodoList.tsx'
 import { RunningCommands } from '../features/conversation/RunningCommands.tsx'
 import { useAttention } from '../features/attention/useAttention.ts'
 import { DeliveryQueue } from '../features/conversation/DeliveryQueue.tsx'
@@ -757,18 +756,22 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 </div>}
                 {!disconnected && selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
-                    {roomMembers.map(m => (
+                    {roomMembers.map(m => {
+                      const memberName = displayRosterName(m)
+                      const memberDesc = displayBotDescription(m)
+                      return (
                       <div key={m.id} className="cete_hero_member_card">
-                        <button type="button" className="cete_hero_member_btn" title={m.description || t("点击在输入框 @{name}", { name: m.name })} onClick={() => insertMention(m.name)}>
+                        <button type="button" className="cete_hero_member_btn" title={memberDesc || t("点击在输入框 @{name}", { name: memberName })} onClick={() => insertMention(m.name)}>
                           {avatarFor(m, 20)}
-                          <span>{m.name}</span>
+                          <span>{memberName}</span>
                           {m.mode === 'agent' && <span className="cete_hero_member_role" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={11} /></span>}
                         </button>
-                        <button type="button" className="cete_hero_dm_btn" title={t("私信 {name}", { name: m.name })} onClick={() => selectItem(m.id)}>
+                        <button type="button" className="cete_hero_dm_btn" title={t("私信 {name}", { name: memberName })} onClick={() => selectItem(m.id)}>
                           <Icon name="mail" size={12} />
                         </button>
                       </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 ) : null}
                 {disconnected && <ConnectModel onConnected={connected} onMore={() => openSettings('models')} />}
@@ -849,8 +852,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <RunningCommands commands={attention.commands.filter(item => item.targetId === selectedId &&
               (item.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)))} stop={attention.stopCommand} />
             <DeliveryQueue conversation={conversation} />
-            {selectedBot.kind === 'bot' && run?.targetId === selectedBot.id && drafts.map(draft =>
-              <TodoList key={draft.botId + draft.startedAt} steps={draft.steps} live docked />)}
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}

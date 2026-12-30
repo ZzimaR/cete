@@ -3,7 +3,7 @@ import { Tabs } from '../../components/ui/Tabs.tsx'
 import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
-import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, getLocale, t } from '../../i18n/index.ts'
 import { shortcutKeys } from '../../components/ui/shortcuts.ts'
 import { readChannelGroups, roomsByGroup } from './channelGroups.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
@@ -39,7 +39,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   const [history, setHistory] = useState(false)
   const [numbered] = useState(order)
   const close = () => sessions.setBrowser(false)
-  const targets = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
+  const targets = new Map(bots.map(bot => [bot.id, displayRosterName(bot)]))
   const needle = query.trim().toLocaleLowerCase()
   const direct = bots.filter(bot => bot.kind === 'bot')
   const channels = roomsByGroup(groups, bots.filter(bot => bot.kind === 'room'))
@@ -48,13 +48,13 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   const rows = sessions.sorted.filter(row => targets.has(row.targetId) &&
     (!scope || row.targetId === scope) && archived === (row.archivedAtMs !== undefined))
   const filtered = rows.filter(row => !needle ||
-    [titleFor(row), row.project?.cwd, targets.get(row.targetId), roster.get(row.targetId)?.description, row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
+    [titleFor(row), row.project?.cwd, targets.get(row.targetId), displayBotDescription(roster.get(row.targetId)), row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
   const rank = (bot: PublicBotRecord) => {
     const index = numbered.indexOf(bot.id)
     return index < 0 ? numbered.length : index
   }
   const people = scope || archived ? [] : bots
-    .filter(bot => !needle || [targets.get(bot.id), bot.description].some(part => part?.toLocaleLowerCase().includes(needle)))
+    .filter(bot => !needle || [targets.get(bot.id), displayBotDescription(bot)].some(part => part?.toLocaleLowerCase().includes(needle)))
     .sort((a, b) => rank(a) - rank(b)).slice(0, needle ? 6 : 5)
   useEffect(() => {
     if (history) return
@@ -221,7 +221,7 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
             {messages.map(m => eligible.has(m.id) && <button type="button" key={m.id} aria-pressed={selected === m.id}
               disabled={busy} title={m.text} onClick={() => setSelected(m.id)}>
               <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} />
-              <small className="cete_excerpt_sender">{m.senderName ?? (m.role === 'user' ? t("用户") : '')}</small>
+              <small className="cete_excerpt_sender">{m.senderName ? displayBotName(m.senderId, m.senderName, bots.find(b => b.id === m.senderId)) : (m.role === 'user' ? t("用户") : '')}</small>
               <span>{m.text}</span>
             </button>)}
           </div> : <p className="cete_hint">{t("此处没有可分支的完整消息。")}</p>}
@@ -229,9 +229,9 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
           <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("新建会话")}</button>
         </> : <>
         <label>{t("交接给")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
-          {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.kind === 'room' ? '# ' : '@ '}{displayBotName(bot.id, bot.name)}</option>)}
+          {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.kind === 'room' ? '# ' : '@ '}{displayRosterName(bot)}</option>)}
         </select></label>
-        {destination?.kind === 'room' && <p className="cete_hint">{destination.memberIds.map(id => bots.find(b => b.id === id)?.name).filter(Boolean).join('、')}</p>}
+        {destination?.kind === 'room' && <p className="cete_hint">{destination.memberIds.map(id => { const b = bots.find(item => item.id === id); return b ? displayRosterName(b) : '' }).filter(Boolean).join(t("、"))}</p>}
         <p className="cete_hint">{t("点选要交接的文字，可在下方修改。不会自动发送或复制附件。")}</p>
         <div className="cete_session_excerpt">{messages.map(m => eligible.has(m.id) && (
           <button key={m.id} type="button" title={m.text} onClick={() => setText(value => [value, m.text].filter(Boolean).join('\n\n'))}>

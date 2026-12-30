@@ -139,6 +139,9 @@ export function InputOptions() {
       <Choice<WorkbenchPreferences['sendShortcut']> label={t("发送快捷键")} value={prefs.sendShortcut}
         hint={prefs.sendShortcut === 'enter' ? t("使用 Shift+Enter 换行。") : t("直接按 Enter 换行。")}
         options={[['enter', 'Enter'], ['modifier', 'Ctrl / ⌘ + Enter']]} onChange={sendShortcut => set({ sendShortcut })} />
+      <Choice<WorkbenchPreferences['busySendBehavior']> label={t("回复中发送消息")} value={prefs.busySendBehavior}
+        hint={prefs.busySendBehavior === 'queue' ? t("按快捷键将消息加入队列，等待本轮结束后发送。可用 Alt+Enter 立即打断发送。") : t("按快捷键立即打断当前回复并发送新消息。可用 Alt+Enter 加入队列。")}
+        options={[['queue', t("排队发送")], ['interrupt', t("打断并发送")]]} onChange={busySendBehavior => set({ busySendBehavior })} />
       <Toggle label={t("输入时预览草稿标题")} hint={t("用正在输入的第一行作为新会话的标题。")} value={prefs.previewDraftTitle}
         onChange={previewDraftTitle => set({ previewDraftTitle })} />
     </SettingGroup>

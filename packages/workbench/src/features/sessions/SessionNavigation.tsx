@@ -8,6 +8,10 @@ import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 
 export function useSessionMenu(sessions: WorkSessions) {
   const [menu, setMenu] = useState<{ point: MenuPoint; row: WorkSession }>()
+  const openMenu = (row: WorkSession, anchor: HTMLElement) => {
+    const box = anchor.getBoundingClientRect()
+    setMenu({ row, point: { anchor, x: box.right, y: box.bottom } })
+  }
   const bindings = (row: WorkSession) => {
     function show(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLButtonElement>) {
       event.preventDefault()
@@ -25,7 +29,7 @@ export function useSessionMenu(sessions: WorkSessions) {
       },
     }
   }
-  return { bindings, menu: menu && <ContextMenu label={t("更多会话操作")} point={menu.point} close={() => setMenu(undefined)}>
+  return { bindings, openMenu, menu: menu && <ContextMenu label={t("更多会话操作")} point={menu.point} close={() => setMenu(undefined)}>
     <SessionActions row={menu.row} sessions={sessions} />
   </ContextMenu> }
 }

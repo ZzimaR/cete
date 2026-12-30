@@ -248,7 +248,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
             className="cete_textarea"
             rows={7}
             required
-            placeholder={'---\nname: 竞品分析\ndescription: 对比产品功能与市场定位\ntriggers:\n  - 竞品\n---\n\n## 执行步骤\n1. 确认分析目标\n2. 制作对比表'}
+            placeholder={t('---\nname: 竞品分析\ndescription: 对比产品功能与市场定位\ntriggers:\n  - 竞品\n---\n\n## 执行步骤\n1. 确认分析目标\n2. 制作对比表')}
             value={importText}
             onChange={e => setImportText(e.target.value)}
           />

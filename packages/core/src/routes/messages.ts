@@ -42,7 +42,7 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
             explicitSkillIds: Array.isArray(body.explicitSkillIds) ? body.explicitSkillIds.map(String) : undefined,
             ...sanitizeQuotes(body),
             dispatchMode: body.dispatchMode, reviewReworks: body.reviewReworks, ...replyOrder(body.replyOrder),
-          })
+          }, { interrupt: body.interrupt === true })
         } else {
           runtime.outbox.change(target.id, body.id, body.action, body.text, sessionId)
         }

@@ -1,6 +1,7 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { getLocale, localize, t } from '../../i18n/index.ts'
+import { stepActionLabel } from '../conversation/toolActivity.ts'
 import { DeliveryFiles } from '../workspace/FilePreview.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 
@@ -113,13 +114,13 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
         {reviewer && <li><span>{t("只读验收人")}</span><MemberChip {...reviewer} /> · {t("返工 ≤ {count} 次", { count: task.acceptance!.maxReworks })}</li>}
         {!reviewer && task.acceptance?.reworks.map((entry, index) => (
           <li key={'retry-' + index}><time>{format(entry.atMs)}</time>
-            {t("自动返工 {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {entry.reason}
+            {t("自动返工 {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {reviewSummary(entry.reason) || t(entry.reason)}
           </li>
         ))}
         {live?.recentSteps?.map((step, index) => (
           <li key={index} data-status={step.status}>
             <span>{step.status === 'done' ? t("已完成") : step.status === 'error' ? t("失败") : t("进行中")}</span>
-            {step.name}
+            {stepActionLabel(step.name, step.status === 'running')}
           </li>
         ))}
         {!reviewer && task.acceptance?.evidence && <li><span>{t("验收依据")}</span><MentionText text={task.acceptance.evidence} /></li>}

@@ -5,7 +5,7 @@ import { Diagram } from '../diagram/Diagram.tsx'
 import { Formula } from './math.tsx'
 import { DISPLAY_MATH, INLINE_MATH, isFormula } from './mathRules.ts'
 import { createMentionIndex } from '@cete/contracts/mentions.ts'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { BotAvatar } from '../avatars/avatars.tsx'
@@ -82,16 +82,17 @@ export function BotInlineChip({
   avatarSize?: number
 }) {
   const kindLabel = bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat'
-  const desc = bot.description ? ` · ${bot.description}` : ''
-  const name = displayBotName(bot.id, bot.name)
-  const title = `${name}（${kindLabel}${desc}）${onSelect ? t(" — 点击前往对话") : ''}`
+  const botDesc = displayBotDescription(bot)
+  const desc = botDesc ? ` · ${botDesc}` : ''
+  const name = displayRosterName(bot)
+  const title = `${name} (${kindLabel}${desc})${onSelect ? t(" — 点击前往对话") : ''}`
   const content = (
     <>
       <BotAvatar
         preset={bot.avatarPreset}
         seed={bot.id}
         color={bot.avatarColor}
-        letter={bot.avatarEmoji || bot.name.slice(0, 1)}
+        letter={(bot.avatarEmoji ? t(bot.avatarEmoji) : '') || name.slice(0, 1)}
         size={avatarSize ?? (compact ? 14 : 16)}
         animate={false}
         className="cete_md_bot_avatar"
@@ -161,7 +162,8 @@ const INLINE_RE = new RegExp(/(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|
 export function MemberChip({ id, name }: { id?: string; name: string }) {
   const mention = useBotMention()
   const bot = id ? mention.byId.get(id) : undefined
-  return bot ? <BotInlineChip compact bot={bot} onSelect={mention.onSelect} /> : <span className="cete_missing_member" title={name}>{name}</span>
+  const label = displayBotName(id, name)
+  return bot ? <BotInlineChip compact bot={bot} onSelect={mention.onSelect} /> : <span className="cete_missing_member" title={label}>{label}</span>
 }
 
 // Keep translated word order without converting a known identity into an @name lookup.

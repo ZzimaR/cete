@@ -70,10 +70,12 @@ export function useOutbox(
   const removeQueuedMessage = (id: string) => changeQueue('remove', id)
   const updateQueuedMessage = (id: string, text: string) => changeQueue('edit', id, text)
   const sendQueuedNow = (id: string) => changeQueue('promote', id)
+  const interruptQueuedNow = (id: string) => changeQueue('interrupt', id)
   const resumeQueue = (id: string) => changeQueue('resume', id)
 
-  const submit = async (message: Submission) => {
+  const submit = async (message: Submission, options?: { interrupt?: boolean }) => {
     if (!selectedBot) return false
+    const interrupt = options?.interrupt === true
     const payload = JSON.stringify(message)
     const prior = pendingSubmissions.current.get(sessionKey)
     if (prior?.busy) {
@@ -84,7 +86,7 @@ export function useOutbox(
     pendingSubmissions.current.set(sessionKey, { payload, id, busy: true })
     setBannerError('')
     try {
-      await sync(selectedBot, { ...message, action: 'submit', id })
+      await sync(selectedBot, { ...message, action: 'submit', id, ...(interrupt ? { interrupt: true } : {}) })
       pendingSubmissions.current.delete(sessionKey)
       return true
     } catch (error) {
@@ -100,5 +102,6 @@ export function useOutbox(
 
   const activeId = () => snapshots.current.get(sessionKey)?.active?.id
   const stopDelivery = (id: string) => changeQueue('stop', id)
-  return { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue }
+  const syncNow = () => { if (selectedBot) void refresh.current(selectedBot).catch(() => {}) }
+  return { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, interruptQueuedNow, resumeQueue, syncNow }
 }

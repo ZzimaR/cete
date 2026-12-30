@@ -61,8 +61,7 @@ for (const language of ['zh-CN', 'en-US']) {
     const roster = () => page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots[0])
     const before = await roster()
     await prompt.fill('Custom prompt')
-    await butler.locator('.cete_agent_save .cete_btn_primary').click()
-    await butler.locator('.cete_agent_save').waitFor({ state: 'detached' })
+    await butler.getByText(zh ? '已保存' : 'Saved').waitFor()
     const saved = await roster()
     assert.equal(saved.systemPrompt, 'Custom prompt')
     assert.equal(saved.name, before.name)
@@ -193,20 +192,11 @@ for (const language of ['zh-CN', 'en-US']) {
     await editor.locator('[data-tab=instructions]').click()
     const name = editor.locator('input').first()
     await name.fill('Renamed')
-    // Changes stay while the user looks at another tab of the same page.
-    await editor.locator('[data-tab=files]').click()
-    await editor.locator('.cete_agent_save').waitFor()
-    await editor.locator('[data-tab=instructions]').click()
-    const ask = shell.getByRole('alertdialog')
-    for (const leave of [() => row('Waiting').click(), () => shell.locator('.cete_nav_inbox_btn').click(), () => editor.locator('.cete_page_head .cete_icon_btn').first().click()]) {
-      await leave()
-      await ask.waitFor()
-      await shot('unsaved')
-      await page.keyboard.press('Escape')
-      await ask.waitFor({ state: 'detached' })
-      assert.equal(await name.inputValue(), 'Renamed')
-    }
+    // Changes auto-save smoothly without requiring a manual Save button or blocking navigation.
+    await editor.getByText(zh ? '已保存' : 'Saved').waitFor()
+    assert.equal(await editor.locator('.cete_agent_save').count(), 0)
     await name.fill('Idle')
+    await editor.getByText(zh ? '已保存' : 'Saved').waitFor()
     await row('Waiting').click()
     await editor.waitFor({ state: 'detached' })
   } finally { await close() }

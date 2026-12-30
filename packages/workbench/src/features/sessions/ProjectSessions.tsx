@@ -9,8 +9,9 @@ import type { SessionProjectGroup } from './sessionList.ts'
 import type { WorkSession } from './useWorkSessions.ts'
 
 /** The sessions of one agent or room, under the projects they belong to. */
-export function ProjectSessions({ bindings, groups, current, preview, titleFor, isUnread, mark, open, start, isFolded, toggle }: {
+export function ProjectSessions({ bindings, openMenu, groups, current, preview, titleFor, isUnread, mark, open, start, isFolded, toggle }: {
   bindings: ReturnType<typeof useSessionMenu>['bindings']
+  openMenu: ReturnType<typeof useSessionMenu>['openMenu']
   groups: SessionProjectGroup[]
   current?: string
   preview: boolean
@@ -40,17 +41,23 @@ export function ProjectSessions({ bindings, groups, current, preview, titleFor, 
           <Icon name="plus" size={13} />
         </button>
       </div>}
-      {!folded && group.shown.map(row => <button type="button" key={row.id} {...bindings(row)} className="cete_session_row cete_tree_session"
-        aria-current={row.id === current} title={[titleFor(row), group.cwd].filter(Boolean).join('\n')} onClick={() => open(row)}>
-        <span className="cete_tree_session_text">
-          <span>{titleFor(row)}</span>
-          {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
-        </span>
-        <SessionMarks row={row} />
-        {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-        {mark(row, 12)}
-        <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
-      </button>)}
+      {!folded && group.shown.map(row => <div key={row.id} className="cete_session_wrap">
+        <button type="button" {...bindings(row)} className="cete_session_row cete_tree_session"
+          aria-current={row.id === current} title={[titleFor(row), group.cwd].filter(Boolean).join('\n')} onClick={() => open(row)}>
+          <span className="cete_tree_session_text">
+            <span>{titleFor(row)}</span>
+            {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
+          </span>
+          <SessionMarks row={row} />
+          {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+          {mark(row, 12)}
+          <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+        </button>
+        <button type="button" className="cete_icon_btn cete_session_more" title={t("更多操作")} aria-label={t("更多会话操作")}
+          onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
+          <Icon name="more" size={13} />
+        </button>
+      </div>)}
     </div>
   })
 }

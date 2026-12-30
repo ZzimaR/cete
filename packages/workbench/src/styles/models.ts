@@ -112,10 +112,10 @@ export const modelStyles = `
 .cete_effort_track { position: relative; height: 40px; margin-top: 4px; }
 .cete_effort_track input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0;
-  cursor: grab; touch-action: none; direction: ltr;
+  cursor: pointer; touch-action: none; direction: ltr;
 }
 .cete_effort_track input:disabled { cursor: default; }
-.cete_effort_track[data-drag=true] input { cursor: grabbing; }
+.cete_effort_track[data-drag=true] input { cursor: ew-resize; }
 .cete_effort_rail { position: absolute; inset: 11px 14px; pointer-events: none; }
 .cete_effort_rail::before {
   content: ''; position: absolute; inset: 0 -10px; border-radius: 10px;
@@ -162,8 +162,8 @@ export const modelStyles = `
   .cete_effort_track:not([data-drag=true]) :is(.cete_effort_rail span, .cete_effort_water) { transition: left var(--cete-move) var(--cete-ease), width var(--cete-move) var(--cete-ease), transform var(--cete-fast); }
   .cete_model_row :is(.cete_model_star, .cete_model_level) { transition: opacity var(--cete-fast), color var(--cete-fast); }
   .cete_plan_glass svg { transition: transform var(--cete-slow) var(--cete-ease); animation: cete-fill var(--cete-slow) var(--cete-ease) backwards; }
-  .cete_shell:not([data-cete-still=true]) .cete_plan_gauge:hover path { animation: cete-drift 2.4s linear infinite; }
-  .cete_shell:not([data-cete-still=true]) .cete_plan_gauge:hover path:last-child { animation-direction: reverse; animation-duration: 3.2s; }
+  :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) .cete_plan_glass path { animation: cete-drift 2.4s linear infinite; }
+  :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) .cete_plan_glass path:last-child { animation-direction: reverse; animation-duration: 3.2s; }
   .cete_quota_meter i { transition: width var(--cete-slow) var(--cete-ease); }
   .cete_shell:not([data-cete-still=true]) .cete_effort_menu:popover-open .cete_effort_water path {
     animation: cete-current 1.4s linear infinite;

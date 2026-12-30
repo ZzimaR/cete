@@ -179,6 +179,7 @@ const settingRowIndex: ReadonlyArray<RowSearchEntry> = [
   { section: 'appearance', label: '侧栏布局', terms: 'sidebar rail layout 导航' },
   { section: 'appearance', label: '紧凑列表', terms: 'compact 密度' },
   { section: 'input', label: '发送快捷键', terms: 'enter modifier shortcut 换行' },
+  { section: 'input', label: '回复中发送消息', terms: 'queue interrupt steer 排队 打断 立即发送' },
   { section: 'input', label: '默认展开执行过程和用量', terms: 'expanded replies thinking tools tokens' },
   { section: 'input', label: '起始提示', terms: 'starters prompts 空白会话' },
   { section: 'input', label: '新会话默认上下文', terms: 'clean standard context 全新上下文' },

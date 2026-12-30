@@ -168,6 +168,64 @@ test('Stopping a turn holds later messages until the user resumes them, and fail
   assert.match(store.listFailures()[0]!.error ?? '', /401/)
 })
 
+test('Interrupting a running reply aborts it and immediately starts the interrupting message', async t => {
+  const store = new CeteStore(testTempDir(t, 'cete-interrupt-'), { seedDefaults: false })
+  const bot = store.saveBot({ name: 'Moby', kind: 'bot', mode: 'chat' })
+  const started: string[] = []
+  const aborted: string[] = []
+  const gates = new Map<string, () => void>()
+  const ctx = { get(key: string) {
+    if (key === 'tools') return { getAll: () => [] }
+    if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
+    if (key === 'llm') return {
+      listProviders: () => [{ id: 'mock', name: 'Mock' }],
+      listModels: async () => [{ provider: 'mock', id: 'm1', name: 'M1' }],
+      async *stream(input: { messages?: Array<{ content?: unknown }>; signal?: AbortSignal }) {
+        const serialized = JSON.stringify(input.messages?.at(-1) ?? '')
+        const label = serialized.includes('queued-interrupt') ? 'queued-interrupt'
+          : serialized.includes('interrupt-direct') ? 'interrupt-direct'
+          : serialized.includes('queued-normal') ? 'queued-normal' : 'initial'
+        started.push(label)
+        await new Promise<void>((resolve, reject) => {
+          gates.set(label, resolve)
+          input.signal?.addEventListener('abort', () => {
+            aborted.push(label)
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+          }, { once: true })
+        })
+        yield { type: 'text-delta', index: 0, text: 'done:' + label }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+  } }
+  const host = new CeteRuntime(ctx as never, store)
+  afterTest(t, () => { host.dispose(); for (const release of gates.values()) release() })
+  const until = async (done: () => boolean) => {
+    for (let i = 0; i < 4000 && !done(); i++) await wait(5)
+    assert.ok(done())
+  }
+  const item = (id: string) => ({ id, text: id, attachmentIds: [], fileNames: [] })
+
+  // 1. Direct interrupt submit preempts active run and jumps ahead of existing queue.
+  host.outbox.submit(bot.id, item('initial'))
+  await until(() => started.includes('initial'))
+  host.outbox.submit(bot.id, item('queued-normal'))
+  host.outbox.submit(bot.id, item('interrupt-direct'), { interrupt: true })
+  await until(() => started.includes('interrupt-direct'))
+  assert.deepEqual(aborted, ['initial'])
+  assert.equal(host.outbox.snapshot(bot.id).active?.id, 'interrupt-direct')
+
+  // 2. Interrupting a queued item preempts the active run and runs that queued item next.
+  host.outbox.submit(bot.id, item('queued-interrupt'))
+  host.outbox.change(bot.id, 'queued-interrupt', 'interrupt')
+  await until(() => started.includes('queued-interrupt'))
+  assert.deepEqual(aborted, ['initial', 'interrupt-direct'])
+  gates.get('queued-interrupt')?.()
+  await until(() => started.includes('queued-normal'))
+  gates.get('queued-normal')?.()
+  await until(() => !host.outbox.snapshot(bot.id).active)
+})
+
 test('Listing failures reads a conversation again only when it changed', t => {
   const dir = testTempDir(t, 'cete-failures-')
   const store = new CeteStore(dir, { seedDefaults: false })

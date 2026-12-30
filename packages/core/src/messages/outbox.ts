@@ -144,7 +144,21 @@ export class MessageOutbox {
     return bot
   }
 
-  submit(target: string, item: OutgoingMessage) {
+  private cancelActive(target: string, exceptId: string, now: number, sessionId?: string): string[] {
+    const active = this.db.prepare(`SELECT id FROM outbox
+      WHERE target=? AND session_id IS ? AND id!=? AND status='running'`)
+      .all(target, sessionId ?? null, exceptId) as Array<{ id: string }>
+    this.db.prepare(`UPDATE outbox SET cancelled=1,updated=?,
+      status=CASE WHEN status='queued' THEN 'done' ELSE status END,
+      payload=CASE WHEN status='queued' THEN NULL ELSE payload END
+      WHERE target=? AND session_id IS ? AND id!=? AND (status='running' OR (status='queued' AND token IS NOT NULL))`)
+      .run(now, target, sessionId ?? null, exceptId)
+    return active.map(row => String(row.id))
+  }
+
+  submit(target: string, item: OutgoingMessage, options?: { interrupt?: boolean }) {
+    const interrupt = options?.interrupt === true
+    let abortIds: string[] = []
     // Serialize validation and insertion with roster deletion across hosts.
     const dispatch = withStoreLock(this.store.dataDir, () => {
       if (item.sessionId !== undefined) item = { ...item, sessionId: this.store.resolveSessionId(target, item.sessionId, true) }
@@ -167,9 +181,12 @@ export class MessageOutbox {
           return () => this.dispatchParallel(bot, members, item)
         }
       }
-      this.db.prepare(`INSERT INTO outbox(id,target,session_id,payload,status,updated,submission_hash)
-        VALUES (?,?,?,?,'queued',?,?)`).run(item.id, target, item.sessionId ?? null, JSON.stringify(item), Date.now(), hash)
+      const now = Date.now()
+      this.db.prepare(`INSERT INTO outbox(id,target,session_id,payload,status,priority,updated,submission_hash)
+        VALUES (?,?,?,?,'queued',?,?,?)`).run(item.id, target, item.sessionId ?? null, JSON.stringify(item), interrupt ? now : 0, now, hash)
+      if (interrupt) abortIds = this.cancelActive(target, item.id, now, item.sessionId)
     })
+    for (const activeId of abortIds) this.live.get(activeId)?.controller.abort()
     // Appending messages takes the store lock again. Keep the submission reserved
     // across hosts until the synchronous task creation and acknowledgement finish.
     if (dispatch) {
@@ -274,6 +291,15 @@ export class MessageOutbox {
       changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
         WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, sessionId ?? null, id).changes
       if (changed) this.drain(target, sessionId)
+    } else if (action === 'interrupt') {
+      changed = !!this.db.prepare(`UPDATE outbox SET priority=?,updated=?,status='queued',error=NULL,cancelled=0
+        WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted')`).run(now, now, target, sessionId ?? null, id).changes
+      if (changed) {
+        for (const activeId of this.cancelActive(target, id, now, sessionId)) {
+          this.live.get(activeId)?.controller.abort()
+        }
+        this.drain(target, sessionId)
+      }
     }
     if (!changed) {
       if (!this.db.prepare('SELECT 1 FROM outbox WHERE target=? AND session_id IS ? AND id=?').get(target, sessionId ?? null, id)) {

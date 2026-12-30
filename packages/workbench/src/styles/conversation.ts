@@ -27,6 +27,12 @@ export const conversationStyles = `
 :root[data-cete-desktop='true'] [data-window-drag] :is(button, a, input, select, summary, details, [role='button'], [role='tab'], [data-window-drag-controls] *) {
   -webkit-app-region: no-drag;
 }
+:root[data-cete-desktop='true'] :is(.cete_modal, .cete_backdrop, .cete_popover) {
+  -webkit-app-region: no-drag;
+}
+:root[data-cete-desktop='true']:has(dialog:modal, .cete_backdrop) [data-window-drag] {
+  -webkit-app-region: no-drag;
+}
 :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview)) .cete_header {
   padding-right: 148px;
 }
@@ -258,24 +264,6 @@ export const conversationStyles = `
 .cete_hero_members { display: flex; max-width: 100%; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
 /* ── Turns ──────────────────────────────────────────────────────────────────── */
 .cete_turn { position: relative; display: flex; flex-direction: column; min-width: 0; animation: cete_in var(--cete-move) ease-out both; }
-.cete_turn[data-live='true']::before {
-  content: '';
-  position: absolute;
-  left: -10px;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--cete-wave), var(--cete-wave-deep), transparent);
-  animation: cete_tide_pulse 2s ease-in-out infinite;
-}
-@keyframes cete_tide_pulse {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.95; }
-}
-@media (max-width: 767px) {
-  .cete_turn[data-live='true']::before { left: -4px; }
-}
 .cete_earlier_wrap { display: flex; justify-content: center; padding-bottom: 4px; }
 @keyframes cete_in {
   from { opacity: 0; transform: translateY(4px); }
@@ -425,15 +413,15 @@ export const conversationStyles = `
 .cete_caret {
   content: '';
   display: inline-block;
-  width: 7px;
+  width: 2px;
   height: 14px;
   margin-left: 2px;
   vertical-align: -2px;
   background: var(--cete-accent);
   border-radius: 999px;
-  animation: cete_caret 1s steps(1) infinite;
+  animation: cete_caret 1s ease-in-out infinite;
 }
-@keyframes cete_caret { 50% { opacity: 0; } }
+@keyframes cete_caret { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
 
 .cete_reply_footer {
   display: flex;
@@ -496,55 +484,42 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 }
 
 /* ── Checklist and plan ─────────────────────────────────────────────────────── */
-.cete_plan { border: 1px solid var(--cete-line); border-radius: 16px; background: var(--cete-surface); min-width: 0; }
-.cete_todo { margin-bottom: 12px; width: min(100%, 540px); min-width: 0; }
+.cete_plan { border: 1px solid var(--cete-line); border-radius: 12px; background: var(--cete-surface); min-width: 0; }
+.cete_todo { margin: 2px 0 10px; width: 100%; max-width: 640px; min-width: 0; }
 .cete_todo > summary {
-  display: flex; align-items: center; gap: 8px; min-height: 34px;
-  border-radius: 10px; cursor: pointer; list-style: none; font-size: 13px; color: var(--cete-fg-3);
+  display: inline-flex; align-items: center; gap: 7px; min-height: 28px; max-width: 100%; padding: 2px 6px 2px 2px;
+  border-radius: 6px; cursor: pointer; list-style: none; font-size: 13px; color: var(--cete-fg-3);
+  transition: color var(--cete-fast) ease, background var(--cete-fast) ease;
 }
+.cete_todo > summary:hover { color: var(--cete-fg-2); background: var(--cete-hover); }
 .cete_todo > summary::-webkit-details-marker { display: none; }
 .cete_todo > summary > * { flex: none; }
-.cete_todo > summary > strong { color: var(--cete-fg); font-weight: 600; }
-/* Folded, it is one quiet line like the one above it. */
-.cete_todo:not([open]):not(.cete_todo_docked) { width: fit-content; max-width: 100%; }
-.cete_todo:not([open]) > summary > strong { color: var(--cete-fg-2); font-weight: 550; }
+.cete_todo > summary > strong { color: var(--cete-fg-2); font-weight: 500; }
+.cete_todo_count { font-variant-numeric: tabular-nums; color: var(--cete-fg-3); }
+.cete_todo > summary > .cete_todo_current { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cete-fg-3); }
 .cete_todo > summary > .cete_todo_current:empty { display: none; }
-.cete_todo[open] > summary > .cete_todo_current:empty { display: block; }
-.cete_todo_count { font-variant-numeric: tabular-nums; }
-.cete_todo > summary > .cete_todo_current { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_todo[open] .cete_todo_current { visibility: hidden; }
+.cete_todo[open] .cete_todo_current { display: none; }
 .cete_todo > summary > svg:last-child { color: var(--cete-fg-4); transition: transform var(--cete-fast) ease; }
-.cete_todo:not(.cete_todo_docked):not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
-.cete_todo > ol { list-style: none; margin: 0; padding: 3px 0; display: grid; gap: 2px; font-size: 14px; line-height: 1.5; }
-.cete_todo li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding-block: 4px; color: var(--cete-fg-2); overflow-wrap: anywhere; }
-.cete_todo li[data-status=in_progress] { color: var(--cete-fg); font-weight: 550; }
+.cete_todo:not([open]) > summary > svg:last-child { transform: rotate(-90deg); }
+.cete_todo > ol {
+  list-style: none; margin: 6px 0 0; padding: 10px 14px; display: grid; gap: 4px;
+  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface-raised);
+  font-size: 13px; line-height: 1.5;
+}
+.cete_todo li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 10px; padding-block: 3px; color: var(--cete-fg-2); overflow-wrap: anywhere; }
+.cete_todo li[data-status=in_progress] { color: var(--cete-fg); font-weight: 600; }
 .cete_todo li[data-status=completed] { color: var(--cete-fg-3); }
 .cete_todo_mark {
-  box-sizing: border-box; width: 17px; height: 17px; margin-top: 2px; border-radius: 50%; corner-shape: round;
-  display: grid; place-items: center; border: 1.6px dashed var(--cete-fg-4);
+  box-sizing: border-box; width: 15px; height: 15px; margin-top: 2px; border-radius: 50%; corner-shape: round;
+  display: grid; place-items: center; border: 1.4px solid var(--cete-line-strong); color: var(--cete-fg-3);
 }
-[data-status=in_progress] > .cete_todo_mark:not(.cete_spinner) { border-style: solid; border-color: var(--cete-accent); }
-[data-status=in_progress] > .cete_spinner { border: 2px solid color-mix(in srgb, var(--cete-accent) 24%, transparent); border-top-color: var(--cete-accent); }
-[data-status=completed] > .cete_todo_mark { border: 0; background: var(--cete-accent); color: var(--cete-on-accent); }
-/* The same list stays by the composer while a direct reply is in progress. */
-.cete_todo_docked {
-  width: auto; margin: 0 auto 5px; max-width: var(--cete-content-width); position: relative;
-  background: var(--cete-surface-2); border-radius: 10px;
-}
-.cete_todo_docked > summary { padding: 0 14px; min-height: 38px; gap: 10px; }
-.cete_todo_docked > summary:hover { background: var(--cete-hover); }
-.cete_todo_docked > summary > :is(.cete_todo_focus, .cete_todo_heading) {
-  display: flex; align-items: center; min-width: 0; flex: 1; gap: 10px; font-weight: 550; color: var(--cete-fg-2);
-}
-.cete_todo_focus strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500; }
-.cete_todo_focus .cete_todo_mark { flex: none; margin: 0; height: 16px; width: 16px; }
-.cete_todo_docked[open] > summary > .cete_todo_focus,
-.cete_todo_docked:not([open]) > summary > .cete_todo_heading { display: none; }
-.cete_todo_docked[open] > summary > svg:last-child { transform: rotate(180deg); }
-.cete_todo_docked > ol {
-  max-height: min(30dvh, 280px); overflow-y: auto; overscroll-behavior: contain;
-  padding: 2px 14px 10px; font-size: 13px;
-}
+.cete_todo > summary .cete_todo_mark { margin-top: 0; width: 14px; height: 14px; }
+[data-status=in_progress] > .cete_todo_mark:not(.cete_spinner),
+.cete_todo > summary[data-status=in_progress] > .cete_todo_mark:not(.cete_spinner) { border-color: var(--cete-accent); }
+[data-status=in_progress] > .cete_spinner,
+.cete_todo > summary[data-status=in_progress] > .cete_spinner { border: 1.8px solid color-mix(in srgb, var(--cete-fg-3) 26%, transparent); border-top-color: var(--cete-fg); }
+[data-status=completed] > .cete_todo_mark,
+.cete_todo > summary[data-status=completed] > .cete_todo_mark { border-color: var(--cete-fg-3); background: transparent; color: var(--cete-fg-3); }
 .cete_plan > header { display: flex; align-items: flex-start; gap: 9px; padding: 13px 16px; border-bottom: 1px solid var(--cete-line); }
 .cete_plan > header > svg { flex: none; margin-top: 3px; color: var(--cete-accent); }
 .cete_plan > header > strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--cete-fg); overflow-wrap: anywhere; }

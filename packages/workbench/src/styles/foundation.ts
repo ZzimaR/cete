@@ -96,6 +96,7 @@ ${otherThemes}
 .cete_shell :is(input, textarea),
 .cete_cfg_shell :is(input, textarea) {
   color-scheme: inherit;
+  caret-color: var(--cete-fg);
   background-clip: padding-box;
 }
 /* Only text inputs that paint their own focus ring suppress the default outline. */

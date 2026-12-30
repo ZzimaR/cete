@@ -97,11 +97,7 @@ export const settingsStyles = `
 .cete_set_group_label:first-child { padding-top: 4px; }
 .cete_set_tabs button { position: relative; }
 .cete_set_tabs button[aria-selected=true] { background: var(--cete-selected-rail); color: var(--cete-fg); font-weight: 600; }
-.cete_set_tabs button[aria-selected=true]::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 999px; background: var(--cete-brand);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .cete_set_tabs button[aria-selected=true]::before { animation: cete_rail_bar var(--cete-fast) var(--cete-ease) both; }
   .cete_set_body { animation: cete_in var(--cete-fast) var(--cete-ease) both; }
 }
 .cete_set_tabs button[aria-selected=true] > svg { color: var(--cete-brand); }
@@ -228,7 +224,6 @@ code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-s
   .cete_set_tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
   .cete_set_group_label { display: none; }
   .cete_set_tabs button { gap: 8px; }
-  .cete_set_tabs button[aria-selected=true]::before { display: none; }
 }
 @container settings (max-width: 560px) {
   .cete_set_scroll { padding-inline: 12px; }

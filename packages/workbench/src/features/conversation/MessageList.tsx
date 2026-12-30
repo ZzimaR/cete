@@ -412,7 +412,7 @@ export function MessageList({
             else watched.current.delete(d.botId)
           }}
           workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} />
-        {selectedBot.kind === 'room' && <TodoList steps={d.steps} live />}
+        <TodoList steps={d.steps} live />
         <div className="cete_turn_body">
           {renderPermissionNotice(speaker, d.steps)}
           {d.text ? (

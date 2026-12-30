@@ -1,4 +1,5 @@
-import { t } from '../../i18n/index.ts'
+import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
+import { stepActionLabel } from './toolActivity.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -75,11 +76,11 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
     <article className="cete_consult">
       <div className="cete_consult_head">
         <strong><MemberLabel template={t("正在为 {name} 工作")}>
-          {requester ? <BotInlineChip bot={requester} compact onSelect={onSelect} /> : task.requesterName}
+          {requester ? <BotInlineChip bot={requester} compact onSelect={onSelect} /> : displayBotName(task.requesterId, task.requesterName)}
         </MemberLabel></strong>
         <span className="cete_consult_time">{formatDuration(live.elapsedMs)}</span>
         {origin ? (
-          <button type="button" title={origin.name} onClick={() => onSelect(origin.id)}>
+          <button type="button" title={displayRosterName(origin)} onClick={() => onSelect(origin.id)}>
             {origin.kind === 'room' ? t("返回群聊") : t("来源对话")} <Icon name="arrowRight" size={13} />
           </button>
         ) : null}
@@ -93,7 +94,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
         {!expanded ? (
           <span className="cete_consult_now">
             <span className="cete_spinner" />
-            <span>{current ? current.name : live.previewText ? t("正在撰写回复") : t("正在处理")}</span>
+            <span>{current ? stepActionLabel(current.name, true) : live.previewText ? t("正在撰写回复") : t("正在处理")}</span>
           </span>
         ) : null}
         {live.canSteer && !editing ? (
@@ -111,7 +112,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
                 {step.status === 'running' ? <span className="cete_spinner" /> :
                   <Icon name={step.status === 'done' ? 'check' : 'x'} size={13} />}
               </span>
-              <span>{step.name}</span>
+              <span>{stepActionLabel(step.name, step.status === 'running')}</span>
             </div>
           ))}
           {live.previewText ? (

@@ -94,7 +94,7 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
               <summary>{t("任务要求")}</summary>
               <TaskText id={task.id} field="objective" conversationId={id} text={task.objective} more={task.objectiveMore} />
             </details>
-            {task.error && <Notice tone="error">{task.error}</Notice>}
+            {task.error && <Notice tone="error">{t(task.error)}</Notice>}
             {task.result && <details className="cete_room_result">
               <summary>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
               <TaskText id={task.id} field="result" outdated={task.outdatedBasis} conversationId={id} text={task.result} more={task.resultMore} />

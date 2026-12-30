@@ -27,15 +27,6 @@ export const workspaceStyles = `
 .cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav button:hover { background: var(--cete-hover); }
 .cete_workspace_nav button[data-active=true] { background: var(--cete-selected-rail); }
-.cete_workspace_nav button[data-active=true]::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 999px; background: var(--cete-brand);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :is(.cete_workspace_nav button[data-active=true], .cete_item[data-selected='true'], .cete_session_row[aria-current=true])::before {
-    animation: cete_rail_bar var(--cete-fast) var(--cete-ease) both;
-  }
-  @keyframes cete_rail_bar { from { transform: scaleY(0.35); opacity: 0; } }
-}
 .cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }
 .cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-brand); }
 @media (hover: hover) {

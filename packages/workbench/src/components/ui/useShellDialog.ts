@@ -10,9 +10,11 @@ export function useShellDialog() {
     const fit = () => {
       if (!shell) return
       const { left, top, right, bottom, width, height } = shell.getBoundingClientRect()
+      // Keep tall dialogs symmetrically below the 51px Windows/Linux titleBarOverlay while staying centered in the shell.
+      const chromeClearance = document.documentElement.dataset.ceteDesktop === 'true' && document.documentElement.dataset.ceteMac !== 'true' ? 112 : 16
       dialog.style.inset = [top, window.innerWidth - right, window.innerHeight - bottom, left].map(px => px + 'px').join(' ')
       dialog.style.maxWidth = Math.max(0, width - 16) + 'px'
-      dialog.style.maxHeight = Math.max(0, height - 16) + 'px'
+      dialog.style.maxHeight = Math.max(0, height - chromeClearance) + 'px'
     }
     fit()
     const opener = document.activeElement

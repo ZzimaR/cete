@@ -1,4 +1,4 @@
-import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
+import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { languageOf, type Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { useSyncExternalStore } from 'react'
@@ -26,7 +26,7 @@ export function getLocale(): Language {
 }
 
 const starterDescriptions: Record<string, string[]> = {
-  [BUTLER_ID]: [BUTLER_DESCRIPTION],
+  [BUTLER_ID]: [BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION],
   'bot-architect': ['抹香鲸 · 深潜代码评审与架构权衡'],
   'bot-researcher': ['虎鲸 · 能调用 DSH 工具的执行助手', '虎鲸 · 能调用本地工具的执行助手'],
   'bot-scribe': ['白鲸 · 文案润色与总结'],

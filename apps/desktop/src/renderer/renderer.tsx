@@ -25,6 +25,7 @@ function App({ initial }: { initial: DesktopSettings }) {
   const { theme, palette, antigravity } = useWorkbenchPreferences()
   useEffect(() => {
     document.documentElement.lang = language
+    document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme
     void host.setAppearance({ language, theme, palette, antigravity })
   }, [language, theme, palette, antigravity])
   const [settings, update] = useState(initial)

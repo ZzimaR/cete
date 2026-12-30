@@ -122,9 +122,6 @@ export const sidebarStyles = `
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] { background: var(--cete-selected-rail); }
-.cete_item[data-selected='true']::before {
-  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 999px; background: var(--cete-brand);
-}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_item .cete_av { transition: transform var(--cete-fast) ease; }
   .cete_item:hover .cete_av { transform: translateY(-1px); }

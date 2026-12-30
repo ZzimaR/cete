@@ -1,5 +1,6 @@
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import React from 'react'
+import { t } from '../../i18n/index.ts'
 import { prefersLessMotion, subscribeWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { hashAvatarSeed } from '@cete/contracts/avatars.ts'
 import { AVATAR_PRESETS, avatarPresetsFor, getPreset, LETTER_PRESET, photoSource, resolvePresetId, spriteFor } from './presets.ts'
@@ -395,5 +396,5 @@ export function CeteLogo({ size = 26 }: { size?: number }) {
 
 /** Reactions stay legible from 24px, which includes the sidebar and header. Smaller chips keep still. */
 export const avatarFor = (b: PublicBotRecord, size: number, state: AvatarState = 'idle', animate = false) => (
-  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 24} />
+  <BotAvatar preset={b.avatarPreset} seed={b.id} color={b.avatarColor} letter={b.avatarEmoji ? t(b.avatarEmoji) : b.avatarEmoji} size={size} state={state} animate={animate} reactive={size >= 24} />
 )
