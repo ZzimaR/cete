@@ -278,11 +278,21 @@ export type ServiceDraft = {
   env?: string[]
 } | { id: string; url: string }
 export type ServiceSummary = ServiceDraft & {
-  tools: { name: string; description: string }[]
+  tools: { name: string; description: string; uiResourceUri?: string; toolName?: string }[]
   enabled: boolean
   selected: string[]
   roles: string[]
   hasKey: boolean
+}
+export interface SandboxAppContent {
+  serverId: string
+  uri: string
+  mimeType: string
+  html: string
+}
+export interface SandboxAppToolResult {
+  text: string
+  isError?: boolean
 }
 export interface PluginBundle {
   schemaVersion?: 1
@@ -327,6 +337,8 @@ export type ExtensionAction =
   | { action: 'refresh-harness' | 'delete-harness'; id: string }
   | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string; sourceId?: string }
   | { action: 'install'; ticket: string }
+  | { action: 'read-app'; serverId: string; uri: string }
+  | { action: 'call-app-tool'; serverId: string; tool: string; args: Record<string, unknown> }
 export interface ExtensionDashboard {
   servers: ServiceSummary[]
   harnesses?: PluginHarnessState[]
@@ -338,6 +350,8 @@ export interface ExtensionDashboard {
   tested?: ServiceSummary
   testedHarness?: PluginHarnessState
   preview?: PluginBundle
+  appContent?: SandboxAppContent
+  appToolResult?: SandboxAppToolResult
   error?: string
   /** What a local program wrote before it failed. */
   detail?: string

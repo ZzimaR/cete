@@ -6,7 +6,7 @@ import { pluginProviderId, type HarnessDraft, type MarketSource, type PluginHarn
 import { McpPool } from './mcp.ts'
 import { probeAcpHarness } from '../runtime/acp.ts'
 import {
-  harnessDraft, harnessProcessEnv, hidden, locateHarness, locateProgram, marketSource, sanitizeHarnessModels, serviceDraft, serviceEndpoint, serviceTool, strings,
+  harnessDraft, harnessProcessEnv, hidden, locateHarness, locateProgram, marketSource, sanitizeHarnessModels, serviceDraft, serviceEndpoint, serviceTool, strings, toolId,
   type ActiveHarness, type ActiveServer, type ServiceSecret, type StoredHarness, type StoredServer,
 } from './services.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
@@ -66,8 +66,15 @@ function checkHarnesses(rows: StoredHarness[]) {
 }
 function summary(server: StoredServer): ServiceSummary {
   const { enabled, selected, roles, hasKey } = server
-  return { ...serviceDraft(server), enabled, selected, roles, hasKey,
-    tools: server.tools.map(({ name, description }) => ({ name, description })) }
+  return {
+    ...serviceDraft(server), enabled, selected, roles, hasKey,
+    tools: server.tools.map(({ name, description, uiResourceUri }) => ({
+      name,
+      description,
+      ...(uiResourceUri ? { uiResourceUri } : {}),
+      toolName: 'ext_' + toolId(server.id, name),
+    })),
+  }
 }
 function check(rows: StoredServer[]) {
   let count = 0, cost = 0
@@ -404,6 +411,37 @@ export class ExtensionRegistry {
     } else if (input.action === 'export') {
       const item = plugins.find(p => p.id === input.id)
       if (item) await this.host.share(item)
+    } else if (input.action === 'read-app') {
+      const server = servers.find(item => item.id === input.serverId && item.enabled)
+      if (!server) throw new ServiceProblem('该 MCP 服务未启用或不存在。')
+      const allowed = server.tools.some(tool => server.selected.includes(tool.name) && tool.uiResourceUri === input.uri)
+      if (!allowed) throw new ServiceProblem('此 MCP 服务未声明该界面资源。')
+      const secret = this.secret(server)
+      const pool = new McpPool()
+      try {
+        const resource = await pool.use(server.id, serviceEndpoint(server, secret), AbortSignal.timeout(15_000),
+          (_tools, client) => client.readResource(input.uri))
+        return { appContent: { serverId: server.id, ...resource } }
+      } finally { pool.clear() }
+    } else if (input.action === 'call-app-tool') {
+      const server = servers.find(item => item.id === input.serverId && item.enabled)
+      if (!server) throw new ServiceProblem('该 MCP 服务未启用或不存在。')
+      const declared = server.selected.includes(input.tool) && server.tools.some(tool => tool.name === input.tool)
+      if (!declared) throw new ServiceProblem('该工具未在此 MCP 服务中授权。')
+      if (!input.args || typeof input.args !== 'object' || Array.isArray(input.args) || JSON.stringify(input.args).length > 16_384) {
+        throw new ServiceProblem('工具参数格式无效或过长。')
+      }
+      const secret = this.secret(server)
+      const pool = new McpPool()
+      try {
+        const rawText = await pool.use(server.id, serviceEndpoint(server, secret), AbortSignal.timeout(30_000), async (tools, client) => {
+          const liveTool = tools.find(item => item.name === input.tool)
+          if (!liveTool) throw Error('Tool unavailable')
+          return client.call(input.tool, input.args)
+        })
+        const cleaned = redactSecrets(hidden(secret).reduce((value, word) => value.replaceAll(word, '[redacted]'), rawText)).slice(0, 48_000)
+        return { appToolResult: { text: cleaned } }
+      } finally { pool.clear() }
     }
     return {}
   }

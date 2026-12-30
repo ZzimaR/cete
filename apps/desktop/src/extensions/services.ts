@@ -54,7 +54,10 @@ export function pluginPlatforms(raw: unknown): PluginPlatform[] | undefined {
   return out
 }
 
-export type ServiceTool = { name: string; description: string; parameters: Record<string, unknown> }
+export const uiResourceUri = (v: unknown): string | undefined =>
+  typeof v === 'string' && /^ui:\/\/[a-zA-Z0-9._:/-]{1,256}$/.test(v) ? v : undefined
+
+export type ServiceTool = { name: string; description: string; parameters: Record<string, unknown>; uiResourceUri?: string }
 export type StoredServer = Omit<ServiceSummary, 'tools'> & ServiceDraft & { tools: ServiceTool[]; credential?: string }
 export type StoredHarness = PluginHarnessState & { credential?: string }
 /** A token for a remote service, or the environment variables of a local program. */
@@ -256,10 +259,11 @@ export function serviceTool(raw: RemoteTool, secrets: string[] = []): ServiceToo
   const name = raw.name
   const description = typeof raw.description === 'string' ? raw.description.replace(/\s+/g, ' ').trim().slice(0, 500) || name : name
   const parameters = toolParameters(raw.inputSchema)
-  const encoded = JSON.stringify({ name, description, parameters })
+  const uiUri = uiResourceUri(raw.uiResourceUri)
+  const encoded = JSON.stringify({ name, description, parameters, ...(uiUri ? { uiResourceUri: uiUri } : {}) })
   if (!safe(name) || !/^[a-zA-Z0-9_.-]{1,128}$/.test(name) || !safe(description) || encoded.length > 8192 || redactSecrets(encoded) !== encoded ||
       secrets.some(secret => encoded.includes(secret))) throw Error('Unsafe schema')
-  return { name, description, parameters }
+  return { name, description, parameters, ...(uiUri ? { uiResourceUri: uiUri } : {}) }
 }
 
 export function toolId(server: string, tool: string) {

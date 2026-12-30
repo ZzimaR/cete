@@ -1,8 +1,16 @@
 import { useSyncExternalStore } from 'react'
-import type { PluginBundle } from '@cete/contracts/desktop.ts'
+import type { PluginBundle, ServiceSummary } from '@cete/contracts/desktop.ts'
 import type { PluginCommand, PluginTheme } from '@cete/contracts/plugins.ts'
 import { defaultTheme, isPluginPalette, themeColors } from '../../themes/index.ts'
 import { updatePreferences, workbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+
+export interface McpAppBinding {
+  serverId: string
+  tool: string
+  toolName: string
+  description: string
+  uiResourceUri: string
+}
 
 export interface InstalledPluginTheme {
   key: `plugin:${string}`
@@ -74,8 +82,27 @@ export function buildPluginThemesCss(items: readonly InstalledPluginTheme[]): st
   return rules.join('\n')
 }
 
+export function extractMcpApps(servers: readonly ServiceSummary[]): Map<string, McpAppBinding> {
+  const out = new Map<string, McpAppBinding>()
+  for (const server of servers) {
+    if (!server.enabled) continue
+    for (const tool of server.tools) {
+      if (!tool.uiResourceUri || !tool.toolName || !server.selected.includes(tool.name)) continue
+      out.set(tool.toolName, {
+        serverId: server.id,
+        tool: tool.name,
+        toolName: tool.toolName,
+        description: tool.description,
+        uiResourceUri: tool.uiResourceUri,
+      })
+    }
+  }
+  return out
+}
+
 let installedThemes: InstalledPluginTheme[] = []
 let installedCommands: InstalledPluginCommand[] = []
+let installedApps = new Map<string, McpAppBinding>()
 const listeners = new Set<() => void>()
 
 function emit() {
@@ -98,9 +125,10 @@ function applyThemeStylesheet(items: readonly InstalledPluginTheme[]) {
   if (style.textContent !== css) style.textContent = css
 }
 
-export function syncInstalledPlugins(plugins: readonly PluginBundle[]) {
+export function syncInstalledExtensions(plugins: readonly PluginBundle[], servers?: readonly ServiceSummary[]) {
   installedThemes = extractPluginThemes(plugins)
   installedCommands = extractPluginCommands(plugins)
+  if (servers) installedApps = extractMcpApps(servers)
   applyThemeStylesheet(installedThemes)
   const currentPalette = workbenchPreferences().palette
   if (isPluginPalette(currentPalette) && !installedThemes.some(item => item.key === currentPalette)) {
@@ -109,11 +137,15 @@ export function syncInstalledPlugins(plugins: readonly PluginBundle[]) {
   emit()
 }
 
+export function syncInstalledPlugins(plugins: readonly PluginBundle[]) {
+  syncInstalledExtensions(plugins)
+}
+
 export async function refreshInstalledPlugins() {
   if (typeof window === 'undefined' || !window.ceteDesktop?.extensions) return
   try {
     const res = await window.ceteDesktop.extensions({ action: 'list' })
-    if (!res.error) syncInstalledPlugins(res.plugins)
+    if (!res.error) syncInstalledExtensions(res.plugins, res.servers)
   } catch { /* Desktop extensions bridge may be unavailable in standalone web tests. */ }
 }
 
@@ -128,4 +160,8 @@ export function usePluginThemes(): readonly InstalledPluginTheme[] {
 
 export function usePluginCommands(): readonly InstalledPluginCommand[] {
   return useSyncExternalStore(subscribe, () => installedCommands, () => installedCommands)
+}
+
+export function useMcpAppTools(): ReadonlyMap<string, McpAppBinding> {
+  return useSyncExternalStore(subscribe, () => installedApps, () => installedApps)
 }

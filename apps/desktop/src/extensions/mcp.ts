@@ -4,7 +4,29 @@ import manifest from '../../package.json' with { type: 'json' }
 
 export interface StdioPlugin { command: string; args: string[]; tool: string }
 export type Endpoint = (Omit<StdioPlugin, 'tool'> & { env?: Record<string, string> }) | { url: string; key?: string }
-export interface RemoteTool { name: string; description?: string; inputSchema: Record<string, unknown> }
+export interface RemoteTool {
+  name: string
+  description?: string
+  inputSchema: Record<string, unknown>
+  uiResourceUri?: string
+  _meta?: Record<string, unknown>
+}
+export interface RemoteUiResource {
+  uri: string
+  mimeType: string
+  html: string
+}
+
+const UI_URI_PATTERN = /^ui:\/\/[a-zA-Z0-9._:/-]{1,256}$/
+const maxAppBytes = 256 * 1024
+
+export function parseUiResourceUri(meta: unknown): string | undefined {
+  if (!meta || typeof meta !== 'object') return undefined
+  const rec = meta as Record<string, unknown>
+  const nested = rec.ui && typeof rec.ui === 'object' ? (rec.ui as Record<string, unknown>).resourceUri : undefined
+  const raw = typeof nested === 'string' ? nested : typeof rec['ui/resourceUri'] === 'string' ? rec['ui/resourceUri'] : undefined
+  return raw && UI_URI_PATTERN.test(raw) ? raw : undefined
+}
 
 const modern = '2026-07-28'
 const legacy = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -183,7 +205,13 @@ function connect(endpoint: Endpoint, stop: AbortController, report?: Report) {
       for (const tool of result.tools) {
         if (typeof tool?.name === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(tool.name) && tool.inputSchema?.type === 'object') {
           if (tools.some(other => other.name === tool.name)) throw failure()
-          tools.push(tool)
+          const uiResourceUri = parseUiResourceUri(tool._meta)
+          tools.push({
+            name: tool.name,
+            ...(typeof tool.description === 'string' ? { description: tool.description } : {}),
+            inputSchema: tool.inputSchema,
+            ...(uiResourceUri ? { uiResourceUri } : {}),
+          })
         }
         if (tools.length >= 128) return tools
       }
@@ -192,14 +220,34 @@ function connect(endpoint: Endpoint, stop: AbortController, report?: Report) {
     }
     return tools
   }
-  return { discover, async call(tool: string, args: Record<string, unknown>) {
-    const result = await request('tools/call', { name: tool, arguments: args })
-    if (result.isError) throw failure()
-    const text = Array.isArray(result.content)
-      ? result.content.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n') : ''
-    if (!text && !result.structuredContent) throw failure()
-    return text || JSON.stringify(result.structuredContent)
-  } }
+  return {
+    discover,
+    async call(tool: string, args: Record<string, unknown>) {
+      const result = await request('tools/call', { name: tool, arguments: args })
+      if (result.isError) throw failure()
+      const text = Array.isArray(result.content)
+        ? result.content.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n') : ''
+      if (!text && !result.structuredContent) throw failure()
+      return text || JSON.stringify(result.structuredContent)
+    },
+    async readResource(uri: string): Promise<RemoteUiResource> {
+      if (!UI_URI_PATTERN.test(uri)) throw failure()
+      const result = await request('resources/read', { uri })
+      const contents = Array.isArray(result.contents) ? result.contents : []
+      const block = contents.find((item: unknown) => {
+        if (!item || typeof item !== 'object') return false
+        const entry = item as { text?: unknown; mimeType?: unknown }
+        const mime = typeof entry.mimeType === 'string' ? entry.mimeType.toLowerCase() : ''
+        return typeof entry.text === 'string' && (!mime || mime.startsWith('text/html'))
+      }) as { text: string; mimeType?: string; uri?: string } | undefined
+      if (!block || Buffer.byteLength(block.text, 'utf8') > maxAppBytes) throw failure()
+      return {
+        uri: typeof block.uri === 'string' && UI_URI_PATTERN.test(block.uri) ? block.uri : uri,
+        mimeType: typeof block.mimeType === 'string' ? block.mimeType : 'text/html',
+        html: block.text,
+      }
+    },
+  }
 }
 
 interface Channel {

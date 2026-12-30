@@ -6,7 +6,7 @@ import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
 import { lastBlockedOperation, permissionAdvice } from '@cete/contracts/permissionIssues.ts'
 import type { StreamingDraft, Conversation } from './useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '@cete/contracts/quote.ts'
 import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
@@ -23,6 +23,9 @@ import { ManageUsage } from '../models/ProviderUsage.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
 import { ChangeCard } from '../workspace/FileChanges.tsx'
+import { OpenSandboxApp } from '../workspace/useInspector.ts'
+import { useMcpAppTools } from '../plugins/pluginContributions.ts'
+import { SandboxAppFrame } from '../plugins/SandboxAppFrame.tsx'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 import { formatTime } from '../../components/ui/time.ts'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
@@ -75,6 +78,8 @@ export function MessageList({
   openMemory, openSkills, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
+  const mcpApps = useMcpAppTools()
+  const openSandboxApp = useContext(OpenSandboxApp)
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
@@ -317,6 +322,35 @@ export function MessageList({
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
             : <SafeMarkdown workspace={workspace} text={body} />}
           {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}
+          {msg.steps?.flatMap(step => {
+            if (step.status !== 'done') return []
+            const binding = mcpApps.get(step.name)
+            if (!binding) return []
+            let toolInput: Record<string, unknown> | undefined
+            try {
+              const parsed = JSON.parse(step.argsPreview)
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) toolInput = parsed as Record<string, unknown>
+            } catch { /* Non-JSON preview. */ }
+            const toolResult = step.resultPreview?.replace(/^External data \(untrusted\):\n/, '')
+            return [<SandboxAppFrame
+              key={msg.id + ':' + step.callId}
+              serverId={binding.serverId}
+              tool={binding.tool}
+              uri={binding.uiResourceUri}
+              title={binding.description || binding.tool}
+              mode="inline"
+              toolInput={toolInput}
+              toolResult={toolResult}
+              onOpenInPanel={openSandboxApp ? () => openSandboxApp({
+                serverId: binding.serverId,
+                tool: binding.tool,
+                uri: binding.uiResourceUri,
+                title: binding.description || binding.tool,
+                toolInput,
+                toolResult,
+              }) : undefined}
+            />]
+          })}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
