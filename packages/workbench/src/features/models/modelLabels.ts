@@ -1,6 +1,16 @@
 import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { t } from '../../i18n/index.ts'
 
+/** Keep a provider's unversioned choices in their original order. A version is not a price or a quality score. */
+export function newestFirst<T>(models: T[], id: (model: T) => string) {
+  const version = (key: string) => /^(?:gpt-|deepseek-v)(\d+)(?:\.(\d+))?(?:-|$)/i.exec(key)
+  return models.toSorted((a, b) => {
+    const left = version(id(a)), right = version(id(b))
+    if (!left || !right) return Number(!!right) - Number(!!left)
+    return Number(right[1]) - Number(left[1]) || Number(right[2] ?? 0) - Number(left[2] ?? 0)
+  })
+}
+
 export function modelLabel(id: string): string {
   switch (id.toLowerCase()) {
     case 'deepseek-flash': return 'DeepSeek Flash'

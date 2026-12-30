@@ -8,8 +8,9 @@ import { Empty } from '../../components/ui/ui.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { t } from '../../i18n/index.ts'
-import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
-import { SettingGroup, SettingRow } from '../settings/rows.tsx'
+import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { SettingGroup, SettingRow, Toggle } from '../settings/rows.tsx'
+import { PlanUsage } from '../models/PlanUsage.tsx'
 import { SkillCenter, type SkillCenterProps } from '../skills/SkillCenter.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
 
@@ -70,6 +71,18 @@ function Plugin({ plugin, installed, approve, cancel, manage, connect, added }: 
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'uninstall', id: plugin.id })}>{t("卸载")}</button>
     </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice></div> :
       <div className="cete_extension_actions"><button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(true)}>{t("卸载")}</button></div>}
+  </SettingGroup>
+}
+
+function UsagePlugins() {
+  const prefs = useWorkbenchPreferences()
+  if (!navigator.userAgent.includes('Windows')) return null
+  return <SettingGroup title={t("套餐余量")} note={t("启用后，在此页或模型列表中每分钟通过本机官方客户端查询余量。不会发送对话。")}>
+    <Toggle label="Codex" hint={t("使用本机 Codex 应用的当前账号。账号和额度可能与 Cete 连接的 ChatGPT 不同。")}
+      value={prefs.codexUsage} onChange={codexUsage => updatePreferences({ codexUsage })} />
+    <Toggle label="Antigravity" hint={t("需要已登录的 Antigravity CLI。开启后可查看各模型组的余量。")}
+      value={prefs.antigravityUsage} onChange={antigravityUsage => updatePreferences({ antigravityUsage })} />
+    <PlanUsage expanded />
   </SettingGroup>
 }
 
@@ -154,6 +167,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
             </div>
           </div>}
         {state.plugins.map(plugin => <Plugin key={plugin.id} {...shared} plugin={plugin} />)}
+        <UsagePlugins />
       </> : <SettingGroup title={t("可用插件")} note={t("下载后会校验版本和 SHA-256，安装前可审查清单。")}
         action={<button type="button" className="cete_icon_btn" aria-label={t("刷新")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
         {state.market?.map(item => {

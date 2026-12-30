@@ -5,25 +5,65 @@ import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, t
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Switch, Toggle } from './rows.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { defaults, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
+import { defaults, navigationButtons, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
   updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 function Reset({ keys, label }: { keys: ReadonlyArray<keyof WorkbenchPreferences>; label: string }) {
   const prefs = useWorkbenchPreferences()
+  const report = useContext(SaveReport)
   const changed = keys.some(key => JSON.stringify(prefs[key]) !== JSON.stringify(defaults[key]))
   return changed && <button type="button" className="cete_btn"
-    onClick={() => updatePreferences(Object.fromEntries(keys.map(key => [key, defaults[key]])))}>{label}</button>
+    onClick={() => report(updatePreferences(Object.fromEntries(keys.map(key => [key, defaults[key]]))))}>{label}</button>
+}
+
+function ButtonRows<T extends string>({ names, order, hidden, reorder, hide }: {
+  names: Record<T, string>; order: T[]; hidden: T[]; reorder: (order: T[]) => void; hide: (hidden: T[]) => void
+}) {
+  const move = (index: number, direction: number) => {
+    const next = order.slice()
+    next.splice(index + direction, 0, ...next.splice(index, 1))
+    reorder(next)
+  }
+  return order.map((id, index) => {
+    const label = t(names[id])
+    return <div className="cete_set_row cete_order_row" key={id}>
+      <div className="cete_set_copy"><strong>{label}</strong></div>
+      <div className="cete_set_control">
+        {([-1, 1] as const).map(dir => {
+          const title = dir < 0 ? t("上移 {name}", { name: label }) : t("下移 {name}", { name: label })
+          return <button type="button" key={dir} className="cete_icon_btn" aria-label={title} title={title}
+            disabled={index + dir < 0 || index + dir >= order.length} onClick={() => move(index, dir)}>
+            <Icon name={dir < 0 ? 'arrowUp' : 'arrowDown'} size={15} />
+          </button>
+        })}
+        <Switch label={label} value={!hidden.includes(id)}
+          onChange={visible => hide(visible ? hidden.filter(key => key !== id) : [...hidden, id])} />
+      </div>
+    </div>
+  })
+}
+
+export function SidebarButtonOptions() {
+  const prefs = useWorkbenchPreferences()
+  const report = useContext(SaveReport)
+  const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
+  return <>
+    <SettingGroup title={t("侧栏导航")} note={t("关闭开关可隐藏入口，快捷键仍可使用。")}
+      action={<Reset label={t("恢复默认")} keys={['navigationOrder', 'hiddenNavigation']} />}>
+      <ButtonRows names={navigationButtons} order={prefs.navigationOrder} hidden={prefs.hiddenNavigation}
+        reorder={navigationOrder => set({ navigationOrder })} hide={hiddenNavigation => set({ hiddenNavigation })} />
+    </SettingGroup>
+    <SettingGroup title={t("左上角按钮")} action={<Reset label={t("恢复默认")} keys={['buttonOrder', 'hiddenButtons']} />}>
+      <ButtonRows names={sidebarButtons} order={prefs.buttonOrder} hidden={prefs.hiddenButtons}
+        reorder={buttonOrder => set({ buttonOrder })} hide={hiddenButtons => set({ hiddenButtons })} />
+    </SettingGroup>
+  </>
 }
 
 export function AppearanceOptions() {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
   const expanded = useExpandedReplies()
-  function move(index: number, direction: number) {
-    const buttonOrder = prefs.buttonOrder.slice()
-    buttonOrder.splice(index + direction, 0, ...buttonOrder.splice(index, 1))
-    set({ buttonOrder })
-  }
   const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
@@ -56,22 +96,7 @@ export function AppearanceOptions() {
       <Toggle label={t("紧凑列表")} value={prefs.compact} onChange={compact => set({ compact })} />
       <Toggle label={t("显示未读提示")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />
     </SettingGroup>
-    <SettingGroup title={t("左上角按钮")} action={<Reset label={t("恢复默认")} keys={['buttonOrder', 'hiddenButtons']} />}>
-      {prefs.buttonOrder.map((id, index) => {
-        const label = t(sidebarButtons[id])
-        return <div className="cete_set_row cete_order_row" key={id}>
-          <div className="cete_set_copy"><strong>{label}</strong></div>
-          <div className="cete_set_control">{([-1, 1] as const).map(dir => <button type="button" key={dir} className="cete_icon_btn"
-            aria-label={dir < 0 ? t("上移 {name}", { name: label }) : t("下移 {name}", { name: label })}
-            disabled={index + dir < 0 || index + dir >= prefs.buttonOrder.length} onClick={() => move(index, dir)}>
-            <Icon name={dir < 0 ? 'arrowUp' : 'arrowDown'} size={15} />
-          </button>)}
-            <Switch label={label} value={!prefs.hiddenButtons.includes(id)}
-              onChange={visible => set({ hiddenButtons: visible ? prefs.hiddenButtons.filter(key => key !== id) : [...prefs.hiddenButtons, id] })} />
-          </div>
-        </div>
-      })}
-    </SettingGroup>
+    <SidebarButtonOptions />
   </>
 }
 

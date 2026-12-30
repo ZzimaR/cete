@@ -1,19 +1,35 @@
-import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { ChatGPTAction, ChatGPTState } from '@cete/contracts/desktop.ts'
+import type { ChatGPTAction, ChatGPTFailure, ChatGPTState } from '@cete/contracts/desktop.ts'
 import { validModel } from '@cete/contracts/providers.ts'
+import { authorizationPage } from './authorization.ts'
 
 const issuer = 'https://auth.openai.com'
 const resource = 'https://api.openai.com/v1'
 const permission = 'chatgpt.tokens.use.direct'
 const opaque = () => randomBytes(32).toString('base64url')
+const newHostId = () => 'urn:uuid:' + randomUUID()
 type Tokens = { access: string; refresh?: string; expires: number; direct: boolean }
 type Account = { client: string; subject: string; name: string; tokens?: Tokens; models?: ChatGPTState['models'] }
 type Registration = { host: string; active?: string; accounts: Account[] }
 type Host = { open(url: string): Promise<void>; seal(value: string): string | undefined; decrypt(value: string): string }
 type Grant = { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; scope?: string; error?: string }
+
+// Only report the failed step to the renderer. OAuth errors can contain credentials.
+export class ChatGPTError extends Error {
+  step: ChatGPTFailure
+  constructor(step: ChatGPTFailure) {
+    super(step)
+    this.step = step
+  }
+}
+
+async function atStep<T>(step: ChatGPTFailure, operation: () => Promise<T>) {
+  try { return await operation() }
+  catch (error) { throw error instanceof ChatGPTError ? error : new ChatGPTError(step) }
+}
 
 async function request(url: string, form?: Record<string, string>, token?: string) {
   return fetch(url, {
@@ -45,10 +61,12 @@ async function identity(token: string, client: string, nonce: string) {
   if (!key || !verify('RSA-SHA256', Buffer.from(parts.slice(0,2).join('.')),
     createPublicKey({ format: 'jwk', key }), Buffer.from(parts[2]!, 'base64url'))) throw Error()
   const { iss, aud, azp, sub, email, exp, nonce: returned } = decode(parts[1]!)
+  // A single audience can be encoded either as a string or as a one-element array.
+  const audiences = Array.isArray(aud) ? aud : [aud]
   if (iss !== issuer || returned !== nonce || typeof sub !== 'string' || !sub ||
       typeof exp !== 'number' || exp * 1000 <= Date.now() ||
-      !(aud === client || (Array.isArray(aud) && aud.includes(client) && azp === client)) ||
-      (azp && azp !== client)) throw Error()
+      !audiences.includes(client) || (audiences.length > 1 && azp !== client) ||
+      (azp !== undefined && azp !== client)) throw Error()
   return { subject: sub, name: typeof email === 'string' ? email : 'ChatGPT' }
 }
 
@@ -63,8 +81,9 @@ async function authorize(host: Host, hostId: string, signal: AbortSignal, accoun
       res.writeHead(400).end()
       return
     }
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
-      .end('请返回 Cete。 Return to Cete.')
+    const error = url.searchParams.get('error')
+    authorizationPage(res, req.headers['accept-language'], error === 'access_denied' ? 'cancelled'
+      : error !== null || !url.searchParams.get('code') ? 'failed' : 'received')
     callback.resolve(url.searchParams)
   })
   const cancel = () => callback.reject(Error())
@@ -128,7 +147,7 @@ async function revoke(client_id: string, token: string) {
 
 /** Only main owns the renewable credentials. Serialize rotation and account changes. */
 export class ChatGPTAccounts {
-  private data: Registration = { host: opaque(), accounts: [] }
+  private data: Registration = { host: newHostId(), accounts: [] }
   private queue: Promise<unknown> = Promise.resolve()
   private file: string
   private host: Host
@@ -139,17 +158,22 @@ export class ChatGPTAccounts {
     this.file = file
     this.host = host
     if (existsSync(file)) {
-      try { this.data = JSON.parse(host.decrypt(readFileSync(file, 'utf8'))) }
-      catch { this.locked = true }
+      try {
+        this.data = JSON.parse(host.decrypt(readFileSync(file, 'utf8')))
+        // Older builds used a raw 32-byte nonce. Persist its replacement before opening the browser.
+        if (/^[A-Za-z0-9_-]{43}$/.test(this.data.host)) this.data.host = newHostId()
+      } catch { this.locked = true }
     }
   }
 
   private save() {
-    if (this.locked) throw Error()
-    const sealed = this.host.seal(JSON.stringify(this.data))
-    if (!sealed) throw Error()
-    writeFileSync(this.file + '.tmp', sealed, { mode: 0o600 })
-    renameSync(this.file + '.tmp', this.file)
+    try {
+      if (this.locked) throw Error()
+      const sealed = this.host.seal(JSON.stringify(this.data))
+      if (!sealed) throw Error()
+      writeFileSync(this.file + '.tmp', sealed, { mode: 0o600 })
+      renameSync(this.file + '.tmp', this.file)
+    } catch { throw new ChatGPTError('storage') }
   }
 
   status(): ChatGPTState {
@@ -205,7 +229,7 @@ export class ChatGPTAccounts {
 
   async manage(action: ChatGPTAction) {
     this.pending?.abort()
-    const login = action.kind === 'login' ? await this.signIn(action.client) : undefined
+    const login = action.kind === 'login' ? await atStep('authorization', () => this.signIn(action.client)) : undefined
     return this.enqueue(async () => {
       let account = this.data.accounts.find(a => a.client === action.client)
       if (action.kind === 'logout' && account?.tokens) {
@@ -218,25 +242,30 @@ export class ChatGPTAccounts {
       }
       if (login) {
         const { client, form, nonce } = login
-        const grant = await exchange(client, form)
-        if (!grant?.id) throw Error()
-        const info = await identity(grant.id, client, nonce)
+        const grant = await atStep('exchange', () => exchange(client, form))
+        const id = grant?.id
+        if (!id) throw new ChatGPTError('exchange')
+        const info = await atStep('identity', () => identity(id, client, nonce))
         const existing = this.data.accounts.find(a => a.client === client)
-        if (existing && existing.subject !== info.subject) throw Error()
+        if (existing && existing.subject !== info.subject) throw new ChatGPTError('identity')
         account = { client, ...info, tokens: grant.tokens }
         this.data.accounts = [...this.data.accounts.filter(a => a !== existing), account]
         if (this.data.active === client) delete this.data.active
         this.save()
         if (!grant.tokens.direct) return 'disabled'
       } else if (action.kind !== 'select' || !account) throw Error()
-      const access = await this.renew(account)
-      if (!access) throw Error()
-      const response = await request(resource + '/models', undefined, access)
-      if (!response.ok) throw Error()
-      const { models } = await response.json() as { models: { slug: string; display_name: string; visibility: string }[] }
-      account.models = models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug))
-        .map(m => ({ slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug }))
-      if (!account.models.length) throw Error()
+      const selected = account
+      const access = await atStep('exchange', () => this.renew(selected))
+      if (!access) throw new ChatGPTError('exchange')
+      account.models = await atStep('models', async () => {
+        const response = await request(resource + '/models', undefined, access)
+        if (!response.ok) throw Error()
+        const { models } = await response.json() as { models: { slug: string; display_name: string; visibility: string }[] }
+        const visible = models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug))
+          .map(m => ({ slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug }))
+        if (!visible.length) throw Error()
+        return visible
+      })
       this.data.active = account.client
       this.save()
       return 'ok'

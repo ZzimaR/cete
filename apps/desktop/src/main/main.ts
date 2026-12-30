@@ -17,7 +17,9 @@ import { guardPages } from './pages.ts'
 import { Terminals } from './terminals.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
-import { ChatGPTAccounts } from './chatgpt.ts'
+import { ChatGPTAccounts, ChatGPTError } from './chatgpt.ts'
+import { queryDeepSeekBalance } from './deepseek.ts'
+import { planUsage } from './plan-usage.ts'
 import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
@@ -396,7 +398,12 @@ function registerSettings(backups: BackupManager) {
   ipcMain.handle('settings:chatgpt', async (event, action) => {
     trusted(event)
     try {
+      const refresh = action.kind === 'select' && action.client === accounts.status().active
+      if (action.kind === 'logout' && typeof action.client === 'string') {
+        post({ kind: 'chatgpt-session', client: action.client, action: 'logout' })
+      }
       const result = await accounts.manage(action)
+      if (refresh && result === 'ok') post({ kind: 'chatgpt-session', client: action.client, action: 'refresh' })
       const current = preferences.publicSettings()
       const models = current.enabledModels.chatgpt ?? []
       if (models.length && result === 'ok') {
@@ -406,7 +413,7 @@ function registerSettings(backups: BackupManager) {
         preferences.save({ provider: next as typeof current.provider || official })
       }
       return result
-    } catch { return 'error' }
+    } catch (error) { return error instanceof ChatGPTError ? error.step : 'error' }
     finally {
       configure()
       window?.webContents.send('settings:changed', preferences.publicSettings())
@@ -450,6 +457,14 @@ function registerSettings(backups: BackupManager) {
     trusted(event)
     const result = await dialog.showOpenDialog(window!, { properties: ['openDirectory', 'createDirectory'] })
     return result.canceled ? undefined : result.filePaths[0]
+  })
+  ipcMain.handle('settings:plan-usage', (event, source: unknown) => {
+    trusted(event)
+    return planUsage(source)
+  })
+  ipcMain.handle('settings:deepseek-balance', event => {
+    trusted(event)
+    return queryDeepSeekBalance(preferences)
   })
   ipcMain.handle('settings:test', async (event, input?: TestConnectionInput) => {
     trusted(event)

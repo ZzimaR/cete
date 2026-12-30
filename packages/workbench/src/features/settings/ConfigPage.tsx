@@ -112,7 +112,8 @@ const settingsSections = {
     label: '用量与预算', icon: 'chart',
     keywords: '用量 费用 花费 预算 价格 上限 统计 缓存 usage tokens cost budget price limit',
     confirms: true,
-    render: ({ workbench }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions} />,
+    render: ({ workbench, desktop }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions}
+      chatGPT={!!desktop.settings?.chatGPT?.active} />,
   },
   data: {
     label: '数据', icon: 'archive',

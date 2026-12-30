@@ -1,4 +1,4 @@
-import { ChatGPTAccounts } from './ChatGPTAccounts.tsx'
+import { ChatGPTAccounts, ChatGPTWelcome } from './ChatGPTAccounts.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -23,7 +23,7 @@ import { effortNames, supportedEfforts, type Effort } from '@cete/contracts/reas
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
-import { modelLabel } from './modelLabels.ts'
+import { modelLabel, newestFirst } from './modelLabels.ts'
 import { connectedProviders, connectProvider, keyPages, keyProblem, providerName, testNote } from './connection.ts'
 import { ProviderMark } from './ProviderMark.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
@@ -45,10 +45,18 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
   if (!settings) return null
   const save = (patch: SettingsPatch) => void report(desktop.save(patch))
   const connected = connectedProviders(settings)
+  // A saved account can still be selected or signed in after the active account signs out.
+  const listed: ProviderId[] = settings.chatGPT?.accounts.length && !connected.includes('chatgpt')
+    ? [...connected, 'chatgpt'] : connected
   const levels = supportedEfforts(settings.provider, settings.model)
   const known = connected.includes(settings.provider) ? connected : [settings.provider, ...connected]
+  const options = (id: ProviderId) => {
+    const list = [...new Set([...(id === settings.provider ? [settings.model] : []), ...(settings.enabledModels[id] ?? [])])]
+    return id === 'chatgpt' || id === official ? newestFirst(list, model => model) : list
+  }
   const add = () => setDialog({ kind: 'choose' })
-  const shown = [open.id, settings.provider].find(id => id && connected.includes(id)) ?? connected[0]
+  const shown = [open.id, settings.provider].find(id => id && listed.includes(id)) ?? listed[0]
+  const show = (id: ProviderId) => setOpen(last => ({ id, edition: last.edition }))
   const finish = (id: ProviderId, fresh = false) => {
     setDialog(undefined)
     setOpen(last => ({ id, fresh, edition: last.edition + 1 }))
@@ -62,7 +70,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
             save({ provider, model })
           }}>
           {known.map(id => <optgroup key={id} label={providerName(id, settings.customProviders)}>
-            {[...new Set([...(id === settings.provider ? [settings.model] : []), ...(settings.enabledModels[id] ?? [])])].map(model =>
+            {options(id).map(model =>
               <option key={model} value={id + '\n' + model}>{id === 'chatgpt' ? settings.chatGPT?.models.find(m => m.slug === model)?.name ?? model : modelLabel(model)}</option>)}
           </optgroup>)}
         </select>
@@ -74,24 +82,27 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
     <SettingGroup title={t("服务商")} note={t("可以同时连接多家，再为每个智能体选用不同的模型。密钥只保存在这台电脑上。")}>
       {shown ? <div className="cete_providers">
         <nav aria-label={t("服务商")}>
-          <div>{connected.map(id => {
+          <div>{listed.map(id => {
             const name = providerName(id, settings.customProviders)
+            const count = settings.enabledModels[id]?.length ?? 0
             return <button key={id} type="button" className="cete_provider_row" aria-current={id === shown || undefined}
-              onClick={() => setOpen(last => ({ id, edition: last.edition }))}>
+              onClick={() => show(id)}>
               <ProviderMark id={id} name={name} url={settings.customProviders.find(item => item.id === id)?.baseUrl} />
-              <span><strong>{name}</strong><small>{t("{count} 个模型", { count: settings.enabledModels[id]?.length ?? 0 })}
+              <span><strong>{name}</strong><small>{id === 'chatgpt' && !settings.chatGPT?.active ? t("未选择账号")
+                : count === 1 ? t("1 个模型") : t("{count} 个模型", { count })}
                 {id === settings.provider && ' · ' + t("默认")}</small></span>
             </button>
           })}</div>
           <button type="button" className="cete_btn" onClick={add}><Icon name="plus" size={14} />{t("添加服务商")}</button>
         </nav>
-        <ProviderPanel key={shown + open.edition} id={shown} fresh={open.fresh} settings={settings} setView={setDialog} />
+        <ProviderPanel key={shown + open.edition} id={shown} fresh={open.fresh} settings={settings} setView={setDialog} onManage={() => show(shown)} />
       </div> : <div className="cete_provider_empty">
         <span>{t("还没有连接服务商。填入一个 API 密钥，或使用本机的 Ollama、LM Studio。")}</span>
         <button type="button" className="cete_btn cete_btn_primary" onClick={add}>{t("添加服务商")}</button>
       </div>}
     </SettingGroup>
     {dialog && <ProviderDialog settings={settings} view={dialog} setView={setDialog} onDone={finish} onClose={() => setDialog(undefined)} />}
+    {!dialog && settings.chatGPT?.active && <ChatGPTWelcome />}
   </>
 }
 
@@ -107,6 +118,9 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
 }) {
   const connected = connectedProviders(settings)
   const target = view.kind === 'choose' ? undefined : view.id
+  useEffect(() => {
+    if (target === 'chatgpt' && settings.chatGPT?.models.length) onDone('chatgpt')
+  }, [target, settings.chatGPT, onDone])
   const name = view.kind === 'choose' ? t("添加服务商")
     : target ? providerName(target, settings.customProviders)
     : view.kind === 'custom' && view.name || t("自定义接口")
@@ -139,7 +153,8 @@ function ChooseProvider({ settings, connected, setView, onPick }: {
   return <>
     <section className="cete_provider_group">
       <h4>{t("使用账号")}</h4>
-      <div>{tile('chatgpt', 'ChatGPT', t("在浏览器登录，使用方案额度"), connected.includes('chatgpt'), () => connected.includes('chatgpt') ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}</div>
+      <div>{tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("管理账号") : t("在浏览器登录，使用方案额度"),
+        connected.includes('chatgpt'), () => settings.chatGPT?.accounts.length ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}</div>
     </section>
     <section className="cete_provider_group">
       <h4>{t("用 API 密钥连接")}</h4>
@@ -284,7 +299,7 @@ function CustomForm({ view, settings, onDone }: {
 type PanelProps = { id: ProviderId; settings: DesktopSettings; setView: (view: DialogView) => void }
 
 /** One provider: how it is connected, and which of its models agents may use. */
-function ProviderPanel({ fresh, ...props }: PanelProps & { fresh?: boolean }) {
+function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boolean; onManage: () => void }) {
   const { id, settings, setView } = props
   const bridge = window.ceteDesktop
   const [leaving, setLeaving] = useState(false)
@@ -313,7 +328,8 @@ function ProviderPanel({ fresh, ...props }: PanelProps & { fresh?: boolean }) {
   return <section className="cete_provider_panel" aria-label={name}>
     <header>
       <ProviderMark id={id} name={name} url={custom?.baseUrl} />
-      <div><strong>{name}</strong><small>{account ? t("使用 ChatGPT 方案额度") : custom ? custom.baseUrl : storage === 'environment' ? t("当前使用环境变量中的密钥。")
+      <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("使用 ChatGPT 方案额度") : t("管理账号")
+        : custom ? custom.baseUrl : storage === 'environment' ? t("当前使用环境变量中的密钥。")
         : storage === 'session' ? t("密钥仅保留到退出应用。") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
       {!account && <MenuButton label={t("管理连接")}>{() => <>
         <MenuItem icon="key" onClick={() => setView(custom ? { kind: 'custom', id: custom.id } : { kind: 'key', id: id as BuiltInProviderId, replace: true })}>
@@ -322,7 +338,7 @@ function ProviderPanel({ fresh, ...props }: PanelProps & { fresh?: boolean }) {
       </>}</MenuButton>}
     </header>
     {problem && <Notice tone="error">{problem}</Notice>}
-    {account ? <ChatGPTAccounts state={settings.chatGPT} /> : <ProviderModels {...props} fresh={fresh} queue={queue} />}
+    {account ? <ChatGPTAccounts state={settings.chatGPT} onManage={onManage} /> : <ProviderModels {...props} fresh={fresh} queue={queue} />}
     {leaving && <ConfirmDialog busy={busy} title={custom ? t("删除「{name}」？", { name }) : t("断开「{name}」？", { name })}
       message={(heir && heirModel
         ? t("正在使用它的智能体需要重新选择模型。默认模型会改为 {name} 的 {model}。", { name: providerName(heir, settings.customProviders), model: modelLabel(heirModel) })

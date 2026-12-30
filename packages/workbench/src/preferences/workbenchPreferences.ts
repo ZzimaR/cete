@@ -28,14 +28,25 @@ export const sidebarButtons = {
   locate: '定位当前会话', fold: '展开或收起分组', filters: '排序与显示', collapse: '收起侧栏',
 }
 export type SidebarButton = keyof typeof sidebarButtons
-const buttonIds = Object.keys(sidebarButtons) as SidebarButton[]
-function knownButtons(value: unknown): SidebarButton[] {
-  return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && Object.hasOwn(sidebarButtons, id)))] : []
+export const navigationButtons = {
+  new: '新会话', search: '搜索', inbox: '收件箱', dock: '鱼才码头', plugins: '插件', memory: '记忆',
+}
+export type NavigationButton = keyof typeof navigationButtons
+
+function knownButtons<T extends string>(value: unknown, ids: T[]): T[] {
+  return Array.isArray(value) ? [...new Set(value.filter(id => ids.includes(id)))] : []
+}
+function orderedButtons<T extends string>(value: unknown, ids: T[]): T[] {
+  return [...new Set([...knownButtons(value, ids), ...ids])]
 }
 
 export interface WorkbenchPreferences {
+  codexUsage: boolean
+  antigravityUsage: boolean
   buttonOrder: SidebarButton[]
   hiddenButtons: SidebarButton[]
+  navigationOrder: NavigationButton[]
+  hiddenNavigation: NavigationButton[]
   theme: 'system' | 'light' | 'dark'
   /** The chosen theme. `theme` above is its light or dark version. */
   palette: ThemeName
@@ -56,7 +67,6 @@ export interface WorkbenchPreferences {
   showUnread: boolean
   startNewSession: boolean
   showStarters: boolean
-  /** Memory and Skills stay listed under More in the sidebar. */
   defaultContextMode: 'standard' | 'clean'
   sendShortcut: 'enter' | 'modifier'
   /** The user's own avatar. Empty means the account picture, or the first portrait without one. */
@@ -64,7 +74,9 @@ export interface WorkbenchPreferences {
 }
 
 export const defaults: WorkbenchPreferences = {
-  buttonOrder: buttonIds, hiddenButtons: [],
+  buttonOrder: Object.keys(sidebarButtons) as SidebarButton[], hiddenButtons: [],
+  codexUsage: false, antigravityUsage: false,
+  navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
   sound: true, soundVolume: 60, startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
@@ -77,12 +89,16 @@ function read(): WorkbenchPreferences {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
+    values.codexUsage = stored.codexUsage === true
+    values.antigravityUsage = stored.antigravityUsage === true
     for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'sessionPreview', 'sound'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
-    values.buttonOrder = [...new Set([...knownButtons(stored.buttonOrder), ...buttonIds])]
-    values.hiddenButtons = knownButtons(stored.hiddenButtons)
+    values.buttonOrder = orderedButtons(stored.buttonOrder, defaults.buttonOrder)
+    values.hiddenButtons = knownButtons(stored.hiddenButtons, defaults.buttonOrder)
+    values.navigationOrder = orderedButtons(stored.navigationOrder, defaults.navigationOrder)
+    values.hiddenNavigation = knownButtons(stored.hiddenNavigation, defaults.navigationOrder)
     if (Number.isFinite(stored.soundVolume)) values.soundVolume = Math.min(100, Math.max(0, stored.soundVolume))
     if (isThemeName(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize

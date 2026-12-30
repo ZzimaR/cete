@@ -2,6 +2,7 @@ import { BUTLER_ID } from '@cete/contracts/butler.ts'
 import { displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
+import { SidebarButtonOptions } from '../settings/WorkbenchOptions.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { rosterSorts, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
@@ -142,6 +143,7 @@ export function ConversationSidebar({
   const [dragState, setDragState] = useState<{ id: string; kind: 'bot' | 'room' } | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; pos: 'before' | 'after' } | null>(null)
   const prefs = useWorkbenchPreferences()
+  const [customize, setCustomize] = useState(false)
   const { sidebarLayout, rosterSort } = prefs
   const togglePinTarget = (id: string) => {
     setPinnedTargets(prev => {
@@ -434,7 +436,11 @@ export function ConversationSidebar({
   )
 
   return (
-    <aside className="cete_sidebar" data-rail={rail || undefined}>
+    <><aside className="cete_sidebar" data-rail={rail || undefined} onContextMenu={event => {
+      if (!(event.target instanceof Element && event.target.closest('.cete_workspace_nav'))) return
+      event.preventDefault()
+      setCustomize(true)
+    }}>
       {menu}
       <div className="cete_brand" data-window-drag="">
         <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
@@ -580,9 +586,16 @@ export function ConversationSidebar({
         </form>
       </Dialog>}
       <div className="cete_sidebar_foot">
-        <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme}
+        <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={() => setCustomize(true)}
           onUsage={onUsage} onGuide={onGuide} />
       </div>
     </aside>
+      {customize && <Dialog className="cete_sidebar_options" label={t("自定义侧栏")} onClose={() => setCustomize(false)}>
+        <DialogHead title={t("自定义侧栏")} onClose={() => setCustomize(false)} />
+        <div className="cete_modal_body">
+          <SidebarButtonOptions />
+        </div>
+      </Dialog>}
+    </>
   )
 }

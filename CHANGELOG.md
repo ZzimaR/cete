@@ -6,6 +6,9 @@
 
 ### 简体中文
 
+- 模型列表按版本从新到旧列出 GPT 和 DeepSeek 模型。在 Windows 的「插件 → 已安装」中，可开启本机 Codex 和 Antigravity 余量显示。悬停或聚焦余量条可查看各组剩余比例与重置时间。本机 Codex 与 Cete 连接的 ChatGPT 可能使用不同的账号和额度。
+- 右键侧栏导航或从左下角头像菜单打开「自定义侧栏」，可调整六个入口的顺序，也可只留「插件」和「记忆」。全部隐藏后，仍可从头像菜单或「设置 → 外观」恢复。
+- 对话中的模型菜单可按服务商筛选、搜索和对比推理档位，点击档位名即可切换。DeepSeek 官方连接支持按需查询余额。ChatGPT 可查看方案用量，切换账号和刷新模型无需重新登录。
 - 从设置新建会话后可直接输入。重建管家后，消息中的默认姓名跟随界面语言。工作室会为复核保留回合，暂停时可从进度中查看此前的成果和未验收草稿。群聊点名后明确禁止命令时，同轮也会禁用异步委派。
 - 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
 - 招募预览显示当前默认权限与已有成员的实际权限。更新新建角色的交付和复核分工，工作室会退回超过明确字数上限的报告。重复测试 MCP 服务时保留本次令牌和工具选择。
@@ -13,6 +16,8 @@
 - 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
 - 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
 - 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。Windows 托盘预览会避开隐藏图标面板。
+- ChatGPT 模型可在设置、智能体和会话中选择推理强度。支持关闭推理的模型会额外显示 Off。
+- 修复了 ChatGPT 授权页面打不开，以及浏览器授权后账号验证失败的问题。之前尝试过登录的用户可以直接重试。登录失败时会提示具体步骤。
 - **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
 - **重做右侧面板。** 打开时先看到一张清单：文件、审查、终端、浏览器、任务列表、追问、命令记录和动态，群聊还有概览、流程和成果。点开的内容变成带图标、可以关闭的标签，旁边的「+」继续添加。每个会话记住自己的标签。窗口较窄时面板占满对话的位置，不再把页面挤乱。
 - **自带终端。** 在当前会话的工作目录里打开你自己的命令行，可以同时开几个，关上面板程序也继续运行。智能体看不到也用不了它。智能体运行过的命令改到「命令记录」。
@@ -96,6 +101,9 @@
 
 ### English
 
+- The picker orders versioned GPT and DeepSeek models newest first. On Windows, enable local Codex and Antigravity limits in Plugins → Installed. Hover or focus a meter for the remaining percentage and reset time per group. Local Codex and the ChatGPT connection in Cete may use different accounts and limits.
+- Right-click a sidebar navigation item or choose **Customize sidebar** from your profile menu to reorder the six items or keep just Plugins and Memory. Even if you hide them all, you can restore them from your profile menu or **Settings → Appearance**.
+- Filter models by provider, search and compare reasoning levels in the composer. Click a level to select it. Check the official DeepSeek balance on demand. View ChatGPT plan usage, switch accounts or refresh models without signing in again.
 - Type immediately after starting a session from Settings. Messages from a restored Butler show its default name in the interface language. Studios reserve turns for review and let you open earlier work and unapproved drafts from the paused plan. An explicit instruction against commands after a mention also disables background delegation for that turn.
 - Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.
 - Hiring previews show default access and each returning agent’s access. New roles have clearer delivery and review duties. Studios send overlong reports back for revision when they recognize an explicit limit. Retesting an MCP service preserves the current token and tool choices.
@@ -103,6 +111,8 @@
 - Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.
 - Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
 - Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. On Windows, tray previews leave space for hidden icons.
+- Choose reasoning effort for ChatGPT models in settings, per agent or per conversation. Models that can disable reasoning also offer Off.
+- Fixed ChatGPT sign-in failures when opening the login page and verifying the account after browser authorization. You can retry without resetting your profile. Errors now identify the step that failed.
 - **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.
 - **New side panel.** It opens with a list: Files, Review, Terminal, Browser, Tasks, Ask, Command log and Activity, plus Overview, Flow and Results in rooms. What you open becomes a tab with an icon that can be closed, and **+** beside the tabs adds more. Each session keeps its own tabs. In a narrow window the panel takes the place of the conversation instead of squeezing the page.
 - **A terminal inside Cete.** Open your own shell in the working folder of the session. You can have several, and programs keep running while the panel is closed. Agents can neither see nor use it. The commands agents ran are now under Command log.

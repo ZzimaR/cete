@@ -89,7 +89,10 @@ export const settingsStyles = `
 :is(.cete_set_control, .cete_set_group_head) .cete_btn:not(.cete_btn_primary), .cete_cfg_shell :is(.cete_set_control :is(select, .cete_set_field input), .cete_usage_head select).cete_input {
   border: 1px solid transparent; background: var(--cete-fill);
 }
-.cete_cfg_shell { --cete-fill: color-mix(in srgb, var(--cete-fg) 6%, transparent); --cete-fill-hover: color-mix(in srgb, var(--cete-fg) 11%, transparent); }
+:is(.cete_cfg_shell, .cete_sidebar_options) { --cete-fill: color-mix(in srgb, var(--cete-fg) 6%, transparent); --cete-fill-hover: color-mix(in srgb, var(--cete-fg) 11%, transparent); }
+.cete_sidebar_options { width: min(460px, 100%); }
+.cete_set_row.cete_order_row { min-height: 44px; padding-block: 6px; gap: 12px; }
+.cete_order_row .cete_set_control { flex: none; flex-wrap: nowrap; }
 :is(.cete_set_control, .cete_set_group_head) .cete_btn:not(.cete_btn_primary):hover:enabled, .cete_cfg_shell :is(.cete_set_control, .cete_usage_head) select.cete_input:hover:enabled { background: var(--cete-fill-hover); }
 .cete_set_control .cete_segment { padding: 2px; background: var(--cete-fill); }
 .cete_set_slider { width: 190px; accent-color: var(--cete-brand); cursor: pointer; }
@@ -122,7 +125,7 @@ code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-s
 }
 .cete_set_switch:checked { background: var(--cete-brand); }
 .cete_set_switch:checked::before { transform: translateX(16px); }
-.cete_cfg_shell .cete_set_switch:focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
+:is(.cete_cfg_shell, .cete_sidebar_options) .cete_set_switch:focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
 .cete_set_toggle:has(input:disabled), .cete_set_toggle input:disabled { cursor: default; }
 .cete_set_switch:disabled { opacity: .5; }
 

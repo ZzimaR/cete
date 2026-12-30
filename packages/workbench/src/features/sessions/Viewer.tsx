@@ -61,12 +61,13 @@ function PortraitPicker({ picked, url, onUpload }: { picked: string; url?: strin
   </div>
 }
 
-export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onUsage, onGuide }: {
+export function Viewer({ identity, warning, dark, onSettings, onCustomize, onToggleTheme, onUsage, onGuide }: {
   identity?: ViewerIdentity
   /** Shown under the name only while something needs attention, such as a missing model. */
   warning?: string
   dark: boolean
   onSettings: () => void
+  onCustomize: () => void
   onToggleTheme: () => void
   onUsage: () => void
   onGuide: () => void
@@ -124,6 +125,9 @@ export function Viewer({ identity, warning, dark, onSettings, onToggleTheme, onU
       </form>)}
       <button type="button" className="cete_menu_row" onClick={() => { close(); onSettings() }}>
         <Icon name="settings" size={15} />{t("设置")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
+      </button>
+      <button type="button" className="cete_menu_row" onClick={() => { close(); onCustomize() }}>
+        <Icon name="sidebar" size={15} />{t("自定义侧栏")}
       </button>
       <button type="button" className="cete_menu_row" onClick={onToggleTheme}>
         <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换到浅色") : t("切换到深色")}

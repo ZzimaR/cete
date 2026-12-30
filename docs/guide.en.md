@@ -261,6 +261,12 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 **Connect ChatGPT**  In Settings → Models → Add provider, choose ChatGPT, then Continue with ChatGPT. Authorize in your system browser, then choose a default model. Each account and workspace has its own grant. Your ChatGPT plan sets usage limits. Refresh the catalog or sign out from the same panel. Cete keeps the registration for future sign-ins. Secure system storage is required.
 
+Open the model list in the composer to filter by provider or search by name. Select the waves beside the model to change reasoning effort for this session. Available levels depend on the model. Select **View plan usage** to manage usage in ChatGPT. If the plan or app reaches its limit, Cete pauses requests for that account. Refresh models when usage is available again.
+
+**Plan limits on Windows**  Turn on Codex or Antigravity under **Plugins → Installed**. Cete checks usage through the signed-in official Codex app for Windows (default profile) or Antigravity CLI in its default location. While this page or the model list is open, limits refresh every minute. Each meter shows the lowest percentage remaining. Hover or focus with Tab for groups and reset times. A dash means the information is unavailable. Codex may use a different account and limits from the ChatGPT connection in Cete. Enabling these meters does not add either client as a model provider.
+
+Right-click a top sidebar item or open **Customize sidebar** from the profile menu to reorder or hide the six items. Even if all are hidden, you can restore them from the profile menu or **Settings → Appearance**.
+
 Open Plugins in the sidebar to see what is installed, browse the marketplace, and manage skills and MCP services. Settings → Plugins shows the same content. To connect a service, add it under MCP services, test it, choose tools and agents, then save and enable. Review the manifest before installing from a folder or the marketplace. See [Extensions](../apps/desktop/EXTENSIONS.md#english).
 
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.

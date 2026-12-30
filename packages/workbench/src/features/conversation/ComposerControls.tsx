@@ -130,6 +130,10 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
           }
         }} />
     </div>
+    <div className="cete_effort_stops">
+      {options.map((option, i) => <button type="button" key={option.id} className="cete_text_action"
+        title={option.name} aria-pressed={i === index} disabled={busy} onClick={() => commit(i)}>{option.name}</button>)}
+    </div>
     {!busy && preview !== undefined && pointer.current === null &&
       <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
     {reset && <button type="button" className="cete_menu_row cete_effort_reset" disabled={busy} onClick={reset}>

@@ -9,6 +9,7 @@ export type TraySummary = {
 }
 
 export type Command =
+  | { kind: 'chatgpt-session'; client: string; action: 'refresh' | 'logout' }
   | { kind: 'access'; id: number; token?: string }
   | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }
   | { kind: 'page'; id: number; text?: string }

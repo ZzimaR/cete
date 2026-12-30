@@ -431,7 +431,8 @@ try {
     await menu.waitFor()
     await page.waitForTimeout(150)
     await shot('four-level-menu')
-    await editor.click()
+    // Click outside the effort popover, which can cover the middle of the input.
+    await editor.click({ position: { x: 8, y: 8 } })
     await menu.waitFor({ state: 'hidden' })
     await switchModel('deepseek-official')
     // This model has no XHigh, so the next level up is used.

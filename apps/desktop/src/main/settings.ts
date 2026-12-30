@@ -24,7 +24,7 @@ import {
 import { defaultEffort, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { settings } from '@cete/contracts/settings.ts'
 
-type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; models?: string[]; enabled?: string[] }
+type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; explicitOff?: boolean; models?: string[]; enabled?: string[] }
 interface Stored {
   provider: ProviderId
   profiles: Partial<Record<ProviderId, Profile>>
@@ -107,15 +107,22 @@ function apply(stored: Stored, patch: SettingsPatch) {
   }
   const previous = stored.profiles[stored.provider]
   const allowed = supportedEfforts(stored.provider, stored.model)
-  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? previous?.reasoningEffort) ?? defaultEffort(allowed)
+  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? previous?.reasoningEffort) ?? defaultEffort(allowed, stored.provider, stored.model)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
-  stored.profiles[stored.provider] = {
+  const profile: Profile = {
     ...previous,
     model: stored.model,
     reasoningEffort: stored.reasoningEffort,
     ...(previous?.enabled && !previous.enabled.includes(stored.model) ? { enabled: [...previous.enabled, stored.model] } : {}),
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
   }
+  if (stored.provider === 'chatgpt') {
+    if (!allowed.length) profile.reasoningEffort = previous?.reasoningEffort
+    else if (stored.reasoningEffort !== 'off') delete profile.explicitOff
+    else if (patch.reasoningEffort === 'off') profile.explicitOff = true
+    else if (!profile.explicitOff) delete profile.reasoningEffort
+  }
+  stored.profiles[stored.provider] = profile
   if (patch.defaultPermission !== undefined) {
     stored.defaultPermission = standingPolicies.find(policy => policy === patch.defaultPermission) ?? defaultDesktopPolicy
   }
@@ -177,8 +184,14 @@ export class Preferences {
         const { model, encryptedKey, reasoningEffort } = profile
         const models = sanitizeModelList(id, profile.models)
         const enabled = sanitizeModelList(id, profile.enabled)
-        this.stored.profiles[id] = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}),
+        const restored: Profile = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}),
           ...(enabled?.length ? { enabled } : {}) }
+        // Before ChatGPT had an effort menu, every save wrote an Off placeholder.
+        if (id === 'chatgpt' && reasoningEffort === 'off') {
+          if (profile.explicitOff === true) restored.explicitOff = true
+          else delete restored.reasoningEffort
+        }
+        this.stored.profiles[id] = restored
         if (encryptedKey && id !== 'chatgpt') {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
