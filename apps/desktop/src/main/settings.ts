@@ -108,12 +108,15 @@ function sanitizeCustomProvider(input: CustomProviderUpsert, existingId?: Custom
   return { id, name, baseUrl, model, ...(input.protocol === 'anthropic' ? { protocol: 'anthropic' as const } : {}) }
 }
 
-function apply(stored: Stored, patch: SettingsPatch) {
+function apply(stored: Stored, patch: SettingsPatch, antigravity?: import('@cete/contracts/desktop.ts').AntigravityState) {
   if (patch.provider !== undefined) {
     if (!isProvider(patch.provider, stored.customProviders)) throw Error('Invalid provider')
     stored.provider = patch.provider
     const info = resolveProviderInfo(stored.provider, stored.customProviders)
-    stored.model = stored.profiles[stored.provider]?.model ?? info?.model ?? providers[official].model
+    stored.model = stored.profiles[stored.provider]?.model
+      ?? (stored.provider === 'antigravity' ? antigravity?.models[0]?.slug : undefined)
+      ?? info?.model
+      ?? providers[official].model
   }
   if (patch.model !== undefined) {
     if (typeof patch.model !== 'string' || !validModel(stored.provider, patch.model)) throw Error('Invalid model')
@@ -121,8 +124,13 @@ function apply(stored: Stored, patch: SettingsPatch) {
   }
   const previous = stored.profiles[stored.provider]
   const own = previous?.options?.[stored.model]
-  const allowed = supportedEfforts(stored.provider, stored.model, own?.levels)
-  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? own?.effort ?? previous?.reasoningEffort) ?? defaultEffort(allowed, stored.provider, stored.model)
+  const agModel = stored.provider === 'antigravity' ? antigravity?.models.find(item => item.slug === stored.model) : undefined
+  const allowed = stored.provider === 'antigravity'
+    ? (agModel?.efforts ?? [])
+    : supportedEfforts(stored.provider, stored.model, own?.levels)
+  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? own?.effort ?? previous?.reasoningEffort)
+    ?? (agModel?.defaultEffort && allowed.includes(agModel.defaultEffort) ? agModel.defaultEffort : undefined)
+    ?? defaultEffort(allowed, stored.provider, stored.model)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
   const profile: Profile = {
     ...previous,
@@ -172,6 +180,7 @@ export class Preferences {
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()
 
   chatGPT?: () => import('@cete/contracts/desktop.ts').ChatGPTState
+  antigravity?: () => import('@cete/contracts/desktop.ts').AntigravityState
 
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
@@ -202,7 +211,7 @@ export class Preferences {
         const { model, encryptedKey, reasoningEffort } = profile
         const models = sanitizeModelList(id, profile.models)
         const enabled = sanitizeModelList(id, profile.enabled)
-        const hidden = id === 'chatgpt' ? sanitizeModelList(id, profile.hidden) : undefined
+        const hidden = id === 'chatgpt' || id === 'antigravity' ? sanitizeModelList(id, profile.hidden) : undefined
         const options = sanitizeOptions(id, profile.options)
         const restored: Profile = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}), ...(options ? { options } : {}),
           ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
@@ -212,7 +221,7 @@ export class Preferences {
           else delete restored.reasoningEffort
         }
         this.stored.profiles[id] = restored
-        if (encryptedKey && id !== 'chatgpt') {
+        if (encryptedKey && id !== 'chatgpt' && id !== 'antigravity') {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
           } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
@@ -251,9 +260,17 @@ export class Preferences {
     const listed = providerModels.chatgpt = chatGPT?.models.map(m => m.slug) ?? []
     const shown = listed.filter(model => !profiles.chatgpt?.hidden?.includes(model) || values.provider === 'chatgpt' && model === values.model)
     enabledModels.chatgpt = shown.length ? shown : listed
+    const antigravity = this.antigravity?.()
+    const agConnected = Boolean(antigravity?.connected && antigravity.models.length)
+    configuredProviders.antigravity = agConnected
+    keyStorage.antigravity = agConnected ? 'system' : 'none'
+    const agListed = providerModels.antigravity = antigravity?.models.map(m => m.slug) ?? []
+    const agShown = agListed.filter(model => !profiles.antigravity?.hidden?.includes(model) || values.provider === 'antigravity' && model === values.model)
+    enabledModels.antigravity = agShown.length ? agShown : agListed
     return {
       ...values,
       chatGPT,
+      antigravity,
       customProviders: this.stored.customProviders.map(item => ({ ...item })),
       configuredProviders,
       keyStorage,
@@ -262,7 +279,7 @@ export class Preferences {
       modelOptions,
       dataDir: this.dataDir,
       credentialStorage: keyStorage[values.provider] ?? 'none',
-      hasKey: values.provider === 'chatgpt' ? connected : Boolean(this.credential()),
+      hasKey: values.provider === 'chatgpt' ? connected : values.provider === 'antigravity' ? agConnected : Boolean(this.credential()),
     }
   }
 
@@ -286,7 +303,9 @@ export class Preferences {
     }
     const next = structuredClone(this.stored)
     const keyUpdates = new Map<ProviderId, { key: string; storage: CredentialStorage } | null>()
-    const connected = (id: ProviderId) => id === 'chatgpt' ? !!this.chatGPT?.().models.length : isCustomProviderId(id)
+    const connected = (id: ProviderId) => id === 'chatgpt' ? !!this.chatGPT?.().models.length
+      : id === 'antigravity' ? Boolean(this.antigravity?.().connected && this.antigravity?.().models.length)
+      : isCustomProviderId(id)
       ? next.customProviders.some(item => item.id === id)
       : Boolean((keyUpdates.has(id) ? keyUpdates.get(id) : this.keys.get(id))?.key)
     /** Seal a key into its profile. The plain key is only kept in memory. */
@@ -373,9 +392,11 @@ export class Preferences {
         // The provider's strength is a copy of the default model's own. Without the original, the copy goes as well.
         if (before && !profile.options?.[current]?.effort) delete profile.reasoningEffort
       }
-      if (id === 'chatgpt' && profile.enabled) {
+      if ((id === 'chatgpt' || id === 'antigravity') && profile.enabled) {
         const { enabled: offered, hidden = [] } = profile
-        const listed = this.chatGPT?.().models.map(item => item.slug) ?? []
+        const listed = id === 'chatgpt'
+          ? (this.chatGPT?.().models.map(item => item.slug) ?? [])
+          : (this.antigravity?.().models.map(item => item.slug) ?? [])
         // Another account may list the models that are missing here.
         profile.hidden = [...hidden.filter(model => !listed.includes(model)), ...listed.filter(model => !offered.includes(model))]
         delete profile.enabled
@@ -385,7 +406,7 @@ export class Preferences {
       adopt(id)
     }
 
-    apply(next, patch)
+    apply(next, patch, this.antigravity?.())
 
     if (typeof patch.defaultWorkspace === 'string') {
       const folder = patch.defaultWorkspace.trim()

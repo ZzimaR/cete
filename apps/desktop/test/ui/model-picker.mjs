@@ -22,6 +22,18 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await connectChatGPT({ app, page }, ['gpt-6.2-sol','gpt-6.3-astra','gpt-6.1-terra','gpt-unknown'])
     await app.evaluate(({ ipcMain }) => {
       globalThis.asked = new Set()
+      globalThis.antigravityProbe = async () => {
+        if (globalThis.signedOut) return { status: 'unauthenticated' }
+        return {
+          status: 'ok',
+          models: [{
+            slug: 'gemini-4-neon', name: 'Gemini Neon',
+            efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium',
+            variants: { low: 'gemini-4-neon-low', medium: 'gemini-4-neon-medium', high: 'gemini-4-neon-high', xhigh: 'gemini-4-neon-xhigh' },
+            contextWindow: 1048576,
+          }],
+        }
+      }
       ipcMain.removeHandler('settings:plan-usage')
       ipcMain.handle('settings:plan-usage', (_, source) => {
         globalThis.asked.add(source)
@@ -56,7 +68,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     assert.deepEqual(await menu.locator('.cete_model_option').evaluateAll(all => all.map(el => el.getAttribute('aria-label'))),
       ['GPT-6.2 Sol', 'GPT-6.3 Astra', 'GPT-6.1 Terra', 'gpt-unknown'])
     assert.equal(await box(), opened)
-    assert.equal(await menu.locator('.cete_plan_in_use a').getAttribute('href'), 'https://chatgpt.com/settings/usage')
+    assert.equal(await menu.locator('.cete_plan_in_use').count(), 0)
     await shot('chatgpt-models')
     // The strength opens the dial. Dragging it chooses another model together with its strength.
     const terra = menu.locator('.cete_model_row').filter({ hasText: 'GPT-6.1 Terra' })
@@ -135,7 +147,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await panel.getByRole('alert').waitFor()
       await shot('plugin-refused')
       await app.evaluate(() => { globalThis.signedOut = false })
-      await connect.click()
+      await panel.getByRole('button', { name: zh ? '重新检测并连接' : 'Retry connection' }).click()
       await panel.getByText(zh ? '剩余 12%' : '12% left').waitFor()
       await shot('plugin-usage')
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
@@ -162,17 +174,18 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       }), 'Picker fits at ' + width)
       await shot('picker-' + width)
       if (process.platform === 'win32' && (width === 900 || width === 420)) {
-        const meter = menu.locator('.cete_plan_gauge').nth(1)
-        await meter.getByText('12%').waitFor()
-        await meter.hover()
+        const agTab = menu.locator('.cete_rail_tab[data-tab="antigravity"][data-plan]')
+        await agTab.locator('.cete_plan_glass').waitFor()
+        await agTab.hover()
         await menu.getByText('Gemini Models').waitFor()
+        await menu.locator('.cete_plan_detail:visible').getByText('12%').waitFor()
         await shot('limits-' + width)
         await page.mouse.move(5, 5)
         await menu.getByText('Gemini Models').waitFor({ state: 'hidden' })
-        const codex = menu.locator('.cete_plan_gauge').first()
-        await codex.focus()
+        const codexTab = menu.locator('.cete_rail_tab[data-tab="chatgpt"][data-plan]')
+        await codexTab.focus()
         await menu.locator('.cete_plan_detail:visible').getByText('38%').waitFor()
-        await codex.press('Escape')
+        await codexTab.press('Escape')
         await field.focus()
       }
     }

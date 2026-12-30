@@ -8,6 +8,7 @@ export const providers = {
   siliconflow: { name: '硅基流动', url: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen3-32B' },
   anthropic: { name: 'Anthropic', url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-6' },
   chatgpt: { name: 'ChatGPT', url: 'https://api.openai.com/v1', model: '' },
+  antigravity: { name: 'Antigravity', url: '', model: '' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
   gemini: { name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-helium' },
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' },
@@ -19,7 +20,7 @@ export type CustomProviderId = `custom:${string}`
 export type ProviderId = BuiltInProviderId | CustomProviderId
 
 /** The request format an endpoint understands. */
-export type Protocol = 'openai' | 'anthropic'
+export type Protocol = 'openai' | 'anthropic' | 'acp'
 
 export interface ProviderEndpoint {
   url: string
@@ -86,7 +87,8 @@ export function normalizeProviderBaseUrl(raw: unknown): string | undefined {
 /** Resolve either a saved or draft endpoint. Built-in origins and protocols are fixed. */
 export function resolveProviderEndpoint(id: ProviderId, customUrl?: unknown, customProtocol?: unknown): ProviderEndpoint | undefined {
   if (isBuiltInProvider(id)) {
-    return { url: providers[id].url, protocol: id === 'anthropic' ? 'anthropic' : 'openai', isCustom: false }
+    const protocol: Protocol = id === 'anthropic' ? 'anthropic' : id === 'antigravity' ? 'acp' : 'openai'
+    return { url: providers[id].url, protocol, isCustom: false }
   }
   const url = normalizeProviderBaseUrl(customUrl)
   return url ? { url, protocol: customProtocol === 'anthropic' ? 'anthropic' : 'openai', isCustom: true } : undefined
@@ -106,7 +108,7 @@ export function resolveProviderInfo(
 
 /** Check the shape of a key before it is sent anywhere. An empty key means none. */
 export function validKey(id: ProviderId, key: string) {
-  if (id === 'chatgpt') return false
+  if (id === 'chatgpt' || id === 'antigravity') return false
   if (!key) return true
   if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
   if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
@@ -137,5 +139,6 @@ export function suggestedModels(listed: readonly string[], recommended?: string)
 /** Models that can read pictures. Undefined means the provider does not say, and the request is allowed. */
 export function supportsImages(provider: ProviderId, model: string): boolean | undefined {
   if (provider === official) return officialModels.find(item => item.id === model)?.inputModalities.includes('image')
-  return /claude-|gpt-4o|gpt-4\.1|gpt-5|gemini|(?:^|[^a-z])vl(?:[^a-z]|$)|vision|llava|kimi-k[2-9]\.\d|qwen[\d.]*-omni|glm-[\d.]+v/i.test(model) || undefined
+  if (provider === 'antigravity') return true
+  return /claude-|gpt-4o|gpt-4\.1|gpt-[56]|gemini|(?:^|[^a-z])vl(?:[^a-z]|$)|vision|llava|kimi-k[2-9]\.\d|qwen[\d.]*-omni|glm-[\d.]+v/i.test(model) || undefined
 }

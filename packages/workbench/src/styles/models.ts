@@ -8,10 +8,12 @@ export const modelStyles = `
   contain: size; display: flex; flex-direction: column; align-items: center; min-height: 0; padding-bottom: 8px;
   border-inline-end: 1px solid var(--cete-line);
 }
-.cete_model_rail > .cete_icon_btn { width: 36px; height: 36px; margin-top: 8px; }
-.cete_rail_tab .cete_provider_mark { width: 22px; height: 22px; font-size: 12px; border-radius: 6px; }
-:is(.cete_rail_tab, .cete_model_group, .cete_plan_in_use) .cete_provider_mark[data-logo] { border: 0; background: none; }
-.cete_rail_tab .cete_provider_mark img { width: 19px; height: 19px; }
+.cete_model_rail > .cete_icon_btn { width: 36px; height: 36px; margin-top: auto; }
+.cete_rail_tab .cete_provider_mark { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+.cete_rail_tab .cete_provider_mark[data-logo] { border: 1px solid var(--cete-line); background: var(--cete-surface); }
+.cete_model_group .cete_provider_mark[data-logo] { border: 0; background: none; }
+.cete_rail_tab .cete_provider_mark img { width: 16px; height: 16px; }
+.cete_rail_tab .cete_plan_glass { width: 28px; height: 28px; }
 .cete_model_main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 8px 0; }
 .cete_model_browser .cete_model_search { flex: none; height: 36px; margin: 0; }
 .cete_model_list { position: relative; min-height: 60px; margin-inline-end: -4px; padding: 4px 4px 8px 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -19,8 +21,8 @@ export const modelStyles = `
 .cete_model_group header, .cete_model_option { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cete_model_group header { min-height: 32px; padding: 8px 8px 0; }
 .cete_model_group strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--cete-fg-3); }
-.cete_model_group .cete_provider_mark, .cete_plan_in_use .cete_provider_mark { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
-:is(.cete_model_group, .cete_plan_in_use) .cete_provider_mark img { width: 16px; height: 16px; }
+.cete_model_group .cete_provider_mark { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
+.cete_model_group .cete_provider_mark img { width: 16px; height: 16px; }
 .cete_popover .cete_model_group[role=group] { margin: 0; padding: 0; border: 0; }
 
 .cete_menu_row.cete_model_row { gap: 0; min-height: 38px; padding: 0; cursor: default; }
@@ -60,22 +62,10 @@ export const modelStyles = `
   color: var(--cete-fg-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .cete_usage_link:hover { color: var(--cete-fg); text-decoration: underline; }
-.cete_plan_in_use {
-  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-top: 1px solid var(--cete-line); font-size: 12px; color: var(--cete-fg-2);
-}
-/* A glass per plan, below a line of its own. The providers above scroll, the glasses always stay in full view. */
-.cete_plan_gauges { flex: none; width: 36px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--cete-line); }
-.cete_plan_gauge {
-  display: grid; justify-items: center; gap: 2px; width: 44px; margin-inline: -4px; padding: 4px 0; border: 0; border-radius: 10px; background: none;
-  color: var(--cete-fg-2); font: inherit; cursor: default;
-}
-.cete_plan_gauge:is(:hover, :focus-visible) { background: var(--cete-hover); }
-.cete_plan_gauge:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -2px; }
-.cete_plan_gauge small { font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .cete_plan_glass {
   --water: var(--cete-wave);
   position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--water) 60%, var(--cete-line-strong)); border-radius: 50%; color: var(--cete-fg);
+  border: 1px solid color-mix(in srgb, var(--water) 60%, var(--cete-line-strong)); border-radius: 8px; color: var(--cete-fg);
 }
 .cete_plan_glass[data-level=low] { --water: var(--cete-amber); }
 .cete_plan_glass[data-level=out] { --water: var(--cete-err); }
@@ -85,7 +75,7 @@ export const modelStyles = `
 .cete_plan_glass path { fill: color-mix(in srgb, var(--water) 28%, transparent); }
 .cete_plan_glass:is([data-level=low], [data-level=out]) path { fill: color-mix(in srgb, var(--water) 44%, transparent); }
 .cete_plan_detail {
-  position: absolute; bottom: 8px; inset-inline: 56px 8px; z-index: 2; max-height: min(400px, 56dvh); overflow-y: auto; padding: 16px;
+  position: absolute; top: 8px; inset-inline: 56px 8px; z-index: 2; max-height: min(400px, 56dvh); overflow-y: auto; padding: 16px;
   border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: var(--cete-picker-shadow);
 }
 .cete_plan_detail > strong { display: block; margin-bottom: 12px; font-size: 13px; font-weight: 600; }

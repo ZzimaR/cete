@@ -7,6 +7,9 @@ import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { responses, type Access, type ChatGPTSession } from './responses.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
+import type { AcpHarnessSpec } from './acp.ts'
+import { acpModelStream } from './acp-agent.ts'
+import { resolveAntigravityModelId } from '../plugins/antigravity/index.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
 import {
@@ -34,7 +37,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -94,12 +97,21 @@ export async function checkConnection(key: string, model: string, id: ProviderId
   })
   if (response.status === 404 || response.status === 405) return { status: 'unsupported' as const }
   if (!response.ok) checkError(response.status)
-  const result = await response.json() as { data?: { id?: string }[] }
+  const result = await response.json() as { data?: { id?: string; context_window?: unknown; context_length?: unknown; max_context_length?: unknown; input_token_limit?: unknown }[] }
   if (!Array.isArray(result.data)) throw Error('Invalid model list')
-  const ids = result.data.map(entry => entry?.id).filter((value): value is string =>
-    typeof value === 'string' && validModel(id, value) && (!key || !value.includes(key)))
+  const ids: string[] = []
+  const contextWindows: Record<string, number> = {}
+  for (const entry of result.data) {
+    const value = entry?.id
+    if (typeof value !== 'string' || !validModel(id, value) || (key && value.includes(key))) continue
+    ids.push(value)
+    const rawWindow = entry.context_window ?? entry.context_length ?? entry.max_context_length ?? entry.input_token_limit
+    if (Number.isSafeInteger(rawWindow) && Number(rawWindow) >= 16_000 && Number(rawWindow) <= 10_000_000) {
+      contextWindows[value] = Number(rawWindow)
+    }
+  }
   const status = model && ids.includes(model) ? 'listed' as const : 'unlisted' as const
-  return { status, models: [...new Set(ids)].slice(0, 1000).sort() }
+  return { status, models: [...new Set(ids)].slice(0, 1000).sort(), ...(Object.keys(contextWindows).length ? { contextWindows } : {}) }
 }
 
 interface Delta {
@@ -150,15 +162,22 @@ export async function* parseStream<T = Frame>(body: ReadableStream<Uint8Array>, 
   }
 }
 
+export interface AcpClientRuntime {
+  harnesses: Record<string, AcpHarnessSpec>
+  onContextWindow?: (provider: 'antigravity', model: string, size: number) => void
+}
+
 /** Talks to every connected provider. The settings decide which one an agent without its own model uses. */
 export class ModelClient {
   private settings: () => ModelSettings
   private key: (id: ProviderId) => string
   private access?: Access
+  private acp?: AcpClientRuntime
   private chatGPT = new Map<string, ChatGPTSession>()
   private thinking = new ThinkingStore()
-  constructor(settings: () => ModelSettings, key: (id: ProviderId) => string, access?: Access) {
+  constructor(settings: () => ModelSettings, key: (id: ProviderId) => string, access?: Access, acp?: AcpClientRuntime) {
     this.access = access
+    this.acp = acp
     this.settings = settings
     this.key = key
   }
@@ -167,7 +186,8 @@ export class ModelClient {
   listProviders() {
     const settings = this.settings()
     const active = settings.provider ?? official
-    const connected = [...(Object.keys(providers) as BuiltInProviderId[]).filter(id => this.key(id)),
+    const connected = [...(Object.keys(providers) as BuiltInProviderId[]).filter(id =>
+      id === 'antigravity' ? Boolean(settings.antigravity?.connected && settings.antigravity.models.length) : Boolean(this.key(id))),
       ...(settings.customProviders ?? []).map(item => item.id)]
     return [...new Set<ProviderId>([active, ...connected])].flatMap(id => {
       const info = resolveProviderInfo(id, settings.customProviders)
@@ -248,6 +268,21 @@ export class ModelClient {
       yield* responses(input, model, this.access, parseStream, session, {
         effort: levels.length ? effort : undefined,
         fast: input.fast && known.fast,
+      })
+      return
+    }
+    if (target.protocol === 'acp') {
+      const harness = this.acp?.harnesses[id]
+      if (!harness) throw Error('未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查连接状态。')
+      const resolvedModel = id === 'antigravity'
+        ? resolveAntigravityModelId(settings.antigravity, model, levels.length ? effort : undefined)
+        : model
+      yield* acpModelStream(harness, input, {
+        modelId: resolvedModel,
+        version: manifest.version,
+        onContextWindow: size => {
+          if (id === 'antigravity') this.acp?.onContextWindow?.('antigravity', model, size)
+        },
       })
       return
     }

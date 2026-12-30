@@ -1,19 +1,19 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { official } from '@cete/contracts/providers.ts'
+import type { QuotaSource } from '@cete/contracts/desktop.ts'
 import type { AvailableModelInfo } from '@cete/contracts/types.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
-import { Tabs } from '../../components/ui/Tabs.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
 import { t } from '../../i18n/index.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { EffortDial } from '../conversation/ComposerControls.tsx'
 import { ReasoningWaves } from '../conversation/ReasoningWaves.tsx'
 import { LONG_MODEL_LIST, matchesModel, modelName } from './modelLabels.ts'
-import { PlanGauges } from './PlanUsage.tsx'
+import { PlanDetailPanel, PlanGlass, planSourceOf, readsPlans, usePlans, usePlanUsage } from './PlanUsage.tsx'
 import { ProviderMark } from './ProviderMark.tsx'
-import { DeepSeekBalance, PlanInUse } from './ProviderUsage.tsx'
+import { DeepSeekBalance } from './ProviderUsage.tsx'
 
 const STARRED = ' starred'
 const keyOf = (item: AvailableModelInfo) => item.provider + '/' + item.id
@@ -42,7 +42,21 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const { starredModels } = useWorkbenchPreferences()
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('')
+  const [hoveredPlan, setHoveredPlan] = useState<QuotaSource>()
+  const hoverTimer = useRef(0)
   const list = useRef<HTMLDivElement>(null)
+  const plans = usePlans()
+  const codexRows = usePlanUsage(plans.includes('codex') ? 'codex' : undefined)
+  const agRows = usePlanUsage(plans.includes('antigravity') ? 'antigravity' : undefined)
+  const planRows = (quota: QuotaSource) => quota === 'codex' ? codexRows : agRows
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
+  const showPlan = (quota?: QuotaSource, now?: boolean) => {
+    clearTimeout(hoverTimer.current)
+    if (now) setHoveredPlan(quota)
+    else hoverTimer.current = window.setTimeout(() => setHoveredPlan(quota), 120)
+  }
+
   // Searching and switching providers must not resize the panel under the pointer.
   useLayoutEffect(() => {
     const node = list.current!
@@ -59,15 +73,66 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const star = (item: AvailableModelInfo) => updatePreferences({ starredModels: starredModels.includes(keyOf(item))
     ? starredModels.filter(key => key !== keyOf(item)) : [...starredModels, keyOf(item)] })
   const title = (id: string) => <><ProviderMark id={id} name={providers.get(id)!} /><strong title={providers.get(id)}>{providers.get(id)}</strong></>
+
+  const railItems = [
+    { id: '', label: t("全部"), title: t("全部模型"), lead: <Icon name="grid" size={17} />, quota: undefined as QuotaSource | undefined },
+    ...(canStar ? [{ id: STARRED, label: t("已收藏"), title: t("已收藏"), lead: <Icon name="star" size={17} />, quota: undefined as QuotaSource | undefined }] : []),
+    ...Array.from(providers, ([id, name]) => {
+      const quota = readsPlans ? planSourceOf(id) : undefined
+      const hasQuota = quota && plans.includes(quota)
+      return {
+        id,
+        label: name,
+        title: hasQuota ? undefined : name,
+        quota: hasQuota ? quota : undefined,
+        lead: hasQuota ? <PlanGlass source={quota} rows={planRows(quota)} /> : <ProviderMark id={id} name={name} />,
+      }
+    }),
+  ]
+
+  const selectSource = (next: string) => {
+    setSource(next)
+    list.current!.scrollTop = 0
+  }
+
   return <>
     <div className="cete_model_columns">
       <div className="cete_model_rail">
-        <Tabs label={t("服务商")} kind="choice" look="rail" value={source} onChange={next => { setSource(next); list.current!.scrollTop = 0 }} items={[
-          { id: '', label: t("全部"), title: t("全部模型"), lead: <Icon name="grid" size={17} /> },
-          ...(canStar ? [{ id: STARRED, label: t("已收藏"), title: t("已收藏"), lead: <Icon name="star" size={17} /> }] : []),
-          ...Array.from(providers, ([id, name]) => ({ id, label: name, title: name, lead: <ProviderMark id={id} name={name} /> })),
-        ]} />
-        <PlanGauges />
+        <div className="cete_rail_tabs" role="radiogroup" aria-orientation="vertical" aria-label={t("服务商")}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && hoveredPlan) {
+              event.preventDefault()
+              event.stopPropagation()
+              showPlan(undefined, true)
+              return
+            }
+            const buttons = Array.from(event.currentTarget.querySelectorAll('button')).filter(button => !button.disabled)
+            const at = buttons.indexOf(event.target as HTMLButtonElement)
+            const next = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: buttons.length - 1 }[event.key]
+            if (at < 0 || next === undefined) return
+            event.preventDefault()
+            const button = buttons[(next + buttons.length) % buttons.length]!
+            button.focus()
+            button.click()
+          }}>
+          {railItems.map(item => {
+            const on = item.id === source
+            return <button key={item.id} type="button" className="cete_rail_tab" data-active={on} data-tab={item.id}
+              data-plan={item.quota ? '' : undefined}
+              role="radio" aria-checked={on}
+              tabIndex={on || !railItems.some(other => other.id === source) ? 0 : -1}
+              title={item.title}
+              aria-label={item.label}
+              onClick={() => selectSource(item.id)}
+              onMouseEnter={item.quota ? () => showPlan(item.quota) : undefined}
+              onMouseLeave={item.quota ? () => showPlan() : undefined}
+              onFocus={item.quota ? () => showPlan(item.quota, true) : undefined}
+              onBlur={item.quota ? () => showPlan(undefined, true) : undefined}>
+              {item.lead}
+              <span className="cete_sr_only">{item.label}</span>
+            </button>
+          })}
+        </div>
         <button type="button" className="cete_icon_btn" data-aside="" title={settingsLabel} aria-label={settingsLabel} onClick={openSettings}>
           <Icon name="settings" size={16} /></button>
       </div>
@@ -104,8 +169,9 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
           {!shown.length && <Empty fill>{source === STARRED && !needle ? t("点模型右侧的星标，常用的模型就会出现在这里。") : t("没有匹配的模型")}</Empty>}
         </div>
       </div>
+      {hoveredPlan && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)}
+        onEnter={() => showPlan(hoveredPlan, true)} onLeave={() => showPlan()} />}
     </div>
-    {current?.provider === 'chatgpt' && <PlanInUse />}
     {failed && <Notice tone="error">{t("设置未保存")}</Notice>}
   </>
 }

@@ -1,6 +1,6 @@
 import type { DeepSeekBalance } from '@cete/contracts/desktop.ts'
 import { official, providers } from '@cete/contracts/providers.ts'
-import type { Preferences } from './settings.ts'
+import type { Preferences } from '../main/settings.ts'
 
 /** Only a user request through the main window can trigger this account lookup. */
 export async function queryDeepSeekBalance(preferences: Pick<Preferences, 'credential'>): Promise<DeepSeekBalance> {

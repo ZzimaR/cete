@@ -1,8 +1,9 @@
 import childProcess from 'node:child_process'
 import { isAbsolute, join } from 'node:path'
 import type { QuotaWindow } from '@cete/contracts/desktop.ts'
-import { quotaLabel } from './quota-label.ts'
-import manifest from '../../package.json' with { type: 'json' }
+import manifest from '../../../package.json' with { type: 'json' }
+import { withSignedCli } from '../local-cli.ts'
+import { quotaLabel, type QuotaProvider } from '../quota.ts'
 
 type RecordValue = Record<string, unknown>
 function record(value: unknown): value is RecordValue {
@@ -89,4 +90,14 @@ export async function codexUsage(executable: string): Promise<QuotaWindow[] | un
       send({ method: 'initialize', id: expected, params: { clientInfo: { name: 'cete', title: 'Cete', version: manifest.version } } })
     })
   } catch { return undefined }
+}
+
+/** QuotaProvider implementation for ChatGPT (read from the signed local Codex client). */
+export const chatgptQuotaProvider: QuotaProvider = {
+  source: 'codex',
+  async read() {
+    if (process.platform !== 'win32') return
+    const result = await withSignedCli('codex', ({ file }) => codexUsage(file))
+    return result.status === 'ok' ? result.value : undefined
+  },
 }

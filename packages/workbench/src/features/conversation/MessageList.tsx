@@ -324,6 +324,9 @@ export function MessageList({
               text={stopped ? (msg.abortedReason === 'user' ? t("你停止了这条回复。") : t("这条回复已中止。"))
                 : failureText(timedOut ? '超时' : msg.error)}>
               {!stopped && msg.error?.includes(CHATGPT_LIMIT) && <ManageUsage />}
+              {!stopped && /请重新登录 ChatGPT|Sign in to ChatGPT again/i.test(msg.error ?? '') && onConfigure && (
+                <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("重新登录")}</button>
+              )}
               {!stopped && failureCause(msg.error) === 'key' && (sender.kind === 'bot' && sender.modelConfig?.source === 'custom' ? (
                 <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, openModel: true, target: sender })}>{t("检查密钥")}</button>
               ) : onConfigure && <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("检查密钥")}</button>)}

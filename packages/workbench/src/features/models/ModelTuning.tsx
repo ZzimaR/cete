@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { compactChoices, describeModel, windowRange, type ModelOptions } from '@cete/contracts/model-options.ts'
 import type { ProviderId } from '@cete/contracts/providers.ts'
@@ -29,13 +29,19 @@ export function ModelTuning({ id, model, label, settings, offered, onSave, onDef
 }) {
   const [failed, setFailed] = useState(false)
   const { own, listed, levels, known, standard, window: size, fast } = describeModel(settings, id, model)
+  const latestOwn = useRef(own)
+  useEffect(() => { latestOwn.current = own }, [own])
   const provider = providerName(id, settings.customProviders)
   const report = async (work: Promise<boolean>) => {
     const saved = await work
     setFailed(!saved)
     return saved
   }
-  const change = (patch: { [Key in keyof ModelOptions]: ModelOptions[Key] | undefined }) => report(onSave({ ...own, ...patch }))
+  const change = (patch: { [Key in keyof ModelOptions]: ModelOptions[Key] | undefined }) => {
+    const next = { ...latestOwn.current, ...patch }
+    latestOwn.current = next
+    return report(onSave(next))
+  }
   const isDefault = id === settings.provider && model === settings.model
   const standardName = t("默认")
   return <Dialog className="cete_model_tuning" label={t("{model} 的设置", { model: label })} onClose={onClose}>
@@ -79,10 +85,10 @@ export function ModelTuning({ id, model, label, settings, offered, onSave, onDef
             [level, t("{from} 到 {to}", { from: effortNames.low, to: effortNames[level] })] as const)]}
           onChange={range => void change({ levels: range || undefined })} />}
       </div>
-      {id !== 'chatgpt' && <ModelPrice model={id + '/' + model} />}
+      {id !== 'chatgpt' && id !== 'antigravity' && <ModelPrice model={id + '/' + model} />}
     </div>
     <div className="cete_modal_foot">
-      <button type="button" className="cete_text_action" disabled={!Object.keys(own).length} onClick={() => void report(onSave(null))}>{t("恢复默认设置")}</button>
+      <button type="button" className="cete_text_action" disabled={!Object.keys(own).length} onClick={() => { latestOwn.current = {}; void report(onSave(null)) }}>{t("恢复默认设置")}</button>
       {isDefault ? <span className="cete_tuning_default">{t("当前的默认模型")}</span>
         : <button type="button" className="cete_btn" disabled={!offered} title={offered ? undefined : t("先在列表里打开这个模型")}
           onClick={() => void report(onDefault())}>{t("设为默认模型")}</button>}

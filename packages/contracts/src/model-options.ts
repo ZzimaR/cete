@@ -1,4 +1,4 @@
-import type { ChatGPTState } from './desktop.ts'
+import type { AntigravityState, ChatGPTState } from './desktop.ts'
 import { official, supportsImages, type ProviderId } from './providers.ts'
 import { contextWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort, type LevelRange } from './reasoning.ts'
 
@@ -45,17 +45,28 @@ export interface KnownModels {
   model: string
   reasoningEffort: Effort
   chatGPT?: ChatGPTState
+  antigravity?: AntigravityState
   modelOptions?: Record<string, Record<string, ModelOptions>>
 }
 
 /** Everything known about a model, with the user's changes on top. Requests and the settings page both read this. */
 export function describeModel(settings: KnownModels, id: ProviderId, model: string) {
   const own = settings.modelOptions?.[id]?.[model] ?? {}
-  const listed = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model) : undefined
-  const levels = supportedEfforts(id, model, own.levels)
+  const chatGPTListed = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model) : undefined
+  const agListed = id === 'antigravity' ? settings.antigravity?.models.find(item => item.slug === model) : undefined
+  const listed = chatGPTListed ?? (agListed ? {
+    slug: agListed.slug,
+    name: agListed.name,
+    ...(agListed.contextWindow ? { contextWindow: agListed.contextWindow } : {}),
+  } : undefined)
+  const levels: Effort[] = id === 'antigravity'
+    ? [...(agListed?.efforts ?? [])]
+    : supportedEfforts(id, model, own.levels)
   // Other models of the default provider start with the strength chosen for the default model.
   const inherits = id === (settings.provider ?? official) && (id !== 'chatgpt' || supportedEfforts(id, settings.model).length > 0)
-  const standard = nearestEffort(levels, inherits ? settings.reasoningEffort : undefined) ?? defaultEffort(levels, id, model)
+  const standard = nearestEffort(levels, inherits ? settings.reasoningEffort : undefined)
+    ?? (agListed?.defaultEffort && levels.includes(agListed.defaultEffort) ? agListed.defaultEffort : undefined)
+    ?? defaultEffort(levels, id, model)
   const known = { window: listed?.contextWindow ?? contextWindow(id, model), images: supportsImages(id, model) }
   return {
     own, listed, levels, known,
@@ -65,6 +76,6 @@ export function describeModel(settings: KnownModels, id: ProviderId, model: stri
     window: own.contextWindow ?? known.window,
     images: own.images ?? known.images,
     /** Only an account can offer the quicker service. */
-    fast: Boolean(listed?.fast),
+    fast: Boolean(chatGPTListed?.fast),
   }
 }
