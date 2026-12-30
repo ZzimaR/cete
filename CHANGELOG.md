@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- **Windows x64 测试版安装包。** 从「开始」菜单启动 Cete。已有解压版继续使用同一份用户数据。覆盖安装或卸载保留用户数据与项目文件。
 - **重做模型选择。** 点输入框里的模型名，左侧图标切换服务商，右侧按服务商分组列出模型。每个模型旁边标着推理强度，点开或按住拖动，在波纹滑块上连同强度一起选好。服务商很多时，图标列单独滚动，余量水杯固定在分隔线下面。模型较多时可以点星标收藏。同一服务商里的模型按服务商给出的顺序排列。
 - **ChatGPT 快速模式。** 模型支持时，推理强度面板里会出现「快速模式」开关。打开后当前会话回复更快，也会更快用完方案额度。以前登录过的账号会在启动时自动更新模型列表。
 - 修复弹出菜单展开时轻微抖动，以及设置页滚动条伸到窗口关闭按钮旁边的问题。
@@ -109,6 +110,7 @@
 
 ### English
 
+- **Windows x64 beta installer.** Open Cete from the Start menu. The installer reuses the unpacked app's user profile. Installing an update or uninstalling preserves user data and project files.
 - **A new model picker.** Select the model name in the message box. Icons on the left switch providers, and models are grouped by provider on the right. Each model shows its reasoning effort, and pressing or dragging it opens a dial with waves that chooses the model and the level together. With many providers, their icons scroll on their own and the plan glasses stay below a line. Star the models you use most when the list is long. Models of one provider keep the order it gives them.
 - **Fast mode for ChatGPT.** When a model offers it, the reasoning panel has a Fast mode switch. Replies in the current session arrive sooner and use your plan faster. Accounts that signed in before get an updated model list at startup.
 - Fixed menus twitching slightly as they open, and the scrollbar in Settings reaching up to the window buttons.

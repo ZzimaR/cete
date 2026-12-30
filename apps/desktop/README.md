@@ -2,11 +2,19 @@
 
 [English](#english) · [可选的 MCP、网页读取和 Windows 操作](EXTENSIONS.md)
 
-**尚未发布。** 计划支持 Windows 和 macOS。以下说明适用于 Windows x64 源码开发版。
+以下说明适用于 Windows x64。其他平台暂未提供安装包。
 
 [启动](#启动) · [连接模型](#连接模型) · [会话和草稿](#会话和草稿) · [托盘和窗口](#托盘任务栏和窗口) · [终端和浏览器](#终端和浏览器) · [文件权限](#文件权限) · [数据和备份](#数据和备份) · [开发和测试](#开发和测试)
 
 ## 启动
+
+### Windows 安装包
+
+从[桌面版发布页](https://github.com/ZzimaR/cete/releases?q=desktop-v)下载 `Cete-Setup-…-win-x64.exe`。从托盘退出正在运行的 Cete，再运行安装包。安装后可从「开始」菜单打开，也可以在 Windows 的「已安装的应用」中卸载。测试版安装包未签名，更新需要手动安装新版。
+
+默认程序目录是 `%LOCALAPPDATA%\Programs\Cete`，同一个 Windows 用户的桌面数据在 `%APPDATA%\Cete`。之前从完整解压目录运行的 Cete 默认也使用这份数据。覆盖安装或卸载会保留个人资料、缓存和项目文件。旧解压副本会留在原处，之后请从「开始」菜单打开安装版。
+
+### 从源码启动
 
 需要 Node.js 24 和 pnpm 11 或更新版本。在仓库根目录运行。
 
@@ -155,11 +163,19 @@ pnpm run desktop:test:conversation
 
 [Optional MCP, document reading and Windows controls](EXTENSIONS.md#english)
 
-**Unreleased.** Windows and macOS are planned. These notes cover the Windows x64 development build.
+These instructions cover Windows x64. Installers for other platforms are pending.
 
 [Start](#start) · [Connect a model](#connect-a-model) · [Sessions and drafts](#sessions-and-drafts) · [Tray and window](#tray-taskbar-and-window) · [Terminal and browser](#terminal-and-browser) · [File permissions](#file-permissions) · [Commands and web](#commands-web-access-and-subagents) · [Data and backups](#data-and-backups) · [Develop and test](#develop-and-test)
 
 ### Start
+
+#### Windows installer
+
+Download `Cete-Setup-…-win-x64.exe` from the [desktop releases](https://github.com/ZzimaR/cete/releases?q=desktop-v). Quit any running copy of Cete from the tray before installing. Open Cete from the Start menu or remove it from Windows Installed apps. The beta installer is unsigned, and updates are installed manually.
+
+The default install folder is `%LOCALAPPDATA%\Programs\Cete`. Desktop data for the same Windows user is in `%APPDATA%\Cete`, which the unpacked desktop app uses by default as well. Installing an update or uninstalling preserves the profile, cache and project files. The unpacked copy stays where it was, and the Start menu opens the installed copy.
+
+#### Run from source
 
 You need Node.js 24 and pnpm 11 or later. Run these commands from the repository root.
 

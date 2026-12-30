@@ -81,7 +81,9 @@
 
 ## 快速开始
 
-Cete 桌面版还没有正式发布，目前可以从源码启动 Windows x64 开发版。请先准备好 Git、Node.js 24 和 pnpm 11 或更新版本。
+测试版发布后，可在 [Windows x64 测试版下载页](https://github.com/ZzimaR/cete/releases?q=desktop-v) 找到 `Cete-Setup-…-win-x64.exe`。安装前请从托盘退出正在运行的 Cete。测试版安装包未签名。
+
+如需从源码启动，请先准备好 Git、Node.js 24 和 pnpm 11 或更新版本。
 
 ```powershell
 git clone https://github.com/ZzimaR/cete.git
@@ -94,7 +96,7 @@ pnpm run desktop:dev
 
 [桌面版配置、打包与数据导入](apps/desktop/README.md) · [可选的 MCP 工具、网页读取和 Windows 操作](apps/desktop/EXTENSIONS.md)
 
-要用 **DeepSeek Harness（DSH）插件**？它已经移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin#安装-dsh-插件)，以后单独发布。已发布的版本仍可从 npm 安装。
+要用 **DeepSeek Harness（DSH）插件**，请从 npm 安装 [`dsh-cete`](https://www.npmjs.com/package/dsh-cete)。具体步骤见[插件安装指南](https://github.com/ZzimaR/cete/tree/dsh-plugin#安装-dsh-插件)。
 
 ## 试一次双人验收
 

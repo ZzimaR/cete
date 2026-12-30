@@ -27,6 +27,8 @@ The root `package.json` is private and only holds the workspace commands.
 
 The DeepSeek Harness (DSH) plugin lives on the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), with its own copy of the packages, tests and release workflow. Its changes and `v*` tags go to that branch. The DSH Market reads `icon.svg` and `screenshots.json` at the root of `main`, so both files stay here.
 
+The Windows beta workflow uses the version in `apps/desktop/package.json`. After the version change is merged into `main`, push a tag such as `desktop-v0.1.0-beta.1` for that commit. GitHub Actions builds and tests the installer and attaches it to a draft pre-release. Review the draft and the exact installer before publishing. Running the workflow manually only builds and tests an installer.
+
 ## Where to start
 
 | Change | Entry point |
