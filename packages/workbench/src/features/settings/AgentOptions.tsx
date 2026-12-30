@@ -12,16 +12,16 @@ export function AgentOptions({ form, desktop }: { form: ConfigPageForm; desktop:
     <TextSetting label={label} hint={hint} unit={unit} number={settings[key]} disabled={readOnly}
       value={String(read(key))} onSave={value => save(key, Number(value))} />
   return <>
-    <SettingGroup title={t("工具与工作目录")} note={t("单个智能体可以在自己的设置里另外指定。")}>
-      <Toggle label={t("允许智能体使用工具")} disabled={readOnly} value={read('enableAgentMode')}
-        hint={t("读写文件、运行命令和联网。哪些操作先问你，由执行权限决定。")}
+    <SettingGroup title={t("Tools & workspace")} note={t("Each agent can override these in its own settings.")}>
+      <Toggle label={t("Let agents use tools")} disabled={readOnly} value={read('enableAgentMode')}
+        hint={t("Read and write files, run commands and use the web. The permission decides what asks you first.")}
         onChange={value => void save('enableAgentMode', value)} />
       <DesktopWorkspace desktop={desktop} />
     </SettingGroup>
-    <SettingGroup title={t("限制")}>
-      {number('defaultTimeoutSec', t("无进展超时"), t("回复连续这么久没有新内容时停止，10 到 1800 秒。"), t("秒"))}
-      {number('maxHistoryMessages', t("上下文条数上限"), t("每次请求最多携带的历史消息，4 到 200 条。"), t("条"))}
-      {number('maxAttachmentMb', t("单个附件上限"), t("1 到 100 MiB。"), 'MiB')}
+    <SettingGroup title={t("Limits")}>
+      {number('defaultTimeoutSec', t("No progress timeout"), t("Stop a reply that has nothing new for this long, from 10 to 1800 seconds."), t("sec"))}
+      {number('maxHistoryMessages', t("Context messages"), t("Past messages sent with each request, from 4 to 200."), t("msgs"))}
+      {number('maxAttachmentMb', t("Attachment size limit"), t("From 1 to 100 MiB."), 'MiB')}
     </SettingGroup>
   </>
 }

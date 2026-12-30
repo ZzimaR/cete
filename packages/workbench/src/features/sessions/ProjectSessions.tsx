@@ -35,9 +35,9 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
           <Icon name="folder" size={13} />
           <span>{name}</span>
           <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={11} />
-          {folded && group.rows.some(isUnread) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+          {folded && group.rows.some(isUnread) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
         </button>
-        <button type="button" className="cete_icon_btn" title={t("在 {name} 里开新会话", { name })} onClick={() => start(group)}>
+        <button type="button" className="cete_icon_btn" title={t("New session in {name}", { name })} onClick={() => start(group)}>
           <Icon name="plus" size={13} />
         </button>
       </div>}
@@ -49,11 +49,11 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
             {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
           </span>
           <SessionMarks row={row} />
-          {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+          {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
           {mark(row, 12)}
-          <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+          <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
         </button>
-        <button type="button" className="cete_icon_btn cete_session_more" title={t("更多操作")} aria-label={t("更多会话操作")}
+        <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
           onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
           <Icon name="more" size={13} />
         </button>

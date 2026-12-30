@@ -52,7 +52,7 @@ export function useConversationTasks(
         if (!sending && !active.some(task => task.question || taskGroup(task) === 'active')) return
       } catch {
         if (stopped) return
-        setError(t("暂时无法同步本群任务"))
+        setError(t("Could not sync room tasks"))
       }
       timer = window.setTimeout(poll, 3000)
     }
@@ -121,25 +121,25 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   const paused = tasks.filter(t => t.status === 'paused').length
   const waiting = tasks.length - running - paused
   const summary = [
-    running && t("{count} 运行中", { count: running }),
-    waiting && t("{count} 等待", { count: waiting }),
-    questions.length && t("{count} 待答复", { count: questions.length }),
-    paused > questions.length && t("{count} 暂停", { count: paused - questions.length }),
+    running && t("{count} running", { count: running }),
+    waiting && t("{count} waiting", { count: waiting }),
+    questions.length && t("{count} awaiting answers", { count: questions.length }),
+    paused > questions.length && t("{count} paused", { count: paused - questions.length }),
   ].filter(Boolean).join(' · ')
   return (
-    <div className="cete_bg_tasks_bar" aria-label={t("后台协作进度")}>
+    <div className="cete_bg_tasks_bar" aria-label={t("Background progress")}>
       {tasks.length > 0 && <div className="cete_bg_tasks_head">
         {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
         <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {t("后台任务 {count}", { count: tasks.length })} · {summary} <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
+          {t("Background tasks: {count}", { count: tasks.length })} · {summary} <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
         </button>
-        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("View task")}</button>
       </div>}
       {!!questions.length && <div className="cete_questions">
         {questions.map(task => <TaskQuestion key={task.question!.id} task={task} refresh={state.refresh} reply={state.reply(task.question!.id)} />)}
       </div>}
       {expanded && <div className="cete_bg_tasks_list">
-        {page?.truncated && <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>}
+        {page?.truncated && <span className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</span>}
         {tasks.map(task => {
           const disabled = pending.has(task.id)
           const obj = displayTaskObjective(task.objective)
@@ -152,15 +152,15 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
               {task.notifyBotName ? <span className="cete_bg_task_next">→ <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span> : null}
               {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) ? (
                 <button type="button" className="cete_btn cete_btn_sm" disabled={disabled}
-                  title={task.status === 'paused' ? t("从现有工作区继续执行") : t("中断当前执行，保留任务和下游依赖")}
+                  title={task.status === 'paused' ? t("Continue in the existing workspace") : t("Stop this run, and keep the task and downstream dependencies")}
                   onClick={() => void control(task, 'toggle')}>
-                  {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
+                  {task.status === 'paused' ? resumeLabel(task) : t("Pause")}
                 </button>
               ) : null}
               {!task.question && <button type="button" className="cete_btn cete_btn_sm" disabled={disabled || !!recipient}
-                onClick={() => { setRecipient(task); setDraft(''); setExpanded(false) }}>{t("补充指令")}</button>}
+                onClick={() => { setRecipient(task); setDraft(''); setExpanded(false) }}>{t("Add guidance")}</button>}
               <button type="button" className="cete_icon_btn" disabled={disabled}
-                aria-label={t("取消 {name} 的后台任务 {id}", { name: task.ownerName, id: task.id })} title={t("取消任务")}
+                aria-label={t("Cancel task {id} for {name}", { name: task.ownerName, id: task.id })} title={t("Cancel task")}
                 onClick={() => void control(task, 'cancel')}><Icon name="close" size={14} /></button>
             </span>
           )
@@ -190,18 +190,18 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       if (active && !busy && draft.trim()) onSubmit()
     }}>
       <strong className="cete_steer_recipient" title={displayTaskObjective(recipient.objective)}>
-        {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={displayTaskObjective(recipient.objective)} />
+        {t("Send guidance to")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={displayTaskObjective(recipient.objective)} />
       </strong>
-      {active && recipient.reviewPhase === 'review' && <small>{t("补充要求会撤回原稿，交给执行人重新处理。")}</small>}
-      {!active && <Notice tone="error">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</Notice>}
+      {active && recipient.reviewPhase === 'review' && <small>{t("New instructions withdraw this draft and send the task back to the assignee.")}</small>}
+      {!active && <Notice tone="error">{t("This task is no longer active. Copy your draft to keep it.")}</Notice>}
       <input type="text" className="cete_bg_steer_input" value={draft} autoFocus
         onKeyDown={event => { if (event.key === 'Escape' && !busy) onDismiss() }}
-        aria-label={t("补充指令")} placeholder={t("输入补充指令…")}
+        aria-label={t("Add guidance")} placeholder={t("Add instructions for this task…")}
         disabled={busy} onChange={event => setDraft(event.target.value)} />
       <button type="button" className="cete_btn cete_btn_sm" disabled={busy}
-        onClick={onDismiss}>{t("取消")}</button>
+        onClick={onDismiss}>{t("Cancel")}</button>
       <button type="submit" className="cete_btn cete_btn_sm cete_btn_primary"
-        disabled={!active || !draft.trim() || busy}>{t("提交补充")}</button>
+        disabled={!active || !draft.trim() || busy}>{t("Send update")}</button>
     </form>
   )
 }

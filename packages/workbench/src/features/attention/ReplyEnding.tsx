@@ -19,7 +19,7 @@ export function ReplyEnding({ tone, text, raw, children }: {
       </span>
       <div className="cete_ending_body">
         <span className="cete_ending_text">{text}</span>
-        {showDetail && <details><summary>{t("错误详情")}</summary><code>{detail}</code></details>}
+        {showDetail && <details><summary>{t("Error details")}</summary><code>{detail}</code></details>}
       </div>
       {children && <span className="cete_ending_actions">{children}</span>}
     </div>

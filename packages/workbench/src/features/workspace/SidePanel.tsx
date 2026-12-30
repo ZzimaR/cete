@@ -24,7 +24,7 @@ const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === '
 
 /** What the panel can show, before anything is open. */
 function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Record<Section, number>> }) {
-  return <nav className="cete_panel_list" aria-label={t("打开")}>
+  return <nav className="cete_panel_list" aria-label={t("Open")}>
     {sectionInfo(panel.room).map(({ id, icon, label, hint }) => <button key={id} type="button" data-section={id} onClick={() => panel.select(id)}>
       <Icon name={icon} size={17} /><span><strong>{label}</strong><small>{hint}</small></span>
       {!!counts[id] && <span className="cete_count">{counts[id]}</span>}<Icon name="chevronRight" size={14} />
@@ -70,7 +70,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
   const names = new Map(sectionInfo(panel.room).map(item => [item.id as Section, item]))
   const nameOf = (tab: PanelTab) => {
     if (tab.file) return tab.file.file.split(/[\\/]/).at(-1)!
-    if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("插件应用")
+    if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("Plugin app")
     const alike = tabs.filter(other => other.section === tab.section)
     return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
   }
@@ -92,8 +92,8 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
     setWidth(clamped)
     try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
   }
-  const expand = wide ? t("恢复分栏") : t("放大面板")
-  const title = panel.room ? t("群聊面板") : t("会话侧栏")
+  const expand = wide ? t("Restore split view") : t("Expand panel")
+  const title = panel.room ? t("Room panel") : t("Session panel")
   return <OpenSandboxApp.Provider value={panel.openApp}>
     <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
     <div className="cete_inspect" ref={host}>
@@ -108,7 +108,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
           else close()
         }}>
         <div className="cete_preview_grip" role="separator" tabIndex={0}
-          aria-orientation="vertical" aria-label={t("调整面板宽度")}
+          aria-orientation="vertical" aria-label={t("Resize panel")}
           aria-valuemin={32} aria-valuemax={68} aria-valuenow={width}
           onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => {
@@ -143,14 +143,14 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
                     }}>
                     {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={tab.section === 'app' ? 'grid' : names.get(tab.section)!.icon} size={14} />}
                     <bdi>{name}</bdi>
-                    {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
+                    {tab.file?.change && <span className="cete_chip">{t("Diff")}</span>}
                   </button>
                   <button className="cete_icon_btn" type="button" tabIndex={-1}
-                    aria-label={t("关闭标签页 {name}", { name })} onClick={() => closeTab(tab)}><Icon name="close" size={12} /></button>
+                    aria-label={t("Close tab {name}", { name })} onClick={() => closeTab(tab)}><Icon name="close" size={12} /></button>
                 </div>
               })}
             </div>
-            <MenuButton label={t("打开更多")} icon="plus" align="start">
+            <MenuButton label={t("Open more")} icon="plus" align="start">
               {() => sectionInfo(panel.room).map(({ id: next, icon, label }) =>
                 <MenuItem key={next} icon={icon} onClick={() => panel.select(next, next === 'terminal' || next === 'browser')}>{label}</MenuItem>)}
             </MenuButton>
@@ -158,7 +158,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
           <span className="cete_panel_space" />
           <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
             onClick={() => panel.setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
-          <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={panel.room ? t("关闭群聊面板") : t("关闭侧栏")}
+          <button type="button" className="cete_icon_btn" title={t("Close")} aria-label={panel.room ? t("Close room panel") : t("Close side panel")}
             onClick={close}><Icon name="close" size={17} /></button>
         </header>
         <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>

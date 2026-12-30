@@ -52,11 +52,11 @@ export function WindowCapture({ close, upload }: { close: () => void; upload: (f
     finally { setBusy(false) }
   }
   if (!src && !error) return null
-  return <Dialog label={t("窗口截图")} className="cete_capture" onClose={close} busy={busy}>
-    <DialogHead title={t("窗口截图")} onClose={close} busy={busy} />
+  return <Dialog label={t("Window screenshot")} className="cete_capture" onClose={close} busy={busy}>
+    <DialogHead title={t("Window screenshot")} onClose={close} busy={busy} />
     <div className="cete_modal_body">
-      {error ? <Notice tone="error">{t("截图失败，请重试。")}</Notice> : <>
-        <p className="cete_hint">{t("拖动框选区域，或直接添加整张窗口截图。发送前请检查敏感信息。")}</p>
+      {error ? <Notice tone="error">{t("Capture failed. Try again.")}</Notice> : <>
+        <p className="cete_hint">{t("Drag to select an area or attach the entire window. Check for sensitive information before sending.")}</p>
         <div className="cete_crop" onPointerDown={event => {
           if (event.button !== 0) return
           anchor.current = point(event)
@@ -64,15 +64,15 @@ export function WindowCapture({ close, upload }: { close: () => void; upload: (f
           select(event)
         }} onPointerMove={select} onPointerUp={event => { select(event); anchor.current = undefined }}
           onPointerCancel={() => { anchor.current = undefined; setRect(undefined) }}>
-          <img src={src} ref={image} alt={t("窗口截图")} draggable={false} onError={() => setError(true)} />
+          <img src={src} ref={image} alt={t("Window screenshot")} draggable={false} onError={() => setError(true)} />
           {rect && <i style={{ left: rect.x*100+'%', top: rect.y*100+'%', width: rect.w*100+'%', height: rect.h*100+'%' }} />}
         </div>
       </>}
     </div>
     <div className="cete_modal_foot">
-      {rect && <button type="button" className="cete_btn" disabled={busy} onClick={() => setRect(undefined)}>{t("清除选区")}</button>}
+      {rect && <button type="button" className="cete_btn" disabled={busy} onClick={() => setRect(undefined)}>{t("Clear selection")}</button>}
       <button type="button" className="cete_btn cete_btn_primary" disabled={busy || error || !!rect && (rect.w < .005 || rect.h < .005)}
-        onClick={() => void attach()}>{rect ? t("添加选区") : t("添加窗口截图")}</button>
+        onClick={() => void attach()}>{rect ? t("Attach selection") : t("Attach window")}</button>
     </div>
   </Dialog>
 }

@@ -36,11 +36,11 @@ export function Card({ title, children }: { title: string; children: ReactNode }
 }
 
 const tabs: readonly { id: AgentTab; label: () => string }[] = [
-  { id: 'overview', label: () => t("概览") },
-  { id: 'memory', label: () => t("记忆") },
-  { id: 'files', label: () => t("文件与权限") },
-  { id: 'schedule', label: () => t("日程") },
-  { id: 'instructions', label: () => t("设定") },
+  { id: 'overview', label: () => t("Overview") },
+  { id: 'memory', label: () => t("Memory") },
+  { id: 'files', label: () => t("Files and access") },
+  { id: 'schedule', label: () => t("Schedule") },
+  { id: 'instructions', label: () => t("Instructions") },
 ]
 
 export function AgentPageFrame({ page, title, sub, avatar, sections, saveState, error, bodyRef, children }: {
@@ -58,13 +58,13 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, saveState, 
   useEffect(() => { body.current?.scrollTo(0, 0) }, [page.tab])
   return <div className="cete_page cete_agent_page">
     <PageHeader title={title} lead={<>
-      <button type="button" className="cete_icon_btn" title={t("返回")} aria-label={t("返回")} onClick={page.onBack}><Icon name="arrowLeft" size={17} /></button>
+      <button type="button" className="cete_icon_btn" title={t("Back")} aria-label={t("Back")} onClick={page.onBack}><Icon name="arrowLeft" size={17} /></button>
       {avatar}
     </>}>
       <SaveStatus state={saveState} />
-      <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="chat" size={14} />{t("发消息")}</button>
+      <button type="button" className="cete_btn" onClick={page.onMessage}><Icon name="chat" size={14} />{t("Message")}</button>
     </PageHeader>
-    <Tabs look="line" className="cete_agent_tabs" label={t("智能体主页")} panel="cete-agent-panel" value={page.tab} onChange={page.setTab}
+    <Tabs look="line" className="cete_agent_tabs" label={t("Agent page")} panel="cete-agent-panel" value={page.tab} onChange={page.setTab}
       items={tabs.map(({ id, label }) => ({ id, label: label() }))} />
     <div className="cete_agent_scroll" ref={body} role="tabpanel" id="cete-agent-panel" aria-labelledby={'cete-agent-panel-tab-' + page.tab}>
       <div className="cete_set_body">
@@ -80,8 +80,8 @@ export function AgentPageFrame({ page, title, sub, avatar, sections, saveState, 
 type Work = { id: string; at: number; title: string; note?: string; icon: 'chat' | 'layers'; tone?: 'busy' | 'error'; open: () => void }
 
 const taskNote = (task: CollabTaskRecord) => ({
-  pending: t("排队中"), running: t("进行中"), waiting: t("等待前置任务"), paused: t("已暂停，等你处理"),
-  completed: t("已完成"), failed: t("失败"), cancelled: t("已取消"),
+  pending: t("Queued"), running: t("In progress"), waiting: t("Waiting for an earlier task"), paused: t("Paused, waiting for you"),
+  completed: t("Completed"), failed: t("Failed"), cancelled: t("Canceled"),
 })[task.status]
 
 type LoadState = 'loading' | 'ready' | 'error'
@@ -149,7 +149,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
 
   const retry = (text: string) => <div className="cete_agent_need" role="status">
     <Icon name="alert" size={16} /><span>{text}</span>
-    <button type="button" className="cete_btn cete_btn_sm" onClick={() => setRevision(n => n + 1)}>{t("重试")}</button>
+    <button type="button" className="cete_btn cete_btn_sm" onClick={() => setRevision(n => n + 1)}>{t("Retry")}</button>
   </div>
   const paused = tasks.filter(task => task.status === 'paused')
   const work: Work[] = [
@@ -171,45 +171,45 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     <button type="button" className="cete_btn cete_btn_sm" onClick={open}>{action}</button>
   </div>
   return <>
-    <SettingGroup title={t("现在")}>
+    <SettingGroup title={t("Now")}>
       <div className="cete_agent_now" data-busy={working} data-failed={live.state === 'failed' || undefined}>
-        <i aria-hidden="true" /><strong>{working ? live.label ?? t("正在工作") : live.state === 'failed' ? live.label ?? t("上次回复失败") : t("空闲")}</strong>
-        {!needs && live.state !== 'failed' && Object.values(state).every(value => value === 'ready') && <span>{t("没有需要你处理的事")}</span>}
+        <i aria-hidden="true" /><strong>{working ? live.label ?? t("Working") : live.state === 'failed' ? live.label ?? t("Last reply failed") : t("Idle")}</strong>
+        {!needs && live.state !== 'failed' && Object.values(state).every(value => value === 'ready') && <span>{t("Nothing needs you")}</span>}
       </div>
-      {state.memory === 'error' && retry(t("暂时无法读取待确认的记忆。"))}
-      {state.schedules === 'error' && retry(t("暂时无法读取日程。"))}
+      {state.memory === 'error' && retry(t("Pending memories are temporarily unavailable."))}
+      {state.schedules === 'error' && retry(t("Schedules are temporarily unavailable."))}
       {approvals.map(item => <div className="cete_agent_approval" key={item.id}>
         <ApprovalCard item={item} bot={bot} here={false} decide={decide} onOpen={() => openConversation(item.targetId, item.sessionId)} />
       </div>)}
-      {failures.map(item => problem('failed' + item.sessionId, t("上次回复失败"), t("查看"), () => openConversation(item.targetId, item.legacy ? undefined : item.sessionId)))}
-      {paused.map(task => problem(task.id, t("任务已暂停：{name}", { name: displayTaskObjective(task.objective) }), t("查看"), () => openConversation(task.conversationId, task.sessionId)))}
-      {pending ? problem('memory', t("有 {count} 条记忆等你确认", { count: pending }), t("查看"), () => setTab('memory')) : null}
+      {failures.map(item => problem('failed' + item.sessionId, t("Last reply failed"), t("View"), () => openConversation(item.targetId, item.legacy ? undefined : item.sessionId)))}
+      {paused.map(task => problem(task.id, t("Task paused: {name}", { name: displayTaskObjective(task.objective) }), t("View"), () => openConversation(task.conversationId, task.sessionId)))}
+      {pending ? problem('memory', t("Memories waiting for you: {count}", { count: pending }), t("View"), () => setTab('memory')) : null}
       {next && <button type="button" className="cete_agent_row" onClick={() => setTab('schedule')}>
-        <Icon name="clock" size={16} /><span><strong>{t("下次运行：{name}", { name: next.name })}</strong></span>
+        <Icon name="clock" size={16} /><span><strong>{t("Next run: {name}", { name: next.name })}</strong></span>
         <time>{formatTime(next.nextAtMs)}</time>
       </button>}
     </SettingGroup>
-    <SettingGroup title={t("最近的工作")}>
+    <SettingGroup title={t("Recent work")}>
       {work.map(item => <button type="button" className="cete_agent_row" key={item.icon + item.id} onClick={item.open}>
         <Icon name={item.icon} size={16} />
         <span><strong>{item.title}</strong>{item.note && <small data-tone={item.tone}>{item.note}</small>}</span>
         <time>{formatTime(item.at)}</time>
       </button>)}
-      {state.tasks === 'error' && retry(t("暂时无法读取任务记录。"))}
-      {!work.length && state.tasks === 'loading' && <Empty>{t("加载中…")}</Empty>}
-      {!work.length && state.tasks === 'ready' && <Empty>{t("还没有工作记录。发一条消息就能开始。")}</Empty>}
+      {state.tasks === 'error' && retry(t("Task history is temporarily unavailable."))}
+      {!work.length && state.tasks === 'loading' && <Empty>{t("Loading…")}</Empty>}
+      {!work.length && state.tasks === 'ready' && <Empty>{t("No work yet. Send a message to start.")}</Empty>}
     </SettingGroup>
-    {(files.length > 0 || filesIncomplete) && <SettingGroup title={t("最近改动的文件")}>
-      {filesIncomplete && retry(t("部分会话暂时无法读取，文件列表可能不完整。"))}
+    {(files.length > 0 || filesIncomplete) && <SettingGroup title={t("Files changed lately")}>
+      {filesIncomplete && retry(t("Some sessions are unavailable. The file list may be incomplete."))}
       {files.map(file => <button type="button" className="cete_agent_row" key={file.key} title={[file.project, file.file].filter(Boolean).join(' · ')}
         onClick={() => openConversation(file.targetId, file.sessionId)}>
         <FileIcon path={file.file} size={18} />
         <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{file.place}</small></span>
-        <em className="cete_agent_delta">{file.kind === 'delete' ? t("已删除") : <>{file.added > 0 && <ins>+{file.added}</ins>} {file.removed > 0 && <del>−{file.removed}</del>}</>}</em>
+        <em className="cete_agent_delta">{file.kind === 'delete' ? t("Deleted") : <>{file.added > 0 && <ins>+{file.added}</ins>} {file.removed > 0 && <del>−{file.removed}</del>}</>}</em>
         <time>{formatTime(file.at)}</time>
       </button>)}
     </SettingGroup>}
-    {rooms.length > 0 && <SettingGroup title={t("所在群聊")}>
+    {rooms.length > 0 && <SettingGroup title={t("agent::Rooms")}>
       <div className="cete_agent_rooms">
         <span>{rooms.map(room => <button type="button" key={room.id} onClick={() => openConversation(room.id)}>
           {avatarFor(room, 18)}{displayRosterName(room)}

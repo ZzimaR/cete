@@ -15,7 +15,7 @@ export function folderKey(path = '') {
 export function projectName(path = '', others: readonly string[] = []) {
   const own = parts(path)
   const name = own.at(-1)
-  if (!name) return path || t("托管工作区")
+  if (!name) return path || t("Managed workspace")
   const alike = others.some(other => folderKey(other) !== folderKey(path) && parts(other).at(-1)?.toLowerCase() === name.toLowerCase())
   return alike && own.length > 1 ? own.slice(-2).join('/') : name
 }
@@ -34,7 +34,7 @@ export function useProjects() {
 /** The name behind an id saved with a memory. */
 export function projectLabel(projects: readonly ProjectRecord[], id: string) {
   const project = projects.find(item => item.id === id)
-  return project ? projectName(project.cwd, projects.map(item => item.cwd)) : t("未知项目")
+  return project ? projectName(project.cwd, projects.map(item => item.cwd)) : t("Unknown project")
 }
 
 export function projectAt(projects: readonly ProjectRecord[], cwd?: string) {

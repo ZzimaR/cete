@@ -21,19 +21,19 @@ export function providerName(
 /** Say what is wrong with the shape of a key before sending it anywhere. */
 export function keyProblem(id: ProviderId, key: string) {
   if (validKey(id, key)) return ''
-  if (/\s/.test(key)) return t("密钥中间有空格或换行，请重新复制。")
-  if (id === official && !key.startsWith('sk-')) return t("DeepSeek 密钥以 sk- 开头，请检查是否复制了别的内容。")
-  return t("密钥长度或字符不对，请重新复制完整的密钥。")
+  if (/\s/.test(key)) return t("The key contains a space or line break. Copy it again.")
+  if (id === official && !key.startsWith('sk-')) return t("DeepSeek keys start with sk-. Check that you copied the key itself.")
+  return t("The key has the wrong length or characters. Copy the full key again.")
 }
 
 export function testNote(result: TestConnectionResult) {
   const count = result.models?.length ?? 0
   switch (result.status) {
-    case 'listed': return t("连接成功，获取到 {count} 个模型", { count })
-    case 'unlisted': return t("已连接（{count} 个可用模型），列表中没有当前模型，请在下方选择或核对模型 ID。", { count })
-    case 'unsupported': return t("此接口未提供模型列表，无法验证连接。可手动填写模型 ID。")
-    case 'rejected': return t("服务商拒绝了这个密钥。请确认密钥有效，并且属于所选服务商。")
-    default: return t("连接失败，请检查接口地址、密钥和网络。")
+    case 'listed': return t("Connected — {count} models found", { count })
+    case 'unlisted': return t("Connected ({count} models), but the current model is not listed. Pick one below or verify the ID.", { count })
+    case 'unsupported': return t("This endpoint did not provide a model list. Connection unverified. You can enter a model ID manually.")
+    case 'rejected': return t("The provider rejected this key. Check that it is active and belongs to the selected provider.")
+    default: return t("Connection failed. Check the endpoint URL, key, and network.")
   }
 }
 
@@ -67,7 +67,7 @@ export function connectedProviders(settings: DesktopSettings): ProviderId[] {
 export async function connectProvider(id: BuiltInProviderId, raw: string, force: boolean, choose: boolean):
   Promise<{ problem?: string; untested?: boolean }> {
   const apiKey = raw.trim()
-  const wrong = apiKey ? keyProblem(id, apiKey) : t("请先填写 API 密钥。")
+  const wrong = apiKey ? keyProblem(id, apiKey) : t("Enter an API key first.")
   if (wrong) return { problem: wrong }
   let models: string[] = []
   if (!force) {
@@ -80,6 +80,6 @@ export async function connectProvider(id: BuiltInProviderId, raw: string, force:
     await window.ceteDesktop.saveSettings({ updateProvider: { id, apiKey, ...(models.length ? { models } : {}), ...(enabled.length ? { enabled } : {}) } })
     return {}
   } catch {
-    return { problem: t("未能保存密钥，请重试。") }
+    return { problem: t("Could not save the key. Try again.") }
   }
 }

@@ -12,7 +12,7 @@ export interface SelectOption {
 }
 
 /** The browser's own select, so the keyboard, touch and long lists work. `styles/select.ts` draws it. */
-export function CeteSelect({ value, options, onChange, placeholder = t("请选择…"), disabled, ariaLabel, compact }: {
+export function CeteSelect({ value, options, onChange, placeholder = t("Choose…"), disabled, ariaLabel, compact }: {
   value: string
   options: readonly SelectOption[]
   onChange: (value: string) => void
@@ -37,7 +37,7 @@ export function CeteSelect({ value, options, onChange, placeholder = t("请选�
 export function TagChipsInput({
   values,
   onChange,
-  placeholder = t("输入后按回车添加…"),
+  placeholder = t("Type and press Enter to add…"),
   ariaLabel,
 }: {
   values: readonly string[]
@@ -70,7 +70,7 @@ export function TagChipsInput({
           <button
             type="button"
             className="cete_tag_chip_x"
-            aria-label={t("移除 {tag}", { tag })}
+            aria-label={t("Remove {tag}", { tag })}
             onClick={(e) => {
               e.stopPropagation()
               onChange(values.filter((_, i) => i !== idx))
@@ -85,7 +85,7 @@ export function TagChipsInput({
         className="cete_tag_field"
         value={draft}
         aria-label={ariaLabel}
-        placeholder={values.length === 0 ? placeholder : t("继续添加…")}
+        placeholder={values.length === 0 ? placeholder : t("Add another…")}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ',' || e.key === '，') {

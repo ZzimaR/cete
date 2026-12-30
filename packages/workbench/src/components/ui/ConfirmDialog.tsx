@@ -19,8 +19,8 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   message,
-  confirmLabel = t("确认"),
-  cancelLabel = t("取消"),
+  confirmLabel = t("Confirm"),
+  cancelLabel = t("Cancel"),
   danger = true,
   busy = false,
   checkboxLabel,
@@ -58,7 +58,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={onConfirm}
           >
-            {busy ? t("处理中…") : confirmLabel}
+            {busy ? t("Working…") : confirmLabel}
           </button>
         </div>
     </Dialog>

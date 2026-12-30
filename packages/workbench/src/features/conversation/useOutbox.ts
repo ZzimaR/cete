@@ -79,7 +79,7 @@ export function useOutbox(
     const payload = JSON.stringify(message)
     const prior = pendingSubmissions.current.get(sessionKey)
     if (prior?.busy) {
-      setBannerError(t("正在确认上一条消息，请稍后发送。"))
+      setBannerError(t("Confirming the previous message. Send again in a moment."))
       return false
     }
     const id = prior?.payload === payload ? prior.id : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
@@ -92,9 +92,9 @@ export function useOutbox(
     } catch (error) {
       pendingSubmissions.current.set(sessionKey, { payload, id, busy: false })
       if (error instanceof Error && error.cause === 'CETE_MESSAGE_CONFLICT') {
-        setBannerError(t("消息编号冲突，请先核对队列和历史记录，避免重复发送。"))
+        setBannerError(t("Message IDs conflict. Check the queue and history before sending again."))
       } else {
-        setBannerError(t("发送未确认，可重试。") + String(error))
+        setBannerError(t("The send was not confirmed. Try again.") + String(error))
       }
       return false
     }

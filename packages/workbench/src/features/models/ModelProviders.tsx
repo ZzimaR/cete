@@ -67,17 +67,17 @@ export function BackgroundModel({ settings, form }: { settings: DesktopSettings;
   const mode = read('backgroundModelMode')
   const chosen = { provider: read('backgroundProvider') as ProviderId, model: read('backgroundModel') }
   const own = mode === 'custom' && chosen.provider && chosen.model
-  return <SettingRow label={t("后台学习使用模型")} hint={t("用来整理记忆和核对内容。选一个便宜的模型可以节省用量。")}>
-    <select className="cete_input" aria-label={t("后台学习模型")} disabled={saving || readOnly || mode === 'off'}
+  return <SettingRow label={t("Model for background learning")} hint={t("Tidies and checks memories. A cheaper model keeps usage low.")}>
+    <select className="cete_input" aria-label={t("Background learning model")} disabled={saving || readOnly || mode === 'off'}
       value={mode === 'off' ? mode : own ? chosen.provider + '\n' + chosen.model : mode === 'dsh_default' ? mode : 'follow_bot'}
       onChange={event => {
         const [provider, model] = event.target.value.split('\n')
         void saveAll(model ? { backgroundModelMode: 'custom', backgroundProvider: provider, backgroundModel: model }
           : { backgroundModelMode: provider as 'follow_bot' | 'dsh_default', backgroundProvider: '', backgroundModel: '' })
       }}>
-      {mode === 'off' && <option value="off">{t("已关闭")}</option>}
-      <option value="follow_bot">{t("跟随智能体")}</option>
-      <option value="dsh_default">{t("跟随默认模型")}</option>
+      {mode === 'off' && <option value="off">{t("Off")}</option>}
+      <option value="follow_bot">{t("Same as the agent")}</option>
+      <option value="dsh_default">{t("Use the default model")}</option>
       <ModelOptionList settings={settings} chosen={own ? chosen : settings} />
     </select>
   </SettingRow>
@@ -114,9 +114,9 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
     setOpen(last => ({ id, fresh, edition: last.edition + 1 }))
   }
   return <>
-    {connected.length > 0 && <SettingGroup title={t("默认模型")} note={t("用于没有单独指定模型的智能体。它们的对话内容会发送给对应的服务商。")}>
-      <SettingRow label={t("模型")}>
-        <select className="cete_input" aria-label={t("默认模型")} disabled={busy} value={settings.provider + '\n' + settings.model}
+    {connected.length > 0 && <SettingGroup title={t("Default model")} note={t("Used by agents without a model of their own. Their conversations are sent to that provider.")}>
+      <SettingRow label={t("Model")}>
+        <select className="cete_input" aria-label={t("Default model")} disabled={busy} value={settings.provider + '\n' + settings.model}
           onChange={event => {
             const [provider, model] = event.target.value.split('\n') as [ProviderId, string]
             save({ provider, model })
@@ -124,28 +124,28 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
           <ModelOptionList settings={settings} chosen={settings} />
         </select>
       </SettingRow>
-      {levels.length > 0 && <Choice<Effort> menu label={t("推理强度")} value={settings.reasoningEffort} disabled={busy}
-        hint={t("更强的推理可能增加用量与耗时。")}
+      {levels.length > 0 && <Choice<Effort> menu label={t("Reasoning effort")} value={settings.reasoningEffort} disabled={busy}
+        hint={t("Stronger reasoning can use more tokens and take longer.")}
         options={levels.map(id => [id, effortNames[id]])} onChange={reasoningEffort => save({ reasoningEffort })} />}
     </SettingGroup>}
-    <SettingGroup title={t("服务商")} note={t("可以同时连接多家，再为每个智能体选用不同的模型。密钥只保存在这台电脑上。")}
-      action={shown && <button type="button" className="cete_btn" onClick={add}><Icon name="plus" size={14} />{t("添加服务商")}</button>}>
+    <SettingGroup title={t("Providers")} note={t("Connect several providers and give each agent a different model. Keys stay on this computer.")}
+      action={shown && <button type="button" className="cete_btn" onClick={add}><Icon name="plus" size={14} />{t("Add provider")}</button>}>
       {shown ? <div className="cete_providers" ref={providerList} style={{ '--providers': listed.length } as CSSProperties}>
-        <nav aria-label={t("服务商")}>{listed.map(id => {
+        <nav aria-label={t("Providers")}>{listed.map(id => {
             const name = providerName(id, settings.customProviders, settings.pluginHarnesses)
             const count = settings.enabledModels[id]?.length ?? 0
             return <button key={id} type="button" className="cete_provider_row" aria-current={id === shown || undefined}
               onClick={() => show(id)}>
               <ProviderMark id={id} name={name} url={settings.customProviders.find(item => item.id === id)?.baseUrl} />
-              <span><strong>{name}</strong><small>{id === 'chatgpt' && !settings.chatGPT?.active ? t("未选择账号")
-                : count === 1 ? t("1 个模型") : t("{count} 个模型", { count })}
-                {id === settings.provider && ' · ' + t("默认")}</small></span>
+              <span><strong>{name}</strong><small>{id === 'chatgpt' && !settings.chatGPT?.active ? t("No active account")
+                : count === 1 ? t("1 model") : t("{count} models", { count })}
+                {id === settings.provider && ' · ' + t("Default")}</small></span>
             </button>
           })}</nav>
         <ProviderPanel key={shown + open.edition} id={shown} fresh={open.fresh} settings={settings} setView={setDialog} onManage={() => show(shown)} />
       </div> : <div className="cete_provider_empty">
-        <span>{t("还没有连接服务商。填入一个 API 密钥，或使用本机的 Ollama、LM Studio。")}</span>
-        <button type="button" className="cete_btn cete_btn_primary" onClick={add}>{t("添加服务商")}</button>
+        <span>{t("No provider connected yet. Add an API key, or use Ollama or LM Studio on this computer.")}</span>
+        <button type="button" className="cete_btn cete_btn_primary" onClick={add}>{t("Add provider")}</button>
       </div>}
     </SettingGroup>
     {dialog && <ProviderDialog settings={settings} view={dialog} setView={setDialog} onDone={finish} onClose={() => setDialog(undefined)} />}
@@ -169,14 +169,14 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
     if (target === 'chatgpt' && settings.chatGPT?.models.length) onDone('chatgpt')
     if (target === 'antigravity' && settings.antigravity?.connected && settings.antigravity.models.length) onDone('antigravity')
   }, [target, settings.chatGPT, settings.antigravity, onDone])
-  const name = view.kind === 'choose' ? t("添加服务商")
+  const name = view.kind === 'choose' ? t("Add provider")
     : target ? providerName(target, settings.customProviders, settings.pluginHarnesses)
-    : view.kind === 'custom' && view.name || t("自定义接口")
+    : view.kind === 'custom' && view.name || t("Custom endpoint")
   // A new provider goes back to the choice. Changing a connection starts from the page behind.
   const back = view.kind === 'key' && !view.replace || view.kind === 'custom' && !view.id ? () => setView({ kind: 'choose' }) : undefined
   return <Dialog className="cete_provider_dialog" label={name} onClose={onClose}>
     <DialogHead title={name} onClose={onClose}>
-      {back && <button type="button" className="cete_icon_btn" aria-label={t("返回")} onClick={back}><Icon name="arrowLeft" /></button>}
+      {back && <button type="button" className="cete_icon_btn" aria-label={t("Back")} onClick={back}><Icon name="arrowLeft" /></button>}
     </DialogHead>
     <div className="cete_modal_body" key={view.kind + (target ?? '')}>
       {view.kind === 'choose' && <ChooseProvider settings={settings} connected={connected} setView={setView} onPick={onDone} />}
@@ -201,28 +201,28 @@ function ChooseProvider({ settings, connected, setView, onPick }: {
   const saved = (url: string) => settings.customProviders.find(item => item.baseUrl === url)
   return <>
     <section className="cete_provider_group">
-      <h4>{t("使用账号")}</h4>
+      <h4>{t("Use an account")}</h4>
       <div>
-        {tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("管理账号") : t("在浏览器登录，使用方案额度"),
+        {tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("Manage account") : t("Sign in with the browser and use your plan"),
           connected.includes('chatgpt'), () => settings.chatGPT?.accounts.length ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}
-        {tile('antigravity', 'Antigravity', settings.antigravity?.connected ? t("使用本机 Antigravity") : t("使用本机 Antigravity CLI 登录账号"),
+        {tile('antigravity', 'Antigravity', settings.antigravity?.connected ? t("Using local Antigravity") : t("Use the account signed in to your local Antigravity CLI"),
           connected.includes('antigravity'), () => connected.includes('antigravity') ? onPick('antigravity') : setView({ kind: 'key', id: 'antigravity' }))}
       </div>
     </section>
     <section className="cete_provider_group">
-      <h4>{t("用 API 密钥连接")}</h4>
+      <h4>{t("Connect with an API key")}</h4>
       <div>{builtInIds.filter(id => id !== 'chatgpt' && id !== 'antigravity').map(id => tile(id, providerName(id), '', connected.includes(id),
         () => connected.includes(id) ? onPick(id) : setView({ kind: 'key', id })))}</div>
     </section>
     <section className="cete_provider_group">
-      <h4>{t("其他方式")}</h4>
+      <h4>{t("Other options")}</h4>
       <div>
         {localProviders.map(item => {
           const existing = saved(item.url)
-          return tile(item.id, item.name, t("本机运行，不需要密钥"), Boolean(existing), () => existing ? onPick(existing.id)
+          return tile(item.id, item.name, t("Runs on this computer, no key needed"), Boolean(existing), () => existing ? onPick(existing.id)
             : setView({ kind: 'custom', name: item.name, url: item.url, local: true }))
         })}
-        {tile('custom', t("自定义接口"), t("公司网关或其他兼容接口"), false, () => setView({ kind: 'custom' }))}
+        {tile('custom', t("Custom endpoint"), t("Company gateway or another compatible API"), false, () => setView({ kind: 'custom' }))}
       </div>
     </section>
   </>
@@ -250,21 +250,21 @@ function KeyForm({ id, replace, onDone }: { id: BuiltInProviderId; replace?: boo
   }
   return <form className="cete_provider_form" onSubmit={event => { event.preventDefault(); void connect() }}>
     <label className="cete_field">
-      <span className="cete_label">{t("API 密钥")}
-        <a href={keyPages[id]} target="_blank" rel="noreferrer">{t("获取密钥")}<Icon name="external" size={12} /></a></span>
+      <span className="cete_label">{t("API key")}
+        <a href={keyPages[id]} target="_blank" rel="noreferrer">{t("Get a key")}<Icon name="external" size={12} /></a></span>
       <span className="cete_secret_wrap">
         <input ref={input} type={reveal ? 'text' : 'password'} className="cete_input" autoFocus autoComplete="off" spellCheck={false}
-          placeholder={id === official ? 'sk-…' : t("粘贴 API 密钥")} aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
+          placeholder={id === official ? 'sk-…' : t("Paste your API key")} aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
           value={key} disabled={busy} onChange={event => { setKey(event.target.value); setProblem(''); setUntested(false) }} />
-        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("隐藏密钥") : t("显示密钥")}
+        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("Hide key") : t("Show key")}
           onClick={() => setReveal(v => !v)}><Icon name={reveal ? 'eyeOff' : 'eye'} size={15} /></button>
       </span>
     </label>
     {problem && <Notice id={problemId} tone="error"
-      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
+      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("Save anyway")}</button>}>{problem}</Notice>}
     <div className="cete_provider_actions">
-      <small>{t("只发送到 {host}", { host: new URL(providers[id].url).host })}</small>
-      <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("正在测试…") : replace ? t("测试并更换") : t("测试并连接")}</button>
+      <small>{t("Only sent to {host}", { host: new URL(providers[id].url).host })}</small>
+      <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("Testing…") : replace ? t("Test and replace") : t("Test and connect")}</button>
     </div>
   </form>
 }
@@ -289,10 +289,10 @@ function CustomForm({ view, settings, onDone }: {
     const baseUrl = normalizeProviderBaseUrl(url)
     const apiKey = key.trim()
     const typed = model.trim()
-    if (!name.trim()) return setProblem(t("请填写服务商名称。"))
-    if (!baseUrl) return setProblem(t("请输入有效的 http(s) 接口地址，例如 https://api.example.com/v1"))
+    if (!name.trim()) return setProblem(t("Enter a provider name."))
+    if (!baseUrl) return setProblem(t("Enter a valid http(s) base URL, e.g. https://api.example.com/v1"))
     if (keyProblem('custom:check', apiKey)) return setProblem(keyProblem('custom:check', apiKey))
-    if (manual && !validModel('custom:check', typed)) return setProblem(t("请检查模型 ID"))
+    if (manual && !validModel('custom:check', typed)) return setProblem(t("Check the model ID"))
     setBusy(true)
     setProblem('')
     try {
@@ -305,12 +305,12 @@ function CustomForm({ view, settings, onDone }: {
         if (result.status === 'rejected') return setProblem(testNote(result))
         if (result.status === 'failed') {
           setManual(!view.local)
-          return setProblem(view.local ? t("没有连上 {name}。请确认它已经启动，再试一次。", { name: view.name ?? name })
-            : t("没有连上这个接口。请检查地址、密钥和网络，或填写模型 ID 后直接保存。"))
+          return setProblem(view.local ? t("Could not reach {name}. Make sure it is running and try again.", { name: view.name ?? name })
+            : t("Could not reach this endpoint. Check the address, key and network, or enter a model ID and save."))
         }
         if (!models.length) {
           setManual(true)
-          return setProblem(view.local ? t("已连接，但里面还没有模型。请先下载一个，或填写模型 ID。") : t("已连接，但接口没有提供模型列表。请填写模型 ID。"))
+          return setProblem(view.local ? t("Connected, but it has no models yet. Download one first, or enter a model ID.") : t("Connected, but this endpoint does not list its models. Enter a model ID."))
         }
       }
       // Editing the address keeps the models that were already chosen.
@@ -326,35 +326,35 @@ function CustomForm({ view, settings, onDone }: {
       const id = view.id ?? next.customProviders.find(item => !settings.customProviders.some(old => old.id === item.id))?.id
       if (id) onDone(id, !view.id)
     } catch {
-      setProblem(t("未能保存，请检查后重试。"))
+      setProblem(t("Could not save. Check the value and try again."))
     } finally { setBusy(false) }
   }
 
   const moved = saved && normalizeProviderBaseUrl(url) !== saved.baseUrl
   return <form className="cete_provider_form" onSubmit={event => { event.preventDefault(); if (!busy) void submit() }}>
-    {!view.local && <label className="cete_field"><span className="cete_label">{t("名称")}</span>
-      <input className="cete_input" autoFocus maxLength={60} value={name} disabled={busy} placeholder={t("例如 公司网关")} onChange={change(setName)} /></label>}
-    <label className="cete_field"><span className="cete_label">{t("接口地址")}</span>
+    {!view.local && <label className="cete_field"><span className="cete_label">{t("Name")}</span>
+      <input className="cete_input" autoFocus maxLength={60} value={name} disabled={busy} placeholder={t("For example, Company gateway")} onChange={change(setName)} /></label>}
+    <label className="cete_field"><span className="cete_label">{t("Endpoint")}</span>
       <input className="cete_input" autoFocus={view.local} spellCheck={false} value={url} disabled={busy}
         placeholder={protocol === 'anthropic' ? 'https://api.example.com/anthropic' : 'https://api.example.com/v1'} onChange={change(setUrl)} /></label>
-    {!view.local && <div className="cete_field"><span className="cete_label">{t("接口格式")}</span>
-      <Tabs kind="choice" label={t("接口格式")} value={protocol} onChange={setProtocol} disabled={busy}
-        items={[{ id: 'openai', label: t("OpenAI 兼容") }, { id: 'anthropic', label: 'Anthropic' }]} /></div>}
-    {!view.local && <label className="cete_field"><span className="cete_label">{t("API 密钥（可留空）")}</span>
+    {!view.local && <div className="cete_field"><span className="cete_label">{t("API format")}</span>
+      <Tabs kind="choice" label={t("API format")} value={protocol} onChange={setProtocol} disabled={busy}
+        items={[{ id: 'openai', label: t("OpenAI compatible") }, { id: 'anthropic', label: 'Anthropic' }]} /></div>}
+    {!view.local && <label className="cete_field"><span className="cete_label">{t("API key (optional)")}</span>
       <span className="cete_secret_wrap">
         <input type={revealKey ? 'text' : 'password'} className="cete_input" autoComplete="off" spellCheck={false} value={key} disabled={busy}
-          placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("地址已改，请重新填写密钥") : t("已保存，留空则不变") : ''}
+          placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("The address changed, enter the key again") : t("Saved. Leave empty to keep it") : ''}
           onChange={change(setKey)} />
-        <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("隐藏密钥") : t("显示密钥")}
+        <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("Hide key") : t("Show key")}
           onClick={() => setRevealKey(v => !v)}><Icon name={revealKey ? 'eyeOff' : 'eye'} size={15} /></button>
       </span></label>}
-    {manual && <label className="cete_field"><span className="cete_label">{t("模型 ID")}</span>
+    {manual && <label className="cete_field"><span className="cete_label">{t("Model ID")}</span>
       <input className="cete_input" spellCheck={false} maxLength={128} value={model} disabled={busy} onChange={change(setModel)} /></label>}
     {problem && <Notice tone="error">{problem}</Notice>}
     <div className="cete_provider_actions">
-      {manual && <button type="button" className="cete_text_action" disabled={busy} onClick={() => { setManual(false); setProblem('') }}>{t("改为自动获取")}</button>}
+      {manual && <button type="button" className="cete_text_action" disabled={busy} onClick={() => { setManual(false); setProblem('') }}>{t("Fetch the list instead")}</button>}
       <span />
-      <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("正在测试…") : manual ? t("保存") : t("测试并连接")}</button>
+      <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("Testing…") : manual ? t("Save") : t("Test and connect")}</button>
     </div>
   </form>
 }
@@ -394,7 +394,7 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
           ...(heir && heirModel ? { provider: heir, model: heirModel } : {}),
         })
       }
-    } catch { setProblem(t("未能保存，请重试。")) }
+    } catch { setProblem(t("Could not save. Try again.")) }
     setBusy(false)
     setLeaving(false)
   }
@@ -404,17 +404,17 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
   return <section className="cete_provider_panel" aria-label={name}>
     <header>
       <ProviderMark id={id} name={name} url={custom?.baseUrl} />
-      <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("使用 ChatGPT 方案额度") : t("管理账号")
-        : ag ? t("使用本机 Antigravity CLI")
-        : isPlugin ? t("插件 ACP 模型引擎")
-        : custom ? custom.baseUrl : storage === 'environment' ? t("当前使用环境变量中的密钥。")
-        : storage === 'session' ? t("密钥仅保留到退出应用。") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
-      {account ? settings.chatGPT?.active && <ManageUsage /> : (ag || isPlugin) ? <MenuButton label={t("管理连接")}>{() => <>
-        <MenuItem icon="trash" onClick={() => setLeaving(true)}>{isPlugin ? t("停用引擎") : t("断开连接")}</MenuItem>
-      </>}</MenuButton> : <MenuButton label={t("管理连接")}>{() => <>
+      <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("Uses your ChatGPT plan") : t("Manage account")
+        : ag ? t("Uses local Antigravity CLI")
+        : isPlugin ? t("Plugin ACP model engine")
+        : custom ? custom.baseUrl : storage === 'environment' ? t("Using a key from the environment.")
+        : storage === 'session' ? t("The key is kept only until the app exits.") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
+      {account ? settings.chatGPT?.active && <ManageUsage /> : (ag || isPlugin) ? <MenuButton label={t("Manage connection")}>{() => <>
+        <MenuItem icon="trash" onClick={() => setLeaving(true)}>{isPlugin ? t("Disable engine") : t("Disconnect")}</MenuItem>
+      </>}</MenuButton> : <MenuButton label={t("Manage connection")}>{() => <>
         <MenuItem icon="key" onClick={() => setView(custom ? { kind: 'custom', id: custom.id } : { kind: 'key', id: id as BuiltInProviderId, replace: true })}>
-          {custom ? t("编辑连接") : t("更换密钥")}</MenuItem>
-        {storage !== 'environment' && <MenuItem icon="trash" onClick={() => setLeaving(true)}>{custom ? t("删除") : t("断开连接")}</MenuItem>}
+          {custom ? t("Edit connection") : t("Replace key")}</MenuItem>
+        {storage !== 'environment' && <MenuItem icon="trash" onClick={() => setLeaving(true)}>{custom ? t("Delete") : t("Disconnect")}</MenuItem>}
       </>}</MenuButton>}
     </header>
     {problem && <Notice tone="error">{problem}</Notice>}
@@ -422,11 +422,11 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     {ag && !settings.antigravity?.connected && <AntigravityConnect />}
     {(!account || settings.chatGPT?.active && settings.chatGPT.models.length > 0) && (!ag || settings.antigravity?.connected && settings.antigravity.models.length > 0) &&
       <ProviderModels key={account ? settings.chatGPT?.active : ag ? 'ag' : isPlugin ? id : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
-    {leaving && <ConfirmDialog busy={busy} title={custom ? t("删除「{name}」？", { name }) : t("断开「{name}」？", { name })}
+    {leaving && <ConfirmDialog busy={busy} title={custom ? t("Delete “{name}”?", { name }) : t("Disconnect “{name}”?", { name })}
       message={(heir && heirModel
-        ? t("正在使用它的智能体需要重新选择模型。默认模型会改为 {name} 的 {model}。", { name: providerName(heir, settings.customProviders, settings.pluginHarnesses), model: labelOf(settings, heir, heirModel) })
-        : t("正在使用它的智能体需要重新选择模型。")) + (custom || ag || isPlugin ? '' : ' ' + t("保存的密钥会一并删除。"))}
-      confirmLabel={custom ? t("删除") : t("断开")} onConfirm={() => void leave()} onCancel={() => setLeaving(false)} />}
+        ? t("Agents using it need a new model. The default becomes {model} from {name}.", { name: providerName(heir, settings.customProviders, settings.pluginHarnesses), model: labelOf(settings, heir, heirModel) })
+        : t("Agents using it need a new model.")) + (custom || ag || isPlugin ? '' : ' ' + t("The saved key is deleted too."))}
+      confirmLabel={custom ? t("Delete") : t("short::Disconnect")} onConfirm={() => void leave()} onCancel={() => setLeaving(false)} />}
   </section>
 }
 
@@ -435,7 +435,7 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const bridge = window.ceteDesktop
   const [ticked, setTicked] = useState(() => settings.enabledModels[id] ?? [])
   const [query, setQuery] = useState('')
-  const [notice, setNotice] = useState(() => fresh ? t("已连接。打开智能体可以使用的模型。") : '')
+  const [notice, setNotice] = useState(() => fresh ? t("Connected. Turn on the models agents may use.") : '')
   const [busy, setBusy] = useState(false)
   const [tuning, setTuning] = useState<string>()
   const alive = useRef(true)
@@ -466,12 +466,12 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const store = (enabled: string[], models?: string[]) => {
     setTicked(enabled)
     queue.current = queue.current.then(() => bridge.saveSettings({ updateProvider: { id, enabled, ...(models ? { models } : {}) } }))
-      .catch(() => { if (alive.current) setNotice(t("未能保存，请重试。")) })
+      .catch(() => { if (alive.current) setNotice(t("Could not save. Try again.")) })
   }
   const toggle = (model: string) => {
     setNotice('')
     if (!ticked.includes(model)) return store([...ticked, model])
-    if (ticked.length === 1) return setNotice(t("至少保留一个模型。不再使用这家时，可以断开连接。"))
+    if (ticked.length === 1) return setNotice(t("Keep at least one model. To stop using this provider, disconnect it."))
     store(ticked.filter(item => item !== model))
   }
   /** Saves for the open settings of a model. They tell whether it worked, so the window can say so. */
@@ -488,66 +488,66 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
       const result = await bridge.chatGPT({ kind: 'select', client: account.active }).catch(() => 'error' as const)
       if (!alive.current) return
       setBusy(false)
-      return setNotice(result === 'ok' ? t("模型列表已更新。") : chatGPTNote(result))
+      return setNotice(result === 'ok' ? t("Models updated.") : chatGPTNote(result))
     }
     if (id === 'antigravity') {
       const result = await bridge.antigravity({ kind: 'refresh' }).catch(() => ({ status: 'failed' as const }))
       if (!alive.current) return
       setBusy(false)
-      return setNotice(result.status === 'ok' ? t("模型列表已更新。") : antigravityFailureNote(result.status))
+      return setNotice(result.status === 'ok' ? t("Models updated.") : antigravityFailureNote(result.status))
     }
     if (isPluginProviderId(id)) {
       const harnessId = harnessIdOf(id)
-      const result = harnessId ? await bridge.extensions({ action: 'refresh-harness', id: harnessId }).catch(() => ({ error: '连接失败，请检查引擎程序、参数和登录状态。' })) : { error: '未知引擎' }
+      const result = harnessId ? await bridge.extensions({ action: 'refresh-harness', id: harnessId }).catch(() => ({ error: 'Connection failed. Check the engine executable, arguments and sign-in state.' })) : { error: 'Unknown engine' }
       if (!alive.current) return
       setBusy(false)
-      return setNotice(result.error ? t(result.error) : t("模型列表已更新。"))
+      return setNotice(result.error ? t(result.error) : t("Models updated."))
     }
     const result: TestConnectionResult = await bridge.testConnection({ provider: id }).catch(() => ({ status: 'failed' }))
     if (!alive.current) return
     setBusy(false)
     if (!result.models?.length) return setNotice(testNote(result))
     store(ticked, [...new Set([...result.models, ...ticked])])
-    setNotice(t("列表已更新，共 {count} 个模型。", { count: result.models.length }))
+    setNotice(t("List updated, {count} models.", { count: result.models.length }))
   }
   const shown = matches.slice(0, SHOWN)
   // Services that resell many makers name their models "maker/model".
-  const maker = (model: string) => managedCatalog || first.includes(model) ? '' : model.split('/').length > 1 ? model.split('/')[0]! : t("其他模型")
+  const maker = (model: string) => managedCatalog || first.includes(model) ? '' : model.split('/').length > 1 ? model.split('/')[0]! : t("Other models")
   const groups = [...new Set(shown.map(maker))]
 
   return <div className="cete_provider_models">
     <div className="cete_provider_bar">
-      <strong>{t("模型列表")}</strong>
-      <span title={t("已开启 {count} 个，共 {total} 个", { count: ticked.length, total: all.length })}>{ticked.length} / {all.length}</span>
+      <strong>{t("Models")}</strong>
+      <span title={t("{count} on, {total} in total", { count: ticked.length, total: all.length })}>{ticked.length} / {all.length}</span>
       {(all.length > LONG_LIST || takesIds) && <label className="cete_model_search">
         <Icon name="search" size={15} />
         <input type="search" value={query} spellCheck={false} maxLength={128}
-          aria-label={takesIds ? t("搜索或填写模型 ID") : t("搜索模型")} placeholder={takesIds ? t("搜索或填写模型 ID") : t("搜索模型")} onChange={event => setQuery(event.target.value)}
+          aria-label={takesIds ? t("Search or enter a model ID") : t("Search models")} placeholder={takesIds ? t("Search or enter a model ID") : t("Search models")} onChange={event => setQuery(event.target.value)}
           onKeyDown={event => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
             event.preventDefault()
             if (canAdd) { store([...ticked, typed], [...new Set([...listed, typed])]); setQuery('') }
           }} />
       </label>}
-      <button type="button" className="cete_icon_btn" disabled={busy} data-busy={busy || undefined} title={t("获取最新模型")} aria-label={t("获取最新模型")}
+      <button type="button" className="cete_icon_btn" disabled={busy} data-busy={busy || undefined} title={t("Refresh models")} aria-label={t("Refresh models")}
         onClick={() => void refresh()}><Icon name="refresh" size={15} /></button>
     </div>
-    <p className="cete_provider_note" role="status">{busy ? t("正在获取…") : notice}</p>
-    {shown.length > 0 && <div className="cete_model_columns_head" aria-hidden="true"><span>{t("上下文")}</span><span>{t("强度")}</span></div>}
-    <div className="cete_provider_list" role="group" aria-label={t("提供给智能体的模型")}>
+    <p className="cete_provider_note" role="status">{busy ? t("Fetching…") : notice}</p>
+    {shown.length > 0 && <div className="cete_model_columns_head" aria-hidden="true"><span>{t("Context")}</span><span>{t("Effort")}</span></div>}
+    <div className="cete_provider_list" role="group" aria-label={t("Models available to agents")}>
       {canAdd && <button type="button" className="cete_provider_add" onClick={() => {
         store([...ticked, typed], [...new Set([...listed, typed])])
         setQuery('')
-      }}><Icon name="plus" size={15} /><span>{t("添加 {model}", { model: typed })}</span></button>}
-      {groups.map(group => <div key={group} role="group" aria-label={group || t("已启用")}>
+      }}><Icon name="plus" size={15} /><span>{t("Add {model}", { model: typed })}</span></button>}
+      {groups.map(group => <div key={group} role="group" aria-label={group || t("On")}>
         {group && groups.length > 1 && <h4>{group}</h4>}
         {shown.filter(model => maker(model) === group).map(model => {
           const { own, listed: known, levels, effort, window: size, fast } = describeModel(settings, id, model)
           return <div key={model} className="cete_model_entry" data-off={!isChatModel(model) || undefined}>
-            <button type="button" title={known?.description ?? model} aria-label={t("{model} 的设置", { model: label(model) })} onClick={() => setTuning(model)}>
+            <button type="button" title={known?.description ?? model} aria-label={t("Settings for {model}", { model: label(model) })} onClick={() => setTuning(model)}>
               <strong><span>{group && groups.length > 1 && !own.name && model.startsWith(group + '/') ? model.slice(group.length + 1) : label(model)}</span>
                 {fast && own.fast && <Icon name="bolt" size={14} className="cete_fast_mark" />}
-                {model === current && <em>{t("默认")}</em>}</strong>
+                {model === current && <em>{t("Default")}</em>}</strong>
               <span>{size ? tokens(size) : '–'}</span>
               <span>{levels.length ? effortNames[effort] : '–'}</span>
               <Icon name="sliders" size={16} />
@@ -556,8 +556,8 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
           </div>
         })}
       </div>)}
-      {!matches.length && !canAdd && <p>{t("没有匹配的模型")}</p>}
-      {matches.length > SHOWN && <p>{t("还有 {count} 个，请搜索查找。", { count: matches.length - SHOWN })}</p>}
+      {!matches.length && !canAdd && <p>{t("No matching models")}</p>}
+      {matches.length > SHOWN && <p>{t("{count} more. Search to find them.", { count: matches.length - SHOWN })}</p>}
     </div>
     {tuning && <ModelTuning id={id} model={tuning} label={label(tuning)} settings={settings} offered={ticked.includes(tuning)}
       onSave={(options: ModelOptions | null) => keep({ updateProvider: { id, options: { [tuning]: options } } })}

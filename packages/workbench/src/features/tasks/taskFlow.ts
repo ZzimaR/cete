@@ -5,11 +5,11 @@ export function subject(task: Pick<Task, 'id' | 'objective' | 'chainId'>, toolti
   const text = task.objective.trim()
   const phase = task.chainId?.startsWith('goal-') && /^\[Goal (PLAN|WORK|REVIEW)\](?:\r?\n|$)/.exec(text)
   if (!phase) return tooltip ? task.objective : text.split('\n')[0] || task.id
-  if (phase[1] === 'PLAN') return t('制定计划')
-  const label = phase[1] === 'WORK' ? t('执行任务') : t('复核')
+  if (phase[1] === 'PLAN') return t('Planning')
+  const label = phase[1] === 'WORK' ? t('Task work') : t('Review')
   // Large source excerpts may push the step line beyond the task preview.
   const step = /^Step (\d+\/\d+): /m.exec(text)
-  return step ? label + ' · ' + t('第 {count} 步', { count: step[1]! }) : label
+  return step ? label + ' · ' + t('Step {count}', { count: step[1]! }) : label
 }
 
 export function links(task: Task) {

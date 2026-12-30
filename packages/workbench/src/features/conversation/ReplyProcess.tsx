@@ -54,32 +54,32 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   const retryIn = reconnect ? Math.ceil((reconnect.retryAt - now) / 1000) : 0
   const elapsed = live ? Math.max(0, now - live.startedAt) : durationMs
   const time = elapsed && elapsed >= 1000 ? formatSeconds(elapsed) : ''
-  const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} 项失败", { count: failed.length })}</span>
+  const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} failed", { count: failed.length })}</span>
 
   const summary = processSummary(steps)
 
   const line = live ? <>
     {waiting ? null : current ? <Swimmer /> : <Bubbles />}
     {current ? <>
-      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("等你批准") : current.queued ? t("排队中") : stepSummary(current, workspace?.root).label}</strong>
+      <strong key={current.callId} data-waiting={waiting ? true : undefined}>{waiting ? t("Needs your approval") : current.queued ? t("Queued") : stepSummary(current, workspace?.root).label}</strong>
       <span key={current.callId + 'target'} className="cete_process_target">{stepSummary(current, workspace?.root).target}</span>
-      {queued > 0 ? <span>{t("{running} 项运行中，{queued} 项排队", { running: active.length - queued, queued })}</span>
-        : active.length > 1 && <span>{t("等 {count} 项", { count: active.length })}</span>}
+      {queued > 0 ? <span>{t("{running} running, {queued} queued", { running: active.length - queued, queued })}</span>
+        : active.length > 1 && <span>{t("and others, {count} in total", { count: active.length })}</span>}
     </> : reconnect ? <>
-      <strong key="reconnect">{t("正在重新连接 {attempt}/{max}", { attempt: reconnect.attempt, max: reconnect.maxAttempts })}</strong>
-      {retryIn > 0 && <span className="cete_process_target">{t("{seconds} 秒后重试", { seconds: retryIn })}</span>}
+      <strong key="reconnect">{t("Reconnecting {attempt}/{max}", { attempt: reconnect.attempt, max: reconnect.maxAttempts })}</strong>
+      {retryIn > 0 && <span className="cete_process_target">{t("next try in {seconds}s", { seconds: retryIn })}</span>}
     </> : <>
-      <strong key={phase}>{phase === 'replying' ? t("正在回复") : phase === 'preparing' ? t("正在准备下一步") : t("正在思考")}</strong>
+      <strong key={phase}>{phase === 'replying' ? t("Replying") : phase === 'preparing' ? t("Preparing the next step") : t("Thinking")}</strong>
       {live.reasoningStartedAt !== undefined && <span>{latestThought(reasoning)}</span>}
     </>}
     {errors}
-    <span className="cete_process_clock">{[steps.length ? t("第 {count} 步", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>
+    <span className="cete_process_clock">{[steps.length ? t("Step {count}", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>
   </> : <>
     {steps.length ? <>
       {summary && <strong>{summary}</strong>}
-      {time && <span>{t("用时 {duration}", { duration: time })}</span>}
+      {time && <span>{t("Took {duration}", { duration: time })}</span>}
       {errors}
-    </> : <span>{thinkingMs ? t("思考了 {duration}", { duration: formatDuration(thinkingMs) }) : t("思考过程")}</span>}
+    </> : <span>{thinkingMs ? t("Thought for {duration}", { duration: formatDuration(thinkingMs) }) : t("Reasoning")}</span>}
   </>
   if (!reasoning && !steps.length) {
     return live && <div className="cete_process" data-live="true"><div className="cete_process_line" role="status">{line}</div></div>

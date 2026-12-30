@@ -105,6 +105,6 @@ node apps/desktop/test/ui/run.mjs wizard memory
 
 运行 `pnpm run verify` 检查包边界、类型、构建和测试。改了界面时再运行 `pnpm run desktop:test:ui`。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。各个部分要跑的检查见 [AGENTS.md](AGENTS.md#checks)，打包后的测试见 [Desktop 说明](apps/desktop/README.md)。
 
-界面文案使用简体中文，英语翻译放在 [i18n](packages/workbench/src/i18n) 对应的词表。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。
+工作台界面文案使用英文作为源键（`t("...")`，同名不同义时可加 `ctx::` 前缀），在 `packages/workbench/src/i18n/zh-*.ts` 中填写简体中文翻译，并通过 `test/i18n-coverage.test.ts` 检查。运行时、后端及持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。
 
 PR 短标题示例为 `feat(sessions): export chats / 导出会话`。用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 的类型（`feat`、`fix`、`refactor`、`test`、`docs`、`ci` 或 `chore`）标明主要改动，括号内写涉及的模块。正文先英文后中文，说明行为变化、兼容性、验证方式和未跑的检查。界面改动附截图。一般无需列出设计灵感来源。请保留必要的署名和许可声明。不要提交密钥、真实用户配置或测试生成的工作区。

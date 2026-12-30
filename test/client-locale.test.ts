@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   displayBotDescription, displayBotName, displayError, displayQuotePreview,
   displayRosterName, displayScheduleDetail, displayTaskMessage, displayTaskObjective,
-  installLocaleBridge, t,
+  installLocaleBridge, stripContext, t,
 } from '../packages/workbench/src/i18n/index.ts'
 import { butlerProfile } from '../packages/contracts/src/butler.ts'
 import { starters } from '../packages/contracts/src/starters.ts'
@@ -27,10 +27,19 @@ test('switching languages updates persisted Butler labels, prompts and completed
   })
   try {
     assert.equal(displayBotName('bot-assistant', 'Cete 管家'), 'Cete 管家')
+    assert.equal(displayBotName('bot-researcher', 'Orca'), 'Orca')
     const restored = { ...butlerProfile, id: 'bot-restored' }
     assert.equal(displayRosterName(restored), restored.name)
     assert.equal(displayBotName(restored.id, restored.name, restored), restored.name)
     assert.equal(displayBotDescription(restored), restored.description)
+    assert.equal(t('{count} members', { count: 3 }), '3 位成员')
+    assert.equal(t('Source'), '来源')
+    assert.equal(t('code::Source'), '源码')
+    assert.equal(stripContext('code::Source'), 'Source')
+    assert.equal(stripContext('Source'), 'Source')
+    for (const [kind, items] of Object.entries(STARTER_PROMPTS)) {
+      for (const item of items) for (const label of [item.label, item.prompt]) assert.match(t(label), /\p{Script=Han}/u, `${kind}: ${label}`)
+    }
     locale = 'en-US'
     notify!()
     assert.equal(displayBotName('bot-assistant', 'Cete 管家'), 'Cete Butler')
@@ -52,7 +61,9 @@ test('switching languages updates persisted Butler labels, prompts and completed
     assert.equal(displayBotDescription({ ...restored, canManageBots: false }), restored.description)
     assert.equal(displayBotName('bot-assistant', '自定义'), '自定义')
     assert.equal(displayBotName('other', 'Cete 管家'), 'Cete 管家')
-    assert.equal(t('{count} 位成员', { count: 3 }), '3 members')
+    assert.equal(t('{count} members', { count: 3 }), '3 members')
+    assert.equal(t('Source'), 'Source')
+    assert.equal(t('code::Source'), 'Source')
     assert.equal(displayTaskMessage('**[后台任务已完成 · task-1]**\n正文'), '**[Background task completed · task-1]**\n正文')
     assert.equal(displayTaskMessage('**[已后台派发 · 并行执行]** @小明'), '**[Dispatched in background · In parallel]** @小明')
     assert.doesNotMatch(displayTaskMessage('**[交付验收]** @A 执行，@B 只读验收，最多返工 2 次。任务 task-2'), /\p{Script=Han}/u)

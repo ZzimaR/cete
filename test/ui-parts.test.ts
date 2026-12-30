@@ -52,7 +52,7 @@ test('Tabs and short choices use Tabs', () => {
 test('Questions never use the browser or system prompt', () => {
   assert.deepEqual(using(/(?:window|globalThis)\.(?:alert|confirm|prompt)\(/), [])
   // Every page and window that can lose work asks with the same words.
-  assert.deepEqual(using(/放弃未保存的内容/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/useDiscardGuard.tsx'])
+  assert.deepEqual(using(/Discard unsaved changes\?/).filter(file => !file.startsWith('i18n/')), ['components/ui/useDiscardGuard.tsx'])
 })
 
 test('Only providers that hand out their logo show it', () => {
@@ -61,7 +61,7 @@ test('Only providers that hand out their logo show it', () => {
 })
 
 test('"5 minutes ago" is written in one place', () => {
-  assert.deepEqual(using(/分钟前/).filter(file => !file.startsWith('i18n/en-')), ['components/ui/time.ts'])
+  assert.deepEqual(using(/min ago/).filter(file => !file.startsWith('i18n/')), ['components/ui/time.ts'])
 })
 
 test('Errors, warnings and confirmations use Notice', () => {

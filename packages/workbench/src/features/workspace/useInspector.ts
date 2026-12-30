@@ -46,18 +46,18 @@ type IconName = React.ComponentProps<typeof Icon>['name']
 export function sectionInfo(room: boolean): { id: Exclude<Section, 'preview' | 'app'>; icon: IconName; label: string; hint: string }[] {
   return [
     ...(room ? [
-      { id: 'overview' as const, icon: 'grid' as const, label: t("概览"), hint: t("群备忘、共享工作区和成员") },
-      { id: 'flow' as const, icon: 'relay' as const, label: t("流程"), hint: t("谁在做什么，下一步交给谁") },
-      { id: 'results' as const, icon: 'layers' as const, label: t("成果"), hint: t("交付的内容和验收记录") },
+      { id: 'overview' as const, icon: 'grid' as const, label: t("Overview"), hint: t("Shared notes, workspace and members") },
+      { id: 'flow' as const, icon: 'relay' as const, label: t("Flow"), hint: t("Who is doing what, and who comes next") },
+      { id: 'results' as const, icon: 'layers' as const, label: t("Results"), hint: t("Delivered work and its checks") },
     ] : []),
-    { id: 'files', icon: 'folder', label: t("文件"), hint: t("浏览和预览工作目录") },
-    { id: 'review', icon: 'gitBranch', label: t("审查"), hint: t("本轮改动，或与 HEAD 比较") },
-    { id: 'terminal', icon: 'terminal', label: t("终端"), hint: t("在工作目录里运行自己的命令") },
-    { id: 'browser', icon: 'globe', label: t("浏览器"), hint: t("打开网页或本地预览") },
-    { id: 'tasks', icon: 'plan', label: t("任务列表"), hint: t("后台任务和子智能体") },
-    { id: 'question', icon: 'chat', label: t("追问"), hint: t("另问一句，不打断主会话") },
-    { id: 'commands', icon: 'history', label: t("命令记录"), hint: t("智能体运行过的命令和输出") },
-    ...(room ? [] : [{ id: 'activity' as const, icon: 'users' as const, label: t("动态"), hint: t("和其他智能体的往来") }]),
+    { id: 'files', icon: 'folder', label: t("Files"), hint: t("Browse and preview the working folder") },
+    { id: 'review', icon: 'gitBranch', label: t("panel::Review"), hint: t("Changes from this turn, or against HEAD") },
+    { id: 'terminal', icon: 'terminal', label: t("Terminal"), hint: t("Run your own commands in the working folder") },
+    { id: 'browser', icon: 'globe', label: t("Browser"), hint: t("Open a website or a local preview") },
+    { id: 'tasks', icon: 'plan', label: t("panel::Tasks"), hint: t("Background tasks and subagents") },
+    { id: 'question', icon: 'chat', label: t("Ask"), hint: t("Ask on the side without interrupting the chat") },
+    { id: 'commands', icon: 'history', label: t("Command log"), hint: t("Commands agents ran, and their output") },
+    ...(room ? [] : [{ id: 'activity' as const, icon: 'users' as const, label: t("Activity"), hint: t("Exchanges with other agents") }]),
   ]
 }
 

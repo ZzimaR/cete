@@ -4,16 +4,16 @@ import { t } from '../i18n/index.ts'
 import { defaultTheme, isPaletteId, type PaletteId } from '../themes/index.ts'
 
 export const sidebarLayouts = [
-  ['sections', '分区列表'], ['rail', '群聊分栏'],
+  ['sections', 'Sections'], ['rail', 'Room rail'],
 ] as const
 export const sessionScopes = [
-  ['tree', '智能体下展开'], ['all', '顶部全局'], ['target', '顶部，仅当前智能体或群聊'],
+  ['tree', 'Inline under each agent'], ['all', 'Global recent at top'], ['target', 'Top, current agent or room only'],
 ] as const
 export const sessionSorts = [
-  ['activity', '最近活跃'], ['created', '最新创建'], ['title', '按标题'],
+  ['activity', 'Last activity'], ['created', 'Newest first'], ['title', 'Title'],
 ] as const
 export const rosterSorts = [
-  ['default', '排序：手动顺序'], ['activity', '排序：最近活跃'], ['name', '排序：按名称'],
+  ['default', 'Sort: Manual order'], ['activity', 'Sort: recent activity'], ['name', 'Sort: by name'],
 ] as const
 export const recentSessionLimits = [1, 3, 5, 8].map(value => [value, String(value)] as const)
 
@@ -26,13 +26,13 @@ function storedChoice<T extends string | number>(choices: readonly (readonly [T,
 }
 
 export const sidebarButtons = {
-  collapse: '收起侧栏', locate: '定位当前会话', fold: '展开或收起分组', filters: '排序与显示',
+  collapse: 'Collapse sidebar', locate: 'Locate current session', fold: 'Expand or collapse groups', filters: 'Sort and display',
 }
 export type SidebarButton = keyof typeof sidebarButtons
 /** Every saved profile holds an order. This one was the default until the buttons moved to the left edge. */
 const formerOrder = 'locate,fold,filters,collapse'
 export const navigationButtons = {
-  new: '新会话', search: '搜索', inbox: '收件箱', dock: '鱼才码头', plugins: '插件', memory: '记忆',
+  new: 'New session', search: 'Search', inbox: 'Inbox', dock: 'Crew Dock', plugins: 'Plugins', memory: 'Memory',
 }
 export type NavigationButton = keyof typeof navigationButtons
 export const buttonIcons = {

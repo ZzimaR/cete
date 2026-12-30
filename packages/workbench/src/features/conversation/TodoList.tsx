@@ -3,7 +3,7 @@ import type { TodoItem } from '@cete/contracts/plan.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 
-const statusLabels = { pending: '未开始', in_progress: '进行中', completed: '已完成' } as const
+const statusLabels = { pending: 'Not started', in_progress: 'In progress', completed: 'Completed' } as const
 
 function StatusMark({ status, live }: { status: TodoItem['status']; live: boolean }) {
   const working = live && status === 'in_progress'
@@ -21,11 +21,11 @@ export function TodoList({ steps, live = false, latest = live }: {
   const done = items.filter(item => item.status === 'completed').length
   const current = items.find(item => item.status === 'in_progress')
   const status = current?.status ?? (done === items.length ? 'completed' : 'pending')
-  const progress = t("已完成 {done}/{count}", { done, count: items.length })
+  const progress = t("{done}/{count} complete", { done, count: items.length })
   return <details className="cete_todo" open={latest || done < items.length}>
     <summary data-status={status} title={current?.content}>
       <StatusMark status={status} live={live} />
-      <span className="cete_todo_count" aria-label={progress}>{done}/{items.length} {t("步骤")}</span>
+      <span className="cete_todo_count" aria-label={progress}>{done}/{items.length} {t("Steps")}</span>
       <span className="cete_todo_current">{current?.content}</span>
       <Icon name="chevronDown" size={14} />
     </summary>

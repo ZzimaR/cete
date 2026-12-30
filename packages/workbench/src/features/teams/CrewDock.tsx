@@ -23,7 +23,7 @@ const symbols = {
   all: 'grid', engineering: 'code', product: 'layers', research: 'chart',
   writing: 'edit', video: 'video', daily: 'home',
 } as const
-const filters = [{ id: 'all', label: '全部' }, ...categories] as const
+const filters = [{ id: 'all', label: 'All' }, ...categories] as const
 export type Specialty = CategoryId | 'all'
 
 /** The user's own agents swim below the pier. The ones at work come first. */
@@ -86,7 +86,7 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
     const task = tasks.filter(item => item.ownerId === bot.id && item.updatedAtMs > (bot.lastMessageAtMs ?? 0))
       .sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0]
     return { bot, live, at: task?.updatedAtMs ?? bot.lastMessageAtMs ?? 0,
-      note: live.label ?? live.note ?? ((task?.objective ? displayTaskObjective(task.objective) : '') || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('还没有工作记录')) }
+      note: live.label ?? live.note ?? ((task?.objective ? displayTaskObjective(task.objective) : '') || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('No work yet')) }
   }).sort((a, b) => Number(Boolean(b.live.need)) - Number(Boolean(a.live.need)) ||
     Number(b.live.state !== 'idle') - Number(a.live.state !== 'idle') || b.at - a.at)
   return <>
@@ -94,12 +94,12 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
       <button key={bot.id} type="button" data-agent={bot.id} onClick={() => open(bot.id)}>
         {avatarFor(bot, 40, live.state, live.state !== 'idle')}
         <span className="cete_dock_copy"><strong>{displayRosterName(bot)}</strong><span>{note}</span></span>
-        {live.need ? <NeedMark need={live.need} /> : <small>{live.state !== 'idle' && live.label ? t('进行中') : relativeTime(at || undefined) || t('空闲')}</small>}
+        {live.need ? <NeedMark need={live.need} /> : <small>{live.state !== 'idle' && live.label ? t('In progress') : relativeTime(at || undefined) || t('Idle')}</small>}
         <Icon name="chevronRight" size={15} />
       </button>)}</div>
     {!rows.length && <div className="cete_dock_empty" role="status">
-      <Icon name="search" size={23} />{t('没有符合条件的智能体')}
-      <button type="button" className="cete_btn" onClick={hire}>{t('去招募')}</button>
+      <Icon name="search" size={23} />{t('No matching agents')}
+      <button type="button" className="cete_btn" onClick={hire}>{t('Go to Hire')}</button>
     </div>}
   </>
 }
@@ -121,14 +121,14 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
     return <button key={kind} type="button" data-studio={kind} disabled={disabled} onClick={() => openStudio(kind)}>
       <span className="cete_studio_symbol"><Icon name={kind === 'research' ? 'book' : 'chart'} size={21} /></span>
       <span className="cete_dock_copy"><strong>{spec.name}</strong><span>{spec.description}</span></span>
-      <small>{t('{count} 个阶段', { count: studioStages[kind] })}</small>
+      <small>{t('{count} stages', { count: studioStages[kind] })}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   })
   // What was added already is under the user's own agents.
   const presets = starters.filter(item => single === !('members' in item) && !bots.some(bot => bot.id === item.id) &&
     matches(item.category, [item.name, item.description, item.label])).map(item => {
-    const access = 'mode' in item ? item.mode === 'agent' ? t('可用工具') : t('仅对话') : t('{count} 个智能体', { count: item.members.length })
+    const access = 'mode' in item ? item.mode === 'agent' ? t('Tool access') : t('Chat only') : t('{count} agents', { count: item.members.length })
     return <button key={item.id} type="button" data-starter={item.id} disabled={disabled} onClick={() => openStarter(item.id)}>
       <BotAvatar seed={item.id} preset={item.avatar} letter={item.name[0]!} size={40} />
       <span className="cete_dock_copy"><strong>{t(item.name)}<i>{t(item.label)}</i></strong>
@@ -145,7 +145,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       onClick={() => preview({ name: '', description: '', roles: [makeRole(item.id)] }, t(info.output))}>
       <BotAvatar seed={item.id} preset={info.avatar} letter={t(item.title)[0]!} size={40} />
       <span className="cete_dock_copy"><strong>{t(item.name)}<i>{t(item.title)}</i></strong><span>{t(item.description)}</span></span>
-      <small>{item.mode === 'agent' ? t('可用工具') : t('仅对话')}</small>
+      <small>{item.mode === 'agent' ? t('Tool access') : t('Chat only')}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   }) : teams.filter(team => matches(team.category,
@@ -160,7 +160,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
         {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} letter="" size={23} />)}
       </span>
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
-      <small>{t('{count} 个智能体', { count: team.ids.length })}</small>
+      <small>{t('{count} agents', { count: team.ids.length })}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   })
@@ -169,21 +169,21 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
     <button type="button" data-starter={BUTLER_ID} disabled={disabled} onClick={onButler}>
       <BotAvatar seed={BUTLER_ID} preset={butlerProfile.avatarPreset} color={butlerProfile.avatarColor} letter="C" size={40} />
       <span className="cete_dock_copy"><strong>{t(BUTLER_NAME)}</strong><span>{t(BUTLER_DESCRIPTION)}</span></span>
-      <small>{t('可用工具')}</small>
+      <small>{t('Tool access')}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   return <>
     <aside className="cete_dock_rail">
-      <div id="cete-wizard-title"><Icon name="fish" size={24} />{t('鱼才码头')}</div>
-      <div className="cete_dock_filters" role="group" aria-label={t('按职责筛选')}>
+      <div id="cete-wizard-title"><Icon name="fish" size={24} />{t('Crew Dock')}</div>
+      <div className="cete_dock_filters" role="group" aria-label={t('Filter by specialty')}>
         {filters.map(({ id, label }) => <button type="button" key={id} aria-pressed={!mine && category === id}
           onClick={() => select(id)}><Icon name={symbols[id]} size={17} />{t(label)}</button>)}
       </div>
       <Pier bots={bots} stateFor={stateFor} />
     </aside>
     <div className="cete_dock_mobile_filter">
-      <select aria-label={t('按职责筛选')} value={mine ? '' : category} onChange={e => select(e.currentTarget.value as Specialty)}>
-        {mine && <option value="" disabled>{t('职责')}</option>}
+      <select aria-label={t('Filter by specialty')} value={mine ? '' : category} onChange={e => select(e.currentTarget.value as Specialty)}>
+        {mine && <option value="" disabled>{t('Role')}</option>}
         {filters.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
       </select>
     </div>
@@ -191,8 +191,8 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       {mine || <div className="cete_wizard_cards">{butler}{studios}{presets}{results}</div>}
       {!mine && !butler && !presets.length && !studios.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
-        {single ? t('没有符合条件的智能体') : t('没有符合条件的团队')}
-        <button type="button" className="cete_btn" onClick={clear}>{t('清除筛选')}</button>
+        {single ? t('No matching agents') : t('No matching teams')}
+        <button type="button" className="cete_btn" onClick={clear}>{t('Clear filters')}</button>
       </div>}
     </div>
   </>

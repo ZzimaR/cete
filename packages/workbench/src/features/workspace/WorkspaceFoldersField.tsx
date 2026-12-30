@@ -50,11 +50,11 @@ export function WorkspaceFoldersField({
   const grantControl = (path: string) => {
     const active = permission !== 'read-only' && writeCwds.includes(path)
     return <select className="cete_folder_policy" data-writable={active} value={active ? 'write' : 'read'}
-      aria-label={t("目录权限 · {path}", { path })} disabled={permission === 'read-only'}
+      aria-label={t("Folder permissions · {path}", { path })} disabled={permission === 'read-only'}
       onChange={event => update(cwd, extraCwds, event.target.value === 'write'
         ? [...writeCwds, path] : writeCwds.filter(dir => dir !== path))}>
-      <option value="read">{t("只读")}</option>
-      <option value="write">{t("允许修改")}</option>
+      <option value="read">{t("Read-only")}</option>
+      <option value="write">{t("Allow edits")}</option>
     </select>
   }
   const [adding, setAdding] = useState(false)
@@ -106,7 +106,7 @@ export function WorkspaceFoldersField({
   }
 
   const inheritedEntries = inheritedRooms.flatMap(room => {
-    const dirs = room.cwd ? [room.cwd, ...(room.extraCwds ?? [])] : [t("Cete 托管目录")]
+    const dirs = room.cwd ? [room.cwd, ...(room.extraCwds ?? [])] : [t("Cete managed directory")]
     return dirs.map((dir, i) => ({
       key: `${room.id}:${i}:${dir}`,
       room,
@@ -127,13 +127,13 @@ export function WorkspaceFoldersField({
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
               <span className="cete_folder_path" title={cwd.trim()}>{cwd.trim()}</span>
               <span className="cete_folder_meta">
-                <span className="cete_chip">{t("主目录")}</span>
+                <span className="cete_chip">{t("Primary")}</span>
                 {grantControl(cwd)}
                 <button
                   type="button"
                   className="cete_icon_btn cete_icon_btn_xs"
-                  aria-label={t("移除工作目录")}
-                  title={t("移除")}
+                  aria-label={t("Remove folder")}
+                  title={t("Remove")}
                   onClick={removePrimary}
                 >
                   <Icon name="x" size={13} />
@@ -145,9 +145,9 @@ export function WorkspaceFoldersField({
           {showDefaultManaged ? (
             <div className="cete_folder_row" data-muted="true">
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
-              <span className="cete_folder_path">{t("Cete 托管目录")}</span>
+              <span className="cete_folder_path">{t("Cete managed directory")}</span>
               <span className="cete_folder_meta">
-                <span className="cete_chip">{t("默认主目录")}</span>
+                <span className="cete_chip">{t("Default primary")}</span>
               </span>
             </div>
           ) : null}
@@ -162,14 +162,14 @@ export function WorkspaceFoldersField({
                   className="cete_folder_promote"
                   onClick={() => promoteExtra(idx)}
                 >
-                  {t("设为主目录")}
+                  {t("Set primary")}
                 </button>
                 {grantControl(dir)}
                 <button
                   type="button"
                   className="cete_icon_btn cete_icon_btn_xs"
-                  aria-label={t("移除工作目录")}
-                  title={t("移除")}
+                  aria-label={t("Remove folder")}
+                  title={t("Remove")}
                   onClick={() => removeExtra(idx)}
                 >
                   <Icon name="x" size={13} />
@@ -184,13 +184,13 @@ export function WorkspaceFoldersField({
               className="cete_folder_row"
               data-inherited="true"
               data-muted={entry.isDefault ? 'true' : undefined}
-              title={t("来自群聊「{name}」：在群内发言时自动使用该目录", { name: entry.room.name })}
+              title={t("From room \"{name}\": used automatically inside that room", { name: entry.room.name })}
             >
               <span className="cete_folder_icon"><Icon name="folder" size={15} /></span>
               <span className="cete_folder_path" title={entry.dir}>{entry.dir}</span>
               <span className="cete_folder_meta">
                 <small>{permission !== 'read-only' &&
-                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("允许修改") : t("只读")}</small>
+                  (entry.isDefault || initialWriteCwds(entry.room).includes(entry.dir)) ? t("Allow edits") : t("Read-only")}</small>
                 <span className="cete_folder_room_chip">
                   <BotAvatar
                     preset={entry.room.avatarPreset}
@@ -209,7 +209,7 @@ export function WorkspaceFoldersField({
         <div className="cete_folders_footer">
           {!adding && (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => void selectFolder()}>
-              <Icon name="folder" size={14} />{cwd ? t("添加工作目录") : t("选择目录")}
+              <Icon name="folder" size={14} />{cwd ? t("Add folder") : t("Choose folder")}
             </button>
           )}
           {adding ? (
@@ -218,7 +218,7 @@ export function WorkspaceFoldersField({
                 ref={inputRef}
                 className="cete_input"
                 name={pendingPath}
-                placeholder={t("输入绝对路径或 ~/...，按回车添加")}
+                placeholder={t("Enter an absolute path or ~/..., press Enter to add")}
                 onKeyDown={e => {
                   if (e.nativeEvent.isComposing) return
                   if (e.key === 'Enter') {
@@ -232,12 +232,12 @@ export function WorkspaceFoldersField({
                 }}
               />
               <button type="button" className="cete_btn cete_btn_primary" onClick={commitDraft}>
-                {t("添加")}
+                {t("Add")}
               </button>
               <button
                 type="button"
                 className="cete_icon_btn"
-                aria-label={t("取消")}
+                aria-label={t("Cancel")}
                 onClick={() => setAdding(false)}
               >
                 <Icon name="x" size={14} />
@@ -246,15 +246,15 @@ export function WorkspaceFoldersField({
           ) : (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => setAdding(true)}>
               <Icon name="plus" size={14} />
-              <span>{t("输入路径")}</span>
+              <span>{t("Enter path")}</span>
             </button>
           )}
         </div>
       </div>
-      {pickerFailed && <Notice tone="error">{t("无法选择工作目录。")}</Notice>}
+      {pickerFailed && <Notice tone="error">{t("Could not choose a working directory.")}</Notice>}
       <span className="cete_hint">
-        {permission === 'read-only' ? t("智能体为只读，所有目录都禁止修改。")
-          : t("新添加的目录默认只读。设为主目录不会改变权限，子目录遵循各自的设置。")}
+        {permission === 'read-only' ? t("This agent is read-only in every folder.")
+          : t("New folders start read-only. Changing the primary folder preserves access. Nested folders follow their own settings.")}
       </span>
       {hint ? <span className="cete_hint">{hint}</span> : null}
     </div>

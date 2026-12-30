@@ -45,17 +45,17 @@ function ViewerAvatar({ portrait, url }: { portrait: string; url?: string }) {
 function PortraitPicker({ picked, url, onUpload }: { picked: string; url?: string; onUpload: () => void }) {
   const own = isOwnPhoto(picked)
   const options = [
-    ...(own ? [{ id: picked, name: "照片" }] : []),
-    ...(url ? [{ id: '', name: "账号头像" }] : []),
+    ...(own ? [{ id: picked, name: "Photo" }] : []),
+    ...(url ? [{ id: '', name: "Account picture" }] : []),
     ...PORTRAITS,
   ]
   const current = own || url && !picked ? picked : portraitFor(picked).id
-  return <div className="cete_viewer_portraits" role="group" aria-label={t("我的头像")}>
+  return <div className="cete_viewer_portraits" role="group" aria-label={t("My avatar")}>
     {options.map(option => <button key={option.id} type="button" title={t(option.name)} aria-label={t(option.name)}
       aria-pressed={option.id === current} onClick={() => updatePreferences({ portrait: option.id })}>
       <ViewerAvatar portrait={option.id} url={option.id ? undefined : url} />
     </button>)}
-    <button type="button" title={t("上传照片")} aria-label={t("上传照片")} onClick={onUpload}>
+    <button type="button" title={t("Upload photo")} aria-label={t("Upload photo")} onClick={onUpload}>
       <span className="cete_viewer_upload" aria-hidden="true"><Icon name="plus" size={16} /></span>
     </button>
   </div>
@@ -81,7 +81,7 @@ export function Viewer({ identity, warning, dark, onSettings, onCustomize, onTog
   const preferences = useWorkbenchPreferences()
   const url = identity?.avatarUrl
   const panel = useId()
-  const name = (identity ? identity.name : nickname) || t("我")
+  const name = (identity ? identity.name : nickname) || t("Me")
   const close = () => closePopover(panel)
   useEffect(() => {
     const changed = (event: StorageEvent) => {
@@ -100,14 +100,14 @@ export function Viewer({ identity, warning, dark, onSettings, onCustomize, onTog
       </span>
       <Icon name="chevronDown" size={14} />
     </button>
-    <Popover id={panel} label={t("我的菜单")} side="above" fit className="cete_viewer_options" onChange={shown => {
+    <Popover id={panel} label={t("My menu")} side="above" fit className="cete_viewer_options" onChange={shown => {
       setOpen(shown)
       if (!shown) setDraft(undefined)
     }}>{() => <>
-      <small>{identity?.source ?? (temporary || preferences.temporary ? t("仅本次有效") : t("本机资料"))}</small>
+      <small>{identity?.source ?? (temporary || preferences.temporary ? t("This session only") : t("Local profile"))}</small>
       <PortraitPicker picked={preferences.portrait} url={url} onUpload={() => input.current?.click()} />
       {!identity && (draft === undefined ? <button type="button" className="cete_menu_row" onClick={() => setDraft(nickname)}>
-        <Icon name="edit" size={15} />{t("编辑本机昵称")}
+        <Icon name="edit" size={15} />{t("Edit local nickname")}
       </button> : <form onSubmit={event => {
         event.preventDefault()
         const next = draft.trim()
@@ -119,24 +119,24 @@ export function Viewer({ identity, warning, dark, onSettings, onCustomize, onTog
         } catch { setTemporary(true) }
         close()
       }}>
-        <input className="cete_input" autoFocus maxLength={32} aria-label={t("本机昵称")}
-          placeholder={t("本机昵称")} value={draft} onChange={event => setDraft(event.target.value)} />
-        <button type="submit" aria-label={t("保存昵称")}><Icon name="check" size={16} /></button>
+        <input className="cete_input" autoFocus maxLength={32} aria-label={t("Local nickname")}
+          placeholder={t("Local nickname")} value={draft} onChange={event => setDraft(event.target.value)} />
+        <button type="submit" aria-label={t("Save nickname")}><Icon name="check" size={16} /></button>
       </form>)}
       <button type="button" className="cete_menu_row" onClick={() => { close(); onSettings() }}>
-        <Icon name="settings" size={15} />{t("设置")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
+        <Icon name="settings" size={15} />{t("Settings")}<kbd aria-hidden="true">{shortcutKeys('settings')}</kbd>
       </button>
       <button type="button" className="cete_menu_row" onClick={() => { close(); onCustomize() }}>
-        <Icon name="sidebar" size={15} />{t("自定义侧栏")}
+        <Icon name="sidebar" size={15} />{t("Customize sidebar")}
       </button>
       <button type="button" className="cete_menu_row" onClick={onToggleTheme}>
-        <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("切换到浅色") : t("切换到深色")}
+        <Icon name={dark ? 'sun' : 'moon'} size={15} />{dark ? t("Switch to light") : t("Switch to dark")}
       </button>
       <button type="button" className="cete_menu_row" onClick={() => { close(); onUsage() }}>
-        <Icon name="chart" size={15} />{t("用量与预算")}
+        <Icon name="chart" size={15} />{t("Usage and budgets")}
       </button>
       <button type="button" className="cete_menu_row" onClick={() => { close(); onGuide() }}>
-        <Icon name="book" size={15} />{t("使用指南")}
+        <Icon name="book" size={15} />{t("Quick guide")}
       </button>
     </>}</Popover>
     <PhotoInput inputRef={input} onPick={setFile} />

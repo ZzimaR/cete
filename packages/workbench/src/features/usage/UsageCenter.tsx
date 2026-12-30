@@ -112,16 +112,16 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
 
   const botById = new Map(bots.map(bot => [bot.id, bot]))
   const names = new Map(bots.map(bot => [bot.id, displayBotName(bot.id, bot.name)]))
-  names.set('*', t("全局"))
+  names.set('*', t("Global"))
   const groups: Record<Group, string> = {
-    model: t("模型"), session: t("会话"), bot: t("智能体"), room: t("群聊"), task: t("任务"), chain: t("协作链"), kind: t("用途"), day: t("日期"),
+    model: t("Model"), session: t("Sessions"), bot: t("Agent"), room: t("Room"), task: t("Task"), chain: t("Chain"), kind: t("Purpose"), day: t("Date"),
   }
   const kinds: Record<string, string> = {
-    chat: t("对话"), agent: t("智能体"), routing: t("语义路由"), dm: t("私信"), task: t("后台任务"),
-    memory: t("记忆提取"), skill: t("技能草稿"), compact: t("上下文压缩"), team: t("团队草稿"),
+    chat: t("Session"), agent: t("Agent"), routing: t("Routing"), dm: t("Direct message"), task: t("Background task"),
+    memory: t("Memory extraction"), skill: t("Skill draft"), compact: t("Context compaction"), team: t("Team draft"),
   }
-  const periods = { day: t("每日"), month: t("每月"), task: t("每项任务") }
-  const ranges: Record<Range, string> = { today: t("今天"), week: t("本周"), month: t("本月"), all: t("累计") }
+  const periods = { day: t("Daily"), month: t("Monthly"), task: t("Per task") }
+  const ranges: Record<Range, string> = { today: t("Today"), week: t("This week"), month: t("This month"), all: t("All time") }
   const v = data?.totals
   const grandTotal = v ? total(v) : 0
   const rows = data?.groups[group] ?? []
@@ -129,7 +129,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
   const maxRow = Math.max(1, ...rows.map(total))
   const budget = data?.budgets.find(b => b.scope === scope && b.period === period)
   const price = data?.prices.find(p => p.model === model)
-  const priceLabels = { input: t("未命中输入"), cached: t("缓存命中"), output: t("输出") }
+  const priceLabels = { input: t("Uncached input"), cached: t("Cache hits"), output: t("Output") }
   const modelCandidates = data
     ? Array.from(new Set([...data.groups.model.map(r => r.label), ...data.prices.map(p => p.model)]))
     : []
@@ -145,7 +145,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
     if (group === 'session') {
       const session = sessions.get(row.label)
       return <button type="button" className="cete_usage_session" disabled={!session} onClick={session?.open}>
-        {session?.title || t("会话不可用")}
+        {session?.title || t("Session unavailable")}
       </button>
     }
     const model = group === 'model' ? splitModelId(row.label) : undefined
@@ -157,13 +157,13 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
     <div className="cete_usage">
       <Tabs<'overview' | 'budgets' | 'pricing'>
         look="line"
-        label={t("用量与预算")}
+        label={t("Usage and budgets")}
         value={tab}
         onChange={next => { setTab(next); setSavedNotice('') }}
         items={[
-          { id: 'overview', label: t("概览") },
-          { id: 'budgets', label: t("预算"), count: data?.budgets.length || undefined },
-          { id: 'pricing', label: t("价格") },
+          { id: 'overview', label: t("Overview") },
+          { id: 'budgets', label: t("Budgets"), count: data?.budgets.length || undefined },
+          { id: 'pricing', label: t("Price") },
         ]}
       />
 
@@ -171,35 +171,35 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
       {savedNotice && <Notice tone="success" onClose={() => setSavedNotice('')}>{savedNotice}</Notice>}
 
       {tab === 'overview' && <>
-      {(chatGPT || plans.length > 0) && <section className="cete_usage_part" aria-label={t("订阅额度")}>
-        <h3>{t("订阅额度")}</h3>
-        <p>{t("由各家账号统计，也包含在 Cete 之外的使用。")}</p>
+      {(chatGPT || plans.length > 0) && <section className="cete_usage_part" aria-label={t("Plans")}>
+        <h3>{t("Plans")}</h3>
+        <p>{t("Counted by each account, including use outside Cete.")}</p>
         <div className="cete_subscriptions">
           {chatGPT && !plans.includes('codex') && <article className="cete_subscription">
             <header><ProviderMark id="chatgpt" name="ChatGPT" /><strong>ChatGPT</strong></header>
-            <p>{t("Cete 中的 ChatGPT 请求使用这份额度。余量请在 ChatGPT 设置中查看。")} <ManageUsage /></p>
+            <p>{t("ChatGPT requests in Cete use this plan. See what is left in ChatGPT settings.")} <ManageUsage /></p>
           </article>}
           {plans.map(source => <Subscription key={source} source={source}>
-            {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")} <ManageUsage /></p>}
+            {source === 'codex' && <p>{t("Read from the Codex app on this computer.")} <ManageUsage /></p>}
           </Subscription>)}
         </div>
       </section>}
-      <div className="cete_usage_part"><h3>{t("本机统计")}</h3><p>{t("只统计 Cete 发出的调用。费用按公开价格估算，不是账单。")}</p></div>
+      <div className="cete_usage_part"><h3>{t("On this computer")}</h3><p>{t("Only requests made by Cete. Costs are estimates from public prices, not a bill.")}</p></div>
       <div className="cete_usage_toolbar">
-        <Tabs kind="choice" label={t("统计范围")} value={date ? '' : range} onChange={key => { if (key) setRange(key as Range); setDate('') }} disabled={busy}
+        <Tabs kind="choice" label={t("Date range")} value={date ? '' : range} onChange={key => { if (key) setRange(key as Range); setDate('') }} disabled={busy}
           items={(Object.keys(ranges) as Range[]).map(key => ({ id: key, label: ranges[key] }))} />
         {date && <button type="button" className="cete_filter_pill" data-active="true" onClick={() => setDate('')}>{date}<Icon name="close" size={11} /></button>}
-        {busy && !data && <span className="cete_spinner" role="status" aria-label={t("正在加载…")} />}
+        {busy && !data && <span className="cete_spinner" role="status" aria-label={t("long::Loading…")} />}
       </div>
 
       {data && v && (
         <>
           <dl className="cete_usage_totals">
             {[
-              { name: t("总用量"), value: compact(grandTotal), more: num(grandTotal) + ' tokens' },
-              { name: t("预估费用"), value: money(v.cost), more: v.unknown > 0 ? t("{count} 次未计费", { count: v.unknown }) : v.saved > 0 ? t("缓存省下 {amount}", { amount: money(v.saved) }) : '' },
-              { name: t("调用次数"), value: num(v.calls), more: v.calls > 0 ? t("均 {avg} / 次", { avg: compact(grandTotal / v.calls) }) : '' },
-              { name: t("缓存命中"), value: share(v.cached, grandTotal), more: v.cached > 0 ? compact(v.cached) + ' tokens' : '' },
+              { name: t("Total tokens"), value: compact(grandTotal), more: num(grandTotal) + ' tokens' },
+              { name: t("Estimated cost"), value: money(v.cost), more: v.unknown > 0 ? t("{count} unpriced", { count: v.unknown }) : v.saved > 0 ? t("Cache saved {amount}", { amount: money(v.saved) }) : '' },
+              { name: t("Calls"), value: num(v.calls), more: v.calls > 0 ? t("Avg {avg} / call", { avg: compact(grandTotal / v.calls) }) : '' },
+              { name: t("Cache hits"), value: share(v.cached, grandTotal), more: v.cached > 0 ? compact(v.cached) + ' tokens' : '' },
             ].map(item => <div key={item.name}>
               <dt>{item.name}</dt>
               <dd className="cete_usage_kpi_val">{item.value}</dd>
@@ -209,40 +209,40 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
 
           {!date && range !== 'today' && <UsageBars data={data} range={range} choose={setDate} describe={(tokens, day) => {
             const row = data.groups.day.find(item => item.label === day)
-            return num(tokens) + ' tokens' + (row ? ' · ' + t("{count} 次调用", { count: num(row.calls) }) + (row.unknown === row.calls ? '' : ' · ' + money(row.cost)) : '')
+            return num(tokens) + ' tokens' + (row ? ' · ' + t("{count} calls", { count: num(row.calls) }) + (row.unknown === row.calls ? '' : ' · ' + money(row.cost)) : '')
           }} />}
 
           <UsageCalendar data={data} selected={date} choose={setDate} />
 
           <section className="cete_usage_box">
             <header className="cete_usage_head">
-              <strong>{t("用在哪里")}</strong>
-              <CeteSelect compact ariaLabel={t("分组维度")} value={group} onChange={key => { setGroup(key as Group); setAll(false) }}
-                options={(Object.keys(groups) as Group[]).filter(key => key === group || data.groups[key].length).map(key => ({ value: key, label: t("按{name}", { name: groups[key] }) }))} />
+              <strong>{t("Where it went")}</strong>
+              <CeteSelect compact ariaLabel={t("Breakdown dimension")} value={group} onChange={key => { setGroup(key as Group); setAll(false) }}
+                options={(Object.keys(groups) as Group[]).filter(key => key === group || data.groups[key].length).map(key => ({ value: key, label: t("By {name}", { name: groups[key] }) }))} />
             </header>
             {rows.length ? <table>
-              <thead><tr><th>{groups[group]}</th><th>{t("调用次数")}</th><th>Tokens</th><th>{t("预估费用")}</th></tr></thead>
+              <thead><tr><th>{groups[group]}</th><th>{t("Calls")}</th><th>Tokens</th><th>{t("Estimated cost")}</th></tr></thead>
               <tbody>{shown.map(row => <tr key={row.label}>
                 <td><div className="cete_usage_entity">{lead(row)}{renderEntityTitle(row)}
-                  <span className="cete_usage_share" title={t("占所选时段总用量的比例")}>
+                  <span className="cete_usage_share" title={t("Share of total tokens in the selected period")}>
                     <i><b style={{ width: total(row) / maxRow * 100 + '%' }} /></i>{share(total(row), grandTotal)}</span></div></td>
                 <td>{num(row.calls)}</td>
                 <td title={(Object.keys(priceLabels) as (keyof typeof priceLabels)[]).map(key => priceLabels[key] + ' ' + num(row[key])).join('\n')}>{compact(total(row))}</td>
                 <td>{row.unknown === row.calls ? '—' : money(row.cost) + (row.unknown ? '*' : '')}</td>
               </tr>)}</tbody>
-            </table> : <Empty>{t("所选时段暂无调用。升级后的新请求会在这里显示。")}</Empty>}
+            </table> : <Empty>{t("No calls in this period. New requests appear here after the upgrade.")}</Empty>}
             {rows.length > SHORT_LIST && <button type="button" className="cete_text_action" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? t("收起") : t("显示全部 {count} 项", { count: rows.length })}</button>}
-            {group === 'session' && data.firstSessionDay && <small>{t("会话排行从 {date} 开始，仅统计可归属的调用。", { date: data.firstSessionDay })}</small>}
-            {!!v.unknown && <small>{t("{count} 次调用未计费，其中 {missing} 次未完整上报用量。", { count: v.unknown, missing: v.missing })}</small>}
+              {all ? t("Collapse") : t("Show all {count} entries", { count: rows.length })}</button>}
+            {group === 'session' && data.firstSessionDay && <small>{t("Session rankings include attributable calls since {date}.", { date: data.firstSessionDay })}</small>}
+            {!!v.unknown && <small>{t("{count} calls excluded from cost, including {missing} with incomplete usage data.", { count: v.unknown, missing: v.missing })}</small>}
           </section>
         </>
       )}
       </>}
 
       {tab === 'budgets' && data && (
-        <section className="cete_usage_box cete_usage_details_body" aria-label={t("费用预算")}>
-          <p className="cete_usage_desc">{t("达到 80% 和 100% 时在收件箱提醒。限制只检查已入账费用，进行中、并发和未计价请求可能超额。")}</p>
+        <section className="cete_usage_box cete_usage_details_body" aria-label={t("Spending limits")}>
+          <p className="cete_usage_desc">{t("Inbox alerts at 80% and 100%. Limits check recorded costs only. Active, concurrent and unpriced requests can exceed them.")}</p>
           {data.budgets.length > 0 && (
             <div className="cete_usage_limits">
               {data.budgets.map(b => {
@@ -266,7 +266,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
                         {b.period !== 'task' ? `${money(b.spent)} / ` : ''}{exact(b.limit)}
                       </span>
                       <span className="cete_chip" data-tone={b.block ? 'error' : undefined}>
-                        {b.block ? t("超额限制") : t("仅提醒")}
+                        {b.block ? t("Block at limit") : t("Alerts only")}
                       </span>
                     </div>
                   </div>
@@ -280,20 +280,20 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
             onSubmit={e => {
               e.preventDefault()
               const form = new FormData(e.currentTarget)
-              void load({ budget: { scope, period, limit: Number(form.get('limit')), block: form.has('block') } }, t("预算已保存。"))
+              void load({ budget: { scope, period, limit: Number(form.get('limit')), block: form.has('block') } }, t("Budget saved."))
             }}
           >
             <div className="cete_field">
-              <span className="cete_label">{t("预算范围")}</span>
+              <span className="cete_label">{t("Budget scope")}</span>
               <CeteSelect
-                ariaLabel={t("预算范围")}
+                ariaLabel={t("Budget scope")}
                 value={scope}
                 onChange={setScope}
                 options={[
                   {
                     value: '*',
-                    label: t("全局"),
-                    sub: t("所有智能体与群聊汇总"),
+                    label: t("Global"),
+                    sub: t("All agents and rooms combined"),
                     leading: (
                       <span className="cete_usage_lead"><Icon name="globe" size={15} /></span>
                     ),
@@ -301,34 +301,34 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
                   ...bots.map(b => ({
                     value: b.id,
                     label: displayBotName(b.id, b.name),
-                    sub: b.kind === 'room' ? t("群聊 · {count} 位成员", { count: b.memberIds.length }) : (b.description || (b.mode === 'agent' ? 'Agent' : 'Chat')),
+                    sub: b.kind === 'room' ? t("Room · {count} members", { count: b.memberIds.length }) : (b.description || (b.mode === 'agent' ? 'Agent' : 'Chat')),
                     leading: avatarFor(b, 20),
                   })),
                 ]}
               />
             </div>
             <div className="cete_field">
-              <span className="cete_label">{t("预算周期")}</span>
+              <span className="cete_label">{t("Budget period")}</span>
               <CeteSelect
-                ariaLabel={t("预算周期")}
+                ariaLabel={t("Budget period")}
                 value={period}
                 onChange={v => setPeriod(v as Budget['period'])}
                 options={Object.entries(periods).map(([key, name]) => ({ value: key, label: name }))}
               />
             </div>
             <label className="cete_field">
-              <span className="cete_label">{t("美元上限，填 0 移除")}</span>
+              <span className="cete_label">{t("USD limit (0 to remove)")}</span>
               <input className="cete_input" type="number" min="0" step="any" required name="limit" defaultValue={budget?.limit} />
             </label>
             <div className="cete_usage_form_actions">
               <label className="cete_usage_check">
                 <input type="checkbox" name="block" defaultChecked={budget?.block} />
-                <span>{t("达到上限后阻止新调用")}</span>
+                <span>{t("Block new calls at the limit")}</span>
               </label>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 {budget && <button type="button" className="cete_btn cete_btn_danger" disabled={busy}
-                  onClick={() => void load({ budget: { scope, period, limit: 0, block: false } }, t("预算已保存。"))}>{t("移除预算")}</button>}
-                <button className="cete_btn cete_btn_primary" disabled={busy}>{t("保存预算")}</button>
+                  onClick={() => void load({ budget: { scope, period, limit: 0, block: false } }, t("Budget saved."))}>{t("Remove budget")}</button>}
+                <button className="cete_btn cete_btn_primary" disabled={busy}>{t("Save budget")}</button>
               </div>
             </div>
           </form>
@@ -336,8 +336,8 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
       )}
 
       {tab === 'pricing' && data && (
-        <section className="cete_usage_box cete_usage_details_body" aria-label={t("模型价格")}>
-          <p className="cete_usage_desc">{t("官方 API 按工作日 UTC 峰谷估算，未扣除法定节假日。自定义价格仅影响后续调用，同名路由共用价格。")}</p>
+        <section className="cete_usage_box cete_usage_details_body" aria-label={t("Model prices")}>
+          <p className="cete_usage_desc">{t("Official API estimates use UTC weekday peak rates without holiday adjustments. Overrides apply to future calls sharing the same route name.")}</p>
           {modelCandidates.length > 0 && (
             <div className="cete_usage_model_picks">
               {modelCandidates.map(id => (
@@ -354,16 +354,16 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
             </div>
           )}
           <label className="cete_field">
-            <span className="cete_label">{t("模型标识")}</span>
+            <span className="cete_label">{t("usage::Model ID")}</span>
             <input
               className="cete_input cete_usage_mono"
-              aria-label={t("模型标识")}
+              aria-label={t("usage::Model ID")}
               placeholder="custom/model"
               value={model}
               onChange={e => setModel(e.target.value)}
             />
           </label>
-          <PriceForm model={model} price={price} busy={busy} onChange={change => void load(change, t("价格已保存。"))} />
+          <PriceForm model={model} price={price} busy={busy} onChange={change => void load(change, t("Pricing saved."))} />
         </section>
       )}
     </div>

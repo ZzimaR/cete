@@ -172,33 +172,33 @@ export function TasksInboxPanel({
     return statusFilter === 'all' || isActiveTask(task)
   })
   const tabs = [
-    { id: 'inbox', icon: 'mail', label: t("收件箱"), count: unreadCount - repeated + needs },
-    { id: 'tasks', icon: 'check', label: t("任务中心"), count: activeCount },
-    { id: 'schedules', icon: 'clock', label: t("定时任务") },
+    { id: 'inbox', icon: 'mail', label: t("Inbox"), count: unreadCount - repeated + needs },
+    { id: 'tasks', icon: 'check', label: t("Tasks"), count: activeCount },
+    { id: 'schedules', icon: 'clock', label: t("Schedules") },
   ] as const
   const groups = [
-    { id: 'attention', label: t("需处理") },
-    { id: 'active', label: t("执行中") },
-    { id: 'ended', label: t("已结束") },
+    { id: 'attention', label: t("Needs attention") },
+    { id: 'active', label: t("run::In progress") },
+    { id: 'ended', label: t("Closed") },
   ]
   const listProps = { ref: list, className: 'cete_tasks_list',
     onScroll: (event: React.UIEvent<HTMLDivElement>) => { view.current.scroll = event.currentTarget.scrollTop } }
 
   return (
-    <section className="cete_page" aria-label={t("任务与收件箱")}>
-      <PageHeader icon="mail" title={t("任务与收件箱")}>
+    <section className="cete_page" aria-label={t("Tasks and Inbox")}>
+      <PageHeader icon="mail" title={t("Tasks and Inbox")}>
         {tab === 'inbox' && unreadCount > 0 && <button type="button" className="cete_btn cete_btn_sm"
-          disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}>{t("全部已读")}</button>}
+          disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}>{t("Mark all read")}</button>}
       </PageHeader>
       <div className="cete_tasks_panel">
       <div className="cete_tasks_head">
-        <Tabs label={t("任务与收件箱")} value={tab} items={tabs} onChange={selectTab} />
+        <Tabs label={t("Tasks and Inbox")} value={tab} items={tabs} onChange={selectTab} />
       </div>
 
       {(error || syncError) && <Notice tone="error">{error || syncError}</Notice>}
 
-      {tab === 'inbox' && needs > 0 && <section className="cete_needs" aria-label={t("需要你处理")}>
-        <h3>{t("需要你处理")} <span>{needs}</span></h3>
+      {tab === 'inbox' && needs > 0 && <section className="cete_needs" aria-label={t("Needs you")}>
+        <h3>{t("Needs you")} <span>{needs}</span></h3>
         {approvals.map(item => <ApprovalCard key={item.id} item={item} bot={botById.get(item.botId)} here={false} decide={decide}
           onOpen={() => openAttention(item.targetId, item.sessionId)} />)}
         {failures.map(item => {
@@ -208,7 +208,7 @@ export function TasksInboxPanel({
             <BotInlineChip bot={bot} compact onSelect={() => openAttention(item.targetId, item.sessionId)} />
             <span title={item.error}>{failureText(item.error)}</span>
             <small>{relativeTime(item.atMs)}</small>
-            <button type="button" className="cete_btn cete_btn_sm" onClick={() => openAttention(item.targetId, item.sessionId)}>{t("去处理")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => openAttention(item.targetId, item.sessionId)}>{t("inbox::Open")}</button>
           </div>
         })}
         {issues.map(item => <TaskIssueRow key={item.taskId} item={item} room={botById.get(item.conversationId)!} owner={botById.get(item.ownerId)}
@@ -217,8 +217,8 @@ export function TasksInboxPanel({
       </section>}
 
       {tab === 'inbox' ? (
-        <div {...listProps} role="tabpanel" aria-label={t("收件箱")}>
-          {!notices.length && (loading || !needs) && <Empty lead={<CeteLogo size={40} />}>{loading ? t("加载收件箱…") : t("收件箱为空。后台任务完成或出错时会显示在这里。")}</Empty>}
+        <div {...listProps} role="tabpanel" aria-label={t("Inbox")}>
+          {!notices.length && (loading || !needs) && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading inbox…") : t("Nothing here yet. Background tasks appear when they finish or fail.")}</Empty>}
           {notices.map(item => (
             <InboxCard key={item.id} item={item} time={relativeTime(item.createdAtMs)}
               refresh={() => void loadAll(true)}
@@ -237,14 +237,14 @@ export function TasksInboxPanel({
           ))}
         </div>
       ) : tab === 'schedules' ? (
-        <div className="cete_tasks_body cete_tasks_schedules" role="tabpanel" aria-label={t("定时任务")}>{schedules}</div>
+        <div className="cete_tasks_body cete_tasks_schedules" role="tabpanel" aria-label={t("Schedules")}>{schedules}</div>
       ) : (
-        <div className="cete_tasks_body" role="tabpanel" aria-label={t("任务中心")}>
+        <div className="cete_tasks_body" role="tabpanel" aria-label={t("Tasks")}>
           {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
             <CeteSelect
               compact
-              ariaLabel={t("选择执行智能体")}
-              placeholder={t("选择执行智能体")}
+              ariaLabel={t("Choose an agent to run")}
+              placeholder={t("Choose an agent to run")}
               value={newOwnerId}
               onChange={setNewOwnerId}
               options={selectableBots.map(b => ({
@@ -256,24 +256,24 @@ export function TasksInboxPanel({
             />
             <input
               type="text"
-              className="cete_task_input" aria-label={t("任务内容")}
-              placeholder={t("输入任务，结果将发送到收件箱…")}
+              className="cete_task_input" aria-label={t("Task details")}
+              placeholder={t("Enter a task. Results go to your inbox…")}
               value={newObjective}
               onChange={e => setNewObjective(e.target.value)}
             />
             <label className="cete_task_inspect">
               <input type="checkbox" checked={inspectOnly} onChange={e => setInspectOnly(e.target.checked)} />
-              {t("只读复核")}
+              {t("Read-only review")}
             </label>
             <button type="submit" className="cete_btn cete_btn_primary" disabled={creating || !newOwnerId || !newObjective.trim()}>
-              {creating ? t("派发中…") : t("后台派发")}
+              {creating ? t("Dispatching…") : t("Dispatch")}
             </button>
           </form>}
 
-          <Tabs kind="choice" className="cete_task_filters" label={t("任务状态")} value={statusFilter} disabled={busy || creating}
+          <Tabs kind="choice" className="cete_task_filters" label={t("Task status")} value={statusFilter} disabled={busy || creating}
             onChange={next => { setStatusFilter(next); list.current?.scrollTo(0, 0) }} items={[
-              { id: 'all', label: t("全部") }, { id: 'active', label: t("进行中") },
-              { id: 'completed', label: t("已完成") }, { id: 'review', label: t("交付验收") },
+              { id: 'all', label: t("All") }, { id: 'active', label: t("In progress") },
+              { id: 'completed', label: t("Completed") }, { id: 'review', label: t("Review delivery") },
             ]} />
 
           {recipient && <GuidanceForm recipient={active ?? recipient} active={canSteer} busy={busy}
@@ -283,8 +283,8 @@ export function TasksInboxPanel({
               setRecipient(undefined)
             })} />}
           <div {...listProps}>
-            {activeCount > tasks.filter(isActiveTask).length && <div className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</div>}
-            {!filtered.length && <Empty lead={<CeteLogo size={40} />}>{loading ? t("加载任务列表…") : t("暂无任务记录。")}</Empty>}
+            {activeCount > tasks.filter(isActiveTask).length && <div className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</div>}
+            {!filtered.length && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading tasks…") : t("No tasks yet.")}</Empty>}
             {groups.map(group => {
               const rows = filtered.filter(task => taskGroup(task) === group.id)
               if (!rows.length) return null
@@ -308,7 +308,7 @@ export function TasksInboxPanel({
                           {owner ? <BotInlineChip bot={owner} onSelect={onSelectBot} compact /> : task.ownerName}
                           {task.acceptance?.reviewer && <span className="cete_task_note">
                             → <MemberChip {...task.acceptance.reviewer} />
-                            {task.acceptance.reworks.length > 0 && <> · {t("返工 {count} 次", { count: task.acceptance.reworks.length })}</>}
+                            {task.acceptance.reworks.length > 0 && <> · {t("Revisions: {count}", { count: task.acceptance.reworks.length })}</>}
                           </span>}
                           <span className="cete_task_status" data-status={task.status}>
                             {task.status === 'running' && <span className="cete_spinner" />}
@@ -316,22 +316,22 @@ export function TasksInboxPanel({
                           </span>
                           <span className="cete_inbox_time">{relativeTime(task.updatedAtMs)}</span>
                         </div>
-                        {finished && <button type="button" className="cete_icon_btn" title={t("删除记录")}
-                          aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id, task.sessionId))}>
+                        {finished && <button type="button" className="cete_icon_btn" title={t("Delete record")}
+                          aria-label={t("Delete record")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id, task.sessionId))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
-                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={displayTaskObjective(task.objective)} />{task.objectiveMore && '…'}</div>
+                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("Read-only review")} · </strong>}<MentionText text={displayTaskObjective(task.objective)} />{task.objectiveMore && '…'}</div>
                       {task.status === 'paused' && task.pauseReason && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
-                          ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")
+                          ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")
                           : task.pauseReason === 'file_conflict'
-                          ? t("恢复前请核对文件的最新版本，保留他人的修改。")
-                          : t("恢复前请核对工作区和已执行的操作，避免重复执行。")}</span>}
+                          ? t("Check the latest file version and preserve others’ changes before resuming.")
+                          : t("Check the workspace and completed actions before resuming to avoid repeating work.")}</span>}
                       {task.error && <Notice tone="error">{t(task.error)}</Notice>}
                       {task.question && <TaskQuestion showMeta={false} key={task.question.id} task={task} refresh={() => void loadAll(true)} />}
                       {task.status === 'waiting' && !!dependencies?.length &&
                         <span className="cete_task_note cete_task_dependencies">
-                          <MemberLabel template={t("等待 {names} 完成")}>
+                          <MemberLabel template={t("Waiting for {names}")}>
                             {dependencies.map(dep => <MemberChip key={dep.id} id={dep.ownerId} name={dep.ownerName} />)}
                           </MemberLabel>
                         </span>}
@@ -339,18 +339,18 @@ export function TasksInboxPanel({
                       <footer className="cete_inbox_card_actions">
                         <button type="button" className="cete_text_action cete_timeline_toggle" aria-expanded={open}
                           onClick={event => toggle(task.id, event.currentTarget)}>
-                          {open ? t("收起详情") : task.result ? t("查看结果") : t("协作时间线")} <Icon name="chevronDown" size={13} />
+                          {open ? t("Hide details") : task.result ? t("View result") : t("Activity timeline")} <Icon name="chevronDown" size={13} />
                         </button>
                         {controls && <>
                           {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
                             <button type="button" className="cete_btn cete_btn_sm" disabled={busy}
                               onClick={() => void change(() => ceteApi.setTaskPaused(task.id, task.status !== 'paused', task.reviewPhase === 'review' ? task.reviewQueuedAtMs : undefined, task.sessionId))}>
-                              {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
+                              {task.status === 'paused' ? resumeLabel(task) : t("Pause")}
                             </button>}
                           {!task.question && <button type="button" className="cete_btn cete_btn_sm" disabled={busy || !!recipient}
-                            onClick={() => { setDraft(''); setRecipient(task) }}>{t("补充指令")}</button>}
+                            onClick={() => { setDraft(''); setRecipient(task) }}>{t("Add guidance")}</button>}
                           <button type="button" className="cete_btn cete_btn_sm cete_btn_ghost" disabled={busy}
-                            onClick={() => void change(() => ceteApi.cancelAsyncTask(task.id, task.sessionId))}>{t("取消任务")}</button>
+                            onClick={() => void change(() => ceteApi.cancelAsyncTask(task.id, task.sessionId))}>{t("Cancel task")}</button>
                         </>}
                       </footer>
                       {open && <>
@@ -360,7 +360,7 @@ export function TasksInboxPanel({
                         </div>}
                         <TaskTimeline task={task} tasks={taskMap} />
                         {!!task.acceptance?.manifest?.length && <button className="cete_text_action" type="button"
-                          onClick={() => void downloadVersion(task)}>{t("下载已验收版本（JSON）")}</button>}
+                          onClick={() => void downloadVersion(task)}>{t("Download accepted version (JSON)")}</button>}
                       </>}
                     </article>
                   )

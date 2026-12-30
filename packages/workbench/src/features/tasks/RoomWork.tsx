@@ -67,26 +67,26 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
     {error && <Notice tone="error">{error}</Notice>}
     {task.error && <Notice tone="error">{t(task.error)}</Notice>}
     <div className="cete_work_actions">
-      {onFlow && <button className="cete_btn cete_btn_sm" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("查看流程")}</button>}
+      {onFlow && <button className="cete_btn cete_btn_sm" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("View workflow")}</button>}
       {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_btn cete_btn_sm"
         href={ceteApi.taskTextDownloadUrl({ id: task.id, conversationId: task.conversationId, field: 'result' })}
-        download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("下载正文")}</a>}
+        download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("Download text")}</a>}
       {task.status === 'completed' && task.postResultToConversation !== false &&
-        <button type="button" className="cete_btn cete_btn_sm" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("定位群消息")}</button>}
+        <button type="button" className="cete_btn cete_btn_sm" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("Show in room")}</button>}
       {active && !(steer && task.status === 'paused') && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
         <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_btn cete_btn_sm"} disabled={busy} onClick={() => void change('toggle')}>
-          {task.status === 'paused' ? resumeLabel(task) : t("暂停")}
+          {task.status === 'paused' ? resumeLabel(task) : t("Pause")}
         </button>}
-      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>{t("补充指令")}</button>}
+      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>{t("Add guidance")}</button>}
     </div>
     {steer && <GuidanceForm recipient={task} draft={draft} setDraft={setDraft} active={active} busy={busy}
       onDismiss={() => setSteer(false)} onSubmit={() => void change('steer')} />}
     {task.result && <details className="cete_work_text">
-      <summary><Icon name="chevronRight" size={14} />{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
+      <summary><Icon name="chevronRight" size={14} />{task.outdatedBasis ? t("Past delivery · Check the current decision") : t("Deliverable")}</summary>
       <TaskText id={task.id} conversationId={task.conversationId} field="result" outdated={task.outdatedBasis} text={task.result} more={task.resultMore} />
     </details>}
     <details className="cete_work_text">
-      <summary><Icon name="chevronRight" size={14} />{t("任务要求")}</summary>
+      <summary><Icon name="chevronRight" size={14} />{t("Task requirements")}</summary>
       <TaskText id={task.id} conversationId={task.conversationId} field="objective" text={task.objective} more={task.objectiveMore} />
     </details>
     <TaskTimeline task={task} tasks={new Map(tasks.map(item => [item.id, item]))} />
@@ -96,7 +96,7 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
 function Heading({ title, refresh, error }: { title: string; refresh: () => void; error?: string }) {
   return <>
     <div className="cete_inspector_heading"><strong>{title}</strong>
-      <button type="button" className="cete_icon_btn" aria-label={t("刷新本群任务")} onClick={refresh}><Icon name="refresh" size={14} /></button>
+      <button type="button" className="cete_icon_btn" aria-label={t("Refresh room tasks")} onClick={refresh}><Icon name="refresh" size={14} /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
   </>
@@ -127,32 +127,32 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
       const chainId = found?.chainId ?? chain
       const tasks = chainId ? (await ceteApi.listTasks({ conversationId: id, sessionId: state.sessionId, chainId, limit: 200 })).tasks : []
       if (stopped) return
-      if (missing && !found) setError(t("此任务已不在当前群聊。"))
+      if (missing && !found) setError(t("This task is no longer in this room."))
       setExtra([...(found ? [found] : []), ...tasks].filter(task => task.conversationId === id && task.mode === 'async'))
     }
     void load().catch(e => { if (!stopped) setError(String(e)) })
     return () => { stopped = true }
   }, [chain, id, state.sessionId, missing, requested, revision])
-  if (!selected && !error && !state.error && state.page && !target) return <Empty lead={<Icon name="plan" size={20} />}>{t("本群还没有后台任务。")}</Empty>
+  if (!selected && !error && !state.error && state.page && !target) return <Empty lead={<Icon name="plan" size={20} />}>{t("No background tasks in this room yet.")}</Empty>
   return <>
-    <Heading title={t("协作流程")} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
-    {(flows.length > 1 || (!flow.length && flows.length > 0)) && <select aria-label={t("切换流程")} className="cete_flow_select" value={flows.indexOf(flow)}
+    <Heading title={t("Workflow")} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
+    {(flows.length > 1 || (!flow.length && flows.length > 0)) && <select aria-label={t("Select workflow")} className="cete_flow_select" value={flows.indexOf(flow)}
       onChange={e => setTarget(flows[Number(e.target.value)]![0]!.id)}>
-      {!flow.length && <option disabled value={-1}>{t("切换流程")}</option>}
+      {!flow.length && <option disabled value={-1}>{t("Select workflow")}</option>}
       {flows.map((group, index) => <option key={group[0]!.id} value={index}>
         {subject(group.at(-1)!).slice(0, 50)} · {group.length}
       </option>)}
     </select>}
-    {state.page?.truncated && <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>}
+    {state.page?.truncated && <span className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</span>}
     {selected ? <>
       <div className="cete_flow_count">
-        <span>{t("已完成 {done}/{count}", { done: flow.filter(task => task.status === 'completed').length, count: flow.length })}</span>
+        <span>{t("{done}/{count} complete", { done: flow.filter(task => task.status === 'completed').length, count: flow.length })}</span>
         <div style={{ gap: flow.length > 32 ? 0 : undefined }}>{flow.map(task => <i key={task.id} data-status={task.status} />)}</div>
       </div>
       <FlowGraph tasks={flow} selected={selected} onSelect={setTarget} />
       {!selected.question && <div className="cete_focus_heading">{subject(selected)}</div>}
       <Inspect key={selected.id} task={selected} tasks={flow} state={state} onJump={onJump} />
-    </> : !error && <span className="cete_hint">{t("加载任务列表…")}</span>}
+    </> : !error && <span className="cete_hint">{t("Loading tasks…")}</span>}
   </>
 }
 
@@ -200,10 +200,10 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
   }
   const tasks = [...data.values()].sort((a, b) => Number(isActiveTask(b)) - Number(isActiveTask(a))
     || (b.completedAtMs ?? b.updatedAtMs) - (a.completedAtMs ?? a.updatedAtMs))
-  if (!tasks.length && !error && !state.error && !loading) return <Empty lead={<Icon name="book" size={20} />}>{t("交稿或完成后台任务后，成果会出现在这里。")}</Empty>
+  if (!tasks.length && !error && !state.error && !loading) return <Empty lead={<Icon name="book" size={20} />}>{t("Submitted and completed work will appear here.")}</Empty>
   return <>
-    <Heading title={t("交付成果")} refresh={() => { state.refresh(); setBefore(''); reload(n => n + 1) }} error={error || state.error} />
-    {!tasks.length && loading && <span className="cete_hint">{t("加载中…")}</span>}
+    <Heading title={t("room::Deliverables")} refresh={() => { state.refresh(); setBefore(''); reload(n => n + 1) }} error={error || state.error} />
+    {!tasks.length && loading && <span className="cete_hint">{t("Loading…")}</span>}
     {tasks.map(task => {
       const expanded = open === task.id
       const acceptance = task.acceptance
@@ -212,7 +212,7 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
       const findings = acceptance?.reviews?.at(-1)?.findings
       const file = acceptance?.checks?.files[0]
       const preview = task.reviewPhase === 'review' && acceptance?.reviewer
-        ? t("由 {name} 验收", { name: acceptance.reviewer.name }) : subject(task)
+        ? t("Reviewer · {name}", { name: acceptance.reviewer.name }) : subject(task)
       return <article key={task.id} className="cete_product" data-open={expanded} ref={expanded ? expandedCard : null}>
         <div className="cete_product_head">
           <button type="button" aria-expanded={expanded} className="cete_product_toggle" onClick={() => setOpen(expanded ? undefined : task.id)}>
@@ -220,12 +220,12 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
             <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={14} />
           </button>
           <span className="cete_product_owner"><MemberChip id={task.ownerId} name={task.ownerName} />
-            {version > 0 && <small>{t("第 {count} 版", { count: version })}</small>}
+            {version > 0 && <small>{t("Version {count}", { count: version })}</small>}
             <span className="cete_task_status" data-status={task.status}>{taskStatus(task)}</span>
           </span>
           <span className="cete_product_meta">
-            <small title={file}>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : file || resultPreview(task.result) || preview}</small>
-            {task.status === 'completed' && findings?.length ? <small>{t("{count} 项通过", { count: findings.length })}</small> : null}
+            <small title={file}>{task.outdatedBasis ? t("Past delivery · Check the current decision") : file || resultPreview(task.result) || preview}</small>
+            {task.status === 'completed' && findings?.length ? <small>{t("{count} passed", { count: findings.length })}</small> : null}
             <time>{new Date(task.completedAtMs ?? task.updatedAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
               { month: 'numeric', day: 'numeric' })}</time>
           </span>
@@ -238,6 +238,6 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
     {more && !loading && <button type="button" className="cete_btn cete_btn_sm" onClick={() => {
       if (error) reload(n => n + 1)
       else setBefore(entries.at(-1)?.id ?? '')
-    }}>{error ? t("重试") : t("加载更早的成果")}</button>}
+    }}>{error ? t("Retry") : t("Load earlier results")}</button>}
   </>
 }

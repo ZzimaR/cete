@@ -29,7 +29,7 @@ export function useSessionMenu(sessions: WorkSessions) {
       },
     }
   }
-  return { bindings, openMenu, menu: menu && <ContextMenu label={t("更多会话操作")} point={menu.point} close={() => setMenu(undefined)}>
+  return { bindings, openMenu, menu: menu && <ContextMenu label={t("More session actions")} point={menu.point} close={() => setMenu(undefined)}>
     <SessionActions row={menu.row} sessions={sessions} />
   </ContextMenu> }
 }
@@ -38,16 +38,16 @@ export function SessionNavigation({ action, collapsed, fold, hidden, locate, cle
   action: 'locate' | 'fold'; collapsed: boolean; fold: (collapse: boolean) => void; hidden: boolean; locate: () => void; clear: () => void
 }) {
   const [explain, setExplain] = useState(false)
-  const label = collapsed ? t("展开全部分组") : t("收起全部分组")
+  const label = collapsed ? t("Expand all groups") : t("Collapse all groups")
   if (action === 'fold') return <button type="button" className="cete_icon_btn" title={label} aria-label={label} onClick={() => fold(!collapsed)}>
     <Icon name={collapsed ? 'unfold' : 'fold'} size={16} />
   </button>
   return <>
-    <button type="button" className="cete_icon_btn" title={t("定位当前会话")} aria-label={t("定位当前会话")}
+    <button type="button" className="cete_icon_btn" title={t("Locate current session")} aria-label={t("Locate current session")}
       onClick={() => hidden ? setExplain(true) : locate()}><Icon name="locate" size={16} /></button>
     {explain && hidden && <div className="cete_locate_notice"><Notice onClose={() => setExplain(false)}
-      actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => { setExplain(false); clear(); locate() }}>{t("清除筛选")}</button>}>
-      {t("当前会话被侧栏筛选条件隐藏。")}</Notice></div>}
+      actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => { setExplain(false); clear(); locate() }}>{t("Clear filters")}</button>}>
+      {t("Sidebar filters hide this session.")}</Notice></div>}
   </>
 }
 

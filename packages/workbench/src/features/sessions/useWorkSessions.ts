@@ -10,7 +10,7 @@ export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolea
 export type WorkSessions = ReturnType<typeof useWorkSessions>
 
 export function sessionTitle(row: WorkSession) {
-  return row.title || (row.legacy ? t("原有会话") : t("新会话"))
+  return row.title || (row.legacy ? t("Original session") : t("New session"))
 }
 
 function draftTitle(text: string) {
@@ -68,7 +68,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     try {
       const rows = await ceteApi.listSessions(id)
       if (revision !== revisions.current.get(id)) return
-      if (!rows?.length || rows.some(row => row.targetId !== id)) throw new Error(t("会话列表无法加载"))
+      if (!rows?.length || rows.some(row => row.targetId !== id)) throw new Error(t("Unable to load sessions"))
       setCatalog(prev => new Map(prev).set(id, rows))
       setFailed(prev => prev === id ? '' : prev)
     } catch {
@@ -165,7 +165,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const sessionId = key === legacySessionId(targetId) || active?.draft ? undefined : key
   const unavailable = Boolean(sessionId && !active || selected?.projectSource && (!source || !source.project))
   const configure = async (access: SessionAccess) => {
-    if (!active || active.confirmedId || creating.current.has(key)) throw new Error(t("设置未保存"))
+    if (!active || active.confirmedId || creating.current.has(key)) throw new Error(t("Settings not saved"))
     if (active.draft) {
       setDrafts(prev => prev.map(row => row.id === key ? { ...row, ...access } : row))
       return
@@ -177,7 +177,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   }
   /** Preferences of the open session, which also exist before its first message. */
   const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'fast' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
-    if (!active || creating.current.has(key)) throw new Error(t("设置未保存"))
+    if (!active || creating.current.has(key)) throw new Error(t("Settings not saved"))
     const change = (row: WorkSession): WorkSession => row.id === key || row.id === active.confirmedId
       ? { ...row, ...fields } : row
     const saved = active.confirmedId ?? (active.draft ? undefined : key)
@@ -229,19 +229,19 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   // Reuse both request IDs on an ambiguous network retry. Never resolve an in-flight
   // request from the currently displayed session, which may have changed meanwhile.
   const sendDraft = active?.draft ? async (submission: Submission) => {
-    if (creating.current.has(key)) throw new Error(t("正在确认上一条消息，请稍后发送。"))
+    if (creating.current.has(key)) throw new Error(t("Confirming the previous message. Send again in a moment."))
     creating.current.add(key)
     setPending(new Set(creating.current))
     try {
-      const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("新会话")
+      const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("New session")
       const session = await ceteApi.changeSession({
         project: active.project, permission: active.permission, memberPermissions: active.memberPermissions,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
         reasoningEffort: active.reasoningEffort, fast: active.fast, planMode: active.planMode,
       })
-      if (!session.id || session.targetId !== targetId || session.legacy) throw new Error(t("创建会话失败"))
+      if (!session.id || session.targetId !== targetId || session.legacy) throw new Error(t("Could not create the session"))
       // The server has fixed the mode even if submission fails and the draft must be retried.
-      if (active.confirmedId && active.confirmedId !== session.id) throw new Error(t("创建会话失败"))
+      if (active.confirmedId && active.confirmedId !== session.id) throw new Error(t("Could not create the session"))
       setDrafts(prev => prev.map(row => row.id === key ? { ...row, confirmedId: session.id } : row))
       await ceteApi.outbox(targetId, { ...submission, action: 'submit', id: key.slice(6) }, session.id)
       setCatalog(prev => new Map(prev).set(targetId, [
@@ -259,7 +259,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const [composing, setComposing] = useState<{ id: string; title: string }>()
   const titleFor = (row: WorkSession, text: string) => {
     if (!row.draft || row.title || !prefs.previewDraftTitle) return sessionTitle(row)
-    return (composing?.id === row.id ? composing.title : draftTitle(text)) || t("新会话")
+    return (composing?.id === row.id ? composing.title : draftTitle(text)) || t("New session")
   }
   const pendingIds = new Set(drafts.map(row => row.confirmedId).filter(Boolean))
   const all = [...drafts.map(row => row.projectSource ? {

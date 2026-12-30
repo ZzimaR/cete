@@ -33,7 +33,7 @@ export function UserMessage({
     const { command, exitCode } = msg.finishedCommand
     return <div data-cete-message={msg.id} className="cete_turn cete_command_end" data-role="notice">
       <Icon name="terminal" size={13} />
-      <span>{exitCode === 0 ? t("后台命令已完成") : exitCode === undefined ? t("后台命令已中断") : t("后台命令失败，退出码 {code}", { code: exitCode })}</span>
+      <span>{exitCode === 0 ? t("Background command finished") : exitCode === undefined ? t("Background command was interrupted") : t("Background command failed with exit code {code}", { code: exitCode })}</span>
       <code title={command}>{command}</code>
       <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
     </div>
@@ -54,16 +54,16 @@ export function UserMessage({
               animate={false}
             />
             <Icon name="mail" size={12} />
-            <span className="cete_dm_in_from">{t("来自智能体")} <strong>{fromName}</strong> {t("的私信")}</span>
+            <span className="cete_dm_in_from">{t("From agent")} <strong>{fromName}</strong> {t("DM")}</span>
             <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
             {fromBot ? (
               <button
                 type="button"
                 className="cete_dm_jump"
                 onClick={() => selectItem(fromBot.id)}
-                title={t("切换到 {name} 的对话", { name: displayRosterName(fromBot) })}
+                title={t("Switch to {name}", { name: displayRosterName(fromBot) })}
               >
-                {t("查看对话")} <Icon name="arrowRight" size={11} />
+                {t("chat::View session")} <Icon name="arrowRight" size={11} />
               </button>
             ) : null}
           </div>
@@ -82,7 +82,7 @@ export function UserMessage({
           type="button"
           key={quote.messageId + quote.preview}
           className="cete_quote_card"
-          title={`${t("跳转到原消息")} · ${quote.senderName}: ${preview}`}
+          title={`${t("Jump to original message")} · ${quote.senderName}: ${preview}`}
           onClick={() => onJumpToMessage?.(quote.messageId)}
         >
           <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
@@ -119,7 +119,7 @@ export function UserMessage({
             ) : null}
             <textarea
               className="cete_textarea"
-              aria-label={t("编辑消息")}
+              aria-label={t("Edit message")}
               rows={2}
               value={editingMsg.text}
               onChange={e => setEditingMsg({ ...editingMsg, text: e.target.value })}
@@ -137,8 +137,8 @@ export function UserMessage({
               autoFocus
             />
             <div className="cete_edit_inline_acts">
-              <button type="button" className="cete_btn" onClick={() => setEditingMsg(null)}>{t("取消")}</button>
-              <button type="button" className="cete_btn cete_btn_primary" disabled={!editingMsg.text.trim() || sending} onClick={() => void handleEditResend()}>{t("保存并重发")}</button>
+              <button type="button" className="cete_btn" onClick={() => setEditingMsg(null)}>{t("Cancel")}</button>
+              <button type="button" className="cete_btn cete_btn_primary" disabled={!editingMsg.text.trim() || sending} onClick={() => void handleEditResend()}>{t("Save and resend")}</button>
             </div>
           </div>
         ) : (
@@ -177,8 +177,8 @@ export function UserMessage({
             <button
               type="button"
               className="cete_icon_btn"
-              title={t("引用回复")}
-              aria-label={t("引用回复")}
+              title={t("Reply / Quote")}
+              aria-label={t("Reply / Quote")}
               onClick={onReply}
             >
               <Icon name="reply" size={13} />
@@ -188,8 +188,8 @@ export function UserMessage({
             <button
               type="button"
               className="cete_icon_btn"
-              title={t("编辑并重发")}
-              aria-label={t("编辑并重发")}
+              title={t("Edit and resend")}
+              aria-label={t("Edit and resend")}
               disabled={sending}
               onClick={() => setEditingMsg({ id: msg.id, text: msg.text, explicitSkillIds: msg.explicitSkillIds })}
             >
@@ -199,8 +199,8 @@ export function UserMessage({
           <button
             type="button"
             className="cete_icon_btn cete_icon_danger"
-            title={t("删除消息")}
-            aria-label={t("删除消息")}
+            title={t("Delete message")}
+            aria-label={t("Delete message")}
             disabled={sending}
             onClick={() => void handleDeleteMessage(msg.id)}
           >

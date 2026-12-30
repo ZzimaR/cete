@@ -45,19 +45,19 @@ export function Handbook() {
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [locale])
-  if (failed) return <Notice tone="error">{t("无法加载使用指南。")}</Notice>
+  if (failed) return <Notice tone="error">{t("Could not load the guide.")}</Notice>
   const sections = splitChapters(guide)
-  if (!sections.length) return <p role="status">{t("正在加载…")}</p>
+  if (!sections.length) return <p role="status">{t("long::Loading…")}</p>
   const titles = sections.map(s => s.split('\n')[0] ?? '')
   return <div className="cete_handbook_layout">
-    <nav className="cete_handbook_toc" aria-label={t("手册目录")}>
+    <nav className="cete_handbook_toc" aria-label={t("Handbook contents")}>
       {titles.map((title, i) => (
         <button key={i} type="button" aria-current={i === index ? 'page' : undefined} onClick={() => setIndex(i)}>
           {title}
         </button>
       ))}
     </nav>
-    <select className="cete_input cete_handbook_select" value={index} aria-label={t("指南章节")} onChange={event => setIndex(Number(event.target.value))}>
+    <select className="cete_input cete_handbook_select" value={index} aria-label={t("Guide chapter")} onChange={event => setIndex(Number(event.target.value))}>
       {titles.map((title, i) => <option key={i} value={i}>{title}</option>)}
     </select>
     <article className="cete_handbook" key={index}>

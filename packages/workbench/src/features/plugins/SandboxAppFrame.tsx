@@ -63,7 +63,7 @@ export function SandboxAppFrame({
 
   const loadHtml = useCallback(async () => {
     if (!window.ceteDesktop?.extensions) {
-      setError(t("当前环境不支持加载插件沙箱应用。"))
+      setError(t("Sandboxed plugin apps are unavailable in this environment."))
       setLoading(false)
       return
     }
@@ -72,13 +72,13 @@ export function SandboxAppFrame({
     try {
       const res = await window.ceteDesktop.extensions({ action: 'read-app', serverId, uri })
       if (res.error || !res.appContent?.html) {
-        setError(res.error ? t(res.error) : t("无法加载插件应用界面。"))
+        setError(res.error ? t(res.error) : t("Could not load the plugin app view."))
         setRawHtml('')
       } else {
         setRawHtml(res.appContent.html)
       }
     } catch {
-      setError(t("无法加载插件应用界面。"))
+      setError(t("Could not load the plugin app view."))
       setRawHtml('')
     } finally {
       setLoading(false)
@@ -219,27 +219,27 @@ export function SandboxAppFrame({
       <Icon name="grid" size={14} />
       <strong className="cete_sandbox_title">{heading}</strong>
       <span className="cete_chip">{serverId}</span>
-      <span className="cete_chip">{t("沙箱应用")}</span>
+      <span className="cete_chip">{t("Sandboxed app")}</span>
       <span className="cete_panel_space" />
-      <button type="button" className="cete_icon_btn" title={t("刷新")} aria-label={t("刷新")} disabled={loading} onClick={() => void loadHtml()}>
+      <button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")} disabled={loading} onClick={() => void loadHtml()}>
         <Icon name="refresh" size={14} />
       </button>
       {mode === 'inline' && onOpenInPanel && <button type="button" className="cete_btn cete_btn_sm" onClick={onOpenInPanel}>
-        <Icon name="sidebar" size={13} />{t("在侧栏打开")}
+        <Icon name="sidebar" size={13} />{t("Open in side panel")}
       </button>}
-      {mode === 'inline' && <button type="button" className="cete_icon_btn" title={collapsed ? t("展开") : t("收起")}
-        aria-label={collapsed ? t("展开") : t("收起")} onClick={() => setCollapsed(v => !v)}>
+      {mode === 'inline' && <button type="button" className="cete_icon_btn" title={collapsed ? t("Expand") : t("Collapse")}
+        aria-label={collapsed ? t("Expand") : t("Collapse")} onClick={() => setCollapsed(v => !v)}>
         <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={14} />
       </button>}
     </header>
-    {pendingCall && <Notice tone="warning" title={t("应用请求调用工具：{tool}", { tool: pendingCall.tool })} actions={<>
-      <button type="button" className="cete_btn cete_btn_sm" disabled={calling} onClick={() => void decideToolCall(false)}>{t("拒绝")}</button>
-      <button type="button" className="cete_btn cete_btn_sm cete_btn_primary" disabled={calling} onClick={() => void decideToolCall(true)}>{t("允许执行")}</button>
+    {pendingCall && <Notice tone="warning" title={t("App requests tool call: {tool}", { tool: pendingCall.tool })} actions={<>
+      <button type="button" className="cete_btn cete_btn_sm" disabled={calling} onClick={() => void decideToolCall(false)}>{t("Deny")}</button>
+      <button type="button" className="cete_btn cete_btn_sm cete_btn_primary" disabled={calling} onClick={() => void decideToolCall(true)}>{t("Allow")}</button>
     </>}>
       <pre className="cete_sandbox_args">{JSON.stringify(pendingCall.args, null, 2)}</pre>
     </Notice>}
     {!collapsed && <div className="cete_sandbox_body">
-      {loading && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("正在加载插件应用…")}</div>}
+      {loading && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("Loading plugin app…")}</div>}
       {error && <Notice tone="error">{error}</Notice>}
       {!loading && !error && srcDoc && <iframe
         ref={iframeRef}

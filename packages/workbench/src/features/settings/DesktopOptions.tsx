@@ -25,19 +25,19 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
     } catch { await report(Promise.resolve(false)) } finally { setPicking(false) }
   }
   return <>
-    <Choice label={t("默认权限")} hint={t("没有单独设置权限的智能体都按这一项。除了查看，运行命令始终先问你。")} value={settings.defaultPermission} disabled={disabled}
+    <Choice label={t("Default access")} hint={t("Agents without a setting of their own follow this. Commands always ask first, except those that only look.")} value={settings.defaultPermission} disabled={disabled}
       options={standingPolicies.map(policy => [policy, permissionOptions[policy].title] as const)}
       onChange={defaultPermission => void report(desktop.save({ defaultPermission }))} />
-    <TextSetting stacked label={t("默认工作目录")} hint={t("仅用于新建的智能体和群聊，已有工作区不受影响。")} value={settings.defaultWorkspace}
-      disabled={disabled} placeholder={t("输入绝对路径或点击右侧选择目录")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>
-      <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pick()}><Icon name="folder" size={14} />{t("选择目录")}</button>
+    <TextSetting stacked label={t("Default working directory")} hint={t("For new agents and rooms. Existing workspaces stay where they are.")} value={settings.defaultWorkspace}
+      disabled={disabled} placeholder={t("Enter an absolute path or choose a folder")} onSave={folder => report(desktop.save({ defaultWorkspace: folder }))}>
+      <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pick()}><Icon name="folder" size={14} />{t("Choose folder")}</button>
       {settings.defaultWorkspace && <button type="button" className="cete_btn" disabled={disabled}
-        onClick={() => void report(desktop.save({ defaultWorkspace: '' }))}>{t("重置")}</button>}
+        onClick={() => void report(desktop.save({ defaultWorkspace: '' }))}>{t("Reset")}</button>}
     </TextSetting>
-    <Choice label={t("每轮最大工具步数")} hint={t("一次回复里最多连续工作多少步。到了上限，智能体会说明做到哪里，你可以让它继续。")} value={settings.maxToolSteps} disabled={disabled}
+    <Choice label={t("Max tool steps per turn")} hint={t("How many steps an agent may take in one reply. At the limit it reports how far it got, and you can tell it to go on.")} value={settings.maxToolSteps} disabled={disabled}
       options={toolStepChoices.map(steps => [steps, String(steps)] as const)}
       onChange={maxToolSteps => void report(desktop.save({ maxToolSteps }))} />
-    <Choice label={t("同时运行的子智能体")} hint={t("每条回复单独计数，超出的子任务按顺序排队。")} value={settings.maxSubagents} disabled={disabled}
+    <Choice label={t("Concurrent subagents")} hint={t("The limit applies to each reply. Extra tasks wait in the order they arrive.")} value={settings.maxSubagents} disabled={disabled}
       options={subagentChoices.map(count => [count, String(count)] as const)}
       onChange={maxSubagents => void report(desktop.save({ maxSubagents }))} />
   </>
@@ -48,9 +48,9 @@ export function DesktopStartup({ desktop }: { desktop: DesktopState }) {
   const settings = desktop.settings
   if (!settings) return null
   const set = (patch: SettingsPatch) => void report(desktop.save(patch))
-  return <SettingGroup title={t("桌面与窗口")}>
-    <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
-    {!onMac() && <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
+  return <SettingGroup title={t("Desktop & window")}>
+    <Toggle label={t("Launch Cete on login")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
+    {!onMac() && <Toggle label={t("Minimize to tray on close")} hint={t("Scheduled tasks and replies in progress keep running.")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
   </SettingGroup>
 }
 
@@ -65,12 +65,12 @@ export function NotificationOptions({ desktop }: { desktop: DesktopState }) {
     playChime('done')
   }
   return <>
-    <SettingGroup title={t("提示音")}>
-      <Toggle label={t("提示音")} hint={t("回复完成、失败或等你批准时响一声。设为免打扰的会话完成时不响。")} value={sound} onChange={value => change({ sound: value })} />
-      {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
+    <SettingGroup title={t("Sound")}>
+      <Toggle label={t("Sound")} hint={t("Plays when a reply finishes, fails or needs your approval. Muted sessions finish quietly.")} value={sound} onChange={value => change({ sound: value })} />
+      {sound && <Slider label={t("Volume")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
     </SettingGroup>
-    {settings && <SettingGroup title={t("系统通知")}>
-      <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
+    {settings && <SettingGroup title={t("System notifications")}>
+      <Toggle label={t("System notifications")} hint={t("Shows a system notification when Cete is in the background and a reply finishes or needs your approval.")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
     </SettingGroup>}
   </>
 }

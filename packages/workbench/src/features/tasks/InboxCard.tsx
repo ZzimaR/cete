@@ -7,9 +7,9 @@ import { taskStatus } from './TaskProgress.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 
 function inboxTitle(item: InboxItemRecord) {
-  const template = item.kind === 'task_question' ? t("{name} 等待你的答复")
-    : item.kind === 'task_completed' ? t("{name} 完成了后台任务")
-    : item.kind === 'task_failed' ? (item.title.includes('超时') ? t("{name} 的后台任务无进展超时") : t("{name} 的后台任务执行失败"))
+  const template = item.kind === 'task_question' ? t("{name} needs your answer")
+    : item.kind === 'task_completed' ? t("{name} finished a background task")
+    : item.kind === 'task_failed' ? (item.title.includes('Timed out') ? t("{name}'s background task timed out") : t("{name}'s background task failed"))
     : undefined
   return template ? <MemberLabel template={template}><MemberChip id={item.fromBotId} name={item.fromBotName ?? ''} /></MemberLabel>
     : <MentionText text={t(item.title)} />
@@ -37,12 +37,12 @@ export function InboxCard({
     <article className="cete_inbox_card" data-unread={!item.read}>
       <header className="cete_inbox_card_head">
         <div className="cete_inbox_card_meta">
-          {!item.read && <span className="cete_inbox_dot" role="img" aria-label={t("未读")} />}
+          {!item.read && <span className="cete_inbox_dot" role="img" aria-label={t("Unread")} />}
           {from && <BotInlineChip bot={from} onSelect={onSelectBot} compact />}
           {task && <span className="cete_task_status" data-status={task.status}>{taskStatus(task)}</span>}
           <span className="cete_inbox_time">{time}</span>
         </div>
-        <button type="button" className="cete_icon_btn" title={t("删除通知")} aria-label={t("删除通知")}
+        <button type="button" className="cete_icon_btn" title={t("Delete notification")} aria-label={t("Delete notification")}
           disabled={busy} onClick={onDelete}>
           <Icon name="trash" size={14} />
         </button>
@@ -57,11 +57,11 @@ export function InboxCard({
             .trim()} /></div>}
       <footer className="cete_inbox_card_actions">
         {task?.question?.id !== item.id && <button type="button" className="cete_text_action" aria-expanded={open} onClick={event => onToggle(event.currentTarget)}>
-          {open ? t("收起全文") : t("展开全文")} <Icon name="chevronDown" size={13} />
+          {open ? t("Show less") : t("Read more")} <Icon name="chevronDown" size={13} />
         </button>}
-        {onJump && <button type="button" className="cete_btn cete_btn_sm" onClick={onJump}>{t("前往会话")}</button>}
+        {onJump && <button type="button" className="cete_btn cete_btn_sm" onClick={onJump}>{t("inbox::Open session")}</button>}
         {!item.read && <button type="button" className="cete_btn cete_btn_sm cete_btn_ghost" disabled={busy}
-          onClick={onRead}>{t("标为已读")}</button>}
+          onClick={onRead}>{t("Mark read")}</button>}
       </footer>
     </article>
   )

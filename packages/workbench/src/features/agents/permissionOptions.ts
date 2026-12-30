@@ -13,16 +13,16 @@ interface PermissionOption {
 
 export const permissionOptions: Record<AgentPermissionPreset, PermissionOption> = localize({
   'read-only': {
-    title: '只读', desc: '可查看和搜索文件，联网前询问。', tone: 'muted',
+    title: 'Read-only', desc: 'Read and search files. Ask before going online.', tone: 'muted',
   },
   'workspace-write': {
-    title: '每次询问', desc: '查看免问，修改文件、运行命令和联网前询问。', tone: 'ok',
+    title: 'Always ask', desc: 'Look freely. Ask before edits, commands and web access.', tone: 'ok',
   },
   auto: {
-    title: '自动改文件', desc: '查看、改授权目录内的文件和联网免问，其他命令先询问。', tone: 'warn',
+    title: 'Auto-edit', desc: 'Agents can inspect files, edit in writable folders and go online without asking. Other commands require approval.', tone: 'warn',
   },
   'danger-full-access': {
-    title: '完全放行', desc: '文件、命令和联网免问。命令没有沙箱。', tone: 'err', danger: true,
+    title: 'Full access', desc: 'Allow edits, commands and web access. Commands are unsandboxed.', tone: 'err', danger: true,
   },
 })
 
@@ -54,7 +54,7 @@ export function defaultPermission(bot: PublicBotRecord, standing: StandingPolicy
 }
 
 export function permissionSummary(bot: PublicBotRecord, standing: StandingPolicy) {
-  if (bot.kind === 'room') return t("成员权限")
-  if (bot.mode === 'chat') return t("仅对话")
+  if (bot.kind === 'room') return t("Member permissions")
+  if (bot.mode === 'chat') return t("Chat only")
   return permissionOptions[bot.permissionPreset ?? standing].title
 }

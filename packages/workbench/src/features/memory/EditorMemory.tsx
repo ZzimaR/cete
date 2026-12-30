@@ -50,15 +50,15 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
     !pending.some(p => p.suggestedAction !== 'add' && p.targetMemoryId === m.id && !!p.dmOnly === !!m.dmOnly &&
       (!p.previousContent || p.previousContent === m.content) &&
       (p.suggestedAction === 'archive' || p.content !== m.content))).slice(0, 3) ?? []
-  const toggle = room ? t("允许成员参考各自的记忆") : t("启用长期说明")
+  const toggle = room ? t("Allow members to use their own memory") : t("Use standing instructions")
   const limit = room ? 8000 : 16000
   const control = (
     <div className="cete_memory_control">
       <div>
         <strong>{toggle}</strong>
         <div id={infoId} className="cete_hint">{room
-          ? t("仅在本群生效。标为「仅单聊」的记忆始终不会带入群聊。")
-          : t("仅控制下方手写内容。单聊和允许成员记忆的群聊会参考它。")}</div>
+          ? t("Applies to this room only. DM-only memories always stay private.")
+          : t("Applies only to the text below, in DMs and in rooms that allow members' own memory.")}</div>
       </div>
       <button type="button" role="switch" className="cete_memory_switch" aria-label={toggle}
         aria-describedby={infoId} aria-checked={enabled} onClick={() => setEnabled(!enabled)} />
@@ -69,38 +69,38 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
       {!room && control}
       <div className="cete_field">
         <div className="cete_memory_line">
-          <label htmlFor={noteId}>{room ? t("群备忘") : t("长期说明")}</label>
+          <label htmlFor={noteId}>{room ? t("Room notes") : t("Standing instructions")}</label>
           <span className="cete_hint">{note.length} / {limit}</span>
         </div>
         <textarea id={noteId} className="cete_textarea" maxLength={limit} value={note}
           onChange={e => setNote(e.target.value)} rows={2}
-          placeholder={room ? t("记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…") : t("填写仅对该智能体生效的长期约束或规范…")} />
-        {room ? <span className="cete_hint">{t("所有成员共享，后台任务和验收也会参考。")}</span>
-          : !enabled && <span className="cete_hint">{t("关闭时仍可编辑和保存，开启后才会引用。")}</span>}
+          placeholder={room ? t("Record the room goal, constraints, stack, or output rules. Every member uses them when replying…") : t("Add lasting rules that apply only to this agent…")} />
+        {room ? <span className="cete_hint">{t("Shared with all members, including workers and reviewers.")}</span>
+          : !enabled && <span className="cete_hint">{t("You can edit and save the text while it is off. Enable it to use it.")}</span>}
       </div>
       {room && control}
       {targetId && <section className="cete_memory_records">
-        {error ? <Notice tone="error">{error}</Notice> : !records ? <div className="cete_hint">{t("加载中…")}</div> : <>
+        {error ? <Notice tone="error">{error}</Notice> : !records ? <div className="cete_hint">{t("Loading…")}</div> : <>
           {!!pending.length && <>
-            <div className="cete_memory_line"><strong>{t("待确认")}</strong><span className="cete_hint">{t("确认或忽略后立即生效")}</span></div>
+            <div className="cete_memory_line"><strong>{t("Pending")}</strong><span className="cete_hint">{t("Confirmations and dismissals take effect immediately")}</span></div>
             <MemorySuggestionList suggestions={pending} bots={bots} onResolved={() => {
               setRevision(n => n + 1)
               onResolved?.()
             }} />
           </>}
-          <strong>{room ? t("本群记忆") : t("智能体经验")}</strong>
-          <div className="cete_hint">{room ? t("仅本群按需引用。可在记忆中心管理全部记录。") : t("按需引用，独立于长期说明。可在记忆中心管理全部记录。")}</div>
+          <strong>{room ? t("Room records") : t("Agent experience")}</strong>
+          <div className="cete_hint">{room ? t("Used only in this room when relevant. Manage all records in Memory Center.") : t("Used independently of standing instructions when relevant. Manage all records in Memory Center.")}</div>
           {active.map(m => <div className="cete_memory_entry" key={m.id}>
             <span className="cete_chip">{m.lessonKind ? lessonLabel(m.lessonKind) : TYPE_LABELS[m.type]}</span>
             <span>{m.lessonKind ? <RuleText content={m.content} /> : m.content}
               {m.lessonKind && !room && !m.dmOnly && <span className="cete_chip">
-                {t("仅限{room}", { room: bots.find(b => b.id === m.sourceConversationId)?.name ?? t("原群聊") })}
+                {t("Only in {room}", { room: bots.find(b => b.id === m.sourceConversationId)?.name ?? t("Original room") })}
               </span>}
               <SupportLabel item={m} /> <LifetimeBadge item={m} />
               {m.projectId && <span className="cete_chip">{projectLabel(projects, m.projectId)}</span>}
-              {m.dmOnly && <span className="cete_chip">{t("仅单聊")}</span>}</span>
+              {m.dmOnly && <span className="cete_chip">{t("DMs only")}</span>}</span>
           </div>)}
-          {!active.length && <div className="cete_hint">{t("暂无可引用的记录")}</div>}
+          {!active.length && <div className="cete_hint">{t("No available records")}</div>}
         </>}
       </section>}
     </div>

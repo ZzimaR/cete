@@ -123,11 +123,11 @@ export function TextSetting({ label, hint, value, onSave, disabled, placeholder,
     const next = draft.trim()
     if (next === value) { setDraft(undefined); setProblem(''); return }
     if (number && !(number.optional && !next) && !(next && Number.isInteger(Number(next)) && Number(next) >= number.min && Number(next) <= number.max)) {
-      setProblem(t("请输入 {min} 到 {max} 之间的整数。", { min: number.min, max: number.max }))
+      setProblem(t("Enter a whole number from {min} to {max}.", { min: number.min, max: number.max }))
       return
     }
     setProblem('')
-    if (!await onSave(next)) setProblem(t("未能保存，请检查后重试。"))
+    if (!await onSave(next)) setProblem(t("Could not save. Check the value and try again."))
   }
   const fieldId = id + '-input'
   return <div className="cete_set_row" data-stacked={stacked || undefined}>
@@ -165,6 +165,6 @@ export function useReported() {
 
 export function SaveStatus({ state }: { state?: boolean | 'saving' }) {
   return <span className="cete_set_status" role="status" data-state={state}>
-    {state === 'saving' ? t("正在保存…") : state === undefined ? null : state ? <><Icon name="check" size={14} />{t("已保存")}</> : t("未能保存，已恢复原来的设置。")}
+    {state === 'saving' ? t("Saving…") : state === undefined ? null : state ? <><Icon name="check" size={14} />{t("Saved")}</> : t("Could not save. The previous setting was restored.")}
   </span>
 }

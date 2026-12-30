@@ -51,8 +51,8 @@ function WorkspaceTree({ botId, sessionId, dir, root }: {
     return <>
       {renderEntries(files.slice(0, limit), path, depth)}
       {rest > 0 ? <button type="button" className="cete_tree_status" style={{ '--depth': depth } as React.CSSProperties}
-        onClick={() => setShown(prev => ({ ...prev, [path]: limit + PAGE }))}>{t("再显示 {count} 项", { count: Math.min(PAGE, rest) })}</button>
-        : omitted ? <div className="cete_tree_status" style={{ '--depth': depth } as React.CSSProperties}>{t("文件太多，还有 {count} 项没有列出", { count: omitted })}</div> : null}
+        onClick={() => setShown(prev => ({ ...prev, [path]: limit + PAGE }))}>{t("Show {count} more", { count: Math.min(PAGE, rest) })}</button>
+        : omitted ? <div className="cete_tree_status" style={{ '--depth': depth } as React.CSSProperties}>{t("Too many files. {count} more are not listed", { count: omitted })}</div> : null}
     </>
   }
   const renderEntries = (entries: WorkspaceFileEntry[], prefix: string, depth: number): ReactNode => entries.map(f => {
@@ -72,11 +72,11 @@ function WorkspaceTree({ botId, sessionId, dir, root }: {
             <span>{f.name}</span>
           </button>
         </div>
-        {state === 'loading' && status(t("正在读取…"))}
-        {state === 'error' && status(t("无法读取工作目录"))}
+        {state === 'loading' && status(t("Reading…"))}
+        {state === 'error' && status(t("Cannot read the workspace"))}
         {typeof state === 'object' && (state.files.length > 0
           ? renderFolder(state, relPath, depth + 1)
-          : status(t("空文件夹")))}
+          : status(t("Empty folder")))}
       </div>
     }
     const previewable = isPreviewName(f.name)
@@ -97,10 +97,10 @@ function WorkspaceTree({ botId, sessionId, dir, root }: {
 /** Why a folder has nothing to show. Empty when it can be read. */
 export function folderProblem(dir: Pick<WorkspaceDirSnapshot, 'status' | 'isCustomCwd'>) {
   switch (dir.status) {
-    case 'missing': return dir.isCustomCwd ? t("目录不存在，请检查路径是否正确。") : t("首次执行 Agent 任务时将自动创建工作目录。")
-    case 'symlink': return t("附加目录包含符号链接，已跳过。请改用实际目录路径。")
-    case 'not_dir': return t("指定路径不是文件夹，请填写目录路径。")
-    case 'unreadable': return t("无法读取目录，请检查当前进程的访问权限。")
+    case 'missing': return dir.isCustomCwd ? t("Directory does not exist. Please check the path.") : t("The managed working directory will be created automatically on the first Agent run.")
+    case 'symlink': return t("Skipped this additional directory because its path contains a symbolic link. Use the physical directory path.")
+    case 'not_dir': return t("The specified path is not a folder. Please enter a directory path.")
+    case 'unreadable': return t("Unable to read this directory. Please check access permissions.")
   }
 }
 
@@ -123,17 +123,17 @@ export function WorkspaceFiles({ id, edit, sessionId }: { id: string; sessionId?
   const dirs = workspaceDirs(snapshot)
   const dir = dirs[picked] ?? dirs[0]
   const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
-  const name = snapshot?.isCustomCwd ? folderName(snapshot.workspaceDir) : t("工作区")
+  const name = snapshot?.isCustomCwd ? folderName(snapshot.workspaceDir) : t("Workspace")
   return <div className="cete_side_files">
     <div className="cete_inspector_bar">
       <button type="button" className="cete_side_folder" title={snapshot?.workspaceDir} onClick={edit}>
         <strong>{name}</strong><Icon name="chevronDown" size={12} />
       </button>
-      <button type="button" className="cete_icon_btn" title={t("刷新")} onClick={() => setVersion(v => v + 1)}><Icon name="refresh" size={15} /></button>
+      <button type="button" className="cete_icon_btn" title={t("Refresh")} onClick={() => setVersion(v => v + 1)}><Icon name="refresh" size={15} /></button>
     </div>
-    {dirs.length > 1 && <Tabs className="cete_side_dirs" label={t("工作目录切换")} value={dirs.indexOf(dir!)} onChange={setPicked}
+    {dirs.length > 1 && <Tabs className="cete_side_dirs" label={t("Switch working directory")} value={dirs.indexOf(dir!)} onChange={setPicked}
       items={dirs.map((item, index) => ({ id: index, title: item.workspaceDir, label: folderName(item.workspaceDir) }))} />}
-    {dir?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} dir={dir} root={dir.isPrimary ? undefined : dir.workspaceDir} /> : <Empty>{snapshot === undefined ? t("正在读取…") :
-      !dir ? t("无法读取工作目录") : folderProblem(dir) ?? t("此工作区尚无文件")}</Empty>}
+    {dir?.files.length ? <WorkspaceTree botId={id} sessionId={sessionId} dir={dir} root={dir.isPrimary ? undefined : dir.workspaceDir} /> : <Empty>{snapshot === undefined ? t("Reading…") :
+      !dir ? t("Cannot read the workspace") : folderProblem(dir) ?? t("No files in this workspace yet")}</Empty>}
   </div>
 }

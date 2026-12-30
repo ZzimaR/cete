@@ -104,7 +104,7 @@ export function MessageList({
 
   const quoteMessage = (quote: MessageQuote) => {
     if (archived) return
-    if (quotes.length >= MAX_QUOTES) setBannerError(t("一条消息最多引用 {count} 段。", { count: MAX_QUOTES }))
+    if (quotes.length >= MAX_QUOTES) setBannerError(t("A message can quote up to {count} passages.", { count: MAX_QUOTES }))
     setQuotes(previous => addQuote(previous, quote))
     requestAnimationFrame(() => textareaRef?.current?.focus())
   }
@@ -175,9 +175,9 @@ export function MessageList({
     const later = idx >= 0 ? messages.length - 1 - idx : 0
     if (later > 0) {
       setConfirmCascade({
-        title: t("重新生成回复？"),
-        message: t("将移除此回复之后的 {count} 条后续消息并重新生成。", { count: later }),
-        confirmLabel: t("重新生成"),
+        title: t("Regenerate reply?"),
+        message: t("This removes {count} subsequent messages and regenerates.", { count: later }),
+        confirmLabel: t("Regenerate"),
         run: () => runRegenerateMessage(botMsg),
       })
       return
@@ -213,9 +213,9 @@ export function MessageList({
     if (later > 1) {
       const snapshot = editingMsg
       setConfirmCascade({
-        title: t("编辑并重发消息？"),
-        message: t("此消息之后的 {count} 条对话将被移除并重新生成。", { count: later }),
-        confirmLabel: t("保存并重发"),
+        title: t("Edit and resend message?"),
+        message: t("This removes {count} subsequent messages and resends.", { count: later }),
+        confirmLabel: t("Save and resend"),
         run: () => runEditResend(snapshot),
       })
       return
@@ -230,17 +230,17 @@ export function MessageList({
     const presetFailed = error?.includes('智能体的执行权限')
     if (!issue && !presetFailed) return null
     return (
-      <Notice tone="warning" title={blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")} actions={<>
+      <Notice tone="warning" title={blocked ? t("{tool} was blocked", { tool: blocked.tool }) : t("Permissions could not be applied")} actions={<>
         {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
-            {blocked?.teammateId ? t("检查 {name} 的权限", { name: displayRosterName(target) }) : t("检查执行权限")}
+            {blocked?.teammateId ? t("Check permissions for {name}", { name: displayRosterName(target) }) : t("Check permissions")}
           </button>
         ) : null}
         {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && issue === 'sandbox' ? (
-          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setProjectDrawerOpen(true)}>{t("群工作目录")}</button>
+          <button type="button" className="cete_btn cete_btn_sm" onClick={() => setProjectDrawerOpen(true)}>{t("Room workspace")}</button>
         ) : null}
       </>}>
-        {issue ? t(permissionAdvice[issue]) : t("请在智能体主页的「文件与权限」中重新选择执行权限。")}
+        {issue ? t(permissionAdvice[issue]) : t("Choose the permission again under Files and access on the agent page.")}
       </Notice>
     )
   }
@@ -275,8 +275,8 @@ export function MessageList({
       msg.durationMs != null ? formatDuration(msg.durationMs) : '',
     ].filter(Boolean).join(' · ')
     const tokens = [
-      msg.usage?.inputTokens != null ? t("输入 {count} tokens", { count: msg.usage.inputTokens }) : '',
-      msg.usage?.outputTokens != null ? t("输出 {count} tokens", { count: msg.usage.outputTokens }) : '',
+      msg.usage?.inputTokens != null ? t("{count} input tokens", { count: msg.usage.inputTokens }) : '',
+      msg.usage?.outputTokens != null ? t("{count} output tokens", { count: msg.usage.outputTokens }) : '',
     ].filter(Boolean).join(' · ')
     const usage = model || tokens ? <span className="cete_msg_meta">
       {model && <span>{model}</span>}
@@ -291,21 +291,21 @@ export function MessageList({
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot">
         <div className="cete_turn_head">
           {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
-            aria-label={t("查看「{name}」的资料", { name: senderName })} onClick={() => setProfileId(sender.id)}>
+            aria-label={t("View profile for {name}", { name: senderName })} onClick={() => setProfileId(sender.id)}>
             {portrait}
           </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
           {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
           {review && !msg.outdatedBasis && (msg.reviewLimited
-            ? <span className="cete_chip" title={msg.reviewTaskId}>{t("未运行回归测试")}</span>
+            ? <span className="cete_chip" title={msg.reviewTaskId}>{t("Regression tests not run")}</span>
             : <span className="cete_review_passed" title={msg.reviewTaskId}>
-              <Icon name="check" size={13} strokeWidth={2.4} />{t("验收通过")}
+              <Icon name="check" size={13} strokeWidth={2.4} />{t("Verification passed")}
             </span>)}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {msg.replyToBotName ? (
-            <span className="cete_handoff_pill" title={t("由 @{name} 点名接力", { name: msg.replyToBotName })}>
+            <span className="cete_handoff_pill" title={t("Handed over by @{name}", { name: msg.replyToBotName })}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>{t("接力")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
+              <span>{t("Hand off")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
@@ -313,7 +313,7 @@ export function MessageList({
         {processDetails}
         {msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
-          {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("历史回复 · 共享结论已失效或待确认")}</span>}
+          {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("Past reply · Shared decision expired, withdrawn or under review")}</span>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {!body ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
@@ -352,24 +352,24 @@ export function MessageList({
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (
             <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
-              text={stopped ? (msg.abortedReason === 'user' ? t("你停止了这条回复。") : t("这条回复已中止。"))
-                : failureText(timedOut ? '超时' : msg.error)}>
+              text={stopped ? (msg.abortedReason === 'user' ? t("You stopped this reply.") : t("This reply was stopped."))
+                : failureText(timedOut ? 'Timed out' : msg.error)}>
               {!stopped && msg.error?.includes(CHATGPT_LIMIT) && <ManageUsage />}
               {!stopped && /请重新登录 ChatGPT|Sign in to ChatGPT again/i.test(msg.error ?? '') && onConfigure && (
-                <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("重新登录")}</button>
+                <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("Sign in again")}</button>
               )}
               {!stopped && failureCause(msg.error) === 'key' && (sender.kind === 'bot' && sender.modelConfig?.source === 'custom' ? (
-                <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, openModel: true, target: sender })}>{t("检查密钥")}</button>
-              ) : onConfigure && <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("检查密钥")}</button>)}
-              {timedOut && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("调高超时")}</button>}
+                <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, openModel: true, target: sender })}>{t("Check key")}</button>
+              ) : onConfigure && <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("Check key")}</button>)}
+              {timedOut && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("Increase timeout")}</button>}
               <button type="button" className="cete_btn cete_btn_sm" disabled={sending || archived} onClick={() => void handleResumeFromMessage(msg.id)}>
-                <Icon name="refresh" size={12} />{selectedBot.kind === 'room' ? t("从此处继续") : t("重试")}
+                <Icon name="refresh" size={12} />{selectedBot.kind === 'room' ? t("Continue from here") : t("Retry")}
               </button>
             </ReplyEnding>
           ) : null}
           {!failed && msg.mentionedBotNames && msg.mentionedBotNames.length > 0 ? (
             <div className="cete_mentions_bar">
-              <span className="cete_mentions_label"><Icon name="relay" size={11} /> {t("传递给")}</span>
+              <span className="cete_mentions_label"><Icon name="relay" size={11} /> {t("message::Hand off to")}</span>
               {msg.mentionedBotNames.map((name) => {
                 const target = bots.find(b => b.kind === 'bot' && b.name.toLowerCase() === name.toLowerCase())
                 if (target) {
@@ -433,7 +433,7 @@ export function MessageList({
           {d.replyToBotName ? (
             <span className="cete_handoff_pill">
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
-              <span>{t("接力")} {teammateLink(d.replyToBotName)}</span>
+              <span>{t("Hand off")} {teammateLink(d.replyToBotName)}</span>
             </span>
           ) : null}
           <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
@@ -466,8 +466,8 @@ export function MessageList({
         onClick={() => setCompactionExpanded(v => !v)}
       >
         <Icon name="history" size={13} />
-        <span>{t("较早的 {count} 条消息已整理成摘要。", { count: compaction.summarizedCount })}</span>
-        <span className="cete_compact_toggle">{compactionExpanded ? t("收起摘要") : t("查看摘要")}</span>
+        <span>{t("{count} earlier messages are now a summary.", { count: compaction.summarizedCount })}</span>
+        <span className="cete_compact_toggle">{compactionExpanded ? t("Hide summary") : t("View summary")}</span>
       </button>
       {compactionExpanded ? (
         <div className="cete_compact_body">
@@ -504,7 +504,7 @@ export function MessageList({
           quoteMessage({
             messageId: msg.id,
             role: 'user',
-            senderName: t("我"),
+            senderName: t("Me"),
             preview,
           })
         }}
@@ -523,7 +523,7 @@ export function MessageList({
       {hasEarlier ? (
         <div className="cete_earlier_wrap">
           <button type="button" className="cete_btn cete_btn_sm" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
-            {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
+            {loadingEarlier ? t("long::Loading…") : t("Load earlier messages")}
           </button>
         </div>
       ) : null}

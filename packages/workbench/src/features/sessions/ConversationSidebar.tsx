@@ -97,7 +97,7 @@ function GroupMark({ items, botStateFor, isUnread }: {
   const needs = items.map(item => botStateFor(item.id).need)
   const need = needs.includes('approval') ? 'approval' : needs.includes('failed') ? 'failed' : undefined
   if (need) return <NeedMark need={need} />
-  return items.some(isUnread) ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : null
+  return items.some(isUnread) ? <span className="cete_unread" role="img" aria-label={t("Unread messages")} /> : null
 }
 
 interface Props {
@@ -340,38 +340,38 @@ export function ConversationSidebar({
                   type="button"
                   className="cete_tree_toggle"
                   aria-expanded={expanded}
-                  title={expanded ? t("收起会话列表") : t("展开会话列表")}
-                  aria-label={expanded ? t("收起会话列表") : t("展开会话列表")}
+                  title={expanded ? t("Collapse sessions") : t("Expand sessions")}
+                  aria-label={expanded ? t("Collapse sessions") : t("Expand sessions")}
                   onClick={event => { event.stopPropagation(); toggleTreeExpanded(bot.id, expanded) }}
                 >
                   <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={12} />
                 </button>
               )}
-              {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
+              {bot.mode === 'agent' && bot.kind === 'bot' ? <span className="cete_agent_mark" title={t("Agent mode · Can call tools")}><Icon name="terminal" size={12} strokeWidth={1.9} /></span> : null}
             </div>
             {preview && <div className="cete_item_sub" data-live={live.label !== undefined && !live.need} data-need={live.need}>{preview}</div>}
           </div>
           <div className="cete_item_tail">
-            {pinned && <span className="cete_pin_mark" title={t("已置顶")}><Icon name="pin" size={10} /></span>}
-            {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <span className="cete_unread" role="img" aria-label={t("未读消息")} /> : !shownBelow && <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
+            {pinned && <span className="cete_pin_mark" title={t("Pinned")}><Icon name="pin" size={10} /></span>}
+            {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <span className="cete_unread" role="img" aria-label={t("Unread messages")} /> : !shownBelow && <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
             <span className="cete_item_actions">
-              <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("取消置顶") : t("置顶")} aria-label={pinned ? t("取消置顶") : t("置顶")}
+              <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("Unpin") : t("Pin")} aria-label={pinned ? t("Unpin") : t("Pin")}
                 onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>
                 <Icon name="pin" size={13} />
               </button>
-              {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("移动到分组")} aria-label={t("移动到分组")}
+              {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("Move to group")} aria-label={t("Move to group")}
                 onClick={event => { event.stopPropagation(); setGrouping(bot); setGroupName(groupFor(bot)) }}>
                 <Icon name="folder" size={13} />
               </button>}
-              <button type="button" className="cete_icon_btn cete_item_new" title={t("与 {name} 开新会话", { name })} aria-label={t("与 {name} 开新会话", { name })}
+              <button type="button" className="cete_icon_btn cete_item_new" title={t("New session with {name}", { name })} aria-label={t("New session with {name}", { name })}
                 onClick={event => { event.stopPropagation(); ensureTreeExpanded(bot.id); startSession(bot.id) }}>
                 <Icon name="plus" size={14} />
               </button>
               <button
                 type="button"
                 className="cete_icon_btn cete_item_edit"
-                title={t("编辑")}
-                aria-label={t("编辑")}
+                title={t("Edit")}
+                aria-label={t("Edit")}
                 onClick={(e) => { e.stopPropagation(); setEditorMode({ open: true, target: bot }) }}
               >
                 <Icon name="more" size={14} />
@@ -384,7 +384,7 @@ export function ConversationSidebar({
             {renderProjects(bot, projects)}
             {projects.some(group => group.rows.length > group.shown.length) && (
               <button type="button" className="cete_tree_more" onClick={() => sessions.openBrowser(bot.id)}>
-                {t("查看全部 {count} 个会话…", { count: allTargetSessions.length })}
+                {t("View all {count} sessions…", { count: allTargetSessions.length })}
               </button>
             )}
           </div>
@@ -394,7 +394,7 @@ export function ConversationSidebar({
   }
 
   const createButton = (kind: 'bot' | 'room') => {
-    const label = kind === 'room' ? t("新建群聊") : t("新建智能体")
+    const label = kind === 'room' ? t("New room") : t("New agent")
     return <button type="button" className="cete_icon_btn cete_roster_create" title={label} aria-label={label}
       onClick={() => setEditorMode({ open: true, target: null, defaultKind: kind })}>
       <Icon name="plus" size={16} />
@@ -425,7 +425,7 @@ export function ConversationSidebar({
       </div>
       {!collapsed[key] ? (
         <div className="cete_section_list">
-          {items.length === 0 ? <div className="cete_section_empty">{t("还没有条目")}</div> : items.map(renderRosterItem)}
+          {items.length === 0 ? <div className="cete_section_empty">{t("No entries yet")}</div> : items.map(renderRosterItem)}
         </div>
       ) : null}
     </div>
@@ -443,7 +443,7 @@ export function ConversationSidebar({
           {prefs.buttonOrder.map(action => {
             if (prefs.hiddenButtons.includes(action)) return null
             if (action === 'collapse') return onCollapseSidebar && (
-              <button key={action} type="button" className="cete_icon_btn cete_sidebar_collapse_btn" title={t("收起侧栏")} aria-label={t("收起侧栏")} onClick={onCollapseSidebar}>
+              <button key={action} type="button" className="cete_icon_btn cete_sidebar_collapse_btn" title={t("Collapse sidebar")} aria-label={t("Collapse sidebar")} onClick={onCollapseSidebar}>
                 <Icon name="sidebar" size={16} />
               </button>
             )
@@ -457,8 +457,8 @@ export function ConversationSidebar({
           })}
         </div>
       </div>
-      {rail && <nav className="cete_group_rail" aria-label={t("群聊")}>
-        {agentTile && <button type="button" title={t("私聊")} aria-label={t("私聊")} aria-pressed={!openRoom} data-target={agentTile.id}
+      {rail && <nav className="cete_group_rail" aria-label={t("Room")}>
+        {agentTile && <button type="button" title={t("Direct messages")} aria-label={t("Direct messages")} aria-pressed={!openRoom} data-target={agentTile.id}
           onClick={() => selectItem(agentTile.id)}>
           <Icon name="user" size={20} />
           {openRoom && <GroupMark items={soloBots} botStateFor={botStateFor} isUnread={isUnread} />}
@@ -484,13 +484,13 @@ export function ConversationSidebar({
           <div className="cete_sessions_recent">
             <div className="cete_recent_bar">
               <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
-                <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span>
+                <span>{unreadOnly ? t("filter::Unread") : t("Inbox")}</span>
                 <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
               </button>
-              <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
+              <button type="button" className="cete_icon_btn" title={t("Open inbox")} aria-label={t("Open inbox")} onClick={() => openInbox()}>
                 <Icon name="external" size={15} />
               </button>
-              <button type="button" className="cete_icon_btn" title={t("关闭")} aria-label={t("关闭")} onClick={() => setInbox(false)}>
+              <button type="button" className="cete_icon_btn" title={t("Close")} aria-label={t("Close")} onClick={() => setInbox(false)}>
                 <Icon name="close" size={14} />
               </button>
             </div>
@@ -500,23 +500,23 @@ export function ConversationSidebar({
         )}
         {treeMode && selected && !minimal && !inbox && (tag >= 0 || status !== 'active') && (
           <div className="cete_tree_filter_bar">
-            <span>{tag >= 0 ? t(colorNames[tag]!) + ' · ' : ''}{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶") : t("全部会话")}</span>
-            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("清除筛选")}</button>
+            <span>{tag >= 0 ? t(colorNames[tag]!) + ' · ' : ''}{status === 'archived' ? t("Archived") : status === 'drafts' ? t("Drafts") : status === 'pinned' ? t("filter::Pinned") : t("All sessions")}</span>
+            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("Clear filters")}</button>
           </div>
         )}
         {!treeMode && selected && !minimal && <div className="cete_sessions_recent" aria-busy={!collapsed.recent && !inbox && loadingRecent}>
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
-              {inbox ? <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span> : <>
-                <span>{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶")
-                  : status === 'active' && prefs.sessionSort === 'activity' ? t("最近会话") : t("会话列表")}</span>
+              {inbox ? <span>{unreadOnly ? t("filter::Unread") : t("Inbox")}</span> : <>
+                <span>{status === 'archived' ? t("Archived") : status === 'drafts' ? t("Drafts") : status === 'pinned' ? t("filter::Pinned")
+                  : status === 'active' && prefs.sessionSort === 'activity' ? t("Recent sessions") : t("Session list")}</span>
                 {!globalRecent && <small>· {displayRosterName(selected)}</small>}
               </>}
               <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
             </button>
-            {inbox ? <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
+            {inbox ? <button type="button" className="cete_icon_btn" title={t("Open inbox")} aria-label={t("Open inbox")} onClick={() => openInbox()}>
               <Icon name="external" size={15} />
-            </button> : <button type="button" className="cete_icon_btn" title={t("切换会话")} aria-label={t("切换会话")} onClick={() => sessions.setBrowser(true)}>
+            </button> : <button type="button" className="cete_icon_btn" title={t("Switch session")} aria-label={t("Switch session")} onClick={() => sessions.setBrowser(true)}>
               <Icon name="history" size={15} />
             </button>}
           </div>
@@ -524,7 +524,7 @@ export function ConversationSidebar({
             limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
           {!collapsed.recent && !inbox && <RecentPlaceholders groups={globalRecent ? [{ cwd: '', shown: recent }] : recentProjects} loading={loadingRecent} preview={prefs.sessionPreview} global={globalRecent} />}
           {!collapsed.recent && !inbox && !loadingRecent && !recent.length && (status !== 'active' || tag >= 0) &&
-            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("无匹配会话，清除筛选")}</button>}
+            <button type="button" className="cete_text_action" onClick={clearFilters}>{t("No matches. Clear filter")}</button>}
           {!collapsed.recent && !inbox && recentProjects.length > 0 && <div className="cete_tree_sessions">{renderProjects(selected, recentProjects)}</div>}
           {!collapsed.recent && !inbox && globalRecent && recent.map(row => {
             const owner = botMap.get(row.targetId)
@@ -540,62 +540,62 @@ export function ConversationSidebar({
                     <span className="cete_session_row_top">
                       <span className="cete_session_row_title">{titleFor(row)}</span>
                       <SessionMarks row={row} />
-                      {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+                      {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
                       {statusIcon(row, 11)}
-                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+                      <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
                     </span>
                     <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
                   </span>
                 </button>
-                <button type="button" className="cete_icon_btn cete_session_more" title={t("更多操作")} aria-label={t("更多会话操作")}
+                <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
                   onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
                   <Icon name="more" size={13} />
                 </button>
               </div>
             )
           })}
-          {!inbox && sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
+          {!inbox && sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("Retry loading sessions")}</button>}
         </div>}
         <div className="cete_channel_sections">
           {openRoom ? renderRosterItem(openRoom) : <>
-            {!rail && !roomGroups.some(([group]) => !group) && renderSection('rooms:', t("我的群聊"), [])}
-            {!rail && roomGroups.map(([group, rooms]) => renderSection('rooms:' + group, group || t("我的群聊"), rooms))}
-            {renderSection('bots', t("我的智能体"), soloBots)}
+            {!rail && !roomGroups.some(([group]) => !group) && renderSection('rooms:', t("Rooms"), [])}
+            {!rail && roomGroups.map(([group, rooms]) => renderSection('rooms:' + group, group || t("Rooms"), rooms))}
+            {renderSection('bots', t("Agents"), soloBots)}
           </>}
         </div>
       </div>
 
-      {grouping && <Dialog className="cete_group_dialog" label={t("移动到分组")} onClose={() => setGrouping(undefined)}>
+      {grouping && <Dialog className="cete_group_dialog" label={t("Move to group")} onClose={() => setGrouping(undefined)}>
         <form onSubmit={event => {
             event.preventDefault()
             moveToGroup(grouping.id, groupName.trim())
             setGrouping(undefined)
           }}>
-          <DialogHead title={t("移动到分组") + ' · ' + displayRosterName(grouping)} onClose={() => setGrouping(undefined)} />
+          <DialogHead title={t("Move to group") + ' · ' + displayRosterName(grouping)} onClose={() => setGrouping(undefined)} />
           <div className="cete_modal_body cete_group_form">
-          <input className="cete_input" data-autofocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("留空就不分组")} />
-          {roomGroups.some(([name]) => name) && <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
-            <option disabled value="">{t("选择已有分组")}</option>
+          <input className="cete_input" data-autofocus maxLength={48} aria-label={t("Group name")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("Leave empty for no group")} />
+          {roomGroups.some(([name]) => name) && <select className="cete_input" aria-label={t("Choose an existing group")} value="" onChange={event => setGroupName(event.target.value)}>
+            <option disabled value="">{t("Choose an existing group")}</option>
             {roomGroups.map(([name]) => name && <option key={name} value={name}>{name}</option>)}
           </select>}
-          <small>{t("输入新分组或选择已有分组。仅更改本机侧栏，不改变群聊成员和权限。")}</small>
+          <small>{t("Enter a new group or select an existing one. This only changes the local sidebar. Room membership and permissions stay the same.")}</small>
           </div>
           <div className="cete_modal_foot">
-            <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("取消")}</button>
-            <button className="cete_btn cete_btn_primary">{t("保存")}</button>
+            <button type="button" className="cete_btn" onClick={() => setGrouping(undefined)}>{t("Cancel")}</button>
+            <button className="cete_btn cete_btn_primary">{t("Save")}</button>
           </div>
         </form>
       </Dialog>}
       <div className="cete_sidebar_foot">
         <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={() => setCustomize(true)}
           onUsage={onUsage} onGuide={onGuide} />
-        <button type="button" className="cete_icon_btn" title={t("设置")} aria-label={t("设置")} onClick={openSettings}>
+        <button type="button" className="cete_icon_btn" title={t("Settings")} aria-label={t("Settings")} onClick={openSettings}>
           <Icon name="settings" size={16} />
         </button>
       </div>
     </aside>
-      {customize && <Dialog className="cete_sidebar_options" label={t("自定义侧栏")} onClose={() => setCustomize(false)}>
-        <DialogHead title={t("自定义侧栏")} onClose={() => setCustomize(false)} />
+      {customize && <Dialog className="cete_sidebar_options" label={t("Customize sidebar")} onClose={() => setCustomize(false)}>
+        <DialogHead title={t("Customize sidebar")} onClose={() => setCustomize(false)} />
         <div className="cete_modal_body">
           <SidebarButtonOptions />
         </div>

@@ -95,9 +95,9 @@ function HeadReview({ query }: { query: string }) {
   const { data, error } = useInspection<ReviewList>(query)
   return <>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> : <>
-      {(data.skipped > 0 || data.truncated) && <Notice>{t("部分文件过大、受保护或无法比较，仅显示已检查的文本文件。")}</Notice>}
+      {(data.skipped > 0 || data.truncated) && <Notice>{t("Some files are too large, protected or unavailable. Only inspected text files are shown.")}</Notice>}
       {data.files.length ? <div className="cete_review_files">{data.files.map(file => <HeadFile key={file} query={query} file={file} />)}</div>
-        : <Empty lead={<Icon name="check" size={20} />}>{t("没有可显示的文件改动")}</Empty>}
+        : <Empty lead={<Icon name="check" size={20} />}>{t("No changes to show")}</Empty>}
     </>}
   </>
 }
@@ -106,15 +106,15 @@ function CommandLog({ query, stop }: { query: string; stop: Props['stop'] }) {
   const { data, error } = useInspection<TerminalEntry[]>(query + '&tab=terminal', items => Boolean(items?.some(entry => entry.running)))
   return <>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> :
-      !data.length ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty> :
+      !data.length ? <Empty lead={<Icon name="terminal" size={20} />}>{t("No commands in this session since startup.")}</Empty> :
       data.map(entry => <section className="cete_console_entry" key={entry.id}>
         <header data-state={entry.running ? 'running' : entry.exitCode === 0 ? 'done' : 'failed'}>
           {entry.running ? <span className="cete_spinner" /> : <Icon name={entry.exitCode === 0 ? 'check' : 'close'} size={13} strokeWidth={2.2} />}
           <code title={entry.command}>{entry.command}</code>
-          {entry.running ? <button className="cete_btn cete_btn_sm" type="button" onClick={() => void stop(entry.id)}>{t("停止")}</button>
-            : entry.exitCode !== 0 && <small>{t("退出码 {code}", { code: entry.exitCode ?? '—' })}</small>}
+          {entry.running ? <button className="cete_btn cete_btn_sm" type="button" onClick={() => void stop(entry.id)}>{t("Stop")}</button>
+            : entry.exitCode !== 0 && <small>{t("Exit code {code}", { code: entry.exitCode ?? '—' })}</small>}
         </header>
-        <pre>{entry.output || (entry.running ? t("运行中") : t("无输出"))}</pre>
+        <pre>{entry.output || (entry.running ? t("Running") : t("No output"))}</pre>
       </section>)}
   </>
 }
@@ -124,9 +124,9 @@ function Review({ query, children }: { query: string; children: ReactNode }) {
   const [version, setVersion] = useState(0)
   return <>
     <div className="cete_inspector_bar">
-      <Tabs<'turn' | 'head'> kind="choice" label={t("审查来源")} value={source} onChange={setSource}
-        items={[{ id: 'turn', label: t("本轮改动") }, { id: 'head', label: t("与 HEAD 比较") }]} />
-      {source === 'head' && <button type="button" className="cete_icon_btn" title={t("刷新")} aria-label={t("刷新")} onClick={() => setVersion(v => v + 1)}>
+      <Tabs<'turn' | 'head'> kind="choice" label={t("Review source")} value={source} onChange={setSource}
+        items={[{ id: 'turn', label: t("This turn") }, { id: 'head', label: t("Compare with HEAD") }]} />
+      {source === 'head' && <button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")} onClick={() => setVersion(v => v + 1)}>
         <Icon name="refresh" size={15} /></button>}
     </div>
     {source === 'head' ? <HeadReview key={version} query={query} /> : children}
@@ -148,17 +148,17 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
     {section === 'files' && <WorkspaceFiles id={target} sessionId={sessionId} edit={edit} />}
     {section === 'review' && <Review query={query}>
       {changes.length ? changes.map(m => <ChangeCard key={m.id} message={m.id} changes={m.changes!} target={target} />)
-        : <Empty lead={<Icon name="check" size={20} />}>{t("本轮没有记录到文件改动")}</Empty>}
+        : <Empty lead={<Icon name="check" size={20} />}>{t("No recorded changes this turn")}</Empty>}
     </Review>}
-    {section === 'commands' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty>
+    {section === 'commands' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("No commands in this session since startup.")}</Empty>
       : <CommandLog query={query} stop={stop} />)}
     {section === 'tasks' && <>
       {!idle && <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />}
       {work.length > 0 && <>
-        <div className="cete_inspector_heading"><strong>{t("子智能体")}</strong></div>
+        <div className="cete_inspector_heading"><strong>{t("Subagent")}</strong></div>
         <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} />
       </>}
-      {idle && !work.length && <Empty lead={<Icon name="plan" size={20} />}>{bot.kind === 'room' ? t("在群聊里点「＋」安排后台工作，进度会显示在这里。") : t("这里暂时没有任务")}</Empty>}
+      {idle && !work.length && <Empty lead={<Icon name="plan" size={20} />}>{bot.kind === 'room' ? t("Use + in the room to assign background work and track it here.") : t("No tasks here yet")}</Empty>}
     </>}
     {section === 'question' && <SideQuestion row={session} bot={bot} latest={messages.at(-1)} side={side} workspace={workspace} />}
   </div>

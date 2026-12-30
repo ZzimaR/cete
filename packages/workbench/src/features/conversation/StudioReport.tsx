@@ -9,9 +9,9 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { getLocale, t } from '../../i18n/index.ts'
 
 const stageTitles: Record<string, string> = {
-  'research_plan.md': '研究计划', 'inventory.md': '资料清单', 'screening.md': '文献筛选',
-  'evidence.md': '证据提取', 'analysis/comparison.md': '对照分析', 'draft.md': '报告初稿',
-  'review.md': '独立复核', 'report.md': '最终报告', 'analysis_plan.md': '分析计划', 'quality.md': '数据质量',
+  'research_plan.md': 'Research plan', 'inventory.md': 'Source inventory', 'screening.md': 'Eligibility screening',
+  'evidence.md': 'Evidence extraction', 'analysis/comparison.md': 'Comparative analysis', 'draft.md': 'First draft',
+  'review.md': 'Independent review', 'report.md': 'Final report', 'analysis_plan.md': 'Analysis plan', 'quality.md': 'Data quality',
 }
 
 function FinalReport({ goal }: { goal: GoalRecord }) {
@@ -28,8 +28,8 @@ function FinalReport({ goal }: { goal: GoalRecord }) {
     return () => controller.abort()
   }, [goal.id, revision])
   if (failed) return <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm"
-    onClick={() => setRevision(n => n + 1)}>{t("重试")}</button>}>{t("暂时无法读取工作室报告。")}</Notice>
-  return result ? <SafeMarkdown text={result} botMentions={false} /> : <span role="status">{t("加载中…")}</span>
+    onClick={() => setRevision(n => n + 1)}>{t("Retry")}</button>}>{t("The studio report is temporarily unavailable.")}</Notice>
+  return result ? <SafeMarkdown text={result} botMentions={false} /> : <span role="status">{t("Loading…")}</span>
 }
 
 /** Keep the work in the room, even after the first chat message replaces the welcome screen. */
@@ -44,7 +44,7 @@ export function StudioReport({ goal, compact, bots, openTask }: {
     ? goal.candidateId ?? goal.attempts.findLast(a => a.step === goal.index && a.phase === 'work' && a.outcome === 'rejected')?.taskId
     : undefined
   return <details className="cete_studio_report" open={!compact}>
-    <summary>{finished ? t('最终报告') : t('工作室进度')}</summary>
+    <summary>{finished ? t('Final report') : t('Studio progress')}</summary>
     {finished ? <FinalReport goal={goal} /> : <ol className="cete_studio_plan">
       {studioWorkflows[goal.studio].map(([file, owner, reviewer], i) => {
         const done = i < goal.accepted.length
@@ -58,8 +58,8 @@ export function StudioReport({ goal, compact, bots, openTask }: {
           <span aria-hidden="true">{done ? <Icon name="check" size={14} /> : i + 1}</span>
           {title}
           <small>{taskId ? <button type="button" className="cete_btn cete_btn_sm cete_btn_ghost"
-            aria-label={t("查看{stage}的任务记录", { stage: title })} onClick={() => openTask(taskId)}>
-            {done ? t('已通过复核') : t('未验收草稿')}<Icon name="arrowRight" size={14} />
+            aria-label={t("View task history for {stage}", { stage: title })} onClick={() => openTask(taskId)}>
+            {done ? t('studio::Reviewed') : t('Unapproved draft')}<Icon name="arrowRight" size={14} />
           </button> : (member && bots.get(member)?.name) || role}</small>
         </li>
       })}

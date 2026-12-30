@@ -77,17 +77,17 @@ export function ChangeCard({ changes, message, target }: { changes: FileChange[]
   const show = (entry: FileChange, trigger: HTMLButtonElement) =>
     open({ file: entry.file, change: { message, id: entry.id }, room: target, trigger })
   return <div className="cete_changes">
-    <header><strong>{t("本轮记录 · {count} 个文件", { count: changes.length })}</strong>
+    <header><strong>{t("Files recorded this turn · {count}", { count: changes.length })}</strong>
       <Counts added={changes.reduce((n,c) => n + c.added, 0)} removed={changes.reduce((n,c) => n + c.removed, 0)} />
-      <button type="button" className="cete_btn" onClick={e => show(changes[0]!, e.currentTarget)}>{t("查看差异")}</button>
+      <button type="button" className="cete_btn" onClick={e => show(changes[0]!, e.currentTarget)}>{t("Review changes")}</button>
     </header>
     {(all ? changes : changes.slice(0, 3)).map(c => <button type="button" className="cete_change_entry" key={c.id}
       onClick={e => show(c, e.currentTarget)}>
       <FileLabel path={c.file} />
-      {c.kind !== 'edit' && <small>{c.kind === 'add' ? t("新增") : t("删除")}</small>}<Counts {...c} />
+      {c.kind !== 'edit' && <small>{c.kind === 'add' ? t("diff::Added") : t("Delete")}</small>}<Counts {...c} />
     </button>)}
     {changes.length > 3 && <button className="cete_text_action" type="button" onClick={() => setAll(!all)} aria-expanded={all}>
-      {all ? t("收起") : t("显示全部 {count} 项", { count: changes.length })}</button>}
+      {all ? t("Collapse") : t("Show all {count} entries", { count: changes.length })}</button>}
   </div>
 }
 
@@ -113,7 +113,7 @@ export function ChangePreview({ selection }: { selection: Selection }) {
     setExpandedFolds(new Set())
     ceteApi.changeDetail(room, sessionId, message, id)
       .then(next => { if (live) setVersion(next) })
-      .catch(() => { if (live) setError(t("版本不可用，请确认文件仍属于当前项目。")) })
+      .catch(() => { if (live) setError(t("Version unavailable. Check that the file still belongs to this project.")) })
     return () => { live = false }
   }, [room, sessionId, message, id, refresh])
   const diffSegments = useMemo(() => version ? foldDiffRows(buildDiffRows(version.lines)) : [], [version])
@@ -124,13 +124,13 @@ export function ChangePreview({ selection }: { selection: Selection }) {
     try {
       setVersion(await ceteApi.changeDetail(room, sessionId, message, id, version.state === 'applied' ? 'undo' : 'redo'))
       setError('')
-    } catch (e) { setError(e instanceof Error ? e.message : t("操作失败")) }
+    } catch (e) { setError(e instanceof Error ? e.message : t("Action failed")) }
     finally { setBusy(false); setConfirm(false) }
   }
   const text = version && mode !== 'diff' ? version[mode] : null
   const undo = version?.state === 'applied'
-  const label = undo ? t("撤销此文件") : t("重新应用")
-  const copyLabel = copied === undefined ? t("复制") : copied ? t("已复制") : t("复制失败")
+  const label = undo ? t("Undo file change") : t("Reapply")
+  const copyLabel = copied === undefined ? t("Copy") : copied ? t("Copied") : t("Copy failed")
   const copyContent = async () => {
     if (!version) return
     const payload = mode === 'diff'
@@ -145,32 +145,32 @@ export function ChangePreview({ selection }: { selection: Selection }) {
     <div className="cete_file_tools">
       <div className="cete_file_modes">
         {(['diff','before','after'] as const).map(key => <button type="button" key={key} aria-pressed={mode === key}
-          onClick={() => { setMode(key); setConfirm(false) }}>{key === 'diff' ? t("差异") : key === 'before' ? t("改动前") : t("改动后")}</button>)}
+          onClick={() => { setMode(key); setConfirm(false) }}>{key === 'diff' ? t("Diff") : key === 'before' ? t("Before") : t("After")}</button>)}
       </div>
-      <button type="button" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(v => !v)}><Icon name="wrap" size={15} /></button>
-      <button type="button" aria-label={t("刷新")} title={t("刷新")} disabled={busy} onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" size={14} /></button>
+      <button type="button" aria-pressed={wrap} aria-label={t("Wrap lines")} title={t("Wrap lines")} onClick={() => setWrap(v => !v)}><Icon name="wrap" size={15} /></button>
+      <button type="button" aria-label={t("Refresh")} title={t("Refresh")} disabled={busy} onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" size={14} /></button>
       <button type="button" onClick={() => void copyContent()} aria-label={copyLabel} title={copyLabel}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
-    {!version ? <div className="cete_file_notice">{!error && t("加载中…")}</div>
+    {!version ? <div className="cete_file_notice">{!error && t("Loading…")}</div>
       : mode === 'diff' ? <div className="cete_file_source cete_diff" data-wrap={wrap} tabIndex={0}>
         {diffSegments.map((seg, sIdx) => seg.kind === 'fold' && !expandedFolds.has(seg.id) ? (
           <button key={'fold-' + seg.id} type="button" className="cete_diff_fold"
             onClick={() => setExpandedFolds(prev => new Set(prev).add(seg.id))}>
-            {t("展开 {count} 行未改动代码", { count: seg.rows.length })}
+            {t("Expand {count} unchanged lines", { count: seg.rows.length })}
           </button>
         ) : seg.rows.map((row, rIdx) => <DiffLine key={`${sIdx}-${rIdx}`} row={row} />))}
-      </div> : text === null ? <div className="cete_file_notice">{t("该版本中没有此文件")}</div>
+      </div> : text === null ? <div className="cete_file_notice">{t("This file did not exist in this version")}</div>
       : /\.mdx?$/i.test(file) ? <div className="cete_file_doc"><SafeMarkdown text={text} botMentions={false} /></div>
       : /\.csv$/i.test(file) ? <CsvTable text={text} />
-      : <pre className="cete_file_source" data-wrap={wrap}>{text || t("文件为空")}</pre>}
+      : <pre className="cete_file_source" data-wrap={wrap}>{text || t("Empty file")}</pre>}
     {version && <footer className="cete_change_footer">
-      <span role="status">{version.state === 'conflict' ? t("文件已有其他改动，无法覆盖。") : !version.writable ? t("只读")
-        : confirm ? (undo ? version.before : version.after) === null ? t("确认删除此文件？") : t("确认替换此文件的内容？")
-        : undo ? t("当前为改动后版本") : t("当前为改动前版本")}</span>
+      <span role="status">{version.state === 'conflict' ? t("The file has changed. Overwriting is blocked.") : !version.writable ? t("Read-only")
+        : confirm ? (undo ? version.before : version.after) === null ? t("Delete this file?") : t("Replace this file’s contents?")
+        : undo ? t("Matches the new version") : t("Matches the previous version")}</span>
       {version.writable && version.state !== 'conflict' && !error && <>
-        {confirm && <button type="button" className="cete_btn" disabled={busy} onClick={() => setConfirm(false)}>{t("取消")}</button>}
-        <button type="button" className="cete_btn" disabled={busy} onClick={apply}>{confirm ? t("确认") : label}</button>
+        {confirm && <button type="button" className="cete_btn" disabled={busy} onClick={() => setConfirm(false)}>{t("Cancel")}</button>}
+        <button type="button" className="cete_btn" disabled={busy} onClick={apply}>{confirm ? t("Confirm") : label}</button>
       </>}
     </footer>}
   </>
@@ -199,7 +199,7 @@ export function CsvTable({ text }: { text: string }) {
     } else cell += c
   }
   return <div className="cete_file_doc cete_csv" tabIndex={0}>
-    {limited && <p>{t("表格最多预览 250 行、50 列。")}</p>}
+    {limited && <p>{t("Table preview limited to 250 rows and 50 columns.")}</p>}
     <table><tbody>{rows.map((cells,i) => <tr key={i}>{cells.map((value,j) => <td key={j}>{value}</td>)}</tr>)}</tbody></table>
   </div>
 }

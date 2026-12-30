@@ -55,7 +55,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
           if (runId.current !== id) return
           if (session.messageCount === 0) continue
           const matches = await ceteApi.searchHistory(text, target.id, session.id)
-          results.push(...matches.map(hit => ({ ...hit, sessionTitle: session.title || t("原有会话") })))
+          results.push(...matches.map(hit => ({ ...hit, sessionTitle: session.title || t("Original session") })))
           results.sort((a, b) => b.timestampMs - a.timestampMs || b.seq - a.seq)
           if (results.length > 50) results.length = 50
         }
@@ -86,26 +86,26 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
         setPreview(null)
         if (query.trim()) void run(search)
       }}>
-        <input autoFocus className="cete_input" aria-label={t("搜索消息正文")} maxLength={200} value={query}
-          onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value) }} placeholder={t("搜索消息正文")} />
-        <button className="cete_btn cete_btn_primary" disabled={!query.trim()}>{pending ? t("搜索中…") : t("搜索")}</button>
+        <input autoFocus className="cete_input" aria-label={t("Search message text")} maxLength={200} value={query}
+          onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value) }} placeholder={t("Search message text")} />
+        <button className="cete_btn cete_btn_primary" disabled={!query.trim()}>{pending ? t("Searching…") : t("Search")}</button>
       </form>
-      {progress && pending && <p className="cete_hint" role="status">{t("已搜索 {done} / {total}", progress)}</p>}
+      {progress && pending && <p className="cete_hint" role="status">{t("Searched {done} / {total}", progress)}</p>}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {preview ? (
         <div className="cete_cfg_card">
           <div className="cete_cfg_head">
-            <strong>{preview.hit.botName} · {preview.hit.sessionTitle} · {t("消息上下文")}</strong>
-            <button className="cete_btn cete_btn_sm cete_btn_primary" onClick={() => onSelect(preview.hit.botId, preview.hit.sessionId, preview.hit.messageId)}>{t("打开会话")}</button>
+            <strong>{preview.hit.botName} · {preview.hit.sessionTitle} · {t("Message context")}</strong>
+            <button className="cete_btn cete_btn_sm cete_btn_primary" onClick={() => onSelect(preview.hit.botId, preview.hit.sessionId, preview.hit.messageId)}>{t("Open session")}</button>
           </div>
           {preview.messages.map(item => (
             <p className="cete_history_excerpt" key={item.id}>
-              <strong>{item.senderName ?? (item.role === 'user' ? t("用户") : preview.hit.botName)}</strong> · {highlightMatch(item.text, searchedQuery)}
+              <strong>{item.senderName ?? (item.role === 'user' ? t("User") : preview.hit.botName)}</strong> · {highlightMatch(item.text, searchedQuery)}
             </p>
           ))}
         </div>
       ) : null}
-      {hits?.length === 0 ? <p className="cete_hint">{t("没有匹配消息。")}</p> : null}
+      {hits?.length === 0 ? <p className="cete_hint">{t("No matching messages.")}</p> : null}
       {hits?.map(hit => (
         <button type="button" key={[hit.botId, hit.sessionId, hit.messageId].join(':')} className="cete_workspace_result" disabled={pending} onClick={() => void run(async id => {
           const result = await ceteApi.getMessages(hit.botId, 4, hit.seq + 1, undefined, undefined, hit.sessionId)

@@ -46,34 +46,34 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
 
   return <form className="cete_connect_form" onSubmit={event => { event.preventDefault(); void connect() }}>
     <div className="cete_connect_fields">
-      <select className="cete_input" aria-label={t("模型服务商")} value={provider} disabled={busy}
+      <select className="cete_input" aria-label={t("Model provider")} value={provider} disabled={busy}
         onChange={event => { setChoice(event.target.value as BuiltInProviderId); reset() }}>
         {(Object.keys(providers) as BuiltInProviderId[]).filter(id => id !== 'chatgpt').map(id => <option key={id} value={id}>{providerName(id)}</option>)}
       </select>
       <span className="cete_secret_wrap">
         <input ref={input} type={reveal ? 'text' : 'password'} className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
-          aria-label={t("API 密钥")} placeholder={provider === official ? 'sk-…' : t("粘贴 API 密钥")}
+          aria-label={t("API key")} placeholder={provider === official ? 'sk-…' : t("Paste your API key")}
           aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
           value={key} disabled={busy} onChange={event => { setKey(event.target.value); reset() }} />
-        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("隐藏密钥") : t("显示密钥")}
+        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("Hide key") : t("Show key")}
           onClick={() => setReveal(v => !v)}><Icon name={reveal ? 'eyeOff' : 'eye'} size={15} /></button>
       </span>
-      <button className="cete_btn cete_btn_primary" disabled={busy || !settings}>{busy ? t("正在测试…") : t("测试并连接")}</button>
+      <button className="cete_btn cete_btn_primary" disabled={busy || !settings}>{busy ? t("Testing…") : t("Test and connect")}</button>
     </div>
     {problem && <Notice id={problemId} tone="error"
-      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
-    <small>{t("密钥只保存在这台电脑上，模型调用可能产生费用。")}
-      <button type="button" className="cete_text_action" onClick={onMore}>{t("登录 ChatGPT 或使用自己的接口")}</button></small>
+      actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("Save anyway")}</button>}>{problem}</Notice>}
+    <small>{t("The key stays on this computer. Model calls may cost money.")}
+      <button type="button" className="cete_text_action" onClick={onMore}>{t("Sign in with ChatGPT or use your own endpoint")}</button></small>
   </form>
 }
 
 /** The first card of an empty conversation until a model works. */
 export function ConnectModel(form: Props) {
-  return <section className="cete_connect" aria-label={t("连接一个模型")}>
+  return <section className="cete_connect" aria-label={t("Connect a model")}>
     <header>
       <span className="cete_guide_icon"><Icon name="key" size={18} /></span>
-      <div><b>{t("先连接一个模型")}</b>
-        <small>{t("填入服务商的 API 密钥，智能体就能开始回复。")}</small></div>
+      <div><b>{t("Connect a model first")}</b>
+        <small>{t("Add your provider's API key so agents can start replying.")}</small></div>
     </header>
     <ConnectForm {...form} />
   </section>
@@ -81,10 +81,10 @@ export function ConnectModel(form: Props) {
 
 /** Shown when a message was sent before any model was connected. */
 export function ConnectDialog({ onClose, ...form }: Props & { onClose: () => void }) {
-  return <Dialog className="cete_connect_dialog" label={t("先连接一个模型")} onClose={onClose}>
-    <DialogHead title={t("先连接一个模型")} onClose={onClose} />
+  return <Dialog className="cete_connect_dialog" label={t("Connect a model first")} onClose={onClose}>
+    <DialogHead title={t("Connect a model first")} onClose={onClose} />
     <div className="cete_modal_body">
-      <p className="cete_hint">{t("草稿已保留，连接成功后会自动发送。")}</p>
+      <p className="cete_hint">{t("Your draft is kept and will be sent once a model is connected.")}</p>
       <ConnectForm {...form} autoFocus />
     </div>
   </Dialog>

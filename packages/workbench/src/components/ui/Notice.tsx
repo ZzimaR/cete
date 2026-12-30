@@ -23,6 +23,6 @@ export function Notice({ tone = 'info', title, children, actions, onClose, id }:
     <span className="cete_notice_icon" aria-hidden="true"><Icon name={icons[tone]} size={14} /></span>
     <div className="cete_notice_text">{title && <strong>{title}</strong>}{children}</div>
     {actions && <div className="cete_notice_actions">{actions}</div>}
-    {onClose && <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" size={14} /></button>}
+    {onClose && <button type="button" className="cete_icon_btn" aria-label={t("Close")} onClick={onClose}><Icon name="close" size={14} /></button>}
   </div>
 }

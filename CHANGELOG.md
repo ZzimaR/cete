@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- **工作台国际化改为英文源键。** `packages/workbench` 界面文案改为以英文作为源键（同名不同义的文案通过 `ctx::` 前缀消歧，英文模式下由 `stripContext()` 去除），简体中文译文移至 `packages/workbench/src/i18n/zh-*.ts`；运行时、后端与持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容，并新增 `test/i18n-coverage.test.ts` 在 CI 中校验中文覆盖率。
+
 - **统一会话与群聊权限。** 打开项目后不再强行锁成只读，私聊可按会话自由切换权限；群聊支持在盾牌菜单和群概览侧栏里直接按当前会话调整每位成员的权限，或一键切换「全群只读」。ACP/Antigravity 智能体在「自动改文件」模式下同样支持免问联网搜索。
 - **修复后台任务渲染与头像。** 后台任务回复保留完整的左侧 30px 头像与对齐列；超长结果截断时保留 Markdown 换行、标题、列表与代码块结构，收件箱与任务中心分页展开的长文本也使用 Markdown 渲染，补齐英文界面的完整结果提示与任务状态翻译，`file:///` 文件链接支持点击预览。
 - **优化输入框、模型选择器与智能体概览。** 「模型和技能」与「头像」卡片移至智能体「概览」页顶部；模型选择器的方案余量面板移至选择器外侧，保留液态动画且不再遮挡模型列表；输入框支持图片附件缩略图与点击预览、Markdown 列表自动续行，并修复浅色模式下输入框光标对比度问题。
@@ -112,6 +114,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- **English-key i18n for the workbench.** `packages/workbench` UI copy now uses English source keys (with optional `ctx::` disambiguation prefixes stripped by `stripContext()` in English mode) and Simplified Chinese translations in `packages/workbench/src/i18n/zh-*.ts`. Runtime, backend and persisted Chinese messages remain compatible via `en-host.ts` and `en-contracts.ts`, and `test/i18n-coverage.test.ts` enforces Chinese coverage in CI.
 
 - **Unified session and room permissions.** Opening a project no longer locks the session to read-only. Direct chats can switch permissions per session, and group chats let you adjust each member's permission for the current session or toggle **All read-only** directly from the shield menu and room overview drawer. ACP/Antigravity agents under **Auto-edit** also allow web search without prompting.
 - **Fixed background task rendering and avatars.** Background task replies now keep the standard left avatar column and header; truncated long results preserve Markdown line breaks, headings, lists and balanced code fences; paginated long results in Inbox and Tasks render Markdown properly; the full-result footer and task status/handoff labels are localized in English; and `file:///` links open in the file preview.

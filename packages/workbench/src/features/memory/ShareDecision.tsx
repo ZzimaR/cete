@@ -33,25 +33,25 @@ export function ShareDecision({ item, rooms, changed }: {
   }
   return <div className="cete_decision_share">
     {links.map(link => <div key={link.id} className="cete_memory_meta">
-      <span>{rooms.find(r => r.id === link.roomId)?.name ?? t("原群聊")}</span>
-      <button type="button" disabled={busy} className="cete_memory_link" onClick={() => void commit(link.id)}>{t("撤回共享")}</button>
+      <span>{rooms.find(r => r.id === link.roomId)?.name ?? t("Original room")}</span>
+      <button type="button" disabled={busy} className="cete_memory_link" onClick={() => void commit(link.id)}>{t("Revoke sharing")}</button>
     </div>)}
-    {links.length > 0 && <div className="cete_hint">{t("撤回后将停止引用，已发送的消息会保留。")}</div>}
+    {links.length > 0 && <div className="cete_hint">{t("Revoking stops future recall. Past messages remain.")}</div>}
     {!item.recallPaused && available.length > 0 && <>
-      <CeteSelect disabled={busy} ariaLabel={t("共享到群聊")} placeholder={t("选择群聊")} value={selected?.id ?? ''}
+      <CeteSelect disabled={busy} ariaLabel={t("Share with a room")} placeholder={t("Choose a room")} value={selected?.id ?? ''}
         options={available.map(r => ({ value: r.id, label: r.name }))}
         onChange={id => { setRoomId(id); setText(''); setPinned(false); setError('') }} />
       {selected && <>
-        <textarea className="cete_textarea" aria-label={t("可共享的结论")} value={text} rows={3}
-          placeholder={t("只写群成员可以使用的结论，原文不会带入。")} maxLength={4000}
+        <textarea className="cete_textarea" aria-label={t("Conclusion to share")} value={text} rows={3}
+          placeholder={t("Write only what the room can use. The original stays private.")} maxLength={4000}
           disabled={busy} onChange={e => setText(e.target.value)} />
-        <div className="cete_hint">{t("全群可用，包括新成员。来源变更或过期后自动停用。")}</div>
+        <div className="cete_hint">{t("All current and future members can use this. It retires when the source changes or expires.")}</div>
         <label className="cete_member_row">
           <input type="checkbox" checked={pinned} disabled={busy} onChange={e => setPinned(e.target.checked)} />
-          {t("在本群置顶，优先加载这条约定")}
+          {t("Pin in this room to prioritize this decision")}
         </label>
         <button type="button" className="cete_btn cete_btn_primary" disabled={busy || !text.trim()}
-          onClick={() => void commit()}>{t("保存为群决定")}</button>
+          onClick={() => void commit()}>{t("Save as room decision")}</button>
       </>}
     </>}
     {error && <Notice tone="error">{error}</Notice>}

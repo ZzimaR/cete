@@ -15,12 +15,12 @@ export function LifetimeEditor({ value, onChange }: { value: Lifetime; onChange:
   const mode = value.idleDays != null ? 'idle' : value.expiresAtMs != null ? 'date' : 'keep'
   return <>
     <div className="cete_field">
-      <span className="cete_label">{t("保留方式")}</span>
-      <CeteSelect ariaLabel={t("保留方式")} value={mode}
+      <span className="cete_label">{t("Retention")}</span>
+      <CeteSelect ariaLabel={t("Retention")} value={mode}
         options={[
-          { value: 'keep', label: t("长期保留") },
-          { value: 'idle', label: t("长期未引用后过期") },
-          { value: 'date', label: t("到指定日期过期") },
+          { value: 'keep', label: t("Keep indefinitely") },
+          { value: 'idle', label: t("Expire after inactivity") },
+          { value: 'date', label: t("Expire on a date") },
         ]}
         onChange={next => onChange({
           idleDays: next === 'idle' ? 30 : null,
@@ -28,12 +28,12 @@ export function LifetimeEditor({ value, onChange }: { value: Lifetime; onChange:
         })} />
     </div>
     {mode === 'idle' && <label className="cete_field">
-      <span className="cete_label">{t("未引用天数")}</span>
+      <span className="cete_label">{t("Days without use")}</span>
       <input className="cete_input" type="number" min={1} max={3650} required
         value={value.idleDays || ''} onChange={e => onChange({ idleDays: Number(e.target.value), expiresAtMs: null })} />
     </label>}
     {mode === 'date' && <label className="cete_field">
-      <span className="cete_label">{t("保留至当天结束")}</span>
+      <span className="cete_label">{t("Keep through this date")}</span>
       <input className="cete_input" type="date" min={localDate(Date.now())} required
         value={localDate(value.expiresAtMs!)} onChange={e => {
           if (e.target.value) onChange({ idleDays: null, expiresAtMs: Date.parse(e.target.value + 'T23:59:59.999') })
@@ -47,7 +47,7 @@ export function LifetimeBadge({ item }: { item: MemoryRecord }) {
   const date = new Date(item.expiresAtMs).toLocaleDateString(getLocale())
   const expired = item.expiresAtMs <= Date.now()
   return <span className="cete_lifetime" data-expired={expired} title={new Date(item.expiresAtMs).toLocaleString(getLocale())}>
-    {expired ? t("已于 {date} 过期", { date }) : item.idleDays
-      ? t("{days} 天未引用后过期", { days: item.idleDays }) : t("保留至 {date}", { date })}
+    {expired ? t("Expired on {date}", { date }) : item.idleDays
+      ? t("Expires after {days} days without use", { days: item.idleDays }) : t("Keep through {date}", { date })}
   </span>
 }

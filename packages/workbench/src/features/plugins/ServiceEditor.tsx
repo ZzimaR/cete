@@ -83,10 +83,10 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
   }
   const savedKey = existing && 'url' in existing && existing.url === url && existing.hasKey
   return <>
-    <SettingGroup title={existing ? t("管理服务") : t("添加服务")} action={
-      <button type="button" className="cete_btn cete_btn_sm" onClick={close}>{t("返回")}</button>}>
+    <SettingGroup title={existing ? t("Manage service") : t("Add service")} action={
+      <button type="button" className="cete_btn cete_btn_sm" onClick={close}>{t("Back")}</button>}>
       <div className="cete_service_form" onInput={() => setResult(undefined)}>
-        {!existing && <label>{t("从配置粘贴")}<textarea className="cete_textarea" spellCheck={false} value={pasteText}
+        {!existing && <label>{t("Paste a configuration")}<textarea className="cete_textarea" spellCheck={false} value={pasteText}
           placeholder={'{ "mcpServers": { … } }'} onChange={e => {
             const raw = e.target.value
             setPasteText(raw)
@@ -95,69 +95,69 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
             if (found.length === 1) fill(found[0]!)
             else setPasted(found)
           }} /></label>}
-        {pasted && !pasted.length && <Notice tone="error">{t("没有认出服务配置，请粘贴服务说明里的 JSON。")}</Notice>}
+        {pasted && !pasted.length && <Notice tone="error">{t("No service found. Paste the JSON from the service's instructions.")}</Notice>}
         {pasted && pasted.length > 0 && <Notice actions={pasted.map(item => <button key={item.name} type="button" className="cete_btn cete_btn_sm"
-          onClick={() => fill(item)}>{item.name}</button>)}>{t("这份配置里有 {count} 个服务，先选一个。", { count: pasted.length })}</Notice>}
-        <Tabs<'stdio' | 'http'> label={t("连接方式")} kind="choice" value={remote ? 'http' : 'stdio'}
+          onClick={() => fill(item)}>{item.name}</button>)}>{t("This configuration has {count} services. Choose one.", { count: pasted.length })}</Notice>}
+        <Tabs<'stdio' | 'http'> label={t("Connection")} kind="choice" value={remote ? 'http' : 'stdio'}
           onChange={method => { setRemote(method === 'http'); setResult(undefined); setKey(undefined) }}
-          items={[{ id: 'stdio', label: t("本地程序") + ' · stdio' }, { id: 'http', label: t("远程服务") + ' · HTTP' }]} />
-        <label>{t("服务标识")}<input className="cete_input" value={id} disabled={!!existing} placeholder="word_count"
+          items={[{ id: 'stdio', label: t("Local program") + ' · stdio' }, { id: 'http', label: t("Remote service") + ' · HTTP' }]} />
+        <label>{t("Service ID")}<input className="cete_input" value={id} disabled={!!existing} placeholder="word_count"
           onChange={e => setId(e.target.value)} maxLength={20} /></label>
-        <small>{t("以小写字母开头，可用小写字母、数字和下划线。")}</small>
-        {duplicate && <Notice tone="error">{t("服务标识已存在，请先管理原服务。")}</Notice>}
+        <small>{t("Start with a lowercase letter. Use lowercase letters, numbers and underscores.")}</small>
+        {duplicate && <Notice tone="error">{t("That ID is in use. Manage the existing service first.")}</Notice>}
         {remote ? <>
-          <label>{t("服务地址")}<input type="url" className="cete_input" placeholder="https://example.org/mcp" value={url}
+          <label>{t("Service URL")}<input type="url" className="cete_input" placeholder="https://example.org/mcp" value={url}
             onChange={e => { setUrl(e.target.value); setKey(undefined) }} /></label>
-          <label>{t("访问令牌（可选）")}<span className="cete_secret_wrap"><input type={revealKey ? 'text' : 'password'} autoComplete="off" className="cete_input"
-            placeholder={savedKey ? t("已加密保存，留空沿用") : 'Bearer'} value={key ?? ''} onChange={e => setKey(e.target.value || undefined)} />
-            <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("隐藏密钥") : t("显示密钥")}
+          <label>{t("Access token (optional)")}<span className="cete_secret_wrap"><input type={revealKey ? 'text' : 'password'} autoComplete="off" className="cete_input"
+            placeholder={savedKey ? t("Encrypted. Leave blank to reuse.") : 'Bearer'} value={key ?? ''} onChange={e => setKey(e.target.value || undefined)} />
+            <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("Hide key") : t("Show key")}
               onClick={() => setRevealKey(v => !v)}><Icon name={revealKey ? 'eyeOff' : 'eye'} size={15} /></button></span></label>
           {savedKey && <button type="button" className="cete_btn cete_btn_sm" onClick={() => { setKey(''); setResult(undefined) }}>
-            {key === '' ? t("保存后移除令牌") : t("移除令牌")}</button>}
+            {key === '' ? t("Token will be removed on save") : t("Remove token")}</button>}
         </> : <>
-          <label>{t("程序名或完整路径")}<span><input className="cete_input" value={command} placeholder="npx"
+          <label>{t("Program name or full path")}<span><input className="cete_input" value={command} placeholder="npx"
             onChange={e => editProgram(e.target.value, args)} /><button type="button" className="cete_btn" onClick={async () => {
               const path = (await manage({ action: 'program' }))?.program
               if (path) editProgram(path, args)
-            }}>{t("浏览")}</button></span></label>
-          <label>{t("启动参数（每行一个）")}<textarea className="cete_textarea" value={args} onChange={e => editProgram(command, e.target.value)} /></label>
+            }}>{t("Browse")}</button></span></label>
+          <label>{t("Arguments (one per line)")}<textarea className="cete_textarea" value={args} onChange={e => editProgram(command, e.target.value)} /></label>
           <fieldset className="cete_service_env">
-            <legend>{t("环境变量（可选，值加密保存）")}</legend>
+            <legend>{t("Environment variables (optional, values are stored encrypted)")}</legend>
             {variables.map((item, index) => <div key={index}>
-              <input className="cete_input" aria-label={t("变量名")} placeholder="API_KEY" value={item.name} onChange={e => change(index, { name: e.target.value })} />
-              <input className="cete_input" type="password" autoComplete="off" aria-label={t("{name} 的值", { name: item.name || t("变量") })} value={item.value}
-                placeholder={unchanged && savedNames.includes(item.name) ? t("已加密保存，留空沿用") : t("值")} onChange={e => change(index, { value: e.target.value })} />
-              <button type="button" className="cete_icon_btn" aria-label={t("移除")} title={t("移除")}
+              <input className="cete_input" aria-label={t("Variable name")} placeholder="API_KEY" value={item.name} onChange={e => change(index, { name: e.target.value })} />
+              <input className="cete_input" type="password" autoComplete="off" aria-label={t("Value of {name}", { name: item.name || t("Variable") })} value={item.value}
+                placeholder={unchanged && savedNames.includes(item.name) ? t("Encrypted. Leave blank to reuse.") : t("Value")} onChange={e => change(index, { value: e.target.value })} />
+              <button type="button" className="cete_icon_btn" aria-label={t("Remove")} title={t("Remove")}
                 onClick={() => { setVariables(variables.filter((_, i) => i !== index)); setResult(undefined) }}><Icon name="close" size={14} /></button>
             </div>)}
             <button type="button" className="cete_btn cete_btn_sm" onClick={() => { setVariables([...variables, { name: '', value: '' }]); setResult(undefined) }}>
-              <Icon name="plus" size={14} />{t("添加变量")}</button>
+              <Icon name="plus" size={14} />{t("Add variable")}</button>
           </fieldset>
         </>}
         <Notice tone={remote ? 'info' : 'warning'} actions={<button type="button" className="cete_btn cete_btn_sm"
-          disabled={!valid || missing || !(remote ? url : command).trim()} onClick={() => void probe()}>{t("测试连接")}</button>}>
-          {remote ? t("只向这个地址发送令牌，不跟随跳转。") : t("测试会立即运行此程序，第一次可能要等它下载。程序没有沙箱，请确认来源可信。")}
+          disabled={!valid || missing || !(remote ? url : command).trim()} onClick={() => void probe()}>{t("Test connection")}</button>}>
+          {remote ? t("Tokens are sent only to this endpoint. Redirects are blocked.") : t("Testing runs this program right away. The first time may include a download. It has no sandbox, so check that you trust the source.")}
         </Notice>
       </div>
     </SettingGroup>
     {result && <>
-      <SettingGroup title={t("可用工具")} note={t("最多展示前 32 个兼容工具。每次调用都需确认。")}>
+      <SettingGroup title={t("Tool access")} note={t("Up to 32 compatible tools are shown. Each call requires approval.")}>
         {result.server.tools.map(tool => <Toggle key={tool.name} label={tool.name} hint={tool.description}
           value={selected.includes(tool.name)} onChange={() => setSelected(toggle(selected, tool.name))} />)}
       </SettingGroup>
-      <SettingGroup title={t("授权智能体")} note={t("只有选中的智能体能看到这些工具。")}>
+      <SettingGroup title={t("Grant access")} note={t("Only selected agents can see these tools.")}>
         {bots.map(bot => <Toggle key={bot.id} label={bot.name} value={roles.includes(bot.id)} onChange={() => setRoles(toggle(roles, bot.id))} />)}
-        {!bots.length && <SettingRow label={t("请先新建一个智能体。")} />}
+        {!bots.length && <SettingRow label={t("Create an agent in Agent mode first.")} />}
       </SettingGroup>
       <div className="cete_extension_actions">
-        <button type="button" className="cete_btn cete_btn_primary" disabled={!roles.length || !selected.length} onClick={() => void save()}>{t("保存并启用")}</button>
-        {(!roles.length || !selected.length) && <span className="cete_hint">{t("请至少选择 1 个工具并授权 1 位智能体。")}</span>}
+        <button type="button" className="cete_btn cete_btn_primary" disabled={!roles.length || !selected.length} onClick={() => void save()}>{t("Save and enable")}</button>
+        {(!roles.length || !selected.length) && <span className="cete_hint">{t("Select at least 1 tool and authorize at least 1 agent.")}</span>}
       </div>
     </>}
     {existing && (confirm ? <Notice tone="warning" actions={<>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={async () => { if (await manage({ action: 'delete', id })) close() }}>{t("删除")}</button>
-    </>}>{t("删除服务、授权和已保存的密钥？")}</Notice> :
-      <button type="button" className="cete_btn" onClick={() => setConfirm(true)}>{t("删除服务")}</button>)}
+      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("Cancel")}</button>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={async () => { if (await manage({ action: 'delete', id })) close() }}>{t("Delete")}</button>
+    </>}>{t("Delete this service, its grants and stored keys?")}</Notice> :
+      <button type="button" className="cete_btn" onClick={() => setConfirm(true)}>{t("Delete service")}</button>)}
   </>
 }

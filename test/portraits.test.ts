@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PORTRAITS, portraitFor } from '../packages/workbench/src/components/avatars/portraits.ts'
 import { AVATAR_PRESETS } from '../packages/workbench/src/components/avatars/presets.ts'
-import { en } from '../packages/workbench/src/i18n/en-strings.ts'
+import { zh } from '../packages/workbench/src/i18n/zh-strings.ts'
 
 test('Every user portrait is a complete drawing with a name in both languages', () => {
   assert.equal(new Set(PORTRAITS.map(item => item.id)).size, PORTRAITS.length)
@@ -11,7 +11,8 @@ test('Every user portrait is a complete drawing with a name in both languages', 
     for (const row of sprite) assert.match(row, /^[A-Z.]{16}$/, id)
     const used = new Set(sprite.join('').replaceAll('.', ''))
     assert.deepEqual([...used].sort(), Object.keys(palette).sort(), id)
-    assert.ok(en[name], name)
+    assert.doesNotMatch(name, /\p{Script=Han}/u, id)
+    assert.ok(zh[name], name)
   }
 })
 

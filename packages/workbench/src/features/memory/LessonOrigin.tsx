@@ -7,14 +7,14 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 export function lessonLabel(kind: LessonKind) {
-  return kind === 'rework' ? t("返工通过") : kind === 'review' ? t("验收退回") : t("用户纠正")
+  return kind === 'rework' ? t("Accepted revision") : kind === 'review' ? t("Returned in review") : t("User correction")
 }
 
 export function MemoryEntity({ bot, onOpen }: { bot: PublicBotRecord; onOpen?: (bot: PublicBotRecord) => void }) {
   const name = displayBotName(bot.id, bot.name)
   const content = <>{avatarFor(bot, 18)}<span>{name}</span></>
   return onOpen ? <button type="button" className="cete_memory_scope_chip" data-tone={bot.kind}
-    title={t("打开{name}的记忆设置", { name })} onClick={() => onOpen(bot)}>{content}</button>
+    title={t("Open memory settings for {name}", { name })} onClick={() => onOpen(bot)}>{content}</button>
     : <span className="cete_memory_scope_chip" data-tone={bot.kind}>{content}</span>
 }
 
@@ -34,9 +34,9 @@ export function LessonOrigin({ item, bots, onOpen }: {
     </span>
     {channel && person(channel)}
     {item.scope === 'bot' && target && person(target)}
-    <span className="cete_lesson_bound">{item.dmOnly ? t("仅单聊") : item.scope === 'room' ? t("本群共享")
+    <span className="cete_lesson_bound">{item.dmOnly ? t("DMs only") : item.scope === 'room' ? t("Shared in this room")
       : channel?.useRoleMemory === false || !target || !channel?.memberIds.includes(target.id)
-        ? t("本群已停用") : t("仅该成员在本群使用")}</span>
+        ? t("Disabled in this room") : t("Only this member in this room")}</span>
   </>
 }
 
@@ -58,5 +58,5 @@ export function ReviewHistory({ taskId, conversationId, ownerId }: {
     return () => { current = false }
   }, [taskId, conversationId, ownerId])
   return task ? <TaskTimeline task={task} tasks={new Map()} />
-    : <div role="status" className="cete_hint">{task === null ? t("无法读取原任务，经验仍可管理。") : t("加载中…")}</div>
+    : <div role="status" className="cete_hint">{task === null ? t("The original task is unavailable. You can still manage the lesson.") : t("Loading…")}</div>
 }

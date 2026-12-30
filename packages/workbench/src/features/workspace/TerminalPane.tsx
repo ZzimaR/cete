@@ -64,7 +64,7 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     let gone = false
     const ended = (code: number) => {
       state = 'ended'
-      terminal.write('\r\n\x1b[2m' + t("终端已结束（退出码 {code}），按 Enter 重新打开。", { code }) + '\x1b[0m\r\n')
+      terminal.write('\r\n\x1b[2m' + t("The terminal ended with code {code}. Press Enter to open it again.", { code }) + '\x1b[0m\r\n')
     }
     const start = async () => {
       state = 'starting'
@@ -132,7 +132,7 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
   }, [theme, palette])
   return <>
     <style>{terminalStyles}</style>
-    {failed && <Notice tone="error">{t("终端没有启动，请检查工作目录是否还在。")}</Notice>}
+    {failed && <Notice tone="error">{t("The terminal did not start. Check that the working folder still exists.")}</Notice>}
     <div className="cete_terminal" ref={host} data-own-keys="" />
   </>
 }

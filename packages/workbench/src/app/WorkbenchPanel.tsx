@@ -204,7 +204,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       return
     }
     // Files and quotes in the composer belong to the next message.
-    await conversation.handleSend(t("我同意这个计划，按它开始做。"), undefined, 'chat', undefined, [], [])
+    await conversation.handleSend(t("I agree with this plan. Go ahead with it."), undefined, 'chat', undefined, [], [])
   }
   usePersistedDrafts(bots, sessions, conversation)
   const priorDraft = useRef<WorkSession | undefined>(undefined)
@@ -510,7 +510,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {/* ── Sidebar ── */}
       <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
         isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
-        statusWarning={disconnected ? t("未配置密钥") : undefined}
+        statusWarning={disconnected ? t("API key needed") : undefined}
         onCollapseSidebar={() => setSidebarOpen(false)}
         onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
@@ -684,7 +684,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
         {selectedBot && run && showRibbon ? (
           <RelayRibbon queue={relayQueue} waitingHere={waitingHere}
-            run={!relayQueue && waitingHere(run.speakerId) ? { ...run, phase: 'waiting', label: t("等你批准") } : run}
+            run={!relayQueue && waitingHere(run.speakerId) ? { ...run, phase: 'waiting', label: t("Needs your approval") } : run}
             bots={botById} stopping={stopping} />
         ) : null}
 
@@ -700,8 +700,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               taskView.current.expanded = jump.id
               setJump(undefined)
               setMainView('tasks')
-            }}>{jump.fromResults ? t("群聊面板") : t("返回收件箱")}</button>}>
-            {jump.messageId ? t("原消息已删除，或不在这个会话里。记忆内容仍然保留。") : jump.fromResults ? t("会话中未找到原消息，成果仍保留在群聊面板。") : t("会话中未找到原消息，收件箱仍可查看通知。")}
+            }}>{jump.fromResults ? t("Room panel") : t("Back to inbox")}</button>}>
+            {jump.messageId ? t("The original message was deleted or isn’t in this session. The memory is still saved.") : jump.fromResults ? t("Message unavailable. The result is still in the room panel.") : t("Original message unavailable. The notification is still in your inbox.")}
           </Notice>
         )}
         <DamageNotice files={status?.damaged} onRestore={() => openSettings('data')} />
@@ -720,42 +720,42 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={!readingStudio}
               openTask={taskId => setTaskFocus({ conversationId: selectedId, taskId })} />}
             {!loaded ? (
-              <div className="cete_hero"><DivingIndicator label={t("加载中…")} /></div>
+              <div className="cete_hero"><DivingIndicator label={t("Loading…")} /></div>
             ) : !selectedBot ? (
               <div className="cete_hero">
                 <WelcomeTide><BotAvatar preset="pod" seed="pod" letter="C" size={72} animate /></WelcomeTide>
-                <div className="cete_hero_title">{t("欢迎来到 Cete")} </div>
-                <div className="cete_hero_desc">{t("在鱼才码头挑选智能体，或添加一组团队模板。")}</div>
+                <div className="cete_hero_title">{t("Welcome to Cete")} </div>
+                <div className="cete_hero_desc">{t("Pick an agent in Crew Dock, or add a team template.")}</div>
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => setWizard('single')}>
-                  <Icon name="fish" size={16} /> {t("打开鱼才码头")}
+                  <Icon name="fish" size={16} /> {t("Open Crew Dock")}
                 </button>
               </div>
             ) : sessions.unavailable ? (
               <div className="cete_hero">
-                {sessions.error ? t("会话列表无法加载") : t("会话不可用")}
-                <button type="button" className="cete_btn" onClick={() => sessions.setBrowser(true)}>{t("切换会话")}</button>
+                {sessions.error ? t("Unable to load sessions") : t("Session unavailable")}
+                <button type="button" className="cete_btn" onClick={() => sessions.setBrowser(true)}>{t("Switch session")}</button>
               </div>
             ) : !historyReady && messages.length === 0 ? (
               <div className="cete_hero">
                 {historyError ? (
-                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("重试加载对话")}</button></>
-                ) : <DivingIndicator label={t("正在加载对话…")} />}
+                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("Retry loading session")}</button></>
+                ) : <DivingIndicator label={t("Loading session…")} />}
               </div>
             ) : messages.length === 0 && !sending ? roomGoal ? null : (
               <div className="cete_hero">
                 <WelcomeTide calm={!showWelcome}>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, showWelcome)}</WelcomeTide>
-                <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("欢迎来到 Cete") : t("今天想完成什么？")}</div>
+                <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("Welcome to Cete") : t("What would you like to do today?")}</div>
                 {!disconnected && sessions.active?.draft && <div className="cete_session_modes">
-                  <Tabs kind="choice" label={t("会话模式")} value={sessions.active.contextMode ?? 'standard'} onChange={sessions.setMode}
+                  <Tabs kind="choice" label={t("Session mode")} value={sessions.active.contextMode ?? 'standard'} onChange={sessions.setMode}
                     disabled={sessions.pending || Boolean(sessions.active.confirmedId)}
-                    items={[{ id: 'standard', label: t("标准") }, { id: 'clean', label: t("全新上下文") }]} />
+                    items={[{ id: 'standard', label: t("Standard") }, { id: 'clean', label: t("Clean context") }]} />
                   <small>{sessions.active.contextMode === 'clean'
-                    ? t("不带旧消息，关闭长期记忆读写。工作目录仍然共用。") : t("不带旧消息，可使用有权读取的长期记忆。")}</small>
+                    ? t("Start without past messages or long-term memory. The working directory is still shared.") : t("Start without past messages. Permitted long-term memories remain available.")}</small>
                 </div>}
                 {!disconnected && <div className="cete_hero_desc">
-                  {showWelcome ? t("直接告诉我目标，或从一件小事开始。") : selectedDescription || (selectedBot.kind === 'room'
-                    ? t("直接发给大家，或点头像邀请成员发言。")
-                    : (selectedBot.mode === 'agent' ? t("Agent 按执行权限使用文件和工具。可在智能体主页的「文件与权限」中调整。") : t("Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。")))}
+                  {showWelcome ? t("Tell me your goal or pick a task to start.") : selectedDescription || (selectedBot.kind === 'room'
+                    ? t("Message everyone or click a member to mention them.")
+                    : (selectedBot.mode === 'agent' ? t("Agents use files and tools within their permissions. Change them under Files and access on the agent page.") : t("Chat can review material and make suggestions. Choose Agent when files need editing.")))}
                 </div>}
                 {!disconnected && selectedBot.kind === 'room' && roomMembers.length > 0 ? (
                   <div className="cete_hero_members">
@@ -764,12 +764,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                       const memberDesc = displayBotDescription(m)
                       return (
                       <div key={m.id} className="cete_hero_member_card">
-                        <button type="button" className="cete_hero_member_btn" title={memberDesc || t("点击在输入框 @{name}", { name: memberName })} onClick={() => insertMention(m.name)}>
+                        <button type="button" className="cete_hero_member_btn" title={memberDesc || t("Mention @{name}", { name: memberName })} onClick={() => insertMention(m.name)}>
                           {avatarFor(m, 20)}
                           <span>{memberName}</span>
-                          {m.mode === 'agent' && <span className="cete_hero_member_role" title={t("Agent 模式 · 可调用工具")}><Icon name="terminal" size={11} /></span>}
+                          {m.mode === 'agent' && <span className="cete_hero_member_role" title={t("Agent mode · Can call tools")}><Icon name="terminal" size={11} /></span>}
                         </button>
-                        <button type="button" className="cete_hero_dm_btn" title={t("私信 {name}", { name: memberName })} onClick={() => selectItem(m.id)}>
+                        <button type="button" className="cete_hero_dm_btn" title={t("Message {name}", { name: memberName })} onClick={() => selectItem(m.id)}>
                           <Icon name="mail" size={12} />
                         </button>
                       </div>
@@ -780,7 +780,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 {disconnected && <ConnectModel onConnected={connected} onMore={() => openSettings('models')} />}
                 {roomEmpty && (
                   <button type="button" className="cete_btn" onClick={() => setEditorMode({ open: true, target: selectedBot })}>
-                    <Icon name="plus" size={14} />{t("邀请成员一起协作")}
+                    <Icon name="plus" size={14} />{t("Invite members")}
                   </button>
                 )}
               </div>
@@ -802,15 +802,15 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         </div>
 
         {!atBottom && (messages.length > 0 || drafts.length > 0) ? (
-          <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("回到底部")}>
+          <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("Back to bottom")}>
             <Icon name="arrowDown" size={15} />
-            {selectedBot && sessions.active && isSessionUnread(sessions.active) && <span>{t("有新消息")}</span>}
+            {selectedBot && sessions.active && isSessionUnread(sessions.active) && <span>{t("New messages")}</span>}
           </button>
         ) : null}
 
         {archived && sessions.active ? (
-          <div className="cete_archived_notice">{t("已归档")}
-            <button type="button" className="cete_btn" onClick={() => void sessions.save(sessions.active!, 'restore').catch(err => setBannerError(String(err)))}>{t("恢复会话")}</button>
+          <div className="cete_archived_notice">{t("Archived")}
+            <button type="button" className="cete_btn" onClick={() => void sessions.save(sessions.active!, 'restore').catch(err => setBannerError(String(err)))}>{t("Restore session")}</button>
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
@@ -830,7 +830,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => {
                 setMemoryNotice('')
                 openPage('memory')
-              }}>{t("管理记忆")}</button>}>{memoryNotice}</Notice>}
+              }}>{t("Manage memory")}</button>}>{memoryNotice}</Notice>}
             {hereApprovals.length > 0 && <ApprovalCard key={hereApprovals[0]!.id} item={hereApprovals[0]!} bot={botById.get(hereApprovals[0]!.botId)}
               more={hereApprovals.length - 1} decide={attention.decide}
               here={hereApprovals[0]!.targetId === selectedId &&
@@ -838,7 +838,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               onOpen={() => openAttention(hereApprovals[0]!.targetId, hereApprovals[0]!.sessionId)} />}
             {!sending && queuesBehindDm ? (
               <div className="cete_waiting" role="status">
-                <MemberLabel template={t("{name} 正在执行群聊任务，此处私信可独立并行回复。")}>
+                <MemberLabel template={t("{name} is working in a room; DMs here can reply in parallel.")}>
                   <BotInlineChip bot={selectedBot} compact onSelect={selectItem} />
                 </MemberLabel>
               </div>
@@ -891,7 +891,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           bots={bots}
           onClose={() => setSaveMemoryTarget(null)}
           onSaved={name => {
-            setMemoryNotice(t("已保存到「{name}」", { name }))
+            setMemoryNotice(t("Saved to {name}", { name }))
             setMemoryRevision(n => n + 1)
             void refreshStatusAndSkills()
           }}
@@ -950,9 +950,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
       {clearConfirmBot ? (
         <ConfirmDialog
-          title={t("清空对话记录")}
-          message={t("确定要清空「{name}」的全部对话记录吗？此操作无法撤销。", { name: displayRosterName(clearConfirmBot) })}
-          confirmLabel={t("确认清空")}
+          title={t("Clear session")}
+          message={t("Clear all messages with {name}? This cannot be undone.", { name: displayRosterName(clearConfirmBot) })}
+          confirmLabel={t("Clear")}
           busy={clearingMessages}
           onConfirm={() => void confirmClearMessages()}
           onCancel={() => setClearConfirmBot(null)}
@@ -960,12 +960,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       ) : null}
 
       {lightboxUrl ? (
-        <Dialog className="cete_lightbox_dialog" label={t("预览图片")} onClose={() => setLightboxUrl(null)}>
+        <Dialog className="cete_lightbox_dialog" label={t("Preview image")} onClose={() => setLightboxUrl(null)}>
           <div className="cete_lightbox_body" onClick={() => setLightboxUrl(null)}>
-            <button type="button" className="cete_icon_btn cete_lightbox_close" aria-label={t("关闭")} title={t("关闭")} onClick={() => setLightboxUrl(null)}>
+            <button type="button" className="cete_icon_btn cete_lightbox_close" aria-label={t("Close")} title={t("Close")} onClick={() => setLightboxUrl(null)}>
               <Icon name="close" size={18} />
             </button>
-            <img src={lightboxUrl} alt={t("预览图片")} className="cete_lightbox_img" />
+            <img src={lightboxUrl} alt={t("Preview image")} className="cete_lightbox_img" />
           </div>
         </Dialog>
       ) : null}

@@ -74,7 +74,7 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
   return (
     <>
       <div className="cete_field">
-        <span className="cete_label">{kind === 'room' ? t("群聊头像") : t("智能体头像")}</span>
+        <span className="cete_label">{kind === 'room' ? t("Room avatar") : t("Agent avatar")}</span>
         <div className="cete_av_grid">
           {avatarPresetsFor(kind).map(p => (
             <button
@@ -97,21 +97,21 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
             data-active={avatarPreset === LETTER_PRESET}
             aria-pressed={avatarPreset === LETTER_PRESET}
             onClick={() => choosePreset(LETTER_PRESET)}
-            title={t("字母徽章")}
+            title={t("Letter badge")}
           >
             <BotAvatar preset={LETTER_PRESET} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
             {avatarPreset === LETTER_PRESET && <Icon name="check" size={13} />}
-            <span>{t("字母")}</span>
+            <span>{t("Letter")}</span>
           </button>}
           {photo && <button type="button" className="cete_av_pick" data-active={avatarPreset === photo} aria-pressed={avatarPreset === photo}
-            title={t("使用这张照片")} onClick={() => choosePreset(photo)}>
+            title={t("Use this photo")} onClick={() => choosePreset(photo)}>
             <BotAvatar preset={photo} seed={avatarSeed} color={avatarColor} letter={letter} size={38} />
             {avatarPreset === photo && <Icon name="check" size={13} />}
-            <span>{t("照片")}</span>
+            <span>{t("Photo")}</span>
           </button>}
-          <button type="button" className="cete_av_pick" title={t("从电脑里选一张照片当头像")} onClick={() => photoInput.current?.click()}>
+          <button type="button" className="cete_av_pick" title={t("Choose a photo from this computer")} onClick={() => photoInput.current?.click()}>
             <span className="cete_av_upload" aria-hidden="true"><Icon name="plus" size={17} /></span>
-            <span>{photo ? t("换照片") : t("上传照片")}</span>
+            <span>{photo ? t("New photo") : t("Upload photo")}</span>
           </button>
         </div>
         <PhotoInput inputRef={photoInput} onPick={setPhotoFile} />
@@ -121,7 +121,7 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
 
       {avatarPreset === LETTER_PRESET && <div className="cete_field_grid">
         <div className="cete_field">
-          <span className="cete_label">{t("底色")}</span>
+          <span className="cete_label">{t("Color")}</span>
           <div className="cete_swatch_row">
             {colors.map(hex => (
               <button
@@ -138,12 +138,12 @@ export function AvatarFields({ kind, draft }: { kind: Kind; draft: ReturnType<ty
           </div>
         </div>
         <label className="cete_field">
-          <span className="cete_label">{t("徽章字符")}</span>
+          <span className="cete_label">{t("Badge text")}</span>
           <input
             className="cete_input"
             value={avatarEmoji}
             onChange={e => setAvatarEmoji(e.target.value)}
-            placeholder={t("默认取名称首字")}
+            placeholder={t("Defaults to the first letter of the name")}
             maxLength={4}
           />
         </label>

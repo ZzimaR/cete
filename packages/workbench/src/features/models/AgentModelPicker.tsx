@@ -41,7 +41,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, setSessionFas
   const own = nearest(levels, session?.reasoningEffort)
   const effort = own ?? standard
   const fast = Boolean(session?.fast ?? current?.fastDefault)
-  const label = current ? modelName(current) : modelLabel(config.model || inherited?.model || t("默认模型"))
+  const label = current ? modelName(current) : modelLabel(config.model || inherited?.model || t("Default model"))
   const modelId = useId()
   const effortId = useId()
   const [busy, setBusy] = useState(false)
@@ -80,7 +80,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, setSessionFas
   const offered = models.filter(item => item.available || (item.id === config.model && item.provider === config.provider))
   const hasMenu = offered.length > 0
   return <>
-    <ModelControl model={label} provider={config.source === 'custom' ? undefined : config.provider || inherited?.provider} scope={t("只用于「{name}」", { name: bot.name })}
+    <ModelControl model={label} provider={config.source === 'custom' ? undefined : config.provider || inherited?.provider} scope={t("Only for {name}", { name: bot.name })}
       modelTarget={hasMenu ? modelId : undefined} onEdit={hasMenu ? undefined : onProviders ?? onMore}
       effortId={effortId} busy={busy} failed={failed === 'effort'}
       speed={current?.fast ? { fast, set: fast => void save('effort', () => setSessionFast(fast), true) } : undefined}
@@ -90,14 +90,14 @@ export function AgentModelPicker({ bot, session, setSessionEffort, setSessionFas
         select: async level => { await save('effort', () => setSessionEffort(level), true) }, reset: () => void save('effort', () => setSessionEffort(''), true),
       } : undefined} />
     {hasMenu && <Popover id={modelId} side="above" align="end" className="cete_model_menu cete_model_browser"
-      label={t("「{name}」使用的模型", { name: bot.name })} onChange={open => { if (!open) setFailed(undefined) }}>
+      label={t("Model for {name}", { name: bot.name })} onChange={open => { if (!open) setFailed(undefined) }}>
       {() => <ModelBrowser models={offered} current={current} followsDefault={!config.model} fallback={fallback}
         fast={fast} failed={failed === 'model'}
         choice={{ busy, choose, levelOf: item => {
           const own = item.reasoning?.efforts ?? []
           return (nearest(own, session?.reasoningEffort) ?? nearest(own, config.reasoningEffort) ?? nearest(own, item.reasoning?.defaultEffort))?.id
         } }}
-        settingsLabel={onProviders ? t("管理服务商与模型") : t("更多模型设置")}
+        settingsLabel={onProviders ? t("Manage providers and models") : t("More model settings")}
         openSettings={() => { closePopover(modelId); (onProviders ?? onMore)() }} />}
     </Popover>}
   </>

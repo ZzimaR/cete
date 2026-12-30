@@ -10,20 +10,20 @@ import { WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
 import { linkedFile, BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 
 export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
-  if (ms < 100) return t("<0.1 秒")
+  if (!Number.isFinite(ms) || ms <= 0) return t("0 s")
+  if (ms < 100) return t("<0.1 s")
   const s = ms / 1000
-  if (s < 10) return t("{seconds} 秒", { seconds: s.toFixed(1) })
+  if (s < 10) return t("{seconds} s", { seconds: s.toFixed(1) })
   const total = Math.round(s)
-  if (total < 60) return t("{seconds} 秒", { seconds: total })
-  return t("{minutes} 分 {seconds} 秒", { minutes: Math.floor(total / 60), seconds: total % 60 })
+  if (total < 60) return t("{seconds} s", { seconds: total })
+  return t("{minutes}m {seconds}s", { minutes: Math.floor(total / 60), seconds: total % 60 })
 }
 
 /** Whole seconds, for a running clock and the time a reply took. */
 export function formatSeconds(ms: number): string {
   const total = Math.max(1, Math.floor(ms / 1000))
-  return total < 60 ? t("{seconds} 秒", { seconds: total })
-    : t("{minutes} 分 {seconds} 秒", { minutes: Math.floor(total / 60), seconds: total % 60 })
+  return total < 60 ? t("{seconds} s", { seconds: total })
+    : t("{minutes}m {seconds}s", { minutes: Math.floor(total / 60), seconds: total % 60 })
 }
 
 /** Re-renders every `intervalMs` while `active` so live timers tick. */
@@ -65,7 +65,7 @@ export function ThinkingBlock({ text, live, startedAt, thinkingMs, only = false 
     <div className="cete_think" data-live={live} data-open={open}>
       {!only && <button type="button" className="cete_step_head cete_think_head" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         <span className="cete_step_icon" />
-        <span className="cete_step_name">{live ? t("正在思考") : thinkingMs ? t("思考了 {duration}", { duration: formatDuration(elapsed) }) : t("思考过程")}</span>
+        <span className="cete_step_name">{live ? t("Thinking") : thinkingMs ? t("Thought for {duration}", { duration: formatDuration(elapsed) }) : t("Reasoning")}</span>
         <span className="cete_step_args" />
         {live && elapsed >= 1000 && <span className="cete_step_dur">{formatSeconds(elapsed)}</span>}
         <Icon name="chevronRight" size={13} />
@@ -125,8 +125,8 @@ function prettyArgs(raw: string): string {
 export function processSummary(steps: ToolStep[], live = false): string {
   const { done, active, declined } = activityCounts(steps)
   const highlights = Array.from(done, ([kind, count]) => activityCountLabel(kind, count))
-  if (active.length && !live) highlights.push(t("{count} 项没有返回结果", { count: active.length }))
-  if (declined.length) highlights.push(t("{count} 项被你拒绝", { count: declined.length }))
+  if (active.length && !live) highlights.push(t("{count} without a result", { count: active.length }))
+  if (declined.length) highlights.push(t("{count} declined by you", { count: declined.length }))
   return highlights.join(' · ')
 }
 
@@ -151,7 +151,7 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
   const linked = workspace && file && (kind === 'read' || kind === 'edit')
   const raw = prettyArgs(step.argsPreview)
   const result = step.resultPreview
-  const copyLabel = command ? t("复制命令") : result ? t("复制结果") : t("复制参数")
+  const copyLabel = command ? t("Copy command") : result ? t("Copy result") : t("Copy arguments")
   const copy = async () => {
     const ok = await copyText(command || result || raw)
     clearTimeout(timer.current)
@@ -169,15 +169,15 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
       </header>
       {command && <pre className="cete_command_line">$ {command}</pre>}
       {step.subSteps && step.subSteps.length > 0 && <ToolSteps steps={step.subSteps} live={live && step.status === 'running'} workspace={workspace} />}
-      {step.subSteps && step.status === 'done' ? <div className="cete_step_report"><SafeMarkdown text={result || t("(空)")} /></div>
-        : result !== undefined && !(kind === 'child' && step.status === 'running') && <pre>{result || t("(空)")}</pre>}
+      {step.subSteps && step.status === 'done' ? <div className="cete_step_report"><SafeMarkdown text={result || t("(Empty)")} /></div>
+        : result !== undefined && !(kind === 'child' && step.status === 'running') && <pre>{result || t("(Empty)")}</pre>}
       {raw && raw !== '{}' && (!command || Object.keys(args ?? {}).length > 1) &&
         <details className="cete_raw_args" open={!command && !result || undefined}>
-          <summary>{t("参数")}</summary><pre>{raw}</pre>
+          <summary>{t("Parameters")}</summary><pre>{raw}</pre>
         </details>}
       <footer>
         {step.status === 'done' && <Icon name="check" size={13} />}
-        {step.status === 'done' ? t("成功") : step.declined ? t("你已拒绝") : step.status === 'error' ? t("失败") : live && step.queued ? t("排队中") : live ? t("执行中") : t("未返回")}
+        {step.status === 'done' ? t("Success") : step.declined ? t("You declined") : step.status === 'error' ? t("Failed") : live && step.queued ? t("Queued") : live ? t("run::In progress") : t("No result")}
       </footer>
     </div>
   </div>
@@ -220,9 +220,9 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
         const dur = (step.endedAtMs ?? (running ? now : step.startedAtMs)) - step.startedAtMs
         // Most steps take no time worth reading.
         const time = dur >= 1000 ? formatSeconds(dur) : ''
-        const duration = queued ? t("排队中") : waiting ? t("等你批准") : step.declined ? t("你已拒绝")
-          : step.status === 'error' ? [t("失败"), time].filter(Boolean).join(' · ')
-          : !live && step.status === 'running' ? t("未返回") : time
+        const duration = queued ? t("Queued") : waiting ? t("Needs your approval") : step.declined ? t("You declined")
+          : step.status === 'error' ? [t("Failed"), time].filter(Boolean).join(' · ')
+          : !live && step.status === 'running' ? t("No result") : time
         const isDm = step.name === 'cete_dm'
         const dmArgs = isDm ? parseArgs(step.argsPreview) : undefined
         const dmTarget = typeof dmArgs?.bot === 'string' ? dmArgs.bot.trim() : ''
@@ -238,7 +238,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
         if (isDm) {
           const subStepCount = step.subSteps?.length ?? 0
           const sender = senderId ? mention.byId.get(senderId) : undefined
-          const recipientName = step.dmTargetName || dmTarget || t("队友")
+          const recipientName = step.dmTargetName || dmTarget || t("Member")
           const target = dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} compact />
             : <span>{recipientName}</span>
           return (
@@ -249,7 +249,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                   <button type="button" className="cete_dm_toggle" aria-expanded={isOpen}
                     onClick={() => setExpanded(isOpen ? null : step.callId)}>{stepActionLabel(step.name, false)}</button>
                   {(!isOpen || step.resultPreview === undefined) && target}
-                  {!isOpen && subStepCount > 0 ? <span className="cete_dm_subcount">· {t("{count} 步工具", { count: subStepCount })}</span> : null}
+                  {!isOpen && subStepCount > 0 ? <span className="cete_dm_subcount">· {t("Tool steps: {count}", { count: subStepCount })}</span> : null}
                 </span>
                 <span className="cete_step_args" title={dmMsg}>{!isOpen && dmMsg}</span>
                 <span className="cete_step_dur">{duration}</span>
@@ -260,12 +260,12 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                   <div className="cete_step_body cete_dm_body">
                     {dmMsg && <div className="cete_dm_turn">
                       <div className="cete_dm_speaker">
-                        {sender ? <BotInlineChip bot={sender} onSelect={mention.onSelect} avatarSize={22} /> : senderName || t("提问")}
+                        {sender ? <BotInlineChip bot={sender} onSelect={mention.onSelect} avatarSize={22} /> : senderName || t("Question")}
                       </div>
                       <div className="cete_dm_quote">{dmMsg}</div>
                     </div>}
                     {!dmMsg && summarizeArgs(step.argsPreview).trim() && <details>
-                      <summary>{t("参数")}</summary>
+                      <summary>{t("Parameters")}</summary>
                       <div className="cete_dm_quote">{prettyArgs(step.argsPreview)}</div>
                     </details>}
                     {step.subReasoning ? (
@@ -275,7 +275,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                     ) : null}
                     {step.subSteps && step.subSteps.length > 0 ? (
                       <div className="cete_dm_sub">
-                        <div className="cete_dm_sub_label">{t("执行过程（{count} 步）", { count: step.subSteps.length })}</div>
+                        <div className="cete_dm_sub_label">{t("Execution ({count} steps)", { count: step.subSteps.length })}</div>
                         <ToolSteps steps={step.subSteps} live={false} senderId={dmBot?.id} senderName={recipientName} />
                       </div>
                     ) : null}
@@ -285,7 +285,7 @@ export function ToolSteps({ steps, live, senderId, senderName, workspace, waitin
                           {dmBot ? <BotInlineChip bot={dmBot} onSelect={mention.onSelect} avatarSize={22} /> : recipientName}
                         </div>
                         <div className="cete_dm_reply">
-                          <SafeMarkdown text={withoutDmHeader(step.resultPreview) || t("(空)")} />
+                          <SafeMarkdown text={withoutDmHeader(step.resultPreview) || t("(Empty)")} />
                         </div>
                       </div>
                     ) : null}
@@ -355,25 +355,25 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 const TRACE_SCOPE_LABEL: Record<'user' | 'bot' | 'room', string> = localize({
-  user: '全局',
-  bot: '智能体',
-  room: '群聊',
+  user: 'Global',
+  bot: 'Agent',
+  room: 'Room',
 })
 
 const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', string> = localize({
-  always: '始终启用',
-  explicit: '手动调用',
-  matched: '智能匹配',
-  invoked: '主动调用',
+  always: 'Always on',
+  explicit: 'Manual',
+  matched: 'Auto-match',
+  invoked: 'Invoked',
 })
 
 const SKIPPED_LABEL: Record<NonNullable<ContextTrace['atlasReason']>, string> = localize({
-  sharing: '这条内容可能会发给别人，所以没有引用你的记忆。',
-  asked: '按你的要求，这次没有引用过去的记忆。',
-  current_only: '按你的要求，这次没有使用聊天记录和记忆。',
-  sensitive: '消息里可能有密钥等敏感信息，这次没有查找记忆。',
-  long: '消息较长，这次没有查找记忆。',
-  changed: '暂时无法核对记忆，这次没有引用。',
+  sharing: 'This may be sent to someone else, so your memories were left out.',
+  asked: 'As you asked, past memories were left out.',
+  current_only: 'As you asked, chat history and memories were left out.',
+  sensitive: 'The message may contain a key or other secret, so memories weren’t searched.',
+  long: 'The message is long, so memories weren’t searched.',
+  changed: 'Memories couldn’t be checked, so none were used this time.',
 })
 
 export function ContextTraceBar({ trace, onSource, conversationId, sessionId, messageId, onOpenMemoryCenter, onOpenSkillCenter }: {
@@ -390,14 +390,14 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
   const notes = trace.loadedMemories.filter(m => !m.atlas)
   const skills = trace.loadedSkills
   const gap = trace.memoryGap
-  const skipped = trace.atlas === 'unavailable' ? t("暂时无法核对记忆，这次没有引用。") : trace.atlasReason && SKIPPED_LABEL[trace.atlasReason]
+  const skipped = trace.atlas === 'unavailable' ? t("Memories couldn’t be checked, so none were used this time.") : trace.atlasReason && SKIPPED_LABEL[trace.atlasReason]
   const notice = skipped && <span className="cete_hint cete_trace_skipped">{skipped}</span>
   const remembered = quotes.length > 0 || notes.length > 0
   if (!gap && !remembered && !skills.length) return notice || null
   const summary = [
-    quotes.length > 0 && t("参考了你说过的 {count} 句话", { count: quotes.length }),
-    notes.length > 0 && t("参考了 {count} 条记忆", { count: notes.length }),
-    skills.length === 1 ? t("用了技能「{name}」", { name: skills[0]!.name }) : skills.length > 1 && t("用了 {count} 个技能", { count: skills.length }),
+    quotes.length > 0 && t("Used things you said: {count}", { count: quotes.length }),
+    notes.length > 0 && t("Memories used: {count}", { count: notes.length }),
+    skills.length === 1 ? t("Used the {name} skill", { name: skills[0]!.name }) : skills.length > 1 && t("Skills used: {count}", { count: skills.length }),
   ].filter(Boolean)
   return (<>
     {notice}
@@ -414,32 +414,32 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
         {quotes.map(m => {
           const [said] = m.atlas!.spans
           return <div className="cete_use_record" key={m.id}>
-            <span>“{m.preview}”{m.truncated ? t("（已按预算截断）") : ''}</span>
+            <span>“{m.preview}”{m.truncated ? t("(Truncated to fit the budget)") : ''}</span>
             <span className="cete_use_from">
-              {m.atlas!.spans.some(s => s.use === 'schedule') && <span>{t("今天的安排")}</span>}
+              {m.atlas!.spans.some(s => s.use === 'schedule') && <span>{t("Due today")}</span>}
               {said && <time title={new Date(said.at).toLocaleString(getLocale())}>
                 {new Date(said.at).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })}</time>}
-              {said && onSource && <button type="button" className="cete_icon_btn" title={t("查看原话")} aria-label={t("查看原话")}
+              {said && onSource && <button type="button" className="cete_icon_btn" title={t("View original")} aria-label={t("View original")}
                 onClick={() => onSource(m.atlas!.messageId, said.at)}><Icon name="external" size={14} /></button>}
               {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
             </span>
           </div>
         })}
         {notes.map(m => <div className="cete_use_record" key={m.id}>
-          <span>{m.preview}{m.truncated ? t("（已按预算截断）") : ''}</span>
+          <span>{m.preview}{m.truncated ? t("(Truncated to fit the budget)") : ''}</span>
           <span className="cete_use_from">
             {m.use && <MemoryUseHint advice={m.use} />}
-            <span>{m.scope === 'room' && m.type === 'decision' ? t("本群决定") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("语义匹配")}</span>
+            <span>{m.scope === 'room' && m.type === 'decision' ? t("Room decision") : TRACE_SCOPE_LABEL[m.scope]}{m.semantic && ' · ' + t("Semantic match")}</span>
             {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
           </span>
         </div>)}
         {skills.map(s => <div className="cete_use_record" key={s.id}>
-          <span>{t("技能「{name}」", { name: s.name })}{s.truncated ? t("（指令超长，已按预算截断）") : ''}</span>
+          <span>{t("Skill: {name}", { name: s.name })}{s.truncated ? t("(Instructions were too long and truncated to fit the budget)") : ''}</span>
           <span className="cete_use_from"><span>{TRACE_REASON_LABEL[s.reason]}</span></span>
         </div>)}
         <div className="cete_trace_manage">
-          {(remembered || gap) && onOpenMemoryCenter && <button type="button" className="cete_text_action" onClick={onOpenMemoryCenter}>{t("管理记忆")}</button>}
-          {skills.length > 0 && onOpenSkillCenter && <button type="button" className="cete_text_action" onClick={onOpenSkillCenter}>{t("管理技能")}</button>}
+          {(remembered || gap) && onOpenMemoryCenter && <button type="button" className="cete_text_action" onClick={onOpenMemoryCenter}>{t("Manage memory")}</button>}
+          {skills.length > 0 && onOpenSkillCenter && <button type="button" className="cete_text_action" onClick={onOpenSkillCenter}>{t("Manage skills")}</button>}
         </div>
       </div>}
     </div>
@@ -470,8 +470,8 @@ export function MessageActions({
       <button
         type="button"
         className="cete_icon_btn"
-        title={t("复制")}
-        aria-label={t("复制")}
+        title={t("Copy")}
+        aria-label={t("Copy")}
         onClick={() => {
           void copyText(text).then((ok) => {
             if (!ok) return
@@ -483,27 +483,27 @@ export function MessageActions({
         <Icon name={copied ? 'check' : 'copy'} size={15} />
       </button>
       {onReply ? (
-        <button type="button" className="cete_icon_btn" title={t("引用回复")} aria-label={t("引用回复")} onClick={onReply}>
+        <button type="button" className="cete_icon_btn" title={t("Reply / Quote")} aria-label={t("Reply / Quote")} onClick={onReply}>
           <Icon name="reply" size={14} />
         </button>
       ) : null}
       {onRegenerate ? (
-        <button type="button" className="cete_icon_btn" title={t("重新生成")} aria-label={t("重新生成")} disabled={disabled} onClick={onRegenerate}>
+        <button type="button" className="cete_icon_btn" title={t("Regenerate")} aria-label={t("Regenerate")} disabled={disabled} onClick={onRegenerate}>
           <Icon name="refresh" size={14} />
         </button>
       ) : null}
       {onSaveMemory ? (
-        <button type="button" className="cete_icon_btn cete_remember_btn" title={t("保存为记忆")} aria-label={t("保存为记忆")} disabled={disabled} onClick={onSaveMemory}>
+        <button type="button" className="cete_icon_btn cete_remember_btn" title={t("Save as memory")} aria-label={t("Save as memory")} disabled={disabled} onClick={onSaveMemory}>
           <Icon name="brain" size={15} />
         </button>
       ) : null}
       {onSaveSkill ? (
-        <button type="button" className="cete_icon_btn" title={t("从对话沉淀为技能")} aria-label={t("保存为技能")} disabled={disabled} onClick={onSaveSkill}>
+        <button type="button" className="cete_icon_btn" title={t("Save this session as a skill")} aria-label={t("Save as skill")} disabled={disabled} onClick={onSaveSkill}>
           <Icon name="sparkle" size={14} />
         </button>
       ) : null}
       {onDelete ? (
-        <button type="button" className="cete_icon_btn cete_icon_danger" title={t("删除消息")} aria-label={t("删除消息")} disabled={disabled} onClick={onDelete}>
+        <button type="button" className="cete_icon_btn cete_icon_danger" title={t("Delete message")} aria-label={t("Delete message")} disabled={disabled} onClick={onDelete}>
           <Icon name="trash" size={14} />
         </button>
       ) : null}

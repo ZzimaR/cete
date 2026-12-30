@@ -15,11 +15,11 @@ type Group = typeof groups[number]
 
 function phase(task: CollabTaskRecord) {
   if (task.question || task.reviewPhase) return taskStatus(task)
-  if (task.status === 'paused') return t("已暂停")
+  if (task.status === 'paused') return t("Paused")
   if (task.status === 'running') {
-    if (task.liveProgress?.planning) return t("正在制定方案")
-    if (task.liveProgress?.reviewing) return t("正在验收")
-    if (task.acceptance?.reworks.length) return t("返工中")
+    if (task.liveProgress?.planning) return t("Planning checks")
+    if (task.liveProgress?.reviewing) return t("Reviewing")
+    if (task.acceptance?.reworks.length) return t("Revising")
   }
   return taskStatus(task)
 }
@@ -29,7 +29,7 @@ function CheckSummary({ task, expanded }: { task: CollabTaskRecord; expanded: bo
   if (!checks) return null
   const review = task.acceptance?.reviews?.at(-1)
   const first = checks.files[0]
-  const files = checks.files.length > 1 ? t("{count} 个文件", { count: checks.files.length })
+  const files = checks.files.length > 1 ? t("{count} files", { count: checks.files.length })
     : expanded ? first : first?.split('/').at(-1)
   const command = checks.projectCommand ?? checks.command
   const passed = task.status === 'completed' && review?.outcome === 'accepted' &&
@@ -37,9 +37,9 @@ function CheckSummary({ task, expanded }: { task: CollabTaskRecord; expanded: bo
   return <div className="cete_room_checks" data-expanded={expanded}>
     {files && !(expanded && review?.outcome === 'accepted' && review.proofs?.length) && <span title={checks.files.join('\n')}><Icon name="file" size={14} />{files}</span>}
     {command && (expanded || passed || !files) && <span title={command}><Icon name={passed ? 'check' : 'terminal'} size={14} />
-      {expanded ? command : passed ? (checks.projectCommand ? t("工程验收通过") : t("命令通过")) : command}</span>}
+      {expanded ? command : passed ? (checks.projectCommand ? t("Project checks passed") : t("Command passed")) : command}</span>}
     {!expanded && files && task.status === 'running' && task.liveProgress && !task.liveProgress.reviewing &&
-      <span>{t("{seconds} 秒 · {count} 步", { seconds: Math.max(1, Math.round(task.liveProgress.elapsedMs / 1000)), count: task.liveProgress.stepCount })}</span>}
+      <span>{t("{seconds}s · {count} steps", { seconds: Math.max(1, Math.round(task.liveProgress.elapsedMs / 1000)), count: task.liveProgress.stepCount })}</span>}
     {expanded && passed && <strong>exit 0</strong>}
   </div>
 }
@@ -50,7 +50,7 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
   const [error, setError] = useState('')
   const tasks = state.page?.tasks
 
-  const labels = { attention: t("需处理"), active: t("进行中"), ended: t("已结束") }
+  const labels = { attention: t("Needs attention"), active: t("In progress"), ended: t("Closed") }
   const expanded = tasks?.find(task => task.id === open)
   const available = groups.filter(g => tasks?.some(task => taskGroup(task) === g))
   const current = expanded ? taskGroup(expanded) : filter && available.includes(filter) ? filter : available[0]
@@ -60,17 +60,17 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
   const linked = new Map(tasks?.map(task => [task.id, task]))
   return <section className="cete_proj_drawer_sec cete_room_tasks">
     <div className="cete_proj_drawer_sec_head">
-      <span>{room ? t("本群任务") : t("后台任务")}</span>
-      <button type="button" className="cete_icon_btn" aria-label={room ? t("刷新本群任务") : t("刷新任务")}
+      <span>{room ? t("Room tasks") : t("Background task")}</span>
+      <button type="button" className="cete_icon_btn" aria-label={room ? t("Refresh room tasks") : t("Refresh tasks")}
         onClick={() => { setError(''); state.refresh() }}><Icon name="refresh" size={13} /></button>
     </div>
     {(error || state.error) && <Notice tone="error">{error || state.error}</Notice>}
-    {!tasks && !state.error && <span role="status" className="cete_hint">{t("加载任务列表…")}</span>}
+    {!tasks && !state.error && <span role="status" className="cete_hint">{t("Loading tasks…")}</span>}
     {tasks?.length ? <>
-      <Tabs kind="choice" fill label={t("任务状态")} value={current!} onChange={next => { setOpen(undefined); setFilter(next) }}
+      <Tabs kind="choice" fill label={t("Task status")} value={current!} onChange={next => { setOpen(undefined); setFilter(next) }}
         items={groups.map(id => ({ id, label: labels[id], count: tasks.filter(task => taskGroup(task) === id).length, disabled: !available.includes(id) }))} />
       <div className="cete_room_list">
-        {!rows.length && <span className="cete_hint">{t("这里暂时没有任务")}</span>}
+        {!rows.length && <span className="cete_hint">{t("No tasks here yet")}</span>}
         {rows.map(task => {
           const obj = displayTaskObjective(task.objective)
           return <div className="cete_room_row" key={task.id}>
@@ -89,16 +89,16 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
           {open !== task.id && task.status === 'paused' && task.pauseReason && task.pauseReason !== 'verification' &&
             <div className="cete_hint">{taskStatus(task)}</div>}
           {(open !== task.id || !task.acceptance?.reviews?.length) && task.status === 'paused' && task.pauseReason === 'verification' &&
-            <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")} /></div>}
+            <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")} /></div>}
           {open === task.id && <>
             {task.question && <TaskQuestion task={task} key={task.question.id} refresh={state.refresh} reply={state.reply(task.question.id)} />}
             <details className="cete_room_result">
-              <summary>{t("任务要求")}</summary>
+              <summary>{t("Task requirements")}</summary>
               <TaskText id={task.id} field="objective" conversationId={id} text={task.objective} more={task.objectiveMore} />
             </details>
             {task.error && <Notice tone="error">{t(task.error)}</Notice>}
             {task.result && <details className="cete_room_result">
-              <summary>{task.outdatedBasis ? t("历史交付 · 请核实最新群决定") : t("交付内容")}</summary>
+              <summary>{task.outdatedBasis ? t("Past delivery · Check the current decision") : t("Deliverable")}</summary>
               <TaskText id={task.id} field="result" outdated={task.outdatedBasis} conversationId={id} text={task.result} more={task.resultMore} />
             </details>}
             <TaskTimeline task={task} tasks={linked} />
@@ -109,11 +109,11 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
               try {
                 if (await state.change(task, 'toggle')) setFilter(undefined)
               } catch (err) { setError(displayError(err)) }
-            }}>{task.status === 'paused' ? resumeLabel(task) : t("暂停")}</button>}
+            }}>{task.status === 'paused' ? resumeLabel(task) : t("Pause")}</button>}
         </div>})}
       </div>
-      {state.page?.truncated ? <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>
-        : tasks.length >= 100 && <span className="cete_hint">{t("仅显示近期任务和进行中的任务")}</span>}
-    </> : tasks && <span className="cete_hint">{room ? t("在群聊里点「＋」安排后台工作，进度会显示在这里。") : t("这里暂时没有任务")}</span>}
+      {state.page?.truncated ? <span className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</span>
+        : tasks.length >= 100 && <span className="cete_hint">{t("Showing recent and active tasks only")}</span>}
+    </> : tasks && <span className="cete_hint">{room ? t("Use + in the room to assign background work and track it here.") : t("No tasks here yet")}</span>}
   </section>
 }

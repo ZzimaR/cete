@@ -62,7 +62,7 @@ export function DialogHead({ title, id, busy, onClose, children }: {
   return <div className="cete_modal_head">
     {children}
     <h2 id={id} className="cete_modal_title">{title}</h2>
-    <button type="button" className="cete_icon_btn" disabled={busy} title={t("关闭")} aria-label={t("关闭")} onClick={onClose}>
+    <button type="button" className="cete_icon_btn" disabled={busy} title={t("Close")} aria-label={t("Close")} onClick={onClose}>
       <Icon name="close" size={16} />
     </button>
   </div>

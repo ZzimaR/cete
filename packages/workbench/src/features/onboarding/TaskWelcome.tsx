@@ -7,9 +7,9 @@ import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 import { projectName } from '../workspace/projects.ts'
 
 const actions = [
-  ['bot-researcher', 'folder', '打开一个项目，先看看它怎么跑起来'],
-  ['bot-scribe', 'file', '整理一份材料，提炼要点和待办'],
-  ['room-acceptance', 'users', '看两位智能体协作写一封通知'],
+  ['bot-researcher', 'folder', 'Open a project and see how it runs'],
+  ['bot-scribe', 'file', 'Turn notes into key points and action items'],
+  ['room-acceptance', 'users', 'Watch two agents write a notice together'],
 ] as const
 
 /** The first three starters open the agent or room that does the work. */
@@ -33,19 +33,19 @@ export function TaskWelcome({ sessions, begin, more }: {
         // Never resume another session's write grant or replace an existing draft.
         const session = await sessions.createProject(id, cwd, projectName(cwd).slice(0, 160), 'read-only')
         await ceteApi.listProjects({ action: 'open', cwd: session.project!.cwd }).catch(() => undefined)
-        await begin(id, t("请梳理这个项目的目录结构、启动方法和注意事项，先不要修改文件。"), false, session.id)
+        await begin(id, t("Describe the folder structure, how to start the project and what to watch for. Leave files unchanged."), false, session.id)
       } else if (id === 'bot-scribe') {
-        await begin(id, t("请把下面的材料整理成要点和待办，标明负责人和截止日期。") + '\n\n', false)
+        await begin(id, t("Summarize the following material and list action items with owners and deadlines.") + '\n\n', false)
       } else {
         // Earlier desktop versions seeded this room with three people in a different order.
         const writer = target.members.find(m => m.id === 'bot-scribe')?.name
         const reviewer = target.members.find(m => m.id === 'bot-architect')?.name
         const text = writer && reviewer ? '@' + writer + ' @' + reviewer + ' ' +
-          t("请起草一封简短的上线通知，说明周五晚 8 点更新、预计停机 10 分钟，写清楚对用户的影响。") : ''
+          t("Draft a short release notice for Friday at 8 pm with ten minutes of downtime. Say clearly what users will notice.") : ''
         await begin(id, text, Boolean(text))
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("暂时无法打开，请重试。"))
+      setError(e instanceof Error ? e.message : t("Could not open this task. Try again."))
     } finally { setBusy(false) }
   }
   return <>
