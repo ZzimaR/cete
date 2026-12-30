@@ -23,7 +23,7 @@
 <details>
 <summary>从 GitHub Release 或源码本地安装</summary>
 
-如果搜索不到 Cete，可直接输入包名 `dsh-cete`，或复制[最新版安装包](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz)的链接，粘贴到 **包名或地址**。如需从源码构建，在 Bash 中运行以下命令。
+如果搜索不到 Cete，可在 **包名或地址** 中直接输入 `dsh-cete`。已发布的插件版本可在 [npm](https://www.npmjs.com/package/dsh-cete?activeTab=versions) 查看。如需从源码构建，在 Bash 中运行以下命令。
 
 ```bash
 git clone https://github.com/ZzimaR/cete.git
