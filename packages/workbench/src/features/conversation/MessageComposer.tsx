@@ -287,7 +287,7 @@ export function MessageComposer({
           })}
         </div>
       ) : showSlash ? (
-        <div className="cete_mention_pop" role="listbox" aria-label={t("斜杠命令与技能")}>
+        <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
           {slashOptions.map((opt, i) => {
             const active = i === mentionIdx % slashOptions.length
             return (
