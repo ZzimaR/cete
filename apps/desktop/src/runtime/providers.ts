@@ -7,13 +7,15 @@ import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { responses, type Access, type ChatGPTSession } from './responses.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
-import type { AcpHarnessSpec } from './acp.ts'
+import { resolveGroupedModelId, type AcpHarnessSpec } from './acp.ts'
 import { acpModelStream } from './acp-agent.ts'
 import { resolveAntigravityModelId } from '../plugins/antigravity/index.ts'
+import { harnessIdOf, pluginProviderId } from '@cete/contracts/plugins.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
 import {
   isCustomProviderId,
+  isPluginProviderId,
   isProvider,
   official,
   officialModels,
@@ -37,7 +39,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -164,7 +166,7 @@ export async function* parseStream<T = Frame>(body: ReadableStream<Uint8Array>, 
 
 export interface AcpClientRuntime {
   harnesses: Record<string, AcpHarnessSpec>
-  onContextWindow?: (provider: 'antigravity', model: string, size: number) => void
+  onContextWindow?: (provider: string, model: string, size: number) => void
 }
 
 /** Talks to every connected provider. The settings decide which one an agent without its own model uses. */
@@ -186,18 +188,21 @@ export class ModelClient {
   listProviders() {
     const settings = this.settings()
     const active = settings.provider ?? official
-    const connected = [...(Object.keys(providers) as BuiltInProviderId[]).filter(id =>
-      id === 'antigravity' ? Boolean(settings.antigravity?.connected && settings.antigravity.models.length) : Boolean(this.key(id))),
-      ...(settings.customProviders ?? []).map(item => item.id)]
+    const connected = [
+      ...(Object.keys(providers) as BuiltInProviderId[]).filter(id =>
+        id === 'antigravity' ? Boolean(settings.antigravity?.connected && settings.antigravity.models.length) : Boolean(this.key(id))),
+      ...(settings.pluginHarnesses ?? []).filter(h => h.enabled && h.models.length > 0).map(h => pluginProviderId(h.id)),
+      ...(settings.customProviders ?? []).map(item => item.id),
+    ]
     return [...new Set<ProviderId>([active, ...connected])].flatMap(id => {
-      const info = resolveProviderInfo(id, settings.customProviders)
+      const info = resolveProviderInfo(id, settings.customProviders, settings.pluginHarnesses)
       return info ? [{ id, name: info.name }] : []
     })
   }
 
   listModels(id: string = this.settings().provider ?? official) {
     const settings = this.settings()
-    if (!isProvider(id, settings.customProviders)) return []
+    if (!isProvider(id, settings.customProviders, settings.pluginHarnesses)) return []
     const offered = settings.enabledModels?.[id] ?? (id === official ? officialModels.map(item => item.id)
       : [...(id === settings.provider ? [settings.model] : []), ...(settings.providerModels?.[id] ?? [])])
     return [...new Set(offered)].filter(m => validModel(id, m)).map(model => {
@@ -213,7 +218,7 @@ export class ModelClient {
   resolveModelInfo(provider?: string, model = this.settings().model) {
     const settings = this.settings()
     const id = provider ?? settings.provider ?? official
-    if (!isProvider(id, settings.customProviders)) return {}
+    if (!isProvider(id, settings.customProviders, settings.pluginHarnesses)) return {}
     const { levels, effort, window, own: { compactAt } } = describeModel(settings, id, model)
     return {
       ...(window || compactAt ? { context: { ...(window ? { contextWindow: window } : {}), ...(compactAt ? { compactAt } : {}) } } : {}),
@@ -252,7 +257,8 @@ export class ModelClient {
   private async *request(input: Input, session?: ChatGPTSession): AsyncGenerator<Chunk> {
     const settings = this.settings()
     const requested = input.provider || settings.provider || official
-    const target = isProvider(requested, settings.customProviders) ? resolveProviderInfo(requested, settings.customProviders) : undefined
+    const target = isProvider(requested, settings.customProviders, settings.pluginHarnesses)
+      ? resolveProviderInfo(requested, settings.customProviders, settings.pluginHarnesses) : undefined
     if (!target) throw Error('这个模型的服务商已被移除，请重新选择模型。')
     const { id } = target
     const model = input.model || (id === settings.provider ? settings.model : target.model)
@@ -273,16 +279,19 @@ export class ModelClient {
     }
     if (target.protocol === 'acp') {
       const harness = this.acp?.harnesses[id]
-      if (!harness) throw Error('未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查连接状态。')
+      if (!harness) throw Error(id === 'antigravity'
+        ? '未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查连接状态。'
+        : '该插件模型引擎未启用或不可用，请在「插件」中检查。')
+      const harnessModels = isPluginProviderId(id)
+        ? settings.pluginHarnesses?.find(h => h.id === harnessIdOf(id))?.models
+        : undefined
       const resolvedModel = id === 'antigravity'
         ? resolveAntigravityModelId(settings.antigravity, model, levels.length ? effort : undefined)
-        : model
+        : resolveGroupedModelId(harnessModels, model, levels.length ? effort : undefined)
       yield* acpModelStream(harness, input, {
         modelId: resolvedModel,
         version: manifest.version,
-        onContextWindow: size => {
-          if (id === 'antigravity') this.acp?.onContextWindow?.('antigravity', model, size)
-        },
+        onContextWindow: size => this.acp?.onContextWindow?.(id, model, size),
       })
       return
     }

@@ -29,7 +29,8 @@ import { inspectorPath } from '@cete/contracts/desktop.ts'
 import type { DesktopAppearance, SettingsPatch, TerminalOpen, TestConnectionInput, WindowCommand } from '@cete/contracts/desktop.ts'
 import { languageOf } from '@cete/contracts/language.ts'
 import { CETE_API_PREFIX } from '@cete/contracts/route.ts'
-import { official, isBuiltInProvider, isCustomProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { official, isBuiltInProvider, isCustomProviderId, isPluginProviderId, normalizeProviderBaseUrl, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { harnessIdOf } from '@cete/contracts/plugins.ts'
 
 const origin = 'cete://app'
 const icon = join(__dirname, 'icon.png')
@@ -205,7 +206,14 @@ function followAntigravity(listed: boolean) {
 
 function receive(message: Reply) {
   if (message.kind === 'context-window') {
-    if (message.provider === 'antigravity' && antigravity.recordContextWindow(message.model, message.size)) {
+    let updated = false
+    if (message.provider === 'antigravity') {
+      updated = antigravity.recordContextWindow(message.model, message.size)
+    } else if (isPluginProviderId(message.provider)) {
+      const harnessId = harnessIdOf(message.provider)
+      if (harnessId) updated = integrations.recordHarnessContextWindow(harnessId, message.model, message.size)
+    }
+    if (updated) {
       configure()
       window?.webContents.send('settings:changed', preferences.publicSettings())
     }
@@ -438,7 +446,18 @@ function registerSettings(backups: BackupManager) {
     seal: value => encryptKey(value).encryptedKey,
     open: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
     update: servers => post({ kind: 'extensions', servers }),
+    updateHarnesses: harnesses => {
+      post({ kind: 'harnesses', harnesses })
+      const current = preferences.publicSettings()
+      if (isPluginProviderId(current.provider) && !current.configuredProviders[current.provider]) {
+        const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
+        preferences.save({ provider: next as typeof current.provider || official })
+      }
+      configure()
+      window?.webContents.send('settings:changed', preferences.publicSettings())
+    },
   })
+  preferences.pluginHarnesses = () => integrations.harnessStates()
   ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
   ipcMain.handle('settings:antigravity', async (event, action) => {
     trusted(event)
@@ -526,7 +545,7 @@ function registerSettings(backups: BackupManager) {
       if (input && typeof input === 'object') {
         const isTestingNewCustom = input.provider === undefined && typeof input.baseUrl === 'string'
         const targetId = input.provider ?? current.provider
-        if (!isTestingNewCustom && (targetId === 'chatgpt' || targetId === 'antigravity')) return { status: 'failed' }
+        if (!isTestingNewCustom && (targetId === 'chatgpt' || targetId === 'antigravity' || isPluginProviderId(targetId))) return { status: 'failed' }
         if (!isTestingNewCustom && isBuiltInProvider(targetId)) {
           // Built-in providers always use fixed origins; never accept a caller-supplied baseUrl.
           const key = typeof input.apiKey === 'string' && input.apiKey.trim()
@@ -685,7 +704,11 @@ function launchWorker() {
     if (delay === undefined) showFailure(ready ? 'worker' : 'start')
     else setTimeout(launchWorker, delay)
   })
-  try { configure(); post({ kind: 'extensions', servers: integrations.active() }) } catch { failure = 'start'; child.kill() }
+  try {
+    configure()
+    post({ kind: 'extensions', servers: integrations.active() })
+    post({ kind: 'harnesses', harnesses: integrations.activeHarnesses() })
+  } catch { failure = 'start'; child.kill() }
 }
 
 async function start() {

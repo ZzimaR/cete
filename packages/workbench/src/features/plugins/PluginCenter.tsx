@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ExtensionDashboard, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
+import type { HarnessDraft, PluginHarnessState } from '@cete/contracts/plugins.ts'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -15,10 +16,15 @@ import { SettingGroup, SettingRow } from '../settings/rows.tsx'
 import { SkillCenter, type SkillCenterProps } from '../skills/SkillCenter.tsx'
 import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
+import { HarnessEditor } from './HarnessEditor.tsx'
 import { PlanPluginCard, PlanPluginDetail, planPlugins } from './PlanPlugins.tsx'
 
 function endpoint(item: ServiceDraft) {
   return 'url' in item ? item.url : [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
+}
+
+function harnessCommand(item: HarnessDraft) {
+  return [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
 }
 
 /** Compare three-part versions as numbers. */
@@ -28,18 +34,19 @@ function newer(next: string, current: string) {
   return at >= 0 && a![at]! > b![at]!
 }
 
-/** What a plugin brings, such as "2 个技能 · 1 个智能体". */
-function contents({ skills, agents, services }: PluginBundle) {
+/** What a plugin brings, such as "1 个模型引擎 · 2 个技能 · 1 个智能体". */
+function contents({ harnesses = [], skills, agents, services }: PluginBundle) {
   return [
+    harnesses.length && (harnesses.length === 1 ? t("1 个模型引擎") : t("{count} 个模型引擎", { count: harnesses.length })),
     skills.length && (skills.length === 1 ? t("1 个技能") : t("{count} 个技能", { count: skills.length })),
     agents.length && (agents.length === 1 ? t("1 个智能体") : t("{count} 个智能体", { count: agents.length })),
     services.length && (services.length === 1 ? t("1 个服务") : t("{count} 个服务", { count: services.length })),
   ].filter(Boolean).join(' · ')
 }
 
-function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
+function Plugin({ plugin, installed, approve, back, manage, connect, connectHarness, added }: {
   plugin: PluginBundle; installed?: PluginBundle; approve?: () => void; back: () => void; manage: Manage
-  connect: (item: ServiceDraft) => void; added: () => void
+  connect: (item: ServiceDraft) => void; connectHarness: (item: HarnessDraft) => void; added: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
   const [message, setMessage] = useState('')
@@ -50,10 +57,11 @@ function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
     catch { setProblem(t("创建失败，请检查名称是否已存在。")) }
   }
   // On an update, point at what the reader has not agreed to before.
-  const mark = (group: 'services' | 'skills' | 'agents', item: ServiceDraft | PluginBundle['skills'][number] | PluginBundle['agents'][number]) => {
+  const mark = (group: 'harnesses' | 'services' | 'skills' | 'agents', item: HarnessDraft | ServiceDraft | PluginBundle['skills'][number] | PluginBundle['agents'][number]) => {
     if (!installed) return
     const name = (one: object) => 'id' in one ? one.id : (one as { name: string }).name
-    const before = (installed[group] as (typeof item)[]).find(one => name(one) === name(item))
+    const list = (installed[group] ?? []) as (typeof item)[]
+    const before = list.find(one => name(one) === name(item))
     return !before ? <span className="cete_chip" data-tone="warn">{t("新增")}</span>
       : JSON.stringify(before) !== JSON.stringify(item) ? <span className="cete_chip" data-tone="warn">{t("有改动")}</span> : undefined
   }
@@ -61,6 +69,7 @@ function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
     <SettingRow key={key} label={<>{label}{badge}</>} hint={hint}>
       {!approve && <button type="button" className="cete_btn" onClick={run}>{act}</button>}
     </SettingRow>
+  const harnesses = plugin.harnesses ?? []
   return <PluginDetail mark={<ProviderMark name={plugin.name} />} name={plugin.name} summary={plugin.description ?? contents(plugin)} back={back}
     facts={[
       [t("版本"), installed && installed.version !== plugin.version ? installed.version + ' → ' + plugin.version : plugin.version],
@@ -78,6 +87,8 @@ function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
       onConfirm={() => { setConfirm(false); void manage({ action: 'uninstall', id: plugin.id }) }}
     />}
     {(message || problem) && <Notice tone={problem ? 'error' : 'success'}>{problem || message}</Notice>}
+    {harnesses.length > 0 && <SettingGroup title={t("模型引擎 (ACP)")}>{harnesses.map(item =>
+      row(item.id, item.name, (item.description ? item.description + ' · ' : '') + harnessCommand(item), mark('harnesses', item), t("连接引擎"), () => connectHarness(item)))}</SettingGroup>}
     {plugin.skills.length > 0 && <SettingGroup title={t("技能")}>{plugin.skills.map(skill =>
       row(skill.name, skill.name, skill.instructions, mark('skills', skill), t("添加技能"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
     {plugin.agents.length > 0 && <SettingGroup title={t("智能体")}>{plugin.agents.map(bot =>
@@ -88,8 +99,8 @@ function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
       <button type="button" className="cete_btn cete_btn_sm" onClick={back}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={approve}>{t("确认安装")}</button>
     </>}>
-      {t("安装或替换同名插件不会自动运行程序、访问网络或授权工具。服务需另行配置。")}
-      {plugin.services.some(s => 'command' in s) && t("本地程序将以你的系统账户运行。")}
+      {t("安装或替换同名插件不会自动运行程序、访问网络或授权工具。服务和引擎需另行配置。")}
+      {(plugin.services.some(s => 'command' in s) || harnesses.length > 0) && t("本地程序将以你的系统账户运行。")}
       {plugin.services.some(s => 'url' in s) && t("远程服务会收到你批准的工具参数。")}
     </Notice>}
   </PluginDetail>
@@ -113,6 +124,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const [bots, setBots] = useState<PublicBotRecord[]>([])
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState<ServiceDraft>()
+  const [harnessDraftState, setHarnessDraftState] = useState<HarnessDraft>()
   const [problem, setProblem] = useState('')
   const [detail, setDetail] = useState('')
   /** The plugin whose page is open, by its id. A built-in one is named after its plan. */
@@ -133,15 +145,21 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     finally { setBusy(false) }
   }
   useEffect(() => { void manage({ action: 'list' }); loadBots() }, [])
-  const reset = () => { setOpened(''); setDraft(undefined); setProblem(''); setState(prev => ({ ...prev, preview: undefined })) }
+  const reset = () => { setOpened(''); setDraft(undefined); setHarnessDraftState(undefined); setProblem(''); setState(prev => ({ ...prev, preview: undefined })) }
   const connect = (service: ServiceDraft) => {
     if (state.servers.some(s => s.id === service.id)) { setProblem(t("服务标识已存在，请先管理原服务。")); return }
     setTab('services')
     setDraft(service)
   }
+  const connectHarness = (harness: HarnessDraft) => {
+    setOpened('')
+    setTab('installed')
+    setHarnessDraftState(harness)
+  }
   const change = (server: ServiceSummary) => void manage({ action: 'set', id: server.id, enabled: !server.enabled,
     roles: server.roles, selected: server.selected })
-  const shared = { manage, connect, added: () => { loadBots(); void props.onChanged() } }
+  const toggleHarness = (harness: PluginHarnessState) => void manage({ action: 'set-harness', id: harness.id, enabled: !harness.enabled })
+  const shared = { manage, connect, connectHarness, added: () => { loadBots(); void props.onChanged() } }
   const open = (next: PluginTab) => {
     reset(); setTab(next)
     if (next === 'market' && !state.market) void manage({ action: 'market' })
@@ -173,16 +191,31 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
         </SettingRow>)}
         {!busy && !state.servers.length && <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有 MCP 服务")}>
           {t("连接本地程序或远程服务，再选择工具和智能体。")}</Empty>}
-      </SettingGroup> : tab === 'installed' ? plan ? <PlanPluginDetail id={plan} back={reset} />
+      </SettingGroup> : tab === 'installed' ? harnessDraftState ? <HarnessEditor initial={harnessDraftState}
+        existing={state.harnesses?.find(item => item.id === harnessDraftState.id)}
+        taken={(state.harnesses ?? []).map(item => item.id)} manage={manage} close={reset} />
+        : plan ? <PlanPluginDetail id={plan} back={reset} />
         : plugin ? <Plugin key={plugin.id} {...shared} plugin={plugin} back={reset} /> : <>
         <SettingGroup title={t("连接订阅方案")}>
           <PluginGrid>{planPlugins.map(id => <PlanPluginCard key={id} id={id} open={() => setOpened(id)} />)}</PluginGrid>
+        </SettingGroup>
+        <SettingGroup title={t("外部模型引擎 (ACP)")} note={t("通过标准 ACP 协议接入其他本机模型或编码引擎，启用后直接出现在模型列表中。")}
+          action={<button type="button" className="cete_btn" onClick={() => setHarnessDraftState({ id: '', name: '', command: '', args: ['acp'] })}>
+            <Icon name="plus" size={14} />{t("添加 ACP 引擎")}</button>}>
+          {(state.harnesses ?? []).map(harness => <SettingRow key={harness.id}
+            label={<><Icon name="terminal" size={15} /> {harness.name} <span className="cete_chip">ACP</span></>}
+            hint={<>{harness.enabled ? t("已启用") : t("已停用")} · {t("{count} 个模型", { count: harness.models.length })}
+              {harness.hasKey && ' · ' + t("系统加密")}<br />{harnessCommand(harness)}</>}>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => toggleHarness(harness)}>{harness.enabled ? t("停用") : t("启用")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'refresh-harness', id: harness.id })}>{t("刷新")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={() => setHarnessDraftState(harness)}>{t("管理")}</button>
+          </SettingRow>)}
         </SettingGroup>
         <SettingGroup title={t("我的插件")} action={state.plugins.length > 0 && fromFolder}>
           {state.plugins.length ? <PluginGrid>{state.plugins.map(item => <PluginCard key={item.id} mark={<ProviderMark name={item.name} />} name={item.name}
             summary={item.description ?? contents(item)} note={item.version + (item.description ? ' · ' + contents(item) : '')} open={() => setOpened(item.id)} />)}</PluginGrid>
             : !busy && <div>
-              <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有安装插件")}>{t("插件可以带来技能、智能体和 MCP 服务。")}</Empty>
+              <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有安装插件")}>{t("插件可以带来模型引擎、技能、智能体和 MCP 服务。")}</Empty>
               <div className="cete_extension_actions" data-center="">
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => open('market')}>{t("浏览插件市场")}</button>{fromFolder}
               </div>
