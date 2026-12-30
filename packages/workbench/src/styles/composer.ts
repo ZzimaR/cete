@@ -76,7 +76,7 @@ export const composerStyles = `
   position: relative;
   max-width: var(--cete-content-width);
   margin: 0 auto;
-  padding: 12px 12px 10px calc(var(--cete-content-inset) - 1px);
+  padding: 12px calc(var(--cete-content-inset) - 1px) 10px;
   border-radius: 12px;
   border: 1px solid var(--cete-border-input);
   background: var(--cete-surface-raised);

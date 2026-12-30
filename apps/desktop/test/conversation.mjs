@@ -9,9 +9,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { launch } from './launch.mjs'
+import { openApp } from './ui/app.mjs'
 import { openSection } from './ui/navigation.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
+
+const assertReplyOrder = async turn => {
+  assert.equal(await turn.evaluate(el => {
+    const blocks = Array.from(el.children)
+    const progress = blocks.findIndex(block => block.classList.contains('cete_turn_body') && block.textContent.includes('I will write the report.'))
+    const final = blocks.findIndex(block => block.classList.contains('cete_turn_body') && block.textContent.includes('Paragraph 29'))
+    return progress >= 0 && final > progress && blocks.slice(progress + 1, final).some(block => block.classList.contains('cete_process'))
+  }), true, 'The completed reply retains the progress, work, and final text in order')
+}
 
 const temp = mkdtempSync(join(tmpdir(), 'cete-conversation-'))
 const profile = join(temp, 'profile'), work = join(temp, 'shop')
@@ -95,6 +105,8 @@ const server = createServer(async (req, res) => {
       function: { name: 'write', arguments: JSON.stringify({ file_path: 'report.md', content: 'one\ntwo\n' }) } }] })
     return end('tool_calls')
   }
+  send({ reasoning_content: 'The report is on disk.' })
+  await wait(850)
   send({ content: '\n\n' + Array.from({ length: 30 }, (_, i) => 'Paragraph ' + i).join('\n\n') })
   end('stop')
 })
@@ -122,7 +134,8 @@ try {
     await page.evaluate(origin => window.ceteDesktop.saveSettings({ upsertCustomProvider: { name: 'Fixture', baseUrl: origin + '/v1',
       model: 'test', protocol: 'openai', apiKey: 'fixture-only-key' }, activateCustomProvider: true }),
     'http://127.0.0.1:' + server.address().port)
-    await page.locator('.cete_item').filter({ hasText: 'Moby' }).first().click()
+    const moby = page.locator('.cete_item').filter({ has: page.getByText('Moby', { exact: true }) })
+    await moby.click()
     const status = page.locator('.cete_process[data-live] .cete_process_line')
     const moving = () => status.evaluate(line => line.getAnimations({ subtree: true })
       .filter(animation => animation.effect.getTiming().iterations === Infinity).length)
@@ -146,6 +159,14 @@ try {
     await shot('preparing')
     console.log('The live status keeps moving between calls')
 
+    await status.getByText('The report is on disk.', { exact: true }).waitFor()
+    assert.equal(await page.locator('.cete_turn[data-live=true]').evaluate(turn => {
+      const progress = Array.from(turn.querySelectorAll('.cete_turn_body')).find(body => body.textContent.includes('I will write the report.'))
+      const working = turn.querySelector('.cete_process[data-live]')
+      return !!(progress && working && (progress.compareDocumentPosition(working) & Node.DOCUMENT_POSITION_FOLLOWING))
+    }), true, 'The next thinking state follows the words already sent')
+    await shot('interleaved-progress')
+
     const card = page.locator('.cete_changes')
     await card.waitFor()
     await page.waitForTimeout(1200)
@@ -154,15 +175,18 @@ try {
     const composerTop = () => page.locator('.cete_composer').evaluate(el => el.getBoundingClientRect().top)
     assert.ok(await bottomOf(card) <= await composerTop(), 'The changed files hide behind the composer')
     const edges = locator => locator.evaluate(el => { const { left, right } = el.getBoundingClientRect(); return [Math.round(left), Math.round(right)] })
-    const [boxLeft, boxRight] = await edges(page.locator('.cete_composer'))
     const [cardLeft, cardRight] = await edges(card)
     const portrait = await edges(page.locator('.cete_turn_head > :is(.cete_profile_trigger, .cete_av)').last())
-    assert.equal(portrait[0] - boxLeft, boxRight - cardRight, 'The portrait and file card balance over the composer')
-    assert.ok(portrait[0] - boxLeft >= 12 && portrait[0] - boxLeft <= 20)
-    assert.equal((await edges(page.locator('.cete_composer textarea')))[0], portrait[0])
-    assert.ok(cardLeft - portrait[1] >= 8, 'Leave space between the portrait and reply')
+    const [inputLeft, inputRight] = await edges(page.locator('.cete_composer textarea'))
+    assert.equal(cardLeft, inputLeft, 'The reading column and input text start together')
+    assert.ok(Math.abs(cardRight - inputRight) <= 1, 'The reading column and input text end together')
+    assert.ok(cardLeft - portrait[1] >= 8, 'The portrait has its own gutter')
+    const composer = page.locator('.cete_composer')
+    const composerWidth = async () => Math.round((await composer.boundingBox()).width)
+    assert.equal(await composerWidth(), 736, 'The composer reaches its width cap on desktop')
     assert.equal((await edges(page.locator('.cete_turn_name').last()))[0], cardLeft)
     assert.equal((await edges(page.locator('.cete_turn_body > .cete_md').last()))[0], (await edges(card))[0])
+    await assertReplyOrder(page.locator('.cete_turn[data-role=bot]').last())
     await shot('changes')
     // Content that grows after the reply stays in view, but a step the reader opens does not move away.
     const grow = height => page.locator('.cete_changes').evaluate((el, value) => { el.style.minHeight = value }, height)
@@ -179,6 +203,21 @@ try {
     assert.equal(await top(), before)
     await grow('')
     console.log('New content is followed and opened steps stay in place')
+
+    const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+    await page.setViewportSize({ width: 1920, height: viewport.height })
+    assert.equal(await composerWidth(), 736, 'Extra space does not widen the composer')
+    assert.equal((await edges(card))[0], (await edges(composer.locator('textarea')))[0], 'The reply stays aligned on an extra-wide display')
+    await shot('wide-composer')
+    await page.setViewportSize({ width: 820, height: viewport.height })
+    assert.ok(await composerWidth() < 736, 'The composer shrinks with the conversation')
+    const latestReply = page.locator('.cete_turn[data-role=bot]').last()
+    await latestReply.scrollIntoViewIfNeeded()
+    await latestReply.locator('.cete_turn_head').scrollIntoViewIfNeeded()
+    assert.equal(await latestReply.locator('.cete_turn_head > :is(.cete_profile_trigger, .cete_av)').evaluate(el => getComputedStyle(el).position),
+      'static', 'On a narrow conversation the portrait shares the name line')
+    await shot('compact-reply')
+    await page.setViewportSize(viewport)
 
     const panel = page.locator('.cete_file_preview')
     const toggle = page.locator('.cete_header_actions').getByRole('button', { name: /侧栏/ }).last()
@@ -300,7 +339,21 @@ try {
     console.log('Links and quitting are asked about in the window')
   } catch (err) {
     await shot('conversation-issue')
+    if (errors.length) console.error('Renderer errors:', errors)
     throw err
+  }
+
+  const restored = await openApp({ profile, language: 'en-US', colorScheme: 'dark' })
+  try {
+    await restored.page.locator('.cete_item').filter({ has: restored.page.getByText('Moby', { exact: true }) }).click()
+    const report = restored.page.locator('.cete_turn[data-role=bot]').filter({ hasText: 'Paragraph 29' })
+    await assertReplyOrder(report)
+    await report.getByText('I will write the report.', { exact: true }).scrollIntoViewIfNeeded()
+    assert.equal(await restored.page.evaluate(() => document.documentElement.lang), 'en')
+    if (process.env.CETE_SHOTS) await restored.page.screenshot({ path: join(process.env.CETE_SHOTS, 'restored-dark-english.png') })
+    console.log('The reply keeps its stages after restarting in dark English')
+  } finally {
+    await restored.close()
   }
 } finally {
   // A failed step can leave a reply running. Leave without asking anyone.

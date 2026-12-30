@@ -10,10 +10,12 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '@cete/contracts/quote.ts'
 import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
+import { isReplyStage } from '@cete/contracts/sessions/reply-stages.ts'
 import { ceteApi } from '../../api/index.ts'
 import { BotAvatar, type AvatarState } from '../../components/avatars/avatars.tsx'
 import { ContextTraceBar, formatDuration, MessageActions } from './chatParts.tsx'
 import { ReplyProcess } from './ReplyProcess.tsx'
+import { ReplySequence } from './ReplySequence.tsx'
 import { TodoList } from './TodoList.tsx'
 import { PlanCard } from './PlanCard.tsx'
 import { SelectionQuote } from './SelectionQuote.tsx'
@@ -86,15 +88,25 @@ export function MessageList({
   const [confirmCascade, setConfirmCascade] = useState<{ title: string; message: string; confirmLabel: string; run: () => Promise<void> } | null>(null)
   useEffect(() => { setProfileId(''); setConfirmCascade(null) }, [selectedId])
   // Steps opened while a reply was being written stay open once it is done.
-  const watched = useRef(new Map<string, { startedAt: number; known: Set<string> }>())
-  const keptOpen = useRef(new Set<string>())
-  const wasWatched = (msg: MessageRecord) => {
+  const watched = useRef(new Map<string, { startedAt: number; known: Set<string>; stages: Set<number> }>())
+  const keptOpen = useRef(new Map<string, Set<number>>())
+  const watchedStages = (msg: MessageRecord) => {
     const speaker = msg.senderId ?? selectedId
-    if (watched.current.get(speaker)?.known.has(msg.id) === false) {
+    const view = watched.current.get(speaker)
+    if (view && !view.known.has(msg.id)) {
       watched.current.delete(speaker)
-      keptOpen.current.add(msg.id)
+      keptOpen.current.set(msg.id, view.stages)
     }
-    return keptOpen.current.has(msg.id)
+    return keptOpen.current.get(msg.id)
+  }
+  const watchStage = (draft: StreamingDraft, index: number, open: boolean) => {
+    const known = watched.current.get(draft.botId)
+    const view = known?.startedAt === draft.startedAt ? known
+      : { startedAt: draft.startedAt, known: new Set(messages.map(m => m.id)), stages: new Set<number>() }
+    if (open) view.stages.add(index)
+    else view.stages.delete(index)
+    if (view.stages.size) watched.current.set(draft.botId, view)
+    else watched.current.delete(draft.botId)
   }
 
   const lastMessage = messages.at(-1)?.id
@@ -282,9 +294,15 @@ export function MessageList({
       {model && <span>{model}</span>}
       {tokens && <span>{tokens}</span>}
     </span> : null
-    const processDetails = msg.reasoning || msg.steps?.length ? (
+    const opened = watchedStages(msg)
+    const ordered = !msg.plan && body === msg.text && Array.isArray(msg.replyStages) && msg.replyStages.length > 1 &&
+      msg.replyStages.every(isReplyStage)
+    const expand = expandedReplies || (failed && !stopped)
+    const processDetails = ordered ? <ReplySequence stages={msg.replyStages!} steps={msg.steps ?? []} thinkingMs={msg.thinkingMs}
+      durationMs={msg.durationMs} expanded={expand} opened={opened} workspace={workspace} senderId={msg.senderId} senderName={msg.senderName}
+      latest={msg.id === lastMessage && !sending} /> : msg.reasoning || msg.steps?.length ? (
       <ReplyProcess key={String(expandedReplies)} reasoning={msg.reasoning} thinkingMs={msg.thinkingMs} steps={msg.steps ?? []} durationMs={msg.durationMs}
-        open={expandedReplies || (failed && !stopped) || wasWatched(msg)} workspace={workspace}
+        open={expand || !!opened?.has(0)} workspace={workspace}
         senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />
     ) : null
     return (
@@ -311,11 +329,11 @@ export function MessageList({
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
         </div>
         {processDetails}
-        {msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
+        {!ordered && msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
           {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("Past reply · Shared decision expired, withdrawn or under review")}</span>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
-          {!body ? null : msg.plan
+          {!body || ordered ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
             : <SafeMarkdown workspace={workspace} text={body} />}
           {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}
@@ -420,6 +438,8 @@ export function MessageList({
   const renderDraft = (d: StreamingDraft) => {
     const caret = d.reasoningStartedAt === undefined && !d.reconnect && <span className="cete_caret" />
     const speaker = botById.get(d.botId)
+    const watchedDraft = watched.current.get(d.botId)
+    const opened = watchedDraft?.startedAt === d.startedAt ? watchedDraft.stages : undefined
     const state = run?.speakers?.get(d.botId)
     const phase: AvatarState = waitingHere(d.botId) ? 'waiting' : state
       ? state.waiting ? 'waiting' : state.phase
@@ -438,21 +458,17 @@ export function MessageList({
           ) : null}
           <span className="cete_turn_time">{formatTime(d.startedAt)}</span>
         </div>
-        <ReplyProcess key={String(expandedReplies)} reasoning={d.reasoning} thinkingMs={d.thinkingMs} steps={d.steps}
-          live={d}
-          open={expandedReplies || watched.current.get(d.botId)?.startedAt === d.startedAt}
-          onToggle={open => {
-            if (open) watched.current.set(d.botId, { startedAt: d.startedAt, known: new Set(messages.map(m => m.id)) })
-            else watched.current.delete(d.botId)
-          }}
-          workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} />
-        <TodoList steps={d.steps} live />
+        {!planning ? <ReplySequence stages={d.replyStages ?? []} steps={d.steps} thinkingMs={d.thinkingMs} live={d}
+          expanded={expandedReplies} opened={opened} onToggle={(index, open) => watchStage(d, index, open)}
+          workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} /> : <>
+          <ReplyProcess key={String(expandedReplies)} reasoning={d.reasoning} thinkingMs={d.thinkingMs} steps={d.steps}
+            live={d} open={expandedReplies || !!opened?.has(0)} onToggle={open => watchStage(d, 0, open)}
+            workspace={workspace} waitingCalls={waitingCalls} senderId={d.botId} senderName={d.botName} />
+          <TodoList steps={d.steps} live />
+        </>}
         <div className="cete_turn_body">
           {renderPermissionNotice(speaker, d.steps)}
-          {d.text ? (
-            <div className="cete_streaming">{planning ? <PlanCard workspace={workspace} text={d.text} caret={caret} />
-              : <><SafeMarkdown workspace={workspace} text={d.text} />{caret}</>}</div>
-          ) : null}
+          {planning && d.text && <div className="cete_streaming"><PlanCard workspace={workspace} text={d.text} caret={caret} /></div>}
         </div>
       </div>
     )

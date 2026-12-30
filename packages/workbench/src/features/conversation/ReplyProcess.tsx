@@ -27,10 +27,11 @@ function Swimmer() {
  * One line that says how a reply came about, with the steps behind it.
  * A reply keeps this line in the same place while it is being written and after it is done.
  */
-export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, durationMs, live, open, onToggle, workspace, waitingCalls, senderId, senderName }: {
+export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, stepOffset = 0, durationMs, live, open, onToggle, workspace, waitingCalls, senderId, senderName }: {
   reasoning?: string
   thinkingMs?: number
   steps: ToolStep[]
+  stepOffset?: number
   durationMs?: number
   /** Set while the reply is still being written. */
   live?: Pick<ReplyProgress, 'startedAt' | 'reasoningStartedAt' | 'textAt' | 'reconnect'>
@@ -57,6 +58,7 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
   const errors = failed.length > 0 && <span className="cete_process_failed">{t("{count} failed", { count: failed.length })}</span>
 
   const summary = processSummary(steps)
+  const stepCount = stepOffset + steps.length
 
   const line = live ? <>
     {waiting ? null : current ? <Swimmer /> : <Bubbles />}
@@ -73,7 +75,7 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
       {live.reasoningStartedAt !== undefined && <span>{latestThought(reasoning)}</span>}
     </>}
     {errors}
-    <span className="cete_process_clock">{[steps.length ? t("Step {count}", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>
+    <span className="cete_process_clock">{[stepCount ? t("Step {count}", { count: stepCount }) : '', time].filter(Boolean).join(' · ')}</span>
   </> : <>
     {steps.length ? <>
       {summary && <strong>{summary}</strong>}
