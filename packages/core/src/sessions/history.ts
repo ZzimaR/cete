@@ -311,6 +311,7 @@ export class SessionHistory {
       ...(msg.dmFromAvatar ? { dmFromAvatar: msg.dmFromAvatar } : {}),
       ...(msg.finishedCommand ? { finishedCommand: msg.finishedCommand } : {}),
       text: msg.text,
+      ...(msg.replyStages?.length ? { replyStages: msg.replyStages } : {}),
       ...(msg.reasoning ? { reasoning: msg.reasoning } : {}),
       ...(msg.changes?.length && { changes: msg.changes }),
       ...(msg.steps && msg.steps.length > 0 ? { steps: msg.steps } : {}),

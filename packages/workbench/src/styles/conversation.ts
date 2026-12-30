@@ -2,6 +2,7 @@ export const conversationStyles = `
 /* ── Main column ────────────────────────────────────────────────────────────── */
 .cete_main {
   container: conversation / inline-size;
+  --cete-content-width: 736px;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -435,6 +436,7 @@ export const conversationStyles = `
 .cete_turn[data-role=bot]:has(+ .cete_turn[data-role=bot]) { margin-bottom: -14px; }
 .cete_turn[data-role=user]:has(+ .cete_turn) { margin-bottom: -8px; }
 .cete_turn > .cete_process { margin-bottom: 8px; }
+.cete_turn > .cete_turn_body + .cete_process { margin-top: 8px; }
 .cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta > span:nth-child(n+2) { display: none; }
 .cete_turn:has(> .cete_process:not([open])) .cete_reply_footer > .cete_msg_meta { opacity: 0.72; }
 .cete_turn:hover .cete_reply_footer > .cete_msg_meta { opacity: 1; }
@@ -740,17 +742,10 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 .cete_profile p { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); overflow-wrap: anywhere; }
 .cete_profile .cete_workspace_actions { justify-content: flex-start; margin-top: 16px; gap: 7px; flex-wrap: wrap; }
 .cete_profile .cete_btn { padding-inline: 9px; }
-/* Keep the portrait inside the thread. On narrow screens it shares the name line
-   so the reply and file cards can use the full width. */
-@media (min-width: 768px) {
-  @container conversation (min-width: 460px) {
-    .cete_turn:has(> .cete_turn_head > :is(.cete_profile_trigger, .cete_av)) {
-      --portrait-column: 40px;
-      padding-inline-start: var(--portrait-column);
-    }
-    .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: calc(-1 * var(--portrait-column)); top: -3px; }
-    .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
-  }
+/* A wide conversation can put the portrait in the margin without giving up reading width. */
+@container conversation (min-width: 900px) {
+  .cete_turn_head > :is(.cete_profile_trigger, .cete_av) { position: absolute; inset-inline-start: -40px; top: -3px; }
+  .cete_turn_head:has(> :is(.cete_profile_trigger, .cete_av)) { min-height: 24px; margin-bottom: 3px; }
 }
 @container conversation (max-width: 440px) {
   .cete_shell .cete_edit_inline textarea.cete_textarea { font-size: 16px; }

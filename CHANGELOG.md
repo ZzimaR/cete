@@ -6,6 +6,9 @@
 
 ### 简体中文
 
+- 对话按阶段显示思考、工具活动和进展文字。新一轮思考出现在已发出的进展文字之后，回复完成后也保留这些阶段。
+- 聊天正文和输入框对齐，输入框宽度最多为 736 像素。头像在宽屏时放在正文左侧，在空间不足时与名字同排。
+
 - **工作台国际化改为英文源键。** `packages/workbench` 界面文案改为以英文作为源键（同名不同义的文案通过 `ctx::` 前缀消歧，英文模式下由 `stripContext()` 去除），简体中文译文移至 `packages/workbench/src/i18n/zh-*.ts`；运行时、后端与持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容，并新增 `test/i18n-coverage.test.ts` 在 CI 中校验中文覆盖率。
 
 - **统一会话与群聊权限。** 打开项目后不再强行锁成只读，私聊可按会话自由切换权限；群聊支持在盾牌菜单和群概览侧栏里直接按当前会话调整每位成员的权限，或一键切换「全群只读」。ACP/Antigravity 智能体在「自动改文件」模式下同样支持免问联网搜索。
@@ -114,6 +117,9 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Conversations group reasoning, tool activity, and progress text into stages. New reasoning follows earlier progress text, and the stages stay visible after the reply finishes.
+- The conversation aligns with the composer, which is capped at 736 pixels. Avatars sit beside the column when there is room and next to the sender name on narrow views.
 
 - **English-key i18n for the workbench.** `packages/workbench` UI copy now uses English source keys (with optional `ctx::` disambiguation prefixes stripped by `stripContext()` in English mode) and Simplified Chinese translations in `packages/workbench/src/i18n/zh-*.ts`. Runtime, backend and persisted Chinese messages remain compatible via `en-host.ts` and `en-contracts.ts`, and `test/i18n-coverage.test.ts` enforces Chinese coverage in CI.
 

@@ -32,6 +32,24 @@ test('a retry drops only the words of the failed attempt', () => {
   assert.equal(play([0, { ...at, type: 'text-delta', delta: 'a' }]).reconnect, undefined)
 })
 
+test('new reasoning and tools follow the progress text, and retries leave earlier stages in place', () => {
+  const first = { ...at, type: 'text-delta', delta: 'I will check.' } as const
+  const called = { ...at, type: 'tool-call', step } as const
+  const thought = { ...at, type: 'reasoning-delta', delta: 'A discarded thought.' } as const
+  const text = { ...at, type: 'text-delta', delta: 'Discarded text.' } as const
+  const reply = play([1, first], [2, called], [3, thought], [4, text],
+    [5, { ...at, type: 'tool-result', step: { ...step, status: 'done' } }],
+    [6, { ...at, type: 'model-retry', notice: { attempt: 1, maxAttempts: 5, delayMs: 1000 },
+      discarded: { text: text.delta.length, reasoning: thought.delta.length } }],
+    [7, { ...at, type: 'reasoning-delta', delta: 'The file is ready.' }],
+    [8, { ...at, type: 'text-delta', delta: 'Done.' }])
+  assert.deepEqual(reply.replyStages, [
+    { reasoning: '', text: 'I will check.', calls: [] },
+    { reasoning: 'The file is ready.', text: 'Done.', calls: [step.callId] },
+  ])
+  assert.equal(reply.steps[0]!.status, 'done')
+})
+
 test('the status line shows the last finished thought', () => {
   assert.equal(latestThought(''), '')
   assert.equal(latestThought('先看 cart.mjs'), '先看 cart.mjs')
