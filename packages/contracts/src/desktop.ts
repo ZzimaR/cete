@@ -3,6 +3,7 @@ import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
 import type { Effort } from './reasoning.ts'
 import type { ModelOptions } from './model-options.ts'
+import type { HarnessDraft, HarnessModel, PluginHarnessState } from './plugins.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
 export const importPath = CETE_API_PREFIX + 'local-history'
@@ -62,15 +63,7 @@ export interface ChatGPTState {
   models: { slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number }[]
 }
 
-export interface AntigravityModel {
-  slug: string
-  name: string
-  /** Underlying ACP model IDs keyed by effort, when variants are grouped. */
-  variants?: Partial<Record<Effort, string>>
-  efforts?: Effort[]
-  defaultEffort?: Effort
-  contextWindow?: number
-}
+export type AntigravityModel = HarnessModel
 
 export interface AntigravityState {
   connected: boolean
@@ -87,6 +80,8 @@ export interface AntigravityResult {
 export interface DesktopSettings {
   chatGPT?: ChatGPTState
   antigravity?: AntigravityState
+  /** Configured ACP model engines contributed by installed plugins. */
+  pluginHarnesses?: PluginHarnessState[]
   provider: ProviderId
   model: string
   reasoningEffort: Effort
@@ -294,6 +289,8 @@ export interface PluginBundle {
   /** One or two sentences about what it is for. */
   description?: string
   services: ServiceDraft[]
+  /** Declarative ACP model engines (optional in older manifests). */
+  harnesses?: HarnessDraft[]
   skills: { name: string; instructions: string }[]
   agents: { name: string; systemPrompt: string }[]
 }
@@ -303,15 +300,21 @@ export type ExtensionAction =
   | { action: 'test'; draft: ServiceDraft; key?: string; values?: Record<string, string> }
   | { action: 'save'; ticket: string; roles: string[]; selected: string[] }
   | { action: 'set'; id: string; enabled: boolean; roles: string[]; selected: string[] }
+  | { action: 'test-harness'; draft: HarnessDraft; values?: Record<string, string> }
+  | { action: 'save-harness'; ticket: string }
+  | { action: 'set-harness'; id: string; enabled: boolean }
+  | { action: 'refresh-harness' | 'delete-harness'; id: string }
   | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string }
   | { action: 'install'; ticket: string }
 export interface ExtensionDashboard {
   servers: ServiceSummary[]
+  harnesses?: PluginHarnessState[]
   plugins: PluginBundle[]
   market?: MarketItem[]
   program?: string
   ticket?: string
   tested?: ServiceSummary
+  testedHarness?: PluginHarnessState
   preview?: PluginBundle
   error?: string
   /** What a local program wrote before it failed. */

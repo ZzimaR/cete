@@ -1,4 +1,4 @@
-import { official, type ProviderId } from './providers.ts'
+import { isPluginProviderId, official, type ProviderId } from './providers.ts'
 
 /** Level names are the same in every language, as the providers write them. */
 export const effortNames = {
@@ -9,8 +9,9 @@ export type Effort = keyof typeof effortNames
 /** The strongest level an endpoint accepts, as told by the user. `none` sends no strength at all. */
 export type LevelRange = 'none' | 'high' | 'xhigh' | 'max'
 
-/** Only DeepSeek, ChatGPT and Antigravity have a complete list of levels. Elsewhere the user may know more than Cete. */
-export const levelsEditable = (provider: ProviderId) => provider !== official && provider !== 'chatgpt' && provider !== 'antigravity'
+/** Only DeepSeek, ChatGPT, Antigravity and ACP harnesses have a complete list of levels. Elsewhere the user may know more than Cete. */
+export const levelsEditable = (provider: ProviderId) =>
+  provider !== official && provider !== 'chatgpt' && provider !== 'antigravity' && !isPluginProviderId(provider)
 
 /** Only expose distinct strengths known to work on the selected endpoint. */
 export function supportedEfforts(provider: ProviderId, model: string, own?: LevelRange): Effort[] {
@@ -71,10 +72,12 @@ export function contextWindow(provider: ProviderId, model: string): number | und
   if (provider === official) return 1_000_000
   if (provider === 'anthropic') return claudeWindow(model)
   if (provider === 'minimax' && /^MiniMax-M(?:3|3\.1-Flash|4|4-Highspeed)$/.test(model)) return 1_000_000
-  if (provider === 'antigravity') {
+  if (provider === 'antigravity' || isPluginProviderId(provider)) {
     if (/^claude-/i.test(model)) return claudeWindow(model)
     if (/^gemini-/i.test(model)) return 1_048_576
-    return 1_048_576
+    if (/^gpt-6(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(model)) return 272_000
+    if (/^gpt-5(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(model)) return 272_000
+    return provider === 'antigravity' ? 1_048_576 : undefined
   }
   if (provider === 'gemini') {
     if (/^gemini-/i.test(model)) return 1_048_576

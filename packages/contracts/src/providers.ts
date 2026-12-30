@@ -17,7 +17,8 @@ export const providers = {
 
 export type BuiltInProviderId = keyof typeof providers
 export type CustomProviderId = `custom:${string}`
-export type ProviderId = BuiltInProviderId | CustomProviderId
+export type PluginProviderId = `plugin:${string}`
+export type ProviderId = BuiltInProviderId | CustomProviderId | PluginProviderId
 
 /** The request format an endpoint understands. */
 export type Protocol = 'openai' | 'anthropic' | 'acp'
@@ -58,10 +59,22 @@ export function isCustomProviderId(value: unknown): value is CustomProviderId {
   return typeof value === 'string' && /^custom:[a-z0-9][a-z0-9_-]{0,47}$/.test(value)
 }
 
-export function isProvider(value: unknown, customProviders?: readonly CustomProvider[]): value is ProviderId {
+export function isPluginProviderId(value: unknown): value is PluginProviderId {
+  return typeof value === 'string' && /^plugin:[a-z][a-z0-9_]{0,19}$/.test(value)
+}
+
+export function isProvider(
+  value: unknown,
+  customProviders?: readonly CustomProvider[],
+  pluginHarnesses?: readonly { id: string }[],
+): value is ProviderId {
   if (isBuiltInProvider(value)) return true
   if (isCustomProviderId(value) && Array.isArray(customProviders)) {
     return customProviders.some(item => item.id === value)
+  }
+  if (isPluginProviderId(value) && Array.isArray(pluginHarnesses)) {
+    const harnessId = value.slice('plugin:'.length)
+    return pluginHarnesses.some(item => item.id === harnessId)
   }
   return false
 }
@@ -90,6 +103,9 @@ export function resolveProviderEndpoint(id: ProviderId, customUrl?: unknown, cus
     const protocol: Protocol = id === 'anthropic' ? 'anthropic' : id === 'antigravity' ? 'acp' : 'openai'
     return { url: providers[id].url, protocol, isCustom: false }
   }
+  if (isPluginProviderId(id)) {
+    return { url: '', protocol: 'acp', isCustom: false }
+  }
   const url = normalizeProviderBaseUrl(customUrl)
   return url ? { url, protocol: customProtocol === 'anthropic' ? 'anthropic' : 'openai', isCustom: true } : undefined
 }
@@ -97,7 +113,14 @@ export function resolveProviderEndpoint(id: ProviderId, customUrl?: unknown, cus
 export function resolveProviderInfo(
   id: ProviderId,
   customProviders?: readonly CustomProvider[],
+  pluginHarnesses?: readonly { id: string; name: string; models?: readonly { slug: string }[] }[],
 ): (ProviderEndpoint & { id: ProviderId; name: string; model: string }) | undefined {
+  if (isPluginProviderId(id)) {
+    const harnessId = id.slice('plugin:'.length)
+    const harness = pluginHarnesses?.find(item => item.id === harnessId)
+    if (!harness) return undefined
+    return { id, name: harness.name, model: harness.models?.[0]?.slug ?? '', url: '', protocol: 'acp', isCustom: false }
+  }
   const builtIn = isBuiltInProvider(id) ? providers[id] : undefined
   const custom = builtIn ? undefined : customProviders?.find(item => item.id === id)
   const info = builtIn ?? custom
@@ -108,7 +131,7 @@ export function resolveProviderInfo(
 
 /** Check the shape of a key before it is sent anywhere. An empty key means none. */
 export function validKey(id: ProviderId, key: string) {
-  if (id === 'chatgpt' || id === 'antigravity') return false
+  if (id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id)) return false
   if (!key) return true
   if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
   if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
@@ -139,6 +162,6 @@ export function suggestedModels(listed: readonly string[], recommended?: string)
 /** Models that can read pictures. Undefined means the provider does not say, and the request is allowed. */
 export function supportsImages(provider: ProviderId, model: string): boolean | undefined {
   if (provider === official) return officialModels.find(item => item.id === model)?.inputModalities.includes('image')
-  if (provider === 'antigravity') return true
+  if (provider === 'antigravity' || isPluginProviderId(provider)) return true
   return /claude-|gpt-4o|gpt-4\.1|gpt-[56]|gemini|(?:^|[^a-z])vl(?:[^a-z]|$)|vision|llava|kimi-k[2-9]\.\d|qwen[\d.]*-omni|glm-[\d.]+v/i.test(model) || undefined
 }

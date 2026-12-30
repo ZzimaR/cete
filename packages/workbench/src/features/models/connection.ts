@@ -1,11 +1,20 @@
 import type { DesktopSettings, TestConnectionResult } from '@cete/contracts/desktop.ts'
+import { harnessIdOf, pluginProviderId, type PluginHarnessState } from '@cete/contracts/plugins.ts'
 import {
-  isBuiltInProvider, official, providers, suggestedModels, validKey, type BuiltInProviderId, type CustomProvider, type ProviderId,
+  isBuiltInProvider, isPluginProviderId, official, providers, suggestedModels, validKey, type BuiltInProviderId, type CustomProvider, type ProviderId,
 } from '@cete/contracts/providers.ts'
 import { t } from '../../i18n/index.ts'
 
-export function providerName(id: ProviderId, customProviders?: readonly CustomProvider[]) {
+export function providerName(
+  id: ProviderId,
+  customProviders?: readonly CustomProvider[],
+  pluginHarnesses?: readonly PluginHarnessState[],
+) {
   if (isBuiltInProvider(id)) return t(providers[id].name)
+  if (isPluginProviderId(id)) {
+    const harnessId = harnessIdOf(id)
+    return pluginHarnesses?.find(item => item.id === harnessId)?.name ?? harnessId ?? id
+  }
   return customProviders?.find(item => item.id === id)?.name ?? id
 }
 
@@ -47,8 +56,11 @@ export const keyPages: Record<BuiltInProviderId, string> = {
 
 /** Providers that can answer now. Custom ones may work without a key. */
 export function connectedProviders(settings: DesktopSettings): ProviderId[] {
-  return [...(Object.keys(providers) as BuiltInProviderId[]).filter(id => settings.configuredProviders[id]),
-    ...settings.customProviders.map(item => item.id)]
+  return [
+    ...(Object.keys(providers) as BuiltInProviderId[]).filter(id => settings.configuredProviders[id]),
+    ...(settings.pluginHarnesses ?? []).filter(h => h.enabled && h.models.length > 0).map(h => pluginProviderId(h.id)),
+    ...settings.customProviders.map(item => item.id),
+  ]
 }
 
 /** Check the shape of a key, test it, then save it. `force` keeps a key that could not be tested. */

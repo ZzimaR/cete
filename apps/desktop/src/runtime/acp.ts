@@ -1,7 +1,76 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
+import type { HarnessModel } from '@cete/contracts/plugins.ts'
+import { validModel, type ProviderId } from '@cete/contracts/providers.ts'
+import { contextWindow, effortNames, type Effort } from '@cete/contracts/reasoning.ts'
 import type { ProviderUsage } from '@cete/core/turns/telemetry.ts'
+
+const effortOrder = Object.keys(effortNames) as Effort[]
+const effortRank = (effort: Effort) => effortOrder.indexOf(effort)
+const variantPattern = /^(.*)-(low|medium|high|xhigh|max)$/i
+const labelEffortPattern = /\s*\((Low|Medium|High|XHigh|Max)\)\s*$/i
+
+/** Group ACP model effort variants (e.g. `foo-high` / `Foo (High)`) into clean models with native effort levels. */
+export function groupAcpModels(entries: readonly { id: string; name: string }[], providerId: ProviderId): HarnessModel[] {
+  const grouped = new Map<string, HarnessModel>()
+  const order: string[] = []
+  for (const { id, name } of entries) {
+    if (!id || !validModel(providerId, id)) continue
+    const match = variantPattern.exec(id)
+    if (match && labelEffortPattern.test(name)) {
+      const slug = match[1]!
+      const effort = match[2]!.toLowerCase() as Effort
+      if (validModel(providerId, slug) && effortOrder.includes(effort)) {
+        let existing = grouped.get(slug)
+        if (!existing) {
+          existing = {
+            slug,
+            name: name.replace(labelEffortPattern, '').trim() || slug,
+            variants: {},
+            efforts: [],
+            ...(contextWindow(providerId, slug) ? { contextWindow: contextWindow(providerId, slug) } : {}),
+          }
+          grouped.set(slug, existing)
+          order.push(slug)
+        }
+        existing.variants![effort] = id
+        if (!existing.efforts!.includes(effort)) existing.efforts!.push(effort)
+        continue
+      }
+    }
+    if (!grouped.has(id)) {
+      const window = contextWindow(providerId, id)
+      grouped.set(id, {
+        slug: id,
+        name: name.trim() || id,
+        ...(window ? { contextWindow: window } : {}),
+      })
+      order.push(id)
+    }
+  }
+  return order.map(slug => {
+    const model = grouped.get(slug)!
+    if (model.efforts?.length) {
+      model.efforts.sort((a, b) => effortRank(a) - effortRank(b))
+      model.defaultEffort = model.efforts.includes('medium') ? 'medium'
+        : model.efforts.includes('high') ? 'high'
+        : model.efforts[0]
+    }
+    return model
+  })
+}
+
+/** Map a grouped model slug + effort back to the underlying ACP modelId. */
+export function resolveGroupedModelId(models: readonly HarnessModel[] | undefined, model: string, effort?: string): string {
+  const entry = models?.find(item => item.slug === model)
+  if (!entry?.variants) return model
+  if (effort && effort in entry.variants) return entry.variants[effort as Effort]!
+  if (entry.defaultEffort && entry.variants[entry.defaultEffort]) return entry.variants[entry.defaultEffort]!
+  const first = entry.efforts?.[0]
+  return (first && entry.variants[first]) || model
+}
 
 /** Declarative descriptor for any stdio ACP harness (built-in now, manifest-driven in future marketplace plugins). */
 export interface AcpHarnessSpec {
@@ -354,7 +423,7 @@ export class AcpClient {
     return result
   }
 
-  async newSession(options: { cwd: string; systemPromptAppend?: string }, signal?: AbortSignal): Promise<{ sessionId: string }> {
+  async newSession(options: { cwd: string; systemPromptAppend?: string }, signal?: AbortSignal): Promise<{ sessionId: string; models?: { id: string; name: string }[] }> {
     const params: Record<string, unknown> = { cwd: options.cwd, mcpServers: [] }
     if (options.systemPromptAppend && this.supportsSystemPromptAppend) {
       params._meta = { antigravity: { systemPrompt: { append: options.systemPromptAppend } } }
@@ -362,7 +431,21 @@ export class AcpClient {
     const result = await this.request('session/new', params, signal)
     const sessionId = typeof result?.sessionId === 'string' ? result.sessionId : ''
     if (!sessionId) throw Error('ACP 未返回有效的 sessionId。')
-    return { sessionId }
+    const modelsObj = asRecord(result?.models)
+    const rawAvailable = Array.isArray(modelsObj?.availableModels) ? modelsObj.availableModels : []
+    const models: { id: string; name: string }[] = []
+    for (const item of rawAvailable) {
+      const rec = asRecord(item)
+      const id = typeof rec?.modelId === 'string' ? rec.modelId.trim() : typeof rec?.id === 'string' ? rec.id.trim() : ''
+      if (!id) continue
+      const name = typeof rec?.name === 'string' && rec.name.trim() ? rec.name.trim() : id
+      models.push({ id, name })
+    }
+    if (!models.length && typeof modelsObj?.currentModelId === 'string' && modelsObj.currentModelId.trim()) {
+      const id = modelsObj.currentModelId.trim()
+      models.push({ id, name: id })
+    }
+    return { sessionId, ...(models.length ? { models } : {}) }
   }
 
   async setModel(sessionId: string, modelId: string, signal?: AbortSignal) {
@@ -409,5 +492,28 @@ export class AcpClient {
     for (const entry of this.pending.values()) entry.reject(Error('ACP 会话已关闭。'))
     this.pending.clear()
     this.teardown()
+  }
+}
+
+/** Briefly connect to a stdio ACP harness to verify protocol support and discover its offered models. */
+export async function probeAcpHarness(
+  command: string,
+  args: string[],
+  providerId: ProviderId,
+  options: { env?: Record<string, string>; signal?: AbortSignal; version?: string; onStderr?: (text: string) => void } = {},
+): Promise<HarnessModel[]> {
+  const client = AcpClient.spawn(command, args, {
+    cwd: tmpdir(),
+    env: options.env,
+  })
+  try {
+    await client.initialize(options.version, options.signal)
+    const session = await client.newSession({ cwd: tmpdir() }, options.signal)
+    const raw = session.models ?? []
+    if (!raw.length) return [{ slug: 'default', name: 'Default' }]
+    const grouped = groupAcpModels(raw, providerId)
+    return grouped.length ? grouped : [{ slug: 'default', name: 'Default' }]
+  } finally {
+    client.close()
   }
 }

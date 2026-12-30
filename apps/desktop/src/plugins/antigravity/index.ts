@@ -4,15 +4,12 @@ import { promisify } from 'node:util'
 import type { AntigravityAction, AntigravityModel, AntigravityResult, AntigravityState, QuotaWindow } from '@cete/contracts/desktop.ts'
 import { validModel } from '@cete/contracts/providers.ts'
 import { contextWindow, effortNames, type Effort } from '@cete/contracts/reasoning.ts'
-import type { AcpHarnessSpec } from '../../runtime/acp.ts'
+import { groupAcpModels, resolveGroupedModelId, type AcpHarnessSpec } from '../../runtime/acp.ts'
 import { acquireSignedCli, withSignedCli } from '../local-cli.ts'
 import { quotaLabel, type QuotaProvider } from '../quota.ts'
 
 const run = promisify(execFile)
 const effortOrder = Object.keys(effortNames) as Effort[]
-const effortRank = (effort: Effort) => effortOrder.indexOf(effort)
-const variantPattern = /^(.*)-(low|medium|high|xhigh|max)$/i
-const labelEffortPattern = /\s*\((Low|Medium|High|XHigh|Max)\)\s*$/i
 const authFailurePattern = /not\s+(?:signed|logged)\s+in|unauthenticated|login\s+required|sign\s+in|unauthorized|no\s+active\s+account|credentials/i
 
 const listLifetime = 6 * 60 * 60 * 1000
@@ -78,64 +75,16 @@ export function parseAntigravityModels(stdout: string): AntigravityModel[] {
     if (!line || line.startsWith('#')) continue
     const [idPart, ...rest] = line.split('\t')
     const id = idPart?.trim() ?? ''
-    if (!id || !validModel('antigravity', id)) continue
+    if (!id) continue
     const name = rest.join('\t').trim() || id
     entries.push({ id, name })
   }
-  const grouped = new Map<string, AntigravityModel>()
-  const order: string[] = []
-  for (const { id, name } of entries) {
-    const match = variantPattern.exec(id)
-    if (match && labelEffortPattern.test(name)) {
-      const slug = match[1]!
-      const effort = match[2]!.toLowerCase() as Effort
-      if (validModel('antigravity', slug) && effortOrder.includes(effort)) {
-        let existing = grouped.get(slug)
-        if (!existing) {
-          existing = {
-            slug,
-            name: name.replace(labelEffortPattern, '').trim() || slug,
-            variants: {},
-            efforts: [],
-            contextWindow: contextWindow('antigravity', slug),
-          }
-          grouped.set(slug, existing)
-          order.push(slug)
-        }
-        existing.variants![effort] = id
-        if (!existing.efforts!.includes(effort)) existing.efforts!.push(effort)
-        continue
-      }
-    }
-    if (!grouped.has(id)) {
-      grouped.set(id, {
-        slug: id,
-        name,
-        contextWindow: contextWindow('antigravity', id),
-      })
-      order.push(id)
-    }
-  }
-  return order.map(slug => {
-    const model = grouped.get(slug)!
-    if (model.efforts?.length) {
-      model.efforts.sort((a, b) => effortRank(a) - effortRank(b))
-      model.defaultEffort = model.efforts.includes('medium') ? 'medium'
-        : model.efforts.includes('high') ? 'high'
-        : model.efforts[0]
-    }
-    return model
-  })
+  return groupAcpModels(entries, 'antigravity')
 }
 
 /** Map a grouped Cete model slug + effort back to the exact ACP modelId. */
 export function resolveAntigravityModelId(state: AntigravityState | undefined, model: string, effort?: string): string {
-  const entry = state?.models.find(item => item.slug === model)
-  if (!entry?.variants) return model
-  if (effort && effort in entry.variants) return entry.variants[effort as Effort]!
-  if (entry.defaultEffort && entry.variants[entry.defaultEffort]) return entry.variants[entry.defaultEffort]!
-  const first = entry.efforts?.[0]
-  return (first && entry.variants[first]) || model
+  return resolveGroupedModelId(state?.models, model, effort)
 }
 
 type Stored = { connected: boolean; models: AntigravityModel[]; listedAt?: number }

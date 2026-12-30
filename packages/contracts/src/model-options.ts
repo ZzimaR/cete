@@ -1,5 +1,6 @@
 import type { AntigravityState, ChatGPTState } from './desktop.ts'
-import { official, supportsImages, type ProviderId } from './providers.ts'
+import { harnessIdOf, type PluginHarnessState } from './plugins.ts'
+import { isPluginProviderId, official, supportsImages, type ProviderId } from './providers.ts'
 import { contextWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort, type LevelRange } from './reasoning.ts'
 
 /** What the user changed about one model. Everything left out follows what is known about it. */
@@ -46,6 +47,7 @@ export interface KnownModels {
   reasoningEffort: Effort
   chatGPT?: ChatGPTState
   antigravity?: AntigravityState
+  pluginHarnesses?: PluginHarnessState[]
   modelOptions?: Record<string, Record<string, ModelOptions>>
 }
 
@@ -53,19 +55,24 @@ export interface KnownModels {
 export function describeModel(settings: KnownModels, id: ProviderId, model: string) {
   const own = settings.modelOptions?.[id]?.[model] ?? {}
   const chatGPTListed = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model) : undefined
-  const agListed = id === 'antigravity' ? settings.antigravity?.models.find(item => item.slug === model) : undefined
-  const listed = chatGPTListed ?? (agListed ? {
-    slug: agListed.slug,
-    name: agListed.name,
-    ...(agListed.contextWindow ? { contextWindow: agListed.contextWindow } : {}),
+  const harnessId = isPluginProviderId(id) ? harnessIdOf(id) : undefined
+  const acpListed = id === 'antigravity'
+    ? settings.antigravity?.models.find(item => item.slug === model)
+    : harnessId
+      ? settings.pluginHarnesses?.find(h => h.id === harnessId)?.models.find(item => item.slug === model)
+      : undefined
+  const listed = chatGPTListed ?? (acpListed ? {
+    slug: acpListed.slug,
+    name: acpListed.name,
+    ...(acpListed.contextWindow ? { contextWindow: acpListed.contextWindow } : {}),
   } : undefined)
-  const levels: Effort[] = id === 'antigravity'
-    ? [...(agListed?.efforts ?? [])]
+  const levels: Effort[] = (id === 'antigravity' || isPluginProviderId(id))
+    ? [...(acpListed?.efforts ?? [])]
     : supportedEfforts(id, model, own.levels)
   // Other models of the default provider start with the strength chosen for the default model.
   const inherits = id === (settings.provider ?? official) && (id !== 'chatgpt' || supportedEfforts(id, settings.model).length > 0)
   const standard = nearestEffort(levels, inherits ? settings.reasoningEffort : undefined)
-    ?? (agListed?.defaultEffort && levels.includes(agListed.defaultEffort) ? agListed.defaultEffort : undefined)
+    ?? (acpListed?.defaultEffort && levels.includes(acpListed.defaultEffort) ? acpListed.defaultEffort : undefined)
     ?? defaultEffort(levels, id, model)
   const known = { window: listed?.contextWindow ?? contextWindow(id, model), images: supportsImages(id, model) }
   return {

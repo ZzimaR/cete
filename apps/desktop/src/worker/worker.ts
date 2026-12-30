@@ -1,5 +1,6 @@
 import { describeModel } from '@cete/contracts/model-options.ts'
-import { official, resolveProviderInfo } from '@cete/contracts/providers.ts'
+import { harnessIdOf, pluginProviderId } from '@cete/contracts/plugins.ts'
+import { isPluginProviderId, official, resolveProviderInfo } from '@cete/contracts/providers.ts'
 import { localHistory } from '../runtime/local-history.ts'
 import { importPath, inspectorPath } from '@cete/contracts/desktop.ts'
 import { inspect } from '../runtime/inspect.ts'
@@ -10,7 +11,9 @@ import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import type { Language } from '@cete/contracts/language.ts'
 import { builtInTools, commandNotice, desktopTool, localAgents } from '../runtime/agent.ts'
 import { ModelClient } from '../runtime/providers.ts'
+import { resolveGroupedModelId, type AcpHarnessSpec } from '../runtime/acp.ts'
 import { builtInAcpHarnesses, resolveAntigravityModelId } from '../plugins/index.ts'
+import { harnessProcessEnv, type ActiveHarness } from '../extensions/services.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
 import { snapshotProfile } from '../storage/snapshots.ts'
@@ -39,12 +42,30 @@ let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
 let sequence = 0
 const accessRequests = new Map<number, (token?: string) => void>()
-const acpHarnesses = builtInAcpHarnesses
+const acpHarnesses: Record<string, AcpHarnessSpec> = { ...builtInAcpHarnesses }
+function syncPluginHarnesses(active: ActiveHarness[]) {
+  for (const key of Object.keys(acpHarnesses)) {
+    if (isPluginProviderId(key)) delete acpHarnesses[key]
+  }
+  for (const item of active) {
+    const pid = pluginProviderId(item.id)
+    acpHarnesses[pid] = {
+      id: pid,
+      async resolve() {
+        return { command: item.command, args: item.args, env: harnessProcessEnv(item.secret) }
+      },
+    }
+  }
+}
 const reportContextWindow = (provider: string, model: string, size: number) => {
-  if (provider === 'antigravity') send({ kind: 'context-window', provider: 'antigravity', model, size })
+  send({ kind: 'context-window', provider, model, size })
 }
 
-const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.chatGPT?.active ?? '' : id === 'antigravity' ? (settings.antigravity?.connected ? 'connected' : '') : keys[id] ?? '',
+const llm = new ModelClient(() => settings, id =>
+  id === 'chatgpt' ? settings.chatGPT?.active ?? ''
+    : id === 'antigravity' ? (settings.antigravity?.connected ? 'connected' : '')
+    : isPluginProviderId(id) ? (settings.configuredProviders[id] ? 'connected' : '')
+    : keys[id] ?? '',
   (model, signal) => new Promise(resolve => {
     const client = settings.chatGPT?.active
     if (!client || signal?.aborted) return resolve(undefined)
@@ -98,8 +119,14 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
       tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true,
       acp: {
         harnesses: acpHarnesses,
-        resolveModelId: (provider, model, effort) =>
-          provider === 'antigravity' ? resolveAntigravityModelId(settings.antigravity, model, effort) : model,
+        resolveModelId: (provider, model, effort) => {
+          if (provider === 'antigravity') return resolveAntigravityModelId(settings.antigravity, model, effort)
+          if (isPluginProviderId(provider)) {
+            const harness = settings.pluginHarnesses?.find(item => item.id === harnessIdOf(provider))
+            return resolveGroupedModelId(harness?.models, model, effort)
+          }
+          return model
+        },
         onContextWindow: reportContextWindow,
         version: manifest.version,
       },
@@ -193,6 +220,7 @@ async function serve(data: Extract<Command, { kind: 'request' }>) {
 process.parentPort.on('message', ({ data }: { data: Command }) => {
   switch (data.kind) {
     case 'extensions': extensions?.update(data.servers); break
+    case 'harnesses': syncPluginHarnesses(data.harnesses); break
     case 'page': browser.deliver(data.id, data.text); break
     case 'access': return accessRequests.get(data.id)?.(data.token)
     case 'chatgpt-session': return llm.resetChatGPT(data.client, data.action)
@@ -215,7 +243,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
         if (!runtime) throw Error('Starting')
         const { input, cached, output } = runtime.usage.report('today').totals
         send({ kind: 'overview', summary: {
-          provider: resolveProviderInfo(settings.provider, settings.customProviders)?.name ?? settings.provider, input, cached, output, active: runtime.getActiveRunsCount(),
+          provider: resolveProviderInfo(settings.provider, settings.customProviders, settings.pluginHarnesses)?.name ?? settings.provider, input, cached, output, active: runtime.getActiveRunsCount(),
           tasks: runtime.tasks.countActiveTasks(), unread: runtime.tasks.inbox.unreadCount('user'),
         } })
       } catch { send({ kind: 'overview' }) }

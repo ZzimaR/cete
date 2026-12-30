@@ -15,6 +15,7 @@ export type Command =
   | { kind: 'chatgpt-session'; client: string; action: 'refresh' | 'logout' }
   | { kind: 'access'; id: number; token?: string }
   | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }
+  | { kind: 'harnesses'; harnesses: import('./extensions/services.ts').ActiveHarness[] }
   | { kind: 'page'; id: number; text?: string }
   | { kind: 'overview' }
   | { kind: 'configure'; settings: DesktopSettings; keys: Record<string, string>; language: Language }
@@ -38,7 +39,7 @@ export type TerminalReply = { id: string } & (
 export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
   | { kind: 'access'; id: number; client: string; model: string }
-  | { kind: 'context-window'; provider: 'antigravity'; model: string; size: number }
+  | { kind: 'context-window'; provider: string; model: string; size: number }
   | { kind: 'startup-failure'; reason: Failure }
   | { kind: 'snapshot-failed' }
   | { kind: 'browse'; id: number; url: string }

@@ -2,8 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ExtensionAction, ExtensionDashboard, MarketItem, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
+import { pluginProviderId, type HarnessDraft, type PluginHarnessState } from '@cete/contracts/plugins.ts'
 import { McpPool } from './mcp.ts'
-import { hidden, locateProgram, serviceDraft, serviceEndpoint, serviceTool, strings, type ActiveServer, type ServiceSecret, type StoredServer } from './services.ts'
+import { probeAcpHarness } from '../runtime/acp.ts'
+import {
+  harnessDraft, harnessProcessEnv, hidden, locateHarness, locateProgram, sanitizeHarnessModels, serviceDraft, serviceEndpoint, serviceTool, strings,
+  type ActiveHarness, type ActiveServer, type ServiceSecret, type StoredHarness, type StoredServer,
+} from './services.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { bundle, marketDownload, marketIndex, readFolder } from './packages.ts'
 
@@ -13,9 +18,11 @@ interface Host {
   seal: (text: string) => string | undefined
   open: (text: string) => string
   update: (servers: ActiveServer[]) => void
+  updateHarnesses?: (harnesses: ActiveHarness[]) => void
 }
-type RecordSet = { servers: StoredServer[]; plugins: PluginBundle[] }
+type RecordSet = { servers: StoredServer[]; harnesses?: StoredHarness[]; plugins: PluginBundle[] }
 type Probe = { ticket: string; server: StoredServer; secret: ServiceSecret }
+type HarnessProbe = { ticket: string; harness: StoredHarness; secret: ServiceSecret }
 const limit = 4 * 1024 * 1024
 /** A failure the user can act on. */
 class ServiceProblem extends Error {}
@@ -23,6 +30,20 @@ class ServiceProblem extends Error {}
 /** The exact place a secret belongs to. Another address, program or argument needs it entered again. */
 function place(row: ServiceDraft) {
   return 'url' in row ? { id: row.id, url: row.url } : { id: row.id, command: row.command, args: row.args }
+}
+function harnessPlace(row: Pick<HarnessDraft, 'id' | 'command' | 'args'>) {
+  return { id: row.id, command: row.command, args: row.args }
+}
+function harnessSummary(row: StoredHarness): PluginHarnessState {
+  const { enabled, hasKey, models } = row
+  return { ...harnessDraft(row), hasKey, enabled, models: sanitizeHarnessModels(models) }
+}
+function checkHarnesses(rows: StoredHarness[]) {
+  if (rows.length > 16 || new Set(rows.map(item => item.id)).size !== rows.length) throw Error('Invalid harnesses')
+  for (const row of rows) {
+    harnessDraft(row)
+    if (typeof row.enabled !== 'boolean' || !Array.isArray(row.models)) throw Error('Invalid harness state')
+  }
 }
 function summary(server: StoredServer): ServiceSummary {
   const { enabled, selected, roles, hasKey } = server
@@ -46,8 +67,9 @@ function check(rows: StoredServer[]) {
 
 /** Only the trusted settings window reaches this registry. Tests never grant access. */
 export class ExtensionRegistry {
-  private records: RecordSet = { servers: [], plugins: [] }
+  private records: { servers: StoredServer[]; harnesses: StoredHarness[]; plugins: PluginBundle[] } = { servers: [], harnesses: [], plugins: [] }
   private probe?: Probe
+  private harnessProbe?: HarnessProbe
   private preview?: { ticket: string; plugin: PluginBundle }
   private market?: MarketItem[]
   private blocked = false
@@ -68,11 +90,57 @@ export class ExtensionRegistry {
       if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error('Invalid catalog')
       const data: RecordSet = JSON.parse(readFileSync(this.path, 'utf8'))
       check(data.servers)
-      this.records = { plugins: data.plugins.map(bundle), servers: data.servers.map(row => ({
-        ...summary(row), credential: row.credential, tools: row.tools.map(tool =>
-          serviceTool({ ...tool, inputSchema: tool.parameters })),
-      })) }
+      const rawHarnesses = Array.isArray(data.harnesses) ? data.harnesses : []
+      checkHarnesses(rawHarnesses)
+      this.records = {
+        plugins: data.plugins.map(bundle),
+        harnesses: rawHarnesses.map(row => ({ ...harnessSummary(row), credential: row.credential })),
+        servers: data.servers.map(row => ({
+          ...summary(row), credential: row.credential, tools: row.tools.map(tool =>
+            serviceTool({ ...tool, inputSchema: tool.parameters })),
+        })),
+      }
     } catch { this.blocked = true }
+  }
+
+  private harnessSecret(row: StoredHarness): ServiceSecret {
+    if (!row.hasKey) return {}
+    if (!row.credential || !/^[0-9a-f-]{36}$/.test(row.credential)) throw Error('Invalid credential')
+    const path = join(this.dir, row.credential + '.bin')
+    const stat = lstatSync(path)
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 16384) throw Error('Invalid storage')
+    const { values, ...bound } = JSON.parse(this.host.open(readFileSync(path, 'utf8'))) as ServiceSecret & Pick<HarnessDraft, 'id' | 'command' | 'args'>
+    const names = row.env ?? []
+    if (JSON.stringify(bound) !== JSON.stringify(harnessPlace(row)) || !names.length || names.some(name => !values?.[name])) {
+      throw Error('Invalid binding')
+    }
+    return { values }
+  }
+
+  harnessStates(): PluginHarnessState[] {
+    return this.records.harnesses.map(harnessSummary)
+  }
+
+  activeHarnesses(): ActiveHarness[] {
+    return this.records.harnesses.flatMap(row => {
+      if (!row.enabled) return []
+      try { return [{ ...row, secret: this.harnessSecret(row) }] } catch { return [] }
+    })
+  }
+
+  recordHarnessContextWindow(harnessId: string, modelSlug: string, size: number): boolean {
+    if (!Number.isSafeInteger(size) || size < 16_000 || size > 10_000_000) return false
+    const idx = this.records.harnesses.findIndex(item => item.id === harnessId)
+    if (idx < 0) return false
+    const harness = this.records.harnesses[idx]!
+    const target = harness.models.find(item => item.slug === modelSlug || Object.values(item.variants ?? {}).includes(modelSlug))
+    if (!target || target.contextWindow === size) return false
+    const updatedModels = harness.models.map(item => item === target ? { ...item, contextWindow: size } : item)
+    const nextHarnesses = this.records.harnesses.map((item, i) => i === idx ? { ...item, models: updatedModels } : item)
+    try {
+      this.persist({ ...this.records, harnesses: nextHarnesses })
+      return true
+    } catch { return false }
   }
 
   private secret(row: StoredServer): ServiceSecret {
@@ -95,8 +163,9 @@ export class ExtensionRegistry {
     })
   }
 
-  private persist(next: RecordSet) {
+  private persist(next: { servers: StoredServer[]; harnesses: StoredHarness[]; plugins: PluginBundle[] }) {
     check(next.servers)
+    checkHarnesses(next.harnesses)
     const data = JSON.stringify(next)
     if (Buffer.byteLength(data) > limit || !lstatSync(this.dir).isDirectory()) throw Error('Invalid catalog')
     const temp = this.path + '.' + randomUUID()
@@ -104,10 +173,15 @@ export class ExtensionRegistry {
     renameSync(temp, this.path)
     const previous = this.records
     this.records = next
-    this.probe = this.preview = undefined
+    this.probe = this.harnessProbe = this.preview = undefined
     if (previous.servers !== next.servers) this.host.update(this.active())
-    for (const row of previous.servers) {
-      if (row.credential && /^[0-9a-f-]{36}$/.test(row.credential) && !next.servers.some(s => s.credential === row.credential)) {
+    if (previous.harnesses !== next.harnesses) this.host.updateHarnesses?.(this.activeHarnesses())
+    const keptCredentials = new Set([
+      ...next.servers.map(s => s.credential),
+      ...next.harnesses.map(h => h.credential),
+    ].filter(Boolean))
+    for (const row of [...previous.servers, ...previous.harnesses]) {
+      if (row.credential && /^[0-9a-f-]{36}$/.test(row.credential) && !keptCredentials.has(row.credential)) {
         try { unlinkSync(join(this.dir, row.credential + '.bin')) } catch { /* No remaining reference. */ }
       }
     }
@@ -131,9 +205,68 @@ export class ExtensionRegistry {
   }
 
   private async apply(input: ExtensionAction): Promise<Partial<ExtensionDashboard>> {
-    const { servers, plugins } = this.records
+    const { servers, harnesses, plugins } = this.records
     if (input.action === 'list') return {}
     if (input.action === 'program') return { program: await this.host.choose(true) }
+    if (input.action === 'test-harness') {
+      this.harnessProbe = undefined
+      let draft = harnessDraft(input.draft)
+      try { draft = locateHarness(draft) }
+      catch { throw new ServiceProblem('没有找到这个引擎程序，请先安装它，或填写可执行文件的完整路径。') }
+      const existing = harnesses.find(item => item.id === draft.id)
+      const saved = existing && JSON.stringify(harnessPlace(existing)) === JSON.stringify(harnessPlace(draft)) ? this.harnessSecret(existing) : {}
+      const secret = this.entered({ id: draft.id, command: draft.command, args: draft.args, ...(draft.env ? { env: draft.env } : {}) }, { values: input.values }, saved)
+      const signal = AbortSignal.timeout(30_000)
+      const models = await probeAcpHarness(draft.command, draft.args, pluginProviderId(draft.id), {
+        env: harnessProcessEnv(secret),
+        signal,
+      })
+      if (this.records.harnesses !== harnesses) throw Error('Stale test')
+      const harness: StoredHarness = { ...draft, hasKey: Boolean(secret.values && Object.keys(secret.values).length), enabled: true, models }
+      const ticket = randomUUID()
+      this.harnessProbe = { ticket, harness, secret }
+      return { ticket, testedHarness: harnessSummary(harness) }
+    }
+    if (input.action === 'save-harness') {
+      if (!this.harnessProbe || this.harnessProbe.ticket !== input.ticket) throw Error('Stale test')
+      const { harness, secret } = this.harnessProbe
+      const row: StoredHarness = { ...harness }
+      checkHarnesses([...harnesses.filter(item => item.id !== row.id), row])
+      if (row.hasKey) {
+        const encrypted = this.host.seal(JSON.stringify({ ...harnessPlace(row), ...secret }))
+        if (!encrypted) throw Error('No key storage')
+        row.credential = randomUUID()
+        writeFileSync(join(this.dir, row.credential + '.bin'), encrypted, { mode: 0o600, flag: 'wx', flush: true })
+      }
+      this.persist({ plugins, servers, harnesses: [...harnesses.filter(item => item.id !== row.id), row] })
+      return {}
+    }
+    if (input.action === 'set-harness') {
+      const existing = harnesses.find(item => item.id === input.id)
+      if (!existing) throw Error('Unknown harness')
+      if (input.enabled) this.harnessSecret(existing)
+      const updated = { ...existing, enabled: input.enabled }
+      this.persist({ plugins, servers, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
+      return {}
+    }
+    if (input.action === 'refresh-harness') {
+      const existing = harnesses.find(item => item.id === input.id)
+      if (!existing) throw Error('Unknown harness')
+      const secret = this.harnessSecret(existing)
+      const models = await probeAcpHarness(existing.command, existing.args, pluginProviderId(existing.id), {
+        env: harnessProcessEnv(secret),
+        signal: AbortSignal.timeout(30_000),
+      })
+      const prevWindows = new Map(existing.models.map(item => [item.slug, item.contextWindow]))
+      const merged = models.map(m => ({ ...m, contextWindow: prevWindows.get(m.slug) ?? m.contextWindow }))
+      const updated = { ...existing, models: merged }
+      this.persist({ plugins, servers, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
+      return {}
+    }
+    if (input.action === 'delete-harness') {
+      this.persist({ plugins, servers, harnesses: harnesses.filter(item => item.id !== input.id) })
+      return {}
+    }
     if (input.action === 'test') {
       this.probe = undefined
       let draft = serviceDraft(input.draft)
@@ -185,7 +318,7 @@ export class ExtensionRegistry {
       const id = input.action === 'delete' ? input.id : row!.id
       const remaining = servers.filter(item => item.id !== id)
       if (row) remaining.push(row)
-      this.persist({ plugins, servers: remaining })
+      this.persist({ plugins, harnesses, servers: remaining })
     } else if (input.action === 'market') {
       this.market = await marketIndex()
     } else if (input.action === 'folder' || input.action === 'download') {
@@ -205,9 +338,9 @@ export class ExtensionRegistry {
     } else if (input.action === 'install') {
       if (!this.preview || this.preview.ticket !== input.ticket) throw Error('Stale preview')
       const { plugin } = this.preview
-      this.persist({ servers, plugins: [...plugins.filter(p => p.id !== plugin.id), plugin] })
+      this.persist({ servers, harnesses, plugins: [...plugins.filter(p => p.id !== plugin.id), plugin] })
     } else if (input.action === 'uninstall') {
-      this.persist({ servers, plugins: plugins.filter(p => p.id !== input.id) })
+      this.persist({ servers, harnesses, plugins: plugins.filter(p => p.id !== input.id) })
     } else if (input.action === 'export') {
       const item = plugins.find(p => p.id === input.id)
       if (item) await this.host.share(item)
@@ -216,15 +349,15 @@ export class ExtensionRegistry {
   }
 
   async manage(input: ExtensionAction): Promise<ExtensionDashboard> {
-    const state = () => ({ servers: this.records.servers.map(summary), plugins: this.records.plugins, market: this.market })
-    const probing = input.action === 'test'
+    const state = () => ({ servers: this.records.servers.map(summary), harnesses: this.records.harnesses.map(harnessSummary), plugins: this.records.plugins, market: this.market })
+    const probing = input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness'
     if (this.blocked || (probing && this.probing)) return { ...state(), error: '扩展设置暂不可用，请检查配置或稍后再试。' }
     if (probing) this.probing = true
     try {
       const result = await this.apply(input)
       return { ...state(), ...result }
     } catch (error) {
-      return { ...state(), error: error instanceof ServiceProblem ? error.message : input.action === 'test' ? '连接失败，请检查地址、凭据和服务提供的工具。'
+      return { ...state(), error: error instanceof ServiceProblem ? error.message : (input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness') ? '连接失败，请检查引擎程序、参数和登录状态。'
         : input.action === 'market' || input.action === 'download' ? '无法下载或校验插件，请检查网络后重试。'
           : '无法保存或读取扩展，请检查配置、系统密钥存储和工具数量。' }
     } finally { if (probing) this.probing = false }

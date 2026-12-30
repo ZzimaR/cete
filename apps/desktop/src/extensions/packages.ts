@@ -3,7 +3,7 @@ import { lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { MarketItem, PluginBundle } from '@cete/contracts/desktop.ts'
-import { identifier, safe, serviceDraft } from './services.ts'
+import { harnessDraft, identifier, safe, serviceDraft } from './services.ts'
 
 const limit = 256 * 1024
 const market = 'https://raw.githubusercontent.com/ZzimaR/cete/main/market/'
@@ -23,16 +23,20 @@ function instructions(text: string) {
 /** Copy only declarative fields. Never load code, paths, author-supplied roles or credentials. */
 export function bundle(raw: PluginBundle): PluginBundle {
   const identity = checkIdentity(raw)
-  const { services = [], skills = [], agents = [] } = raw
-  if (![services, skills, agents].every(items => Array.isArray(items) && items.length <= 12) ||
-      !services.length && !skills.length && !agents.length) throw Error('Invalid contents')
+  const { services = [], harnesses = [], skills = [], agents = [] } = raw
+  if (![services, harnesses, skills, agents].every(items => Array.isArray(items) && items.length <= 12) ||
+      !services.length && !harnesses.length && !skills.length && !agents.length) throw Error('Invalid contents')
   const name = (value: string) => {
     if (!safe(value) || value.length > 60) throw Error('Invalid name')
     return value
   }
-  return { ...identity, services: services.map(serviceDraft),
+  return {
+    ...identity,
+    services: services.map(serviceDraft),
+    ...(harnesses.length ? { harnesses: harnesses.map(harnessDraft) } : {}),
     skills: skills.map(item => ({ name: name(item.name), instructions: instructions(item.instructions) })),
-    agents: agents.map(item => ({ name: name(item.name), systemPrompt: instructions(item.systemPrompt) })) }
+    agents: agents.map(item => ({ name: name(item.name), systemPrompt: instructions(item.systemPrompt) })),
+  }
 }
 
 export function readFolder(root: string) {

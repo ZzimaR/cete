@@ -9,6 +9,7 @@ import {
   isBuiltInProvider,
   isChatModel,
   isCustomProviderId,
+  isPluginProviderId,
   localProviders,
   normalizeProviderBaseUrl,
   official,
@@ -21,6 +22,7 @@ import {
   type Protocol,
   type ProviderId,
 } from '@cete/contracts/providers.ts'
+import { harnessIdOf } from '@cete/contracts/plugins.ts'
 import { effortNames, type Effort } from '@cete/contracts/reasoning.ts'
 import { describeModel, type ModelOptions } from '@cete/contracts/model-options.ts'
 import { t } from '../../i18n/index.ts'
@@ -53,7 +55,7 @@ function ModelOptionList({ settings, chosen }: { settings: DesktopSettings; chos
   const connected = connectedProviders(settings)
   // Models stay in the order the provider lists them. The chosen one is added only when it is missing.
   return (connected.includes(chosen.provider) ? connected : [chosen.provider, ...connected])
-    .map(id => <optgroup key={id} label={providerName(id, settings.customProviders)}>
+    .map(id => <optgroup key={id} label={providerName(id, settings.customProviders, settings.pluginHarnesses)}>
       {[...new Set([...(settings.enabledModels[id] ?? []), ...(id === chosen.provider ? [chosen.model] : [])])].map(model =>
         <option key={model} value={id + '\n' + model}>{labelOf(settings, id, model)}</option>)}
     </optgroup>)
@@ -130,7 +132,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
       action={shown && <button type="button" className="cete_btn" onClick={add}><Icon name="plus" size={14} />{t("添加服务商")}</button>}>
       {shown ? <div className="cete_providers" ref={providerList} style={{ '--providers': listed.length } as CSSProperties}>
         <nav aria-label={t("服务商")}>{listed.map(id => {
-            const name = providerName(id, settings.customProviders)
+            const name = providerName(id, settings.customProviders, settings.pluginHarnesses)
             const count = settings.enabledModels[id]?.length ?? 0
             return <button key={id} type="button" className="cete_provider_row" aria-current={id === shown || undefined}
               onClick={() => show(id)}>
@@ -168,7 +170,7 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
     if (target === 'antigravity' && settings.antigravity?.connected && settings.antigravity.models.length) onDone('antigravity')
   }, [target, settings.chatGPT, settings.antigravity, onDone])
   const name = view.kind === 'choose' ? t("添加服务商")
-    : target ? providerName(target, settings.customProviders)
+    : target ? providerName(target, settings.customProviders, settings.pluginHarnesses)
     : view.kind === 'custom' && view.name || t("自定义接口")
   // A new provider goes back to the choice. Changing a connection starts from the page behind.
   const back = view.kind === 'key' && !view.replace || view.kind === 'custom' && !view.id ? () => setView({ kind: 'choose' }) : undefined
@@ -369,7 +371,9 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
   // Saves run one after another, so quick changes never overwrite each other.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const custom = settings.customProviders.find(item => item.id === id)
-  const name = providerName(id, settings.customProviders)
+  const pluginHarness = isPluginProviderId(id)
+    ? settings.pluginHarnesses?.find(item => item.id === harnessIdOf(id)) : undefined
+  const name = providerName(id, settings.customProviders, settings.pluginHarnesses)
   const storage = settings.keyStorage[id]
   const heir = id === settings.provider ? connectedProviders(settings).find(other => other !== id) : undefined
   const heirModel = heir ? settings.enabledModels[heir]?.[0] : undefined
@@ -380,6 +384,9 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
       if (id === 'antigravity') {
         await bridge.antigravity({ kind: 'disconnect' })
         updatePreferences({ antigravity: false })
+        if (heir && heirModel) await bridge.saveSettings({ provider: heir, model: heirModel })
+      } else if (pluginHarness) {
+        await bridge.extensions({ action: 'set-harness', id: pluginHarness.id, enabled: false })
         if (heir && heirModel) await bridge.saveSettings({ provider: heir, model: heirModel })
       } else {
         await bridge.saveSettings({
@@ -393,15 +400,17 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
   }
   const account = id === 'chatgpt'
   const ag = id === 'antigravity'
+  const isPlugin = Boolean(pluginHarness)
   return <section className="cete_provider_panel" aria-label={name}>
     <header>
       <ProviderMark id={id} name={name} url={custom?.baseUrl} />
       <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("使用 ChatGPT 方案额度") : t("管理账号")
         : ag ? t("使用本机 Antigravity CLI")
+        : isPlugin ? t("插件 ACP 模型引擎")
         : custom ? custom.baseUrl : storage === 'environment' ? t("当前使用环境变量中的密钥。")
         : storage === 'session' ? t("密钥仅保留到退出应用。") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
-      {account ? settings.chatGPT?.active && <ManageUsage /> : ag ? <MenuButton label={t("管理连接")}>{() => <>
-        <MenuItem icon="trash" onClick={() => setLeaving(true)}>{t("断开连接")}</MenuItem>
+      {account ? settings.chatGPT?.active && <ManageUsage /> : (ag || isPlugin) ? <MenuButton label={t("管理连接")}>{() => <>
+        <MenuItem icon="trash" onClick={() => setLeaving(true)}>{isPlugin ? t("停用引擎") : t("断开连接")}</MenuItem>
       </>}</MenuButton> : <MenuButton label={t("管理连接")}>{() => <>
         <MenuItem icon="key" onClick={() => setView(custom ? { kind: 'custom', id: custom.id } : { kind: 'key', id: id as BuiltInProviderId, replace: true })}>
           {custom ? t("编辑连接") : t("更换密钥")}</MenuItem>
@@ -412,11 +421,11 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     {account && <ChatGPTAccounts state={settings.chatGPT} onManage={onManage} />}
     {ag && !settings.antigravity?.connected && <AntigravityConnect />}
     {(!account || settings.chatGPT?.active && settings.chatGPT.models.length > 0) && (!ag || settings.antigravity?.connected && settings.antigravity.models.length > 0) &&
-      <ProviderModels key={account ? settings.chatGPT?.active : ag ? 'ag' : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
+      <ProviderModels key={account ? settings.chatGPT?.active : ag ? 'ag' : isPlugin ? id : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
     {leaving && <ConfirmDialog busy={busy} title={custom ? t("删除「{name}」？", { name }) : t("断开「{name}」？", { name })}
       message={(heir && heirModel
-        ? t("正在使用它的智能体需要重新选择模型。默认模型会改为 {name} 的 {model}。", { name: providerName(heir, settings.customProviders), model: labelOf(settings, heir, heirModel) })
-        : t("正在使用它的智能体需要重新选择模型。")) + (custom || ag ? '' : ' ' + t("保存的密钥会一并删除。"))}
+        ? t("正在使用它的智能体需要重新选择模型。默认模型会改为 {name} 的 {model}。", { name: providerName(heir, settings.customProviders, settings.pluginHarnesses), model: labelOf(settings, heir, heirModel) })
+        : t("正在使用它的智能体需要重新选择模型。")) + (custom || ag || isPlugin ? '' : ' ' + t("保存的密钥会一并删除。"))}
       confirmLabel={custom ? t("删除") : t("断开")} onConfirm={() => void leave()} onCancel={() => setLeaving(false)} />}
   </section>
 }
@@ -436,7 +445,7 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const [first] = useState(ticked)
   /** The account decides which models exist and in which order. */
   const account = id === 'chatgpt' ? settings.chatGPT : undefined
-  const managedCatalog = Boolean(account || id === 'antigravity')
+  const managedCatalog = Boolean(account || id === 'antigravity' || isPluginProviderId(id))
   useEffect(() => { if (managedCatalog) setTicked(settings.enabledModels[id] ?? []) }, [managedCatalog && listed.join('\n')])
 
   // Ticked models start on top. The order then stays put while ticking.
@@ -486,6 +495,13 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
       if (!alive.current) return
       setBusy(false)
       return setNotice(result.status === 'ok' ? t("模型列表已更新。") : antigravityFailureNote(result.status))
+    }
+    if (isPluginProviderId(id)) {
+      const harnessId = harnessIdOf(id)
+      const result = harnessId ? await bridge.extensions({ action: 'refresh-harness', id: harnessId }).catch(() => ({ error: '连接失败，请检查引擎程序、参数和登录状态。' })) : { error: '未知引擎' }
+      if (!alive.current) return
+      setBusy(false)
+      return setNotice(result.error ? t(result.error) : t("模型列表已更新。"))
     }
     const result: TestConnectionResult = await bridge.testConnection({ provider: id }).catch(() => ({ status: 'failed' }))
     if (!alive.current) return

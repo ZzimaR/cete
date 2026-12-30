@@ -6,9 +6,9 @@ import { join, resolve } from 'node:path'
 import { defaultDesktopPolicy, standingPolicies, type CredentialStorage, type CustomProviderUpsert, type DesktopSettings, type SettingsPatch } from '@cete/contracts/desktop.ts'
 
 import {
-  isBuiltInProvider,
   isChatModel,
   isCustomProviderId,
+  isPluginProviderId,
   isProvider,
   normalizeProviderBaseUrl,
   official,
@@ -21,6 +21,7 @@ import {
   type CustomProviderId,
   type ProviderId,
 } from '@cete/contracts/providers.ts'
+import { harnessIdOf, pluginProviderId, type PluginHarnessState } from '@cete/contracts/plugins.ts'
 import { defaultEffort, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { readModelOptions, type ModelOptions } from '@cete/contracts/model-options.ts'
 import { settings } from '@cete/contracts/settings.ts'
@@ -108,11 +109,16 @@ function sanitizeCustomProvider(input: CustomProviderUpsert, existingId?: Custom
   return { id, name, baseUrl, model, ...(input.protocol === 'anthropic' ? { protocol: 'anthropic' as const } : {}) }
 }
 
-function apply(stored: Stored, patch: SettingsPatch, antigravity?: import('@cete/contracts/desktop.ts').AntigravityState) {
+function apply(
+  stored: Stored,
+  patch: SettingsPatch,
+  antigravity?: import('@cete/contracts/desktop.ts').AntigravityState,
+  pluginHarnesses?: readonly PluginHarnessState[],
+) {
   if (patch.provider !== undefined) {
-    if (!isProvider(patch.provider, stored.customProviders)) throw Error('Invalid provider')
+    if (!isProvider(patch.provider, stored.customProviders, pluginHarnesses)) throw Error('Invalid provider')
     stored.provider = patch.provider
-    const info = resolveProviderInfo(stored.provider, stored.customProviders)
+    const info = resolveProviderInfo(stored.provider, stored.customProviders, pluginHarnesses)
     stored.model = stored.profiles[stored.provider]?.model
       ?? (stored.provider === 'antigravity' ? antigravity?.models[0]?.slug : undefined)
       ?? info?.model
@@ -124,12 +130,17 @@ function apply(stored: Stored, patch: SettingsPatch, antigravity?: import('@cete
   }
   const previous = stored.profiles[stored.provider]
   const own = previous?.options?.[stored.model]
-  const agModel = stored.provider === 'antigravity' ? antigravity?.models.find(item => item.slug === stored.model) : undefined
-  const allowed = stored.provider === 'antigravity'
-    ? (agModel?.efforts ?? [])
+  const harnessId = isPluginProviderId(stored.provider) ? harnessIdOf(stored.provider) : undefined
+  const acpModel = stored.provider === 'antigravity'
+    ? antigravity?.models.find(item => item.slug === stored.model)
+    : harnessId
+      ? pluginHarnesses?.find(item => item.id === harnessId)?.models.find(item => item.slug === stored.model)
+      : undefined
+  const allowed = (stored.provider === 'antigravity' || isPluginProviderId(stored.provider))
+    ? (acpModel?.efforts ?? [])
     : supportedEfforts(stored.provider, stored.model, own?.levels)
   stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? own?.effort ?? previous?.reasoningEffort)
-    ?? (agModel?.defaultEffort && allowed.includes(agModel.defaultEffort) ? agModel.defaultEffort : undefined)
+    ?? (acpModel?.defaultEffort && allowed.includes(acpModel.defaultEffort) ? acpModel.defaultEffort : undefined)
     ?? defaultEffort(allowed, stored.provider, stored.model)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
   const profile: Profile = {
@@ -181,6 +192,7 @@ export class Preferences {
 
   chatGPT?: () => import('@cete/contracts/desktop.ts').ChatGPTState
   antigravity?: () => import('@cete/contracts/desktop.ts').AntigravityState
+  pluginHarnesses?: () => PluginHarnessState[]
 
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
@@ -201,9 +213,11 @@ export class Preferences {
           if (this.stored.customProviders.length >= MAX_CUSTOM_PROVIDERS) break
         }
       }
+      const savedPluginIds = Object.keys(saved.profiles ?? {}).filter(isPluginProviderId)
       const allIds: ProviderId[] = [
         ...(Object.keys(providers) as ProviderId[]),
         ...this.stored.customProviders.map(item => item.id),
+        ...savedPluginIds,
       ]
       for (const id of allIds) {
         const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
@@ -211,7 +225,7 @@ export class Preferences {
         const { model, encryptedKey, reasoningEffort } = profile
         const models = sanitizeModelList(id, profile.models)
         const enabled = sanitizeModelList(id, profile.enabled)
-        const hidden = id === 'chatgpt' || id === 'antigravity' ? sanitizeModelList(id, profile.hidden) : undefined
+        const hidden = id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id) ? sanitizeModelList(id, profile.hidden) : undefined
         const options = sanitizeOptions(id, profile.options)
         const restored: Profile = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}), ...(options ? { options } : {}),
           ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
@@ -221,7 +235,7 @@ export class Preferences {
           else delete restored.reasoningEffort
         }
         this.stored.profiles[id] = restored
-        if (encryptedKey && id !== 'chatgpt' && id !== 'antigravity') {
+        if (encryptedKey && id !== 'chatgpt' && id !== 'antigravity' && !isPluginProviderId(id)) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
           } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
@@ -230,8 +244,10 @@ export class Preferences {
       // Older profiles kept a single DeepSeek preference even when another provider was active.
       const deepSeek = this.stored.profiles[official]
       if (deepSeek && !deepSeek.reasoningEffort) deepSeek.reasoningEffort = saved.reasoningEffort
-      const safeSavedProvider = isProvider(saved.provider, this.stored.customProviders) ? saved.provider : official
-      apply(this.stored, { ...saved, provider: safeSavedProvider, reasoningEffort: undefined })
+      const safeSavedProvider = isProvider(saved.provider, this.stored.customProviders, savedPluginIds.map(id => ({ id: id.slice('plugin:'.length) })))
+        ? saved.provider : official
+      apply(this.stored, { ...saved, provider: safeSavedProvider, reasoningEffort: undefined }, undefined,
+        savedPluginIds.map(id => ({ id: id.slice('plugin:'.length), name: id, command: '', args: [], hasKey: false, enabled: true, models: [] })))
       if (typeof saved.defaultWorkspace === 'string') this.stored.defaultWorkspace = saved.defaultWorkspace
     }
     if (!this.keys.has(official) && environmentKey?.trim()) {
@@ -267,10 +283,24 @@ export class Preferences {
     const agListed = providerModels.antigravity = antigravity?.models.map(m => m.slug) ?? []
     const agShown = agListed.filter(model => !profiles.antigravity?.hidden?.includes(model) || values.provider === 'antigravity' && model === values.model)
     enabledModels.antigravity = agShown.length ? agShown : agListed
+    const pluginHarnesses = this.pluginHarnesses?.() ?? []
+    for (const harness of pluginHarnesses) {
+      const pid = pluginProviderId(harness.id)
+      const active = Boolean(harness.enabled && harness.models.length)
+      configuredProviders[pid] = active
+      keyStorage[pid] = active ? 'system' : 'none'
+      const hListed = providerModels[pid] = harness.models.map(m => m.slug)
+      const hShown = hListed.filter(model => !profiles[pid]?.hidden?.includes(model) || values.provider === pid && model === values.model)
+      enabledModels[pid] = hShown.length ? hShown : hListed
+      if (profiles[pid]?.options) modelOptions[pid] = structuredClone(profiles[pid]!.options!)
+    }
+    const activePluginHarness = isPluginProviderId(values.provider)
+      ? pluginHarnesses.find(h => pluginProviderId(h.id) === values.provider) : undefined
     return {
       ...values,
       chatGPT,
       antigravity,
+      ...(pluginHarnesses.length ? { pluginHarnesses } : {}),
       customProviders: this.stored.customProviders.map(item => ({ ...item })),
       configuredProviders,
       keyStorage,
@@ -279,7 +309,10 @@ export class Preferences {
       modelOptions,
       dataDir: this.dataDir,
       credentialStorage: keyStorage[values.provider] ?? 'none',
-      hasKey: values.provider === 'chatgpt' ? connected : values.provider === 'antigravity' ? agConnected : Boolean(this.credential()),
+      hasKey: values.provider === 'chatgpt' ? connected
+        : values.provider === 'antigravity' ? agConnected
+        : activePluginHarness ? Boolean(activePluginHarness.enabled && activePluginHarness.models.length)
+        : Boolean(this.credential()),
     }
   }
 
@@ -293,7 +326,7 @@ export class Preferences {
   }
 
   modelFor(id: ProviderId) {
-    return this.stored.profiles[id]?.model ?? resolveProviderInfo(id, this.stored.customProviders)?.model ?? ''
+    return this.stored.profiles[id]?.model ?? resolveProviderInfo(id, this.stored.customProviders, this.pluginHarnesses?.())?.model ?? ''
   }
 
   save(patch: SettingsPatch) {
@@ -303,8 +336,10 @@ export class Preferences {
     }
     const next = structuredClone(this.stored)
     const keyUpdates = new Map<ProviderId, { key: string; storage: CredentialStorage } | null>()
+    const pluginHarnesses = this.pluginHarnesses?.() ?? []
     const connected = (id: ProviderId) => id === 'chatgpt' ? !!this.chatGPT?.().models.length
       : id === 'antigravity' ? Boolean(this.antigravity?.().connected && this.antigravity?.().models.length)
+      : isPluginProviderId(id) ? pluginHarnesses.some(item => pluginProviderId(item.id) === id && item.enabled && item.models.length > 0)
       : isCustomProviderId(id)
       ? next.customProviders.some(item => item.id === id)
       : Boolean((keyUpdates.has(id) ? keyUpdates.get(id) : this.keys.get(id))?.key)
@@ -380,7 +415,7 @@ export class Preferences {
 
     if (patch.updateProvider !== undefined) {
       const { id, apiKey, models, enabled, options } = patch.updateProvider
-      if (!isProvider(id, next.customProviders)) throw Error('Invalid provider')
+      if (!isProvider(id, next.customProviders, pluginHarnesses)) throw Error('Invalid provider')
       const profile: Profile = { ...next.profiles[id], model: this.modelFor(id) }
       next.profiles[id] = profile
       if (models !== undefined) profile.models = sanitizeModelList(id, models)
@@ -392,11 +427,13 @@ export class Preferences {
         // The provider's strength is a copy of the default model's own. Without the original, the copy goes as well.
         if (before && !profile.options?.[current]?.effort) delete profile.reasoningEffort
       }
-      if ((id === 'chatgpt' || id === 'antigravity') && profile.enabled) {
+      if ((id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id)) && profile.enabled) {
         const { enabled: offered, hidden = [] } = profile
         const listed = id === 'chatgpt'
           ? (this.chatGPT?.().models.map(item => item.slug) ?? [])
-          : (this.antigravity?.().models.map(item => item.slug) ?? [])
+          : id === 'antigravity'
+            ? (this.antigravity?.().models.map(item => item.slug) ?? [])
+            : (pluginHarnesses.find(h => pluginProviderId(h.id) === id)?.models.map(item => item.slug) ?? [])
         // Another account may list the models that are missing here.
         profile.hidden = [...hidden.filter(model => !listed.includes(model)), ...listed.filter(model => !offered.includes(model))]
         delete profile.enabled
@@ -406,7 +443,7 @@ export class Preferences {
       adopt(id)
     }
 
-    apply(next, patch, this.antigravity?.())
+    apply(next, patch, this.antigravity?.(), pluginHarnesses)
 
     if (typeof patch.defaultWorkspace === 'string') {
       const folder = patch.defaultWorkspace.trim()
@@ -425,8 +462,8 @@ export class Preferences {
       setKey(next.provider, next.profiles[next.provider]!, patch.apiKey)
     }
 
-    // Ensure active provider is always valid (and never points to a deleted built-in/custom entry).
-    if (!isBuiltInProvider(next.provider) && !next.customProviders.some(item => item.id === next.provider)) {
+    // Ensure active provider is always valid (and never points to a deleted built-in/custom/plugin entry).
+    if (!isProvider(next.provider, next.customProviders, pluginHarnesses)) {
       next.provider = official
       next.model = next.profiles[official]?.model ?? providers[official].model
     }
