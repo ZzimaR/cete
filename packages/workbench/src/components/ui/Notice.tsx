@@ -4,7 +4,7 @@ import { Icon, type IconName } from './icons.tsx'
 
 export type NoticeTone = 'info' | 'success' | 'warning' | 'error'
 
-const icons: Record<NoticeTone, IconName> = { info: 'info', success: 'check', warning: 'alert', error: 'alert' }
+const icons: Record<NoticeTone, IconName> = { info: 'info', success: 'checkCircle', warning: 'alert', error: 'errorCircle' }
 
 /**
  * Every message the workbench shows about itself: errors, warnings, confirmations and hints that need a button.

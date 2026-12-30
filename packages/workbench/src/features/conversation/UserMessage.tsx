@@ -41,7 +41,7 @@ export function UserMessage({
   if (msg.dmFromBotName) {
     const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
     return (
-      <div data-cete-message="" className="cete_turn cete_dm_incoming" data-role="dm">
+      <div data-cete-message={msg.id} className="cete_turn cete_dm_incoming" data-role="dm">
         <div className="cete_dm_in_card">
           <div className="cete_dm_in_head">
             <BotAvatar
@@ -60,7 +60,7 @@ export function UserMessage({
                 type="button"
                 className="cete_dm_jump"
                 onClick={() => selectItem(fromBot.id)}
-                title={`切换到 ${fromBot.name} 的对话`}
+                title={t("切换到 {name} 的对话", { name: fromBot.name })}
               >
                 {t("查看对话")} <Icon name="arrowRight" size={11} />
               </button>
@@ -194,7 +194,7 @@ export function UserMessage({
           ) : null}
           <button
             type="button"
-            className="cete_icon_btn"
+            className="cete_icon_btn cete_icon_danger"
             title={t("删除消息")}
             aria-label={t("删除消息")}
             disabled={sending}

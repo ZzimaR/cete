@@ -112,6 +112,9 @@ export function MessageComposer({
   const [capture, setCapture] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
+  const [popDismissed, setPopDismissed] = useState(false)
+  useEffect(() => { setPopDismissed(false) }, [selectedId])
+  useEffect(() => { if (!composerText) setPopDismissed(false) }, [composerText])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const { mode: dispatchMode, limit: reviewReworks = 1 } = arrangement
   // Autosize composer.
@@ -222,8 +225,8 @@ export function MessageComposer({
     void sendComposer()
   }, [resume, needsCredential])
 
-  const showMention = mentionOptions.length > 0
-  const showSlash = !showMention && slashOptions.length > 0
+  const showMention = !popDismissed && mentionOptions.length > 0
+  const showSlash = !popDismissed && !showMention && slashOptions.length > 0
 
   return (
     <>
@@ -244,36 +247,48 @@ export function MessageComposer({
       }}
     >
       {showMention ? (
-        <div className="cete_mention_pop">
-          {mentionOptions.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              className="cete_mention_opt"
-              data-active={i === mentionIdx % mentionOptions.length}
-              onMouseDown={(e) => { e.preventDefault(); applyMention(m.name) }}
-            >
-              {avatarFor(m, 20)}
-              <span>{m.name}</span>
-              <span className="cete_mention_desc">{m.description}</span>
-            </button>
-          ))}
+        <div className="cete_mention_pop" role="listbox" aria-label={t("点名成员")}>
+          {mentionOptions.map((m, i) => {
+            const active = i === mentionIdx % mentionOptions.length
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className="cete_mention_opt"
+                data-active={active}
+                onMouseEnter={() => setMentionIdx(i)}
+                onMouseDown={(e) => { e.preventDefault(); applyMention(m.name) }}
+              >
+                {avatarFor(m, 20)}
+                <span>{m.name}</span>
+                <span className="cete_mention_desc">{m.description}</span>
+              </button>
+            )
+          })}
         </div>
       ) : showSlash ? (
         <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
-          {slashOptions.map((sk, i) => (
-            <button
-              key={sk.id}
-              type="button"
-              className="cete_mention_opt"
-              data-active={i === mentionIdx % slashOptions.length}
-              onMouseDown={(e) => { e.preventDefault(); applySlashSkill(sk) }}
-            >
-              <Icon name="sparkle" size={14} />
-              <span>/{sk.name}</span>
-              <span className="cete_mention_desc">{sk.description}</span>
-            </button>
-          ))}
+          {slashOptions.map((sk, i) => {
+            const active = i === mentionIdx % slashOptions.length
+            return (
+              <button
+                key={sk.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className="cete_mention_opt"
+                data-active={active}
+                onMouseEnter={() => setMentionIdx(i)}
+                onMouseDown={(e) => { e.preventDefault(); applySlashSkill(sk) }}
+              >
+                <Icon name="sparkle" size={14} />
+                <span>/{sk.name}</span>
+                <span className="cete_mention_desc">{sk.description}</span>
+              </button>
+            )
+          })}
         </div>
       ) : null}
 
@@ -399,7 +414,7 @@ export function MessageComposer({
         value={composerText}
         onCompositionStart={event => onComposingChange?.(true, event.currentTarget.value)}
         onCompositionEnd={event => onComposingChange?.(false, event.currentTarget.value)}
-        onChange={e => { setComposerText(e.target.value); setMentionIdx(0) }}
+        onChange={e => { setComposerText(e.target.value); setMentionIdx(0); setPopDismissed(false) }}
         onPaste={(e) => {
           const files = e.clipboardData?.files
           if (files && files.length > 0) {
@@ -410,6 +425,7 @@ export function MessageComposer({
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (showMention) {
+            if (e.key === 'Escape') { e.preventDefault(); setPopDismissed(true); return }
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + mentionOptions.length) % mentionOptions.length); return }
             if (e.key === 'Enter' || e.key === 'Tab') {
@@ -420,6 +436,7 @@ export function MessageComposer({
             }
           }
           if (showSlash) {
+            if (e.key === 'Escape') { e.preventDefault(); setPopDismissed(true); return }
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + slashOptions.length) % slashOptions.length); return }
             if (e.key === 'Enter' || e.key === 'Tab') {

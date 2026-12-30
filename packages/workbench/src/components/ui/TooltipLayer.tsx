@@ -94,9 +94,29 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
       hide()
     }
 
+    const onFocusIn = (event: FocusEvent) => {
+      const el = (event.target as Element | null)?.closest<HTMLElement>(TIPPED)
+      if (!el || !root.contains(el) || !el.matches(':focus-visible')) return
+      const raw = el.getAttribute('title') ?? el.dataset.ceteTip
+      const text = (raw ?? nameOf(el)).trim()
+      if (!text || showsPanel(el)) return
+      if (activeEl.current && activeEl.current !== el) restore(activeEl.current)
+      if (raw !== undefined) {
+        el.dataset.ceteTip = raw
+        el.removeAttribute('title')
+      }
+      activeEl.current = el
+      window.clearTimeout(timer.current)
+      setTip({ text, target: el })
+    }
+
+    const onFocusOut = () => hide()
+
     root.addEventListener('pointerover', onOver, true)
     root.addEventListener('pointerout', onOut, true)
     root.addEventListener('pointerdown', hide, true)
+    root.addEventListener('focusin', onFocusIn, true)
+    root.addEventListener('focusout', onFocusOut, true)
     root.addEventListener('scroll', hide, true)
     window.addEventListener('keydown', hide, true)
     window.addEventListener('blur', hide)
@@ -105,6 +125,8 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
       root.removeEventListener('pointerover', onOver, true)
       root.removeEventListener('pointerout', onOut, true)
       root.removeEventListener('pointerdown', hide, true)
+      root.removeEventListener('focusin', onFocusIn, true)
+      root.removeEventListener('focusout', onFocusOut, true)
       root.removeEventListener('scroll', hide, true)
       window.removeEventListener('keydown', hide, true)
       window.removeEventListener('blur', hide)

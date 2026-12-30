@@ -28,11 +28,15 @@ test('every theme reaches the page and the settings list', () => {
 test('text stays readable on every background in every theme', () => {
   for (const name of themeNames) for (const mode of [0, 1] as const) {
     const color = (key: ThemeColor | SharedColor) => themeColors(name)[key][mode]
-    for (const background of ['canvas', 'rail', 'surface', 'surface-2'] as const) {
-      for (const text of ['fg', 'fg-2', 'fg-3', 'fg-4', 'brand', 'ok', 'err', 'amber', 'done', 'sky'] as const) {
+    for (const background of ['canvas', 'rail', 'surface', 'surface-2', 'overlay'] as const) {
+      for (const text of ['fg', 'fg-2', 'fg-3', 'fg-4', 'brand', 'ok', 'err', 'amber', 'done', 'sky', 'peach'] as const) {
         const ratio = contrast(color(text), color(background))
         assert.ok(ratio >= 4.5, `${name} ${mode ? 'dark' : 'light'} ${text} on ${background}: ${ratio.toFixed(2)}`)
       }
+    }
+    for (const background of ['canvas', 'surface'] as const) {
+      const ratio = contrast(color('border-input'), color(background))
+      assert.ok(ratio >= 3, `${name} ${mode ? 'dark' : 'light'} border-input on ${background}: ${ratio.toFixed(2)}`)
     }
     assert.ok(contrast(color('on-accent'), color('accent')) >= 7)
   }

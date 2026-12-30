@@ -10,9 +10,9 @@ const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
 const read = (file: (typeof files)[number]) => readFileSync(file.path, 'utf8')
 
 test('Text and corners use one short scale', () => {
-  const sizes = new Set(['11px', '12px', '13px', '14px', '16px', '24px'])
-  // 3px is for marks of about 12px, where 6px would turn a square into a dot.
-  const radii = new Set(['0', '3px', '6px', '10px', '16px', '999px', '50%', 'inherit'])
+  const sizes = new Set(['11px', '12px', '13px', '14px', '16px', '20px', '24px'])
+  // Enterprise radius ladder (2/4/6/8/12/999px) plus legacy 3/10/16px during incremental migration.
+  const radii = new Set(['0', '2px', '3px', '4px', '6px', '8px', '10px', '12px', '16px', '999px', '50%', 'inherit'])
   // The user picks the reading size, and message text scales from it.
   const reading = /^(?:inherit|0|[\d.]+em|max\(.+\)|var\(.+\))$/
   const off: string[] = []

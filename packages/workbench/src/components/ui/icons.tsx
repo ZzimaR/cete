@@ -7,7 +7,7 @@ export type IconName =
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'shuffle' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
   | 'atSign' | 'sun' | 'moon' | 'cpu' | 'filter' | 'sliders' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
-  | 'alert' | 'info' | 'ask' | 'key' | 'plan'
+  | 'alert' | 'errorCircle' | 'checkCircle' | 'shield' | 'info' | 'ask' | 'key' | 'plan' | 'bell' | 'eye' | 'eyeOff'
   | 'chat' | 'compose' | 'bolt' | 'star' | 'grip'
 
 const PATHS: Partial<Record<IconName, React.ReactNode>> = {
@@ -51,14 +51,20 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   key: <><circle cx="8" cy="15.5" r="4" /><path d="M10.9 12.6 19.5 4M15.5 8l3 3M13 10.5l2 2" /></>,
   ask: <><circle cx="12" cy="12" r="8.2" /><path d="M9.8 9.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M12 16.4v.1" /></>,
-  info: <><circle cx="12" cy="12" r="8.2" /><path d="M12 11.2v4.8M12 8v.1" /></>,
+  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11.2v4.8M12 8v.1" /></>,
   alert: <><path d="M12 4.5 20.5 19h-17Z" /><path d="M12 10v4.2M12 16.6v.1" /></>,
-  x: <path d="M7 7l10 10M17 7 7 17" />,
+  errorCircle: <><circle cx="12" cy="12" r="8.5" /><path d="M9.5 9.5l5 5M14.5 9.5l-5 5" /></>,
+  checkCircle: <><circle cx="12" cy="12" r="8.5" /><path d="m8.8 12.2 2.2 2.2 4.4-4.6" /></>,
+  shield: <><path d="M12 3.5 19 6.5v5.2c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6.5L12 3.5Z" /><path d="M12 9v3.5M12 15.2v.1" /></>,
+  bell: <><path d="M18 15.5H6l1.5-2.2V10a4.5 4.5 0 0 1 9 0v3.3L18 15.5Z" /><path d="M10 18.5a2 2 0 0 0 4 0" /></>,
+  eye: <><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
+  eyeOff: <><path d="M3 3l18 18M10.5 6.7A9.5 9.5 0 0 1 12 6.5c6 0 9.5 5.5 9.5 5.5a17 17 0 0 1-3.2 3.6M6.3 8.1C4 9.7 2.5 12 2.5 12s3.5 5.5 9.5 5.5a9.3 9.3 0 0 0 3.7-.7" /></>,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
   wrench: <path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-1.5 1.5-1.5-1.5-6.5 6.5a2.1 2.1 0 0 1-3-3L15 10l-1.5-1.5L15 7l-.5-.5ZM14.7 4a4 4 0 0 1 5.3 5.3l-2.6-.7-1.9-1.9L14.7 4Z" />,
   sparkle: <path d="M12 3.5 13.8 9a2 2 0 0 0 1.2 1.2l5.5 1.8-5.5 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.2 15A2 2 0 0 0 9 13.8L3.5 12 9 10.2A2 2 0 0 0 10.2 9L12 3.5Z" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></>,
   users: <><circle cx="9" cy="8.5" r="3.5" /><path d="M3 19.5a6 6 0 0 1 12 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.5a6 6 0 0 1 3 5" /></>,
-  more: <><circle cx="5.5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="18.5" cy="12" r="1.3" fill="currentColor" /></>,
+  more: <g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.65" /><circle cx="12" cy="12" r="1.65" /><circle cx="18.5" cy="12" r="1.65" /></g>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="m4 17 5-4.5 4 3.5 3-2.5 4.5 3.5" /></>,
   file: <><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8L14 3.5Z" /><path d="M14 3.5V8h4.5" /></>,
   folder: <path d="M3.5 6.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z" />,
@@ -94,7 +100,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   quote: <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10.5L6 19.5V16H6.5A2.5 2.5 0 0 1 4 13.5v-7Z" /><path d="M9.8 8.7v1.8c0 .65-.35 1.15-.9 1.4M14.8 8.7v1.8c0 .65-.35 1.15-.9 1.4" /></>,
 }
 
-export function Icon({ name, size = 16, strokeWidth = 1.7, className }: { name: IconName; size?: number; strokeWidth?: number; className?: string }) {
+export function Icon({ name, size = 16, strokeWidth = 2, className }: { name: IconName; size?: number; strokeWidth?: number; className?: string }) {
   return (
     <svg
       className={className}

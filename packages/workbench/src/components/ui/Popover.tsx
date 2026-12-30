@@ -62,7 +62,7 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
       const wanted = { start: at.left, center: at.right - (opened + width) / 2, end: at.right - width }[align]
       // Half a pixel would blur the text.
       panel.style.left = Math.round(Math.max(8, Math.min(wanted, innerWidth - width - 8))) + 'px'
-      panel.style.top = Math.max(8, Math.min(under ? below : above, innerHeight - height - 8)) + 'px'
+      panel.style.top = Math.round(Math.max(8, Math.min(under ? below : above, innerHeight - height - 8))) + 'px'
     }
     place()
     const current = panel.querySelector<HTMLElement>('[data-scroll-target]') ??

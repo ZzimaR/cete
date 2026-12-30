@@ -4,10 +4,12 @@ import { useState } from 'react'
 import type { ConfigPageForm } from './ConfigPage.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
+import { BackgroundModel } from '../models/ModelProviders.tsx'
+import type { DesktopState } from './useDesktopSettings.ts'
 import { RadioList, SettingGroup, Toggle } from './rows.tsx'
 import { useConfigForm } from './useConfigForm.ts'
 
-export function MemoryOptions({ form }: { form: ConfigPageForm }) {
+export function MemoryOptions({ form, desktop }: { form: ConfigPageForm; desktop?: DesktopState }) {
   const { read, save, saveAll, saving, readOnly } = useConfigForm(form)
   const policy = read('memoryWritePolicy')
   const background = read('backgroundModelMode')
@@ -70,8 +72,9 @@ export function MemoryOptions({ form }: { form: ConfigPageForm }) {
             : t("让后台模型筛选相关记忆并核对时效，会增加模型用量。关闭后仍可按关键词查找。")}
           onChange={value => void save('semanticRecall', value)} />
         <Toggle label={t("后台学习模型")} disabled={locked} value={!stopped}
-          hint={t("会额外使用模型额度。用哪个模型，在「模型」里选择。关闭后，自动记住、整理和语义召回都会暂停。")}
+          hint={t("会额外使用模型额度。关闭后，自动记住、整理和语义召回都会暂停。")}
           onChange={value => void setBackground(value)} />
+        {desktop?.settings && !stopped && <BackgroundModel settings={desktop.settings} form={form} />}
       </details>
     </SettingGroup>
   )

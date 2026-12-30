@@ -17,8 +17,8 @@ test('Windows over the workbench all use Dialog', () => {
   assert.deepEqual(using(/<dialog\b/), ['components/ui/Dialog.tsx', 'features/onboarding/ButlerWizard.tsx'])
   assert.deepEqual(using(/\.showModal\(/), ['components/ui/Dialog.tsx', 'components/ui/useShellDialog.ts'])
   assert.deepEqual(using(/aria-modal/), [])
-  // The enlarged picture in a conversation.
-  assert.deepEqual(using(/cete_backdrop/), ['app/WorkbenchPanel.tsx'])
+  // The enlarged picture in a conversation now also uses Dialog.
+  assert.deepEqual(using(/cete_backdrop/), [])
 })
 
 test('Dropdowns are native selects and panels beside a button use Popover', () => {
@@ -36,7 +36,7 @@ test('Buttons share one set of styles', () => {
   assert.deepEqual(styles.filter(({ css }) => /(?:\.cete_\w*(?:btn|action)|\bbutton)(?::[^{},\s]*)?(?: \w+)?\s*\{[^}]*text-decoration:\s*underline/.test(css)).map(file => file.name), [])
   // The rest are half of a card: two rows that fill its width, a member, and a name inside a message.
   assert.deepEqual([...new Set(styles.flatMap(({ css }) => css.match(/^\.cete_\w*btn\w*(?= \{)/gm) ?? []))].sort(), [
-    '.cete_btn', '.cete_btn_danger', '.cete_btn_ghost', '.cete_btn_primary', '.cete_btn_sm',
+    '.cete_btn', '.cete_btn_danger', '.cete_btn_ghost', '.cete_btn_primary', '.cete_btn_sm', '.cete_btn_subtle', '.cete_btn_warning',
     '.cete_folders_add_btn', '.cete_hero_dm_btn', '.cete_hero_member_btn',
     '.cete_icon_btn', '.cete_icon_btn_xs', '.cete_md_bot_chip_btn',
   ])

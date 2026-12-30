@@ -26,8 +26,7 @@ function useConnected(id: PlanPlugin) {
 export function PlanPluginCard({ id, open }: { id: PlanPlugin; open: () => void }) {
   const connected = useConnected(id)
   return <PluginCard mark={<ProviderMark id={id} name={nameOf(id)} />} name={nameOf(id)} summary={summaryOf(id)} open={open}>
-    {connected ? <span className="cete_chip" data-tone="agent">{t("已连接")}</span>
-      : <button type="button" className="cete_btn cete_btn_sm" onClick={open}>{t("连接")}</button>}
+    <span className="cete_chip" data-tone={connected ? 'success' : undefined}>{connected ? t("已连接") : t("未连接")}</span>
   </PluginCard>
 }
 

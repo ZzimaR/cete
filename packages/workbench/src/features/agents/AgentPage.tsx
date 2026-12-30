@@ -173,9 +173,9 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
   </div>
   return <>
     <SettingGroup title={t("现在")}>
-      <div className="cete_agent_now" data-busy={working}>
-        <i aria-hidden="true" /><strong>{working ? live.label ?? t("正在工作") : t("空闲")}</strong>
-        {!needs && Object.values(state).every(value => value === 'ready') && <span>{t("没有需要你处理的事")}</span>}
+      <div className="cete_agent_now" data-busy={working} data-failed={live.state === 'failed' || undefined}>
+        <i aria-hidden="true" /><strong>{working ? live.label ?? t("正在工作") : live.state === 'failed' ? live.label ?? t("上次回复失败") : t("空闲")}</strong>
+        {!needs && live.state !== 'failed' && Object.values(state).every(value => value === 'ready') && <span>{t("没有需要你处理的事")}</span>}
       </div>
       {state.memory === 'error' && retry(t("暂时无法读取待确认的记忆。"))}
       {state.schedules === 'error' && retry(t("暂时无法读取日程。"))}

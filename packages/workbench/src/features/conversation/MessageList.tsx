@@ -1,4 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { MemberProfile } from '../agents/MemberProfile.tsx'
 import { ReviewReceipt } from '../tasks/ReviewReceipt.tsx'
 import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
@@ -76,8 +77,9 @@ export function MessageList({
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
   const [profileId, setProfileId] = useState('')
   const profile = botById.get(profileId)
-  useEffect(() => setProfileId(''), [selectedId])
   const [editingMsg, setEditingMsg] = useState<MessageEdit | null>(null)
+  const [confirmCascade, setConfirmCascade] = useState<{ title: string; message: string; confirmLabel: string; run: () => Promise<void> } | null>(null)
+  useEffect(() => { setProfileId(''); setConfirmCascade(null) }, [selectedId])
   // Steps opened while a reply was being written stay open once it is done.
   const watched = useRef(new Map<string, { startedAt: number; known: Set<string> }>())
   const keptOpen = useRef(new Set<string>())
@@ -127,7 +129,7 @@ export function MessageList({
     }
   }
 
-  const handleRegenerateMessage = async (botMsg: MessageRecord) => {
+  const runRegenerateMessage = async (botMsg: MessageRecord) => {
     if (!selectedBot || sending) return
     // In a team room, retrying an aborted/failed reply resumes from that speaker without wiping earlier teammates
     if (selectedBot.kind === 'room' && (botMsg.status === 'aborted' || botMsg.status === 'error')) {
@@ -158,15 +160,35 @@ export function MessageList({
     }
   }
 
-  const handleEditResend = async () => {
-    if (!selectedBot || !editingMsg || sending) return
-    const nextText = editingMsg.text.trim()
+  const handleRegenerateMessage = async (botMsg: MessageRecord) => {
+    if (!selectedBot || sending) return
+    if (selectedBot.kind === 'room' && (botMsg.status === 'aborted' || botMsg.status === 'error')) {
+      await handleResumeFromMessage(botMsg.id)
+      return
+    }
+    const idx = messages.findIndex(m => m.id === botMsg.id)
+    const later = idx >= 0 ? messages.length - 1 - idx : 0
+    if (later > 0) {
+      setConfirmCascade({
+        title: t("重新生成回复？"),
+        message: t("将移除此回复之后的 {count} 条后续消息并重新生成。", { count: later }),
+        confirmLabel: t("重新生成"),
+        run: () => runRegenerateMessage(botMsg),
+      })
+      return
+    }
+    await runRegenerateMessage(botMsg)
+  }
+
+  const runEditResend = async (edit: MessageEdit) => {
+    if (!selectedBot || sending) return
+    const nextText = edit.text.trim()
     if (!nextText) return
-    const targetId = editingMsg.id
+    const targetId = edit.id
     const origMsg = messages.find(m => m.id === targetId)
     const origAttachmentIds = origMsg?.attachments?.map(a => a.id) ?? []
-    const nextSkills = editingMsg.explicitSkillIds && editingMsg.explicitSkillIds.length > 0
-      ? editingMsg.explicitSkillIds
+    const nextSkills = edit.explicitSkillIds && edit.explicitSkillIds.length > 0
+      ? edit.explicitSkillIds
       : undefined
     setEditingMsg(null)
     try {
@@ -177,6 +199,23 @@ export function MessageList({
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : String(err))
     }
+  }
+
+  const handleEditResend = async () => {
+    if (!selectedBot || !editingMsg || sending) return
+    const idx = messages.findIndex(m => m.id === editingMsg.id)
+    const later = idx >= 0 ? messages.length - 1 - idx : 0
+    if (later > 1) {
+      const snapshot = editingMsg
+      setConfirmCascade({
+        title: t("编辑并重发消息？"),
+        message: t("此消息之后的 {count} 条对话将被移除并重新生成。", { count: later }),
+        confirmLabel: t("保存并重发"),
+        run: () => runEditResend(snapshot),
+      })
+      return
+    }
+    await runEditResend(editingMsg)
   }
 
   const renderPermissionNotice = (sender: PublicBotRecord | null | undefined, steps: ToolStep[] = [], error?: string) => {
@@ -262,7 +301,7 @@ export function MessageList({
             </span>)}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
           {msg.replyToBotName ? (
-            <span className="cete_handoff_pill" title={`由 @${msg.replyToBotName} 点名接力`}>
+            <span className="cete_handoff_pill" title={t("由 @{name} 点名接力", { name: msg.replyToBotName })}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
               <span>{t("接力")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
             </span>
@@ -272,7 +311,7 @@ export function MessageList({
         {processDetails}
         {msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
-          {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
+          {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("历史回复 · 共享结论已失效或待确认")}</span>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {!body ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
@@ -448,9 +487,11 @@ export function MessageList({
   return (
     <>
       {hasEarlier ? (
-        <button type="button" className="cete_btn" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
-          {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
-        </button>
+        <div className="cete_earlier_wrap">
+          <button type="button" className="cete_btn cete_btn_sm" disabled={loadingEarlier} onClick={() => void loadMessages(selectedId, messages[0]?.seq)}>
+            {loadingEarlier ? t("正在加载…") : t("加载更早的消息")}
+          </button>
+        </div>
       ) : null}
       {historyError ? <Notice tone="error">{historyError}</Notice> : null}
       {rendered}
@@ -470,6 +511,13 @@ export function MessageList({
         onEdit={memory => { setProfileId(''); setEditorMode({ open: true, target: profile, memory }) }}
       />}
       {unanchored.length > 0 && <MemorySuggestionList suggestions={unanchored} bots={bots} onResolved={onResolved} />}
+      {confirmCascade && <ConfirmDialog
+        title={confirmCascade.title}
+        message={confirmCascade.message}
+        confirmLabel={confirmCascade.confirmLabel}
+        onCancel={() => setConfirmCascade(null)}
+        onConfirm={() => { const run = confirmCascade.run; setConfirmCascade(null); void run() }}
+      />}
     </>
   )
 }

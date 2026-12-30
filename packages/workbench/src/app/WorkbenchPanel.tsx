@@ -37,6 +37,7 @@ import { AgentOverview } from '../features/agents/AgentPage.tsx'
 import { DivingIndicator } from '../features/conversation/chatParts.tsx'
 import { ConfigPage, type ConfigPageForm } from '../features/settings/ConfigPage.tsx'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.tsx'
+import { Dialog } from '../components/ui/Dialog.tsx'
 import { HostQuestion } from './HostQuestion.tsx'
 import { Tabs } from '../components/ui/Tabs.tsx'
 import { Icon } from '../components/ui/icons.tsx'
@@ -219,10 +220,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const openSession = (row: WorkSession) => {
     if (selectItem(row.targetId)) sessions.choose(row.targetId, row.id)
   }
-  const openHistory = (target: string, session?: string) => {
+  const openHistory = (target: string, session?: string, messageId?: string) => {
     if (!selectItem(target)) return
-    sessions.choose(target, session ?? legacySessionId(target))
-    setHistoryRefresh(value => value + 1)
+    const targetSession = session ?? legacySessionId(target)
+    sessions.choose(target, targetSession)
+    if (messageId) startMessage(target, session, messageId)
+    else setHistoryRefresh(value => value + 1)
   }
   // A launch from Settings can arrive before React mounts the new session's composer.
   const focusDraft = useRef<string | undefined>(undefined)
@@ -738,7 +741,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               </div>
             ) : messages.length === 0 && !sending ? roomGoal ? null : (
               <div className="cete_hero">
-                <WelcomeTide>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, true)}</WelcomeTide>
+                <WelcomeTide calm={!showWelcome}>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, showWelcome)}</WelcomeTide>
                 <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("欢迎来到 Cete") : t("今天想完成什么？")}</div>
                 {!disconnected && sessions.active?.draft && <div className="cete_session_modes">
                   <Tabs kind="choice" label={t("会话模式")} value={sessions.active.contextMode ?? 'standard'} onChange={sessions.setMode}
@@ -953,9 +956,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       ) : null}
 
       {lightboxUrl ? (
-        <div className="cete_backdrop" onClick={() => setLightboxUrl(null)}>
-          <img src={lightboxUrl} alt="preview" className="cete_lightbox_img" />
-        </div>
+        <Dialog className="cete_lightbox_dialog" label={t("预览图片")} onClose={() => setLightboxUrl(null)}>
+          <div className="cete_lightbox_body" onClick={() => setLightboxUrl(null)}>
+            <button type="button" className="cete_icon_btn cete_lightbox_close" aria-label={t("关闭")} title={t("关闭")} onClick={() => setLightboxUrl(null)}>
+              <Icon name="close" size={18} />
+            </button>
+            <img src={lightboxUrl} alt={t("预览图片")} className="cete_lightbox_img" />
+          </div>
+        </Dialog>
       ) : null}
     </div>
     </BotMentionProvider>

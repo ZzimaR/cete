@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { layoutFlow, links, subject } from './taskFlow.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
@@ -12,8 +12,25 @@ const rowGap = 30
 export function FlowGraph({ tasks, selected, onSelect }: {
   tasks: Task[]; selected: Task; onSelect: (id: string) => void
 }) {
+  const arrowId = useId()
+  const viewport = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const [measuredWidth, setMeasuredWidth] = useState(0)
   const { levels, missing, cycle } = layoutFlow(tasks)
-  const width = Math.max(264, ...levels.map(level => level.length * 136)) + 16
+  const minWidth = Math.max(264, ...levels.map(level => level.length * 136)) + 16
+  const width = Math.max(minWidth, measuredWidth)
+  useLayoutEffect(() => {
+    const el = mapRef.current
+    if (!el) return
+    const sync = () => {
+      const next = Math.round(el.clientWidth)
+      if (next > 0) setMeasuredWidth(prev => prev === next ? prev : next)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   // In parallel branches stack the two links instead of squeezing out both names.
   const positions = new Map<string, { x: number; y: number; height: number }>()
   let height = 0
@@ -25,7 +42,6 @@ export function FlowGraph({ tasks, selected, onSelect }: {
     }))
     height += rowHeight
   }
-  const viewport = useRef<HTMLDivElement>(null)
   const position = positions.get(selected.id)
   // A link from the inbox may point into a wide or deep graph. Pan only the map,
   // leaving the surrounding drawer and chat at their own scroll positions.
@@ -52,19 +68,31 @@ export function FlowGraph({ tasks, selected, onSelect }: {
   const parentLinks = tasks.some(task => task.parentTaskId && !task.dependsOnTaskIds?.includes(task.parentTaskId))
   return <>
     <div className="cete_flow_scroll" ref={viewport}>
-      <div className="cete_flow_map" style={{ minWidth: width > 288 ? width : undefined, height }}>
-        <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-          {tasks.map(task => links(task).map(id => {
-            const from = positions.get(id)
-            const to = positions.get(task.id)!
-            if (!from || from.y >= to.y) return null
-            const top = from.y + from.height
-            const path = to.y - top === rowGap
-              ? `M${from.x} ${top} C${from.x} ${top + 20} ${to.x} ${to.y - 20} ${to.x} ${to.y}`
-              : `M${from.x} ${top} v10 H5 V${to.y - 10} H${to.x} V${to.y}`
-            return <path key={id} d={path} fill="none" stroke="currentColor" strokeWidth="1.6"
-              strokeDasharray={task.dependsOnTaskIds?.includes(id) ? undefined : '4 3'} />
-          }))}
+      <div className="cete_flow_map" ref={mapRef} style={{ minWidth: minWidth > 288 ? minWidth : undefined, height }}>
+        <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+          <defs>
+            <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <polygon points="1,1 7,4 1,7" fill="currentColor" />
+            </marker>
+          </defs>
+          {(() => {
+            let skipLane = 0
+            return tasks.map(task => links(task).map(id => {
+              const from = positions.get(id)
+              const to = positions.get(task.id)!
+              if (!from || from.y >= to.y) return null
+              const top = from.y + from.height
+              const endY = to.y - 2
+              const path = to.y - top === rowGap
+                ? `M${from.x} ${top} C${from.x} ${top + 18} ${to.x} ${endY - 18} ${to.x} ${endY}`
+                : (() => {
+                    const gutter = 4 + (skipLane++ % 4) * 3
+                    return `M${from.x} ${top} v10 H${gutter} V${endY - 10} H${to.x} V${endY}`
+                  })()
+              return <path key={id} d={path} fill="none" stroke="currentColor" strokeWidth="1.6" markerEnd={`url(#${arrowId})`}
+                strokeDasharray={task.dependsOnTaskIds?.includes(id) ? undefined : '4 3'} />
+            }))
+          })()}
         </svg>
         {levels.map(level => level.map(task => {
           const pos = positions.get(task.id)!

@@ -7,18 +7,14 @@ export const menuStyles = `
 }
 .cete_shell .cete_popover::-webkit-scrollbar-track { margin-block: 10px; }
 .cete_popover[data-ready=false] { opacity: 0; }
-:is(.cete_shell, .cete_cfg_shell) {
-  --cete-picker-shadow: 0 1px 2px light-dark(#1018200d, #00000066), 0 6px 16px -4px light-dark(#1018201a, #00000066),
-    0 20px 44px -12px light-dark(#10182033, #000000b3);
-}
-/* The rows have a 10px radius, so the corners stay parallel. */
+/* Crisp enterprise overlay menu and row surfaces. */
 .cete_popover, .cete_mention_pop {
-  padding: 6px; border: 1px solid var(--cete-line); border-radius: 16px;
-  background: var(--cete-surface); color: var(--cete-fg); box-shadow: var(--cete-picker-shadow);
+  padding: 6px; border: 1px solid var(--cete-line); border-radius: 8px;
+  background: var(--cete-surface-overlay); color: var(--cete-fg); box-shadow: var(--cete-shadow-overlay);
 }
 .cete_menu_row {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 10px; border: 0;
-  border-radius: 10px; background: transparent; color: inherit; font: inherit; line-height: 1.45; text-align: start; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; box-sizing: border-box; padding: 6px 10px; border: 0;
+  border-radius: 6px; background: transparent; color: inherit; font: inherit; line-height: 1.45; text-align: start; cursor: pointer;
 }
 .cete_menu_row:enabled:is(:hover, :focus-visible) { background: var(--cete-hover); outline: none; }
 .cete_menu_row:disabled { opacity: .5; cursor: default; }
@@ -27,8 +23,8 @@ export const menuStyles = `
 .cete_menu_row b { display: block; font-weight: inherit; }
 .cete_menu_row em { display: block; text-wrap: balance; font-style: normal; font-weight: 400; font-size: 12px; color: var(--cete-fg-3); }
 .cete_menu_row small { margin-inline-start: 8px; font-size: 12px; font-weight: 400; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
-.cete_menu_row:is([aria-checked=true], [aria-pressed=true], [aria-selected=true]) { font-weight: 550; }
-.cete_menu_title { display: block; padding: 6px 10px 3px; font-size: 12px; color: var(--cete-fg-3); }
+.cete_menu_row:is([aria-checked=true], [aria-pressed=true], [aria-selected=true]) { font-weight: 600; }
+.cete_menu_title { display: block; padding: 6px 10px 3px; font-size: 12px; font-weight: 600; color: var(--cete-fg-3); }
 .cete_menu_title:has(.cete_provider_mark) { display: flex; align-items: center; gap: 8px; }
 .cete_menu_title .cete_provider_mark { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
 .cete_menu_title .cete_provider_mark[data-logo] { border: 0; background: none; }
@@ -49,7 +45,7 @@ export const menuStyles = `
   :is(.cete_popover, [data-glide])::before {
     content: ""; position: absolute; pointer-events: none; z-index: -1;
     inset: 0 6px auto; height: var(--row-height, 0px); transform: translateY(var(--row-top, 0px));
-    background: var(--cete-hover); border-radius: 10px; opacity: 0; transition: opacity var(--cete-fast);
+    background: var(--cete-hover); border-radius: 6px; opacity: 0; transition: opacity var(--cete-fast);
   }
   [data-glide]::before { inset-inline: 0 4px; }
   :is(.cete_popover:has(.cete_menu_row:enabled:is(:hover, :focus-visible)), [data-glide]:has(.cete_menu_row:is(:hover, :focus-within)))::before {

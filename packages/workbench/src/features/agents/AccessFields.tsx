@@ -16,6 +16,13 @@ export function FullAccessWarning({ confirm, cancel }: { confirm(): void; cancel
   </Notice>
 }
 
+const CAPABILITY_MATRIX: Record<AgentPermissionPreset, readonly [string, string, string, string]> = {
+  'read-only': ['直接允许', '禁止', '禁止', '先询问'],
+  'workspace-write': ['直接允许', '先询问', '先询问', '先询问'],
+  auto: ['直接允许', '授权目录免问', '先询问', '直接允许'],
+  'danger-full-access': ['直接允许', '直接允许', '无沙箱直接运行', '直接允许'],
+}
+
 export function PermissionField({ permission, openPermissions, setPermission }: {
   permission: AgentPermissionPreset | ''
   openPermissions: boolean
@@ -23,26 +30,45 @@ export function PermissionField({ permission, openPermissions, setPermission }: 
 }) {
   const [confirming, setConfirming] = useState(false)
   const standing = useStandingPolicy()
+  const current: AgentPermissionPreset = permission || standing
   const choose = (id: AgentPermissionPreset) => {
     setConfirming(false)
     setPermission(id)
   }
+  const caps = CAPABILITY_MATRIX[current]
   return (
     <div className="cete_field">
       <span className="cete_label">{t("执行权限")}</span>
-      <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")}>
+      <div className="cete_perm_grid" role="radiogroup" aria-label={t("执行权限")} onKeyDown={event => {
+        const idx = desktopPolicies.indexOf(current)
+        const next = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+        if (idx < 0 || !next) return
+        event.preventDefault()
+        const nextIdx = (idx + next + desktopPolicies.length) % desktopPolicies.length
+        const target = desktopPolicies[nextIdx]!
+        const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+        if (permissionOptions[target].danger) {
+          setConfirming(true)
+          buttons[nextIdx]?.focus()
+        } else {
+          choose(target)
+          buttons[nextIdx]?.focus()
+        }
+      }}>
         {desktopPolicies.map(id => {
           const card = permissionOptions[id]
-          const active = (permission || standing) === id
+          const active = current === id
           return (
             <button
               key={id}
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               autoFocus={openPermissions && active}
               className="cete_perm_card"
               data-active={active}
+              data-tone={card.tone}
               data-danger={card.danger || undefined}
               onClick={() => card.danger && !active ? setConfirming(true) : choose(id)}
             >
@@ -55,9 +81,26 @@ export function PermissionField({ permission, openPermissions, setPermission }: 
           )
         })}
       </div>
+      <div className="cete_perm_matrix" aria-label={t("权限能力概览")}>
+        {([
+          [t("读取文件"), caps[0]],
+          [t("修改文件"), caps[1]],
+          [t("运行命令"), caps[2]],
+          [t("联网访问"), caps[3]],
+        ] as const).map(([label, state]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{t(state)}</strong>
+          </div>
+        ))}
+      </div>
       {confirming && <FullAccessWarning cancel={() => setConfirming(false)} confirm={() => choose('danger-full-access')} />}
       <span className="cete_hint" role="status">
-        {t("扩展和名单修改始终逐次确认。命令没有沙箱，可访问工作区外的文件。")}
+        {current === 'read-only'
+          ? t("智能体只能浏览与搜索文件，无法修改文件或运行命令。")
+          : current === 'danger-full-access'
+          ? t("命令没有沙箱，将以你的系统账户运行且不询问；扩展和名单修改仍逐次确认。")
+          : t("扩展和名单修改始终逐次确认。命令没有沙箱，运行前需仔细核对目标路径。")}
       </span>
       <span className="cete_hint">{t("保存后适用于该智能体的新会话，包括群聊和后台任务。不会自动重试失败的操作。")}</span>
     </div>

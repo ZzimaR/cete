@@ -5,10 +5,10 @@ const FISH = [[166, 86, .95], [146, 100, .62], [189, 97, .62]] as const
 const SURFACE = 'M-140 76q35-9 70 0t70 0' + 't70 0t70 0'.repeat(5)
 
 // Only decorate an empty conversation. The agent floats on the surface.
-export function WelcomeTide({ children }: { children: ReactNode }) {
+export function WelcomeTide({ children, calm }: { children: ReactNode; calm?: boolean }) {
   const water = useId()
   return (
-    <div className="cete_tide">
+    <div className="cete_tide" data-calm={calm || undefined}>
       <svg aria-hidden="true" viewBox="0 0 560 124" fill="none">
         <defs>
           <linearGradient id={water} x1="0" y1="70" x2="0" y2="122" gradientUnits="userSpaceOnUse">

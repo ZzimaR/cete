@@ -15,8 +15,18 @@ function themeOf(element: HTMLElement): ITheme {
     canvas.fillStyle = getComputedStyle(probe).color
     return canvas.fillStyle
   }
-  const theme = { background: color('canvas'), foreground: color('fg'), cursor: color('fg'), cursorAccent: color('canvas'),
-    selectionBackground: color('line-strong') }
+  const theme: ITheme = {
+    background: color('canvas'), foreground: color('fg'), cursor: color('brand'), cursorAccent: color('canvas'),
+    selectionBackground: color('line-strong'),
+    black: color('fg'), brightBlack: color('fg-3'),
+    red: color('err'), brightRed: color('err'),
+    green: color('ok'), brightGreen: color('ok'),
+    yellow: color('amber'), brightYellow: color('amber'),
+    blue: color('brand'), brightBlue: color('wave'),
+    magenta: color('series-4'), brightMagenta: color('series-4'),
+    cyan: color('wave-deep'), brightCyan: color('wave'),
+    white: color('fg-2'), brightWhite: color('fg'),
+  }
   probe.remove()
   return theme
 }

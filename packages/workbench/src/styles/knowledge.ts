@@ -143,19 +143,19 @@ export const knowledgeStyles = `
 /* One row to find things: search, whose memory, filter, and a menu for the rest. */
 .cete_memory_bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cete_memory_search {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px;
-  background: var(--cete-surface); border: 1px solid var(--cete-line-strong); color: var(--cete-fg-3); transition: border-color var(--cete-fast);
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 6px;
+  background: var(--cete-surface-raised); border: 1px solid var(--cete-border-input); color: var(--cete-fg-3); transition: border-color var(--cete-fast), box-shadow var(--cete-fast);
 }
-.cete_memory_search:focus-within { border-color: color-mix(in srgb, var(--cete-brand) 55%, var(--cete-line-strong)); }
+.cete_memory_search:focus-within { border-color: var(--cete-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 16%, transparent); }
 .cete_memory_search svg { flex: none; }
 .cete_shell .cete_memory_search input {
   flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--cete-fg); font: inherit; font-size: 13px;
 }
 .cete_memory_bar > .cete_select { flex: none; width: 176px; }
-.cete_memory_filter { height: 36px; }
+.cete_memory_filter { height: 32px; }
 .cete_memory_filter { flex: none; gap: 6px; white-space: nowrap; }
-.cete_memory_filter[data-filtered] { color: var(--cete-accent); }
-.cete_memory_menu { width: 36px; height: 36px; }
+.cete_memory_filter[data-filtered] { color: var(--cete-brand); }
+.cete_memory_menu { width: 32px; height: 32px; }
 .cete_memory_filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .cete_memory_filters button {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px 0 11px; border: 0; border-radius: 999px;
@@ -327,7 +327,21 @@ export const knowledgeStyles = `
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 12px;
 }
-.cete_skill_card { display: flex; flex-direction: column; justify-content: space-between; }
+.cete_skill_card {
+  display: flex; flex-direction: column; justify-content: space-between;
+  border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised);
+}
+.cete_perm_matrix {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-sunken);
+  font-size: 12px;
+}
+.cete_perm_matrix > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cete_perm_matrix span { color: var(--cete-fg-3); }
+.cete_perm_matrix strong { color: var(--cete-fg); font-weight: 600; }
+@media (max-width: 540px) {
+  .cete_perm_matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .cete_memory_scope_chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .cete_memory_scope_chip:hover > span:last-child { color: var(--cete-accent); }
 .cete_memory_scope_chip {
@@ -456,7 +470,7 @@ export const knowledgeStyles = `
 .cete_trace_wrap[data-open='true'] .cete_trace_chev { transform: rotate(180deg); }
 .cete_trace_panel {
   display: grid; gap: 6px; min-width: 0; margin: 2px 0 6px 6px; padding-inline-start: 14px;
-  border-inline-start: 2px solid var(--cete-line-strong); font-size: 14px;
+  border-inline-start: 2px solid var(--cete-line-strong); font-size: 13px;
 }
 .cete_trace_item { display: flex; align-items: baseline; gap: 6px; line-height: 1.45; }
 .cete_trace_manage { display: flex; flex-wrap: wrap; gap: 4px 16px; }

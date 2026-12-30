@@ -1,6 +1,6 @@
 import { BUTLER_ID } from '@cete/contracts/butler.ts'
 import { displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import { SidebarButtonOptions } from '../settings/WorkbenchOptions.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
@@ -71,14 +71,14 @@ export const sidebarTargets = (shell: HTMLElement | null) =>
 function RecentPlaceholders({ groups, loading, preview, global }: {
   groups: ReadonlyArray<{ cwd: string; shown: WorkSession[] }>; loading: boolean; preview: boolean; global: boolean
 }) {
+  const next = loading ? undefined : JSON.stringify(groups.map(group => ({
+    head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
+  })))
   const [shape, setShape] = useState('[]')
-  if (!loading) {
-    const next = JSON.stringify(groups.map(group => ({
-      head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
-    })))
-    if (next !== shape) setShape(next)
-    return null
-  }
+  useEffect(() => {
+    if (next !== undefined && next !== shape) setShape(next)
+  }, [next, shape])
+  if (!loading) return null
   const list = (JSON.parse(shape) as Array<{ head: boolean; rows: boolean[] }>).map((group, i) => (
     <div key={i} className={global ? undefined : 'cete_project_group'}>
       {group.head && <div className="cete_project_head" />}
@@ -583,6 +583,9 @@ export function ConversationSidebar({
       <div className="cete_sidebar_foot">
         <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={() => setCustomize(true)}
           onUsage={onUsage} onGuide={onGuide} />
+        <button type="button" className="cete_icon_btn" title={t("设置")} aria-label={t("设置")} onClick={openSettings}>
+          <Icon name="settings" size={16} />
+        </button>
       </div>
     </aside>
       {customize && <Dialog className="cete_sidebar_options" label={t("自定义侧栏")} onClose={() => setCustomize(false)}>

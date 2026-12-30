@@ -3,6 +3,33 @@ import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { getLocale, t } from '../../i18n/index.ts'
 
+/** Split markdown by level-2 headings while ignoring lines inside fenced code blocks. */
+function splitChapters(markdown: string): string[] {
+  const lines = markdown.replaceAll('\r', '').split('\n')
+  const sections: string[] = []
+  let current: string[] | null = null
+  let fenceChar = ''
+  let fenceLen = 0
+  for (const line of lines) {
+    const m = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (m) {
+      const marker = m[1]!
+      if (!fenceChar) { fenceChar = marker[0]!; fenceLen = marker.length }
+      else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*$/.test(line.slice(m[0].length))) {
+        fenceChar = ''; fenceLen = 0
+      }
+    }
+    if (!fenceChar && line.startsWith('## ')) {
+      if (current) sections.push(current.join('\n'))
+      current = [line.slice(3)]
+    } else if (current) {
+      current.push(line)
+    }
+  }
+  if (current) sections.push(current.join('\n'))
+  return sections
+}
+
 export function Handbook() {
   const [guide, setGuide] = useState('')
   const [failed, setFailed] = useState(false)
@@ -19,15 +46,23 @@ export function Handbook() {
     return () => controller.abort()
   }, [locale])
   if (failed) return <Notice tone="error">{t("无法加载使用指南。")}</Notice>
-  const sections = guide.replaceAll('\r','').split(/^## /m).slice(1)
+  const sections = splitChapters(guide)
   if (!sections.length) return <p role="status">{t("正在加载…")}</p>
-  return <>
-    <select className="cete_input" value={index} aria-label={t("指南章节")} onChange={event => setIndex(Number(event.target.value))}>
-      {sections.map((s, i) => <option key={i} value={i}>{s.split('\n')[0]}</option>)}
+  const titles = sections.map(s => s.split('\n')[0] ?? '')
+  return <div className="cete_handbook_layout">
+    <nav className="cete_handbook_toc" aria-label={t("手册目录")}>
+      {titles.map((title, i) => (
+        <button key={i} type="button" aria-current={i === index ? 'page' : undefined} onClick={() => setIndex(i)}>
+          {title}
+        </button>
+      ))}
+    </nav>
+    <select className="cete_input cete_handbook_select" value={index} aria-label={t("指南章节")} onChange={event => setIndex(Number(event.target.value))}>
+      {titles.map((title, i) => <option key={i} value={i}>{title}</option>)}
     </select>
     <article className="cete_handbook" key={index}>
       <SafeMarkdown botMentions={false} text={'## ' + sections[index]!.replace(/\]\(((?:\.\.\/)?[\w./-]+\.md(?:#[^)]+)?)\)/g,
         (_, file: string) => '](https://github.com/ZzimaR/cete/blob/main/' + (file.startsWith('../') ? file.slice(3) : 'docs/' + file) + ')')} />
     </article>
-  </>
+  </div>
 }

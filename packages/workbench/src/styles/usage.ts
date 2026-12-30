@@ -15,7 +15,7 @@ export const usageStyles = `
 .cete_usage_part > h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .cete_usage_part > h3 + p { margin-top: 4px; }
 /* One account per row: who it is on the left, what is left on the right. */
-.cete_subscriptions { margin-top: 12px; border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); container-type: inline-size; }
+.cete_subscriptions { margin-top: 12px; border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised); container-type: inline-size; }
 .cete_subscription { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 12px 24px; align-items: center; padding: 16px; }
 .cete_subscription + .cete_subscription { border-top: 1px solid var(--cete-line); }
 .cete_subscription > header { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -37,7 +37,7 @@ export const usageStyles = `
 .cete_usage_totals > div:first-child { padding-left: 0; }
 .cete_usage_totals > div + div { border-left: 1px solid var(--cete-line); }
 .cete_usage_totals dt, .cete_usage_totals dd { margin: 0; color: var(--cete-fg-3); font-size: 12px; line-height: 18px; }
-.cete_usage_totals .cete_usage_kpi_val { color: var(--cete-fg); font-size: 24px; font-weight: 620; line-height: 32px; letter-spacing: -.02em; }
+.cete_usage_totals .cete_usage_kpi_val { color: var(--cete-fg); font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -.02em; }
 
 .cete_usage_box > small { display: block; margin-top: 10px; font-size: 12px; }
 .cete_usage_box > .cete_text_action { margin: 8px 0 0; }
@@ -101,8 +101,8 @@ export const usageStyles = `
 .cete_usage_session:enabled:hover { color: var(--cete-accent); }
 .cete_usage_session:disabled { color: var(--cete-fg-3); cursor: default; }
 .cete_usage_share { display: flex; align-items: center; gap: 10px; flex: none; width: 150px; justify-content: flex-end; color: var(--cete-fg-3); font-size: 12px; }
-.cete_usage_share i { flex: 1; height: 6px; border-radius: 999px; overflow: hidden; }
-.cete_usage_share b { display: block; height: 100%; min-width: 3px; margin-left: auto; border-radius: 999px; background: var(--cete-wave); }
+.cete_usage_share i { flex: 1; height: 6px; border-radius: 999px; overflow: hidden; background: var(--cete-subtle); }
+.cete_usage_share b { display: block; height: 100%; min-width: 3px; border-radius: 999px; background: var(--cete-wave); }
 
 /* ── Budgets and prices ────────────────────────────────────────────────────── */
 /* Rows like the other settings. */
@@ -112,7 +112,7 @@ export const usageStyles = `
 .cete_usage_summary::-webkit-details-marker { display: none; }
 .cete_usage_summary strong { flex: 1; font-size: 14px; font-weight: 500; }
 .cete_usage_summary small { font-size: 12px; }
-.cete_usage_chev { flex: none; color: var(--cete-fg-3); }
+.cete_usage_chev { flex: none; color: var(--cete-fg-3); transition: transform var(--cete-move) var(--cete-ease); }
 .cete_usage_more details[open] .cete_usage_chev { transform: rotate(90deg); }
 .cete_usage_details_body { display: flex; flex-direction: column; gap: 14px; padding: 2px 0 20px; }
 .cete_usage_desc { font-size: 12px; }
@@ -128,10 +128,10 @@ export const usageStyles = `
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
   border: 1px solid var(--cete-line);
-  background: var(--cete-subtle);
+  background: var(--cete-surface-raised);
 }
 .cete_usage_limit[data-selected='true'] {
   background: var(--cete-selected);
@@ -177,16 +177,22 @@ export const usageStyles = `
   border-radius: 999px;
 }
 .cete_usage_progress::-webkit-progress-value {
-  background: var(--cete-accent);
+  background: var(--cete-wave-deep);
   border-radius: 999px;
 }
+.cete_usage_progress[data-level='warn']::-webkit-progress-value {
+  background: var(--cete-amber);
+}
+.cete_usage_progress[data-level='warn'] { accent-color: var(--cete-amber); }
+.cete_usage_progress[data-level='over']::-webkit-progress-value,
 .cete_usage_progress[data-warn='true']::-webkit-progress-value {
   background: var(--cete-err);
 }
+.cete_usage_progress[data-level='over'],
 .cete_usage_progress[data-warn='true'] { accent-color: var(--cete-err); }
 .cete_usage_limit_amount {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--cete-fg);
 }
 

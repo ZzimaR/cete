@@ -20,7 +20,7 @@ interface BrowserProps {
   initialScope?: string
   titleFor: (row: WorkSession) => string
   choose: (row: WorkSession) => void
-  onHistorySelect: (targetId: string, sessionId?: string) => void
+  onHistorySelect: (targetId: string, sessionId?: string, messageId?: string) => void
   /** Sidebar order. The first nine have a shortcut. */
   order: string[]
   open: (targetId: string) => void
@@ -136,11 +136,24 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
           {filtered.length > 0 && <h3>{t("会话")}</h3>}
         </section>}
         {filtered.length === 0 && !people.length && <p className="cete_hint">{busy || loading ? t("加载中…") : t("没有匹配项")}</p>}
-        {filtered.map(row => <div className="cete_session_result" key={row.id} data-current={row.id === sessions.key}>
+        {(() => {
+          const now = new Date()
+          const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+          const startOfYesterday = startOfToday - 86_400_000
+          const startOfWeek = startOfToday - 6 * 86_400_000
+          const bucket = (ms: number) => ms >= startOfToday ? t("今天") : ms >= startOfYesterday ? t("昨天") : ms >= startOfWeek ? t("最近 7 天") : t("更早")
+          let lastBucket = ''
+          return filtered.map(row => {
+            const group = bucket(row.lastAtMs ?? row.updatedAtMs)
+            const showGroup = !needle && group !== lastBucket
+            lastBucket = group
+            return <div key={row.id}>
+              {showGroup && <div className="cete_session_date_group">{group}</div>}
+              <div className="cete_session_result" data-current={row.id === sessions.key}>
           {editing?.id === row.id ? <form onSubmit={e => { e.preventDefault(); void save(row, 'rename') }}>
             <input autoFocus className="cete_input" value={title} maxLength={160} aria-label={t("会话标题")} onChange={e => setTitle(e.target.value)} />
-            <button className="cete_btn" disabled={busy || !title.trim()}>{t("保存")}</button>
-            <button type="button" className="cete_btn" onClick={() => setEditing(undefined)}>{t("取消")}</button>
+            <button className="cete_btn cete_btn_primary" disabled={busy || !title.trim()}>{t("保存")}</button>
+            <button type="button" className="cete_btn cete_btn_subtle" onClick={() => setEditing(undefined)}>{t("取消")}</button>
           </form> : <>
             <button type="button" className="cete_session_hit" onClick={() => choose(row)}>
               {avatarFor(roster.get(row.targetId)!, 28, 'idle', false)}
@@ -154,7 +167,9 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
             {!row.legacy && !row.draft && <button className="cete_icon_btn" disabled={busy} title={archived ? t("恢复会话") : t("归档会话")}
               onClick={() => void save(row, archived ? 'restore' : 'archive')}><Icon name={archived ? 'refresh' : 'archive'} size={15} /></button>}
           </>}
-        </div>)}
+        </div></div>
+          })
+        })()}
       </div>
       </>}
   </Dialog>
@@ -205,7 +220,9 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
           {eligible.size ? <div className="cete_session_excerpt" aria-label={t("选择分支起点")}>
             {messages.map(m => eligible.has(m.id) && <button type="button" key={m.id} aria-pressed={selected === m.id}
               disabled={busy} title={m.text} onClick={() => setSelected(m.id)}>
-              <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} /><span>{m.text}</span>
+              <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} />
+              <small className="cete_excerpt_sender">{m.senderName ?? (m.role === 'user' ? t("用户") : '')}</small>
+              <span>{m.text}</span>
             </button>)}
           </div> : <p className="cete_hint">{t("此处没有可分支的完整消息。")}</p>}
           {error && <Notice tone="error">{error}</Notice>}

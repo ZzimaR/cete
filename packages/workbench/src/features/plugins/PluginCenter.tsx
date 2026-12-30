@@ -4,6 +4,7 @@ import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
@@ -67,12 +68,15 @@ function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
     ]}
     actions={!approve && <>
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'export', id: plugin.id })}>{t("导出清单")}</button>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(true)}>{t("卸载")}</button>
+      <button type="button" className="cete_btn cete_btn_sm cete_btn_danger" onClick={() => setConfirm(true)}>{t("卸载")}</button>
     </>}>
-    {confirm && <Notice tone="warning" actions={<>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'uninstall', id: plugin.id })}>{t("确认卸载")}</button>
-    </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice>}
+    {confirm && <ConfirmDialog
+      title={t("移除插件清单？")}
+      message={t("移除插件清单？单独配置的服务和已创建的副本会保留。")}
+      confirmLabel={t("确认卸载")}
+      onCancel={() => setConfirm(false)}
+      onConfirm={() => { setConfirm(false); void manage({ action: 'uninstall', id: plugin.id }) }}
+    />}
     {(message || problem) && <Notice tone={problem ? 'error' : 'success'}>{problem || message}</Notice>}
     {plugin.skills.length > 0 && <SettingGroup title={t("技能")}>{plugin.skills.map(skill =>
       row(skill.name, skill.name, skill.instructions, mark('skills', skill), t("添加技能"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
@@ -146,11 +150,12 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const plan = planPlugins.find(id => id === opened)
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
     <Icon name="folder" size={15} />{t("从文件夹安装")}</button>
-  return <fieldset className="cete_extensions" disabled={busy} aria-busy={busy}>
+  return <div className="cete_extensions" aria-busy={busy}>
     <Tabs<PluginTab> look="line" label={t("插件")} value={tab} onChange={open} items={[{ id: 'installed', label: t("已安装") }, { id: 'market', label: t("插件市场") },
       { id: 'skills', label: t("技能") }, { id: 'services', label: t("MCP 服务") }]} />
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("处理中…")}</div>}
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
+    <fieldset className="cete_extensions" disabled={busy}>
     {state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} back={reset} approve={async () => {
       const { id } = state.preview!
       if (await manage({ action: 'install', ticket: state.ticket! })) { setTab('installed'); setOpened(id) }
@@ -195,5 +200,6 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
         })}</PluginGrid>}
         {!busy && !state.market?.length && <Empty>{t("暂无可用插件")}</Empty>}
       </SettingGroup>}
-  </fieldset>
+    </fieldset>
+  </div>
 }

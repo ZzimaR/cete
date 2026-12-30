@@ -112,7 +112,7 @@ export const sidebarStyles = `
   gap: var(--cete-row-gap);
   min-height: var(--cete-row-h);
   padding: 3px var(--cete-row-pad);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   outline: none;
   transition: background var(--cete-fast) ease;
@@ -122,6 +122,9 @@ export const sidebarStyles = `
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] { background: var(--cete-selected-rail); }
+.cete_item[data-selected='true']::before {
+  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 999px; background: var(--cete-brand);
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cete_item .cete_av { transition: transform var(--cete-fast) ease; }
   .cete_item:hover .cete_av { transform: translateY(-1px); }
@@ -177,6 +180,7 @@ export const sidebarStyles = `
   min-height: 54px;
   display: flex;
   align-items: center;
+  gap: 4px;
   position: relative;
   padding: 6px var(--cete-row-x);
   border-top: 1px solid var(--cete-line);
@@ -193,7 +197,7 @@ export const sidebarStyles = `
   background: none;
   border: none;
   padding: 5px 8px 5px 2px;
-  border-radius: 10px;
+  border-radius: 8px;
   font: inherit;
   text-align: start;
   transition: background var(--cete-fast) ease;

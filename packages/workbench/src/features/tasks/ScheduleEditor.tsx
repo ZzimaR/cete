@@ -70,8 +70,10 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
         .catch(error => { if (live && seq === reqSeqRef.current) setError(errorMessage(error)) })
     }
     refresh()
-    const timer = window.setInterval(refresh, 6000)
-    return () => { live = false; window.clearInterval(timer) }
+    const timer = window.setInterval(() => { if (!document.hidden) refresh() }, 6000)
+    const onVisible = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
   const tasks = only ? state.tasks.filter(task => task.botId === only) : state.tasks
   const runs = only ? state.runs.filter(entry => entry.botId === only) : state.runs
@@ -143,7 +145,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
             <div className="cete_memory_badges">
               {task.skillIds.map(sid => {
                 const sk = skills.find(s => s.id === sid)
-                return <span className="cete_chip" key={sid}>✨ {sk ? `${sk.name} (v${sk.version ?? 1})` : t("已删除的技能")}</span>
+                return <span className="cete_chip" key={sid}><Icon name="sparkle" size={11} /> {sk ? `${sk.name} (v${sk.version ?? 1})` : t("已删除的技能")}</span>
               })}
             </div>
           ) : null}

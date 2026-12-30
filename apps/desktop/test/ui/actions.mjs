@@ -144,7 +144,7 @@ try {
   // Switch to Storage tab and test attachment cleanup via alertdialog
   await openSettings(shell)
   const settingsDialog = shell.locator('.cete_cfg_shell')
-  await settingsDialog.getByRole('tab', { name: '数据' }).click()
+  await settingsDialog.getByRole('tab', { name: '数据与备份' }).click()
   await settingsDialog.getByRole('button', { name: '清理附件', exact: true }).click()
   const cleanConfirm = shell.getByRole('alertdialog')
   await cleanConfirm.waitFor()

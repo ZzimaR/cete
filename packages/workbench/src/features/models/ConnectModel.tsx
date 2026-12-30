@@ -19,6 +19,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
   const { settings } = useDesktopSettings()
   const [choice, setChoice] = useState<BuiltInProviderId>()
   const [key, setKey] = useState('')
+  const [reveal, setReveal] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [untested, setUntested] = useState(false)
@@ -49,10 +50,14 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
         onChange={event => { setChoice(event.target.value as BuiltInProviderId); reset() }}>
         {(Object.keys(providers) as BuiltInProviderId[]).filter(id => id !== 'chatgpt').map(id => <option key={id} value={id}>{providerName(id)}</option>)}
       </select>
-      <input ref={input} type="password" className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
-        aria-label={t("API 密钥")} placeholder={provider === official ? 'sk-…' : t("粘贴 API 密钥")}
-        aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
-        value={key} disabled={busy} onChange={event => { setKey(event.target.value); reset() }} />
+      <span className="cete_secret_wrap">
+        <input ref={input} type={reveal ? 'text' : 'password'} className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
+          aria-label={t("API 密钥")} placeholder={provider === official ? 'sk-…' : t("粘贴 API 密钥")}
+          aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
+          value={key} disabled={busy} onChange={event => { setKey(event.target.value); reset() }} />
+        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("隐藏密钥") : t("显示密钥")}
+          onClick={() => setReveal(v => !v)}><Icon name={reveal ? 'eyeOff' : 'eye'} size={15} /></button>
+      </span>
       <button className="cete_btn cete_btn_primary" disabled={busy || !settings}>{busy ? t("正在测试…") : t("测试并连接")}</button>
     </div>
     {problem && <Notice id={problemId} tone="error"

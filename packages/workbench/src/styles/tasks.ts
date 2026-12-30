@@ -125,12 +125,12 @@ export const taskStyles = `
 .cete_task_group { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .cete_task_group h3 { margin: 6px 0 0; color: var(--cete-fg-2); font-size: 13px; font-weight: 600; }
 .cete_task_group h3 span { margin-left: 4px; font-weight: 500; color: var(--cete-fg-3); }
-.cete_task_status { font-size: 12px; display: inline-flex; gap: 6px; align-items: center;
-  padding: 2px 8px; border-radius: 10px; background: var(--cete-subtle); color: var(--cete-fg-2); }
-.cete_task_status[data-status=running] { color: var(--cete-accent); background: var(--cete-accent-soft); }
-.cete_task_status[data-status=completed] { color: color-mix(in srgb, var(--cete-ok) 72%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-ok) 10%, transparent); }
-.cete_task_status[data-status=failed] { color: color-mix(in srgb, var(--cete-err) 60%, var(--cete-fg)); background: color-mix(in srgb, var(--cete-err) 10%, transparent); }
-.cete_task_status[data-status=paused] { color: var(--cete-done); background: color-mix(in srgb, var(--cete-done) 9%, transparent); }
+.cete_task_status { font-size: 12px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center;
+  padding: 2px 8px; border-radius: 4px; background: var(--cete-subtle); color: var(--cete-fg-2); }
+.cete_task_status[data-status=running] { color: var(--cete-brand); background: var(--cete-brand-soft); }
+.cete_task_status[data-status=completed] { color: var(--cete-ok); background: color-mix(in srgb, var(--cete-ok) 12%, transparent); }
+.cete_task_status[data-status=failed] { color: var(--cete-err); background: color-mix(in srgb, var(--cete-err) 12%, transparent); }
+.cete_task_status[data-status=paused] { color: var(--cete-amber); background: color-mix(in srgb, var(--cete-amber) 12%, transparent); }
 .cete_timeline,.cete_inbox_body { animation: cete_in var(--cete-move) ease-out; }
 .cete_timeline { background: var(--cete-subtle); padding: 12px 16px; border-radius: 10px; font-size: 13px; }
 .cete_timeline ol { list-style: none; padding: 0; margin: 0; }

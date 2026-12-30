@@ -125,7 +125,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await panel.getByText(zh ? '剩余 38%' : '38% left').waitFor()
       await shot('plugin-chatgpt')
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
-      await card('Antigravity').getByRole('button', { name: zh ? '连接' : 'Connect', exact: true }).click()
+      await card('Antigravity').getByRole('button', { name: 'Antigravity', exact: true }).click()
       const connect = panel.getByRole('button', { name: zh ? '连接 Antigravity' : 'Connect Antigravity' })
       await app.evaluate(() => { globalThis.signedOut = true })
       await connect.click()

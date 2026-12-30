@@ -13,10 +13,17 @@ export function HostQuestion() {
     setQuestions(list => list.filter(item => item !== question))
     void window.ceteDesktop.answer(question.id, yes)
   }
-  return question.kind === 'quit'
-    ? <ConfirmDialog key={question.id} title={t("退出 Cete？")} message={t("仍有任务正在运行，退出会中断它们。")}
-        confirmLabel={t("退出 Cete")} cancelLabel={t("继续运行")}
-        onConfirm={() => answer(true)} onCancel={() => answer(false)} />
-    : <ConfirmDialog key={question.id} title={t("在浏览器中打开这个链接？")} message={question.url} danger={false}
-        confirmLabel={t("打开")} onConfirm={() => answer(true)} onCancel={() => answer(false)} />
+  const count = questions.length > 1 ? ` (1/${questions.length})` : ''
+  if (question.kind === 'quit') {
+    return <ConfirmDialog key={question.id} title={t("退出 Cete？") + count} message={t("仍有任务正在运行，退出会中断它们。")}
+      confirmLabel={t("退出 Cete")} cancelLabel={t("继续运行")}
+      onConfirm={() => answer(true)} onCancel={() => answer(false)} />
+  }
+  let host = ''
+  try { host = new URL(question.url).host } catch {}
+  return <ConfirmDialog key={question.id}
+    title={t("在浏览器中打开这个链接？") + count}
+    message={host ? `${t("目标站点")}：${host}\n${question.url}` : question.url}
+    danger={false}
+    confirmLabel={t("打开")} onConfirm={() => answer(true)} onCancel={() => answer(false)} />
 }

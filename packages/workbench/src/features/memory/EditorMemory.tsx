@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { RuleText } from './LessonRule.tsx'
 import { SupportLabel } from './MemoryDetails.tsx'
 import { LifetimeBadge } from './MemoryLifetime.tsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
@@ -24,6 +24,8 @@ interface Props {
 
 export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, setNote, onResolved }: Props) {
   const room = kind === 'room'
+  const infoId = useId()
+  const noteId = useId()
   const projects = useProjects()
   const [revision, setRevision] = useState(0)
   const [records, setRecords] = useState<MemoryRecord[]>()
@@ -54,12 +56,12 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
     <div className="cete_memory_control">
       <div>
         <strong>{toggle}</strong>
-        <div id="cete-memory-info" className="cete_hint">{room
+        <div id={infoId} className="cete_hint">{room
           ? t("仅在本群生效。标为「仅单聊」的记忆始终不会带入群聊。")
           : t("仅控制下方手写内容。单聊和允许成员记忆的群聊会参考它。")}</div>
       </div>
       <button type="button" role="switch" className="cete_memory_switch" aria-label={toggle}
-        aria-describedby="cete-memory-info" aria-checked={enabled} onClick={() => setEnabled(!enabled)} />
+        aria-describedby={infoId} aria-checked={enabled} onClick={() => setEnabled(!enabled)} />
     </div>
   )
   return (
@@ -67,10 +69,10 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
       {!room && control}
       <div className="cete_field">
         <div className="cete_memory_line">
-          <label htmlFor="cete-memory-note">{room ? t("群备忘") : t("长期说明")}</label>
+          <label htmlFor={noteId}>{room ? t("群备忘") : t("长期说明")}</label>
           <span className="cete_hint">{note.length} / {limit}</span>
         </div>
-        <textarea id="cete-memory-note" className="cete_textarea" maxLength={limit} value={note}
+        <textarea id={noteId} className="cete_textarea" maxLength={limit} value={note}
           onChange={e => setNote(e.target.value)} rows={2}
           placeholder={room ? t("记录群聊目标、背景约束、技术栈或输出规范，群内每位成员回复时都会自动参考…") : t("填写仅对该智能体生效的长期约束或规范…")} />
         {room ? <span className="cete_hint">{t("所有成员共享，后台任务和验收也会参考。")}</span>

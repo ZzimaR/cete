@@ -164,7 +164,8 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       <Icon name="chevronRight" size={15} />
     </button>
   })
-  const butler = onButler && single && category === 'all' && [BUTLER_NAME, t(BUTLER_NAME), t(BUTLER_DESCRIPTION)].join(' ').toLowerCase().includes(query.trim().toLowerCase()) &&
+  const butlerText = [BUTLER_NAME, t(BUTLER_NAME), t(BUTLER_DESCRIPTION)].join(' ').toLowerCase()
+  const butler = onButler && single && category === 'all' && words.every(word => butlerText.includes(word)) &&
     <button type="button" data-starter={BUTLER_ID} disabled={disabled} onClick={onButler}>
       <BotAvatar seed={BUTLER_ID} preset={butlerProfile.avatarPreset} color={butlerProfile.avatarColor} letter="C" size={40} />
       <span className="cete_dock_copy"><strong>{t(BUTLER_NAME)}</strong><span>{t(BUTLER_DESCRIPTION)}</span></span>

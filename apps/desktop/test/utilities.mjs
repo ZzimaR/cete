@@ -40,7 +40,7 @@ try {
       await page.locator('.cete_viewer_options button:has(kbd)').click()
       await page.getByRole('tab', { name, exact: true }).click()
     }
-    await settings('数据')
+    await settings('数据与备份')
     await click('选择对话')
     await click('扫描本机记录')
     await page.locator('.cete_import_list label').first().waitFor()
@@ -109,7 +109,7 @@ try {
     assert.equal(await page.locator('.cete_guide_keys dd').count(), 4)
     await shot('keys')
     await page.getByRole('tab', { name: '使用手册' }).click()
-    await page.getByLabel('指南章节').selectOption({ label: '用量与预算' })
+    await page.locator('.cete_handbook_toc').getByRole('button', { name: '用量与预算' }).click()
     await page.locator('.cete_handbook').getByText(/过去一年/).first().waitFor()
     await shot('handbook')
     await page.locator('[data-page=memory]').click()

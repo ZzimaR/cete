@@ -58,12 +58,12 @@ function ModelOptionList({ settings, chosen }: { settings: DesktopSettings; chos
 }
 
 /** Remembering and tidying up run without anyone watching, so a cheaper model often does. */
-function BackgroundModel({ settings, form }: { settings: DesktopSettings; form: ConfigPageForm }) {
+export function BackgroundModel({ settings, form }: { settings: DesktopSettings; form: ConfigPageForm }) {
   const { read, saveAll, saving, readOnly } = useConfigForm(form)
   const mode = read('backgroundModelMode')
   const chosen = { provider: read('backgroundProvider') as ProviderId, model: read('backgroundModel') }
   const own = mode === 'custom' && chosen.provider && chosen.model
-  return <SettingRow label={t("后台学习模型")} hint={mode === 'off' ? t("已关闭。在「记忆」里打开后，可以在这里选择模型。") : t("用来整理记忆和核对内容。选一个便宜的模型可以节省用量。")}>
+  return <SettingRow label={t("后台学习使用模型")} hint={t("用来整理记忆和核对内容。选一个便宜的模型可以节省用量。")}>
     <select className="cete_input" aria-label={t("后台学习模型")} disabled={saving || readOnly || mode === 'off'}
       value={mode === 'off' ? mode : own ? chosen.provider + '\n' + chosen.model : mode === 'dsh_default' ? mode : 'follow_bot'}
       onChange={event => {
@@ -80,7 +80,7 @@ function BackgroundModel({ settings, form }: { settings: DesktopSettings; form: 
 }
 
 /** Default model first, then the providers it can come from. */
-export function DesktopModels({ desktop, form }: { desktop: DesktopState; form: ConfigPageForm }) {
+export function DesktopModels({ desktop }: { desktop: DesktopState }) {
   const report = useReported()
   const [dialog, setDialog] = useState<DialogView>()
   /** `edition` starts the model list over after a connection changed. */
@@ -123,7 +123,6 @@ export function DesktopModels({ desktop, form }: { desktop: DesktopState; form: 
       {levels.length > 0 && <Choice<Effort> menu label={t("推理强度")} value={settings.reasoningEffort} disabled={busy}
         hint={t("更强的推理可能增加用量与耗时。")}
         options={levels.map(id => [id, effortNames[id]])} onChange={reasoningEffort => save({ reasoningEffort })} />}
-      <BackgroundModel settings={settings} form={form} />
     </SettingGroup>}
     <SettingGroup title={t("服务商")} note={t("可以同时连接多家，再为每个智能体选用不同的模型。密钥只保存在这台电脑上。")}
       action={shown && <button type="button" className="cete_btn" onClick={add}><Icon name="plus" size={14} />{t("添加服务商")}</button>}>
@@ -221,6 +220,7 @@ function ChooseProvider({ settings, connected, setView, onPick }: {
 
 function KeyForm({ id, replace, onDone }: { id: BuiltInProviderId; replace?: boolean; onDone: (fresh: boolean) => void }) {
   const [key, setKey] = useState('')
+  const [reveal, setReveal] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [untested, setUntested] = useState(false)
@@ -242,9 +242,13 @@ function KeyForm({ id, replace, onDone }: { id: BuiltInProviderId; replace?: boo
     <label className="cete_field">
       <span className="cete_label">{t("API 密钥")}
         <a href={keyPages[id]} target="_blank" rel="noreferrer">{t("获取密钥")}<Icon name="external" size={12} /></a></span>
-      <input ref={input} type="password" className="cete_input" autoFocus autoComplete="off" spellCheck={false}
-        placeholder={id === official ? 'sk-…' : t("粘贴 API 密钥")} aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
-        value={key} disabled={busy} onChange={event => { setKey(event.target.value); setProblem(''); setUntested(false) }} />
+      <span className="cete_secret_wrap">
+        <input ref={input} type={reveal ? 'text' : 'password'} className="cete_input" autoFocus autoComplete="off" spellCheck={false}
+          placeholder={id === official ? 'sk-…' : t("粘贴 API 密钥")} aria-invalid={Boolean(problem)} aria-describedby={problem ? problemId : undefined}
+          value={key} disabled={busy} onChange={event => { setKey(event.target.value); setProblem(''); setUntested(false) }} />
+        <button type="button" className="cete_icon_btn" aria-label={reveal ? t("隐藏密钥") : t("显示密钥")}
+          onClick={() => setReveal(v => !v)}><Icon name={reveal ? 'eyeOff' : 'eye'} size={15} /></button>
+      </span>
     </label>
     {problem && <Notice id={problemId} tone="error"
       actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("仍然保存")}</button>}>{problem}</Notice>}
@@ -263,6 +267,7 @@ function CustomForm({ view, settings, onDone }: {
   const [url, setUrl] = useState(saved?.baseUrl ?? view.url ?? '')
   const [protocol, setProtocol] = useState<Protocol>(saved?.protocol ?? 'openai')
   const [key, setKey] = useState('')
+  const [revealKey, setRevealKey] = useState(false)
   const [model, setModel] = useState('')
   /** The endpoint has no model list, or could not be reached. */
   const [manual, setManual] = useState(false)
@@ -326,9 +331,13 @@ function CustomForm({ view, settings, onDone }: {
       <Tabs kind="choice" label={t("接口格式")} value={protocol} onChange={setProtocol} disabled={busy}
         items={[{ id: 'openai', label: t("OpenAI 兼容") }, { id: 'anthropic', label: 'Anthropic' }]} /></div>}
     {!view.local && <label className="cete_field"><span className="cete_label">{t("API 密钥（可留空）")}</span>
-      <input type="password" className="cete_input" autoComplete="off" spellCheck={false} value={key} disabled={busy}
-        placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("地址已改，请重新填写密钥") : t("已保存，留空则不变") : ''}
-        onChange={change(setKey)} /></label>}
+      <span className="cete_secret_wrap">
+        <input type={revealKey ? 'text' : 'password'} className="cete_input" autoComplete="off" spellCheck={false} value={key} disabled={busy}
+          placeholder={view.id && settings.configuredProviders[view.id] ? moved ? t("地址已改，请重新填写密钥") : t("已保存，留空则不变") : ''}
+          onChange={change(setKey)} />
+        <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("隐藏密钥") : t("显示密钥")}
+          onClick={() => setRevealKey(v => !v)}><Icon name={revealKey ? 'eyeOff' : 'eye'} size={15} /></button>
+      </span></label>}
     {manual && <label className="cete_field"><span className="cete_label">{t("模型 ID")}</span>
       <input className="cete_input" spellCheck={false} maxLength={128} value={model} disabled={busy} onChange={change(setModel)} /></label>}
     {problem && <Notice tone="error">{problem}</Notice>}

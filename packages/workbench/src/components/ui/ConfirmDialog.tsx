@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { t } from '../../i18n/index.ts'
 import { Dialog, DialogHead } from './Dialog.tsx'
 
@@ -28,11 +29,13 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const titleId = useId()
+  const msgId = useId()
   return (
-    <Dialog alert className="cete_confirm_modal" labelledBy="cete-confirm-title" busy={busy} onClose={onCancel}>
-        <DialogHead id="cete-confirm-title" title={title} busy={busy} onClose={onCancel} />
+    <Dialog alert className="cete_confirm_modal" labelledBy={titleId} describedBy={msgId} busy={busy} onClose={onCancel}>
+        <DialogHead id={titleId} title={title} busy={busy} onClose={onCancel} />
         <div className="cete_modal_body">
-          <p className="cete_confirm_msg">{message}</p>
+          <p id={msgId} className="cete_confirm_msg">{message}</p>
           {checkboxLabel && onCheckboxChange ? (
             <label className="cete_member_row cete_confirm_check">
               <input
@@ -46,7 +49,7 @@ export function ConfirmDialog({
           ) : null}
         </div>
         <div className="cete_modal_foot cete_confirm_foot">
-          <button type="button" className="cete_btn" disabled={busy} onClick={onCancel} data-autofocus>
+          <button type="button" className="cete_btn cete_btn_subtle" disabled={busy} onClick={onCancel} data-autofocus>
             {cancelLabel}
           </button>
           <button

@@ -26,6 +26,12 @@ function lineKind(line: string, item: PendingApproval) {
   return line.startsWith('+') ? 'add' : line.startsWith('-') ? 'delete' : line.startsWith('@@') ? 'range' : undefined
 }
 
+function approvalRisk(item: PendingApproval): 'low' | 'medium' | 'high' {
+  if (item.truncated || item.kind === 'roster' || toolActivity(item.tool) === 'command') return 'high'
+  if (item.kind === 'web') return 'low'
+  return 'medium'
+}
+
 /** Stays above the message box so the request is visible wherever the reader has scrolled. */
 export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
   item: PendingApproval
@@ -53,31 +59,42 @@ export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
   }
   const reason = getLocale() === 'en' ? item.reason?.en : item.reason?.zh ?? item.reason?.en
   const title = approvalTitle(item, name)
+  const risk = approvalRisk(item)
+  const riskLabel = risk === 'high' ? t("高风险") : risk === 'medium' ? t("修改确认") : t("联网请求")
+  const riskTone = risk === 'high' ? 'error' : risk === 'medium' ? 'warn' : 'info'
+  const rememberTitle = item.rememberFor !== undefined
+    ? t("{name} 在本会话的同一目录中再运行「{command}」时不再询问。重启后失效。", { name, command: item.rememberFor })
+    : item.kind === 'web'
+    ? t("{name} 在本会话中搜索和读取网页时不再询问。重启后失效。", { name })
+    : t("{name} 在本会话中修改已授权目录时不再询问。重启后失效。", { name })
   return (
-    <section className="cete_approval" role="group" aria-label={title} data-approval={item.id}>
+    <section className="cete_approval" role="group" aria-label={title} data-approval={item.id} data-risk={risk}>
       <header>
-        {bot ? avatarFor(bot, 24) : <Icon name="ask" size={18} />}
+        {bot ? avatarFor(bot, 24) : <Icon name="shield" size={18} />}
         <strong aria-live="polite">{title}</strong>
+        <span className="cete_chip" data-tone={riskTone}>{riskLabel}</span>
         {!here && <button type="button" className="cete_text_action" onClick={onOpen}>
           {t("在「{name}」中", { name: displayBotName(item.targetId, item.targetName) })}<Icon name="arrowRight" size={12} />
         </button>}
       </header>
-      {item.path && <code className="cete_approval_path" title={item.path}>{item.path}</code>}
+      <div className="cete_approval_meta">
+        <code>{item.tool}</code>
+        {item.path && <code className="cete_approval_path" title={item.path}>{item.path}</code>}
+      </div>
       {reason && <p>{reason}</p>}
+      {item.truncated && <Notice tone="warning">{t("内容没有完整显示。拿不准时请拒绝，再让智能体分步说明。")}</Notice>}
       {item.detail && <pre tabIndex={0} aria-label={t("请求内容")}>{item.detail.split('\n').map((line, i) =>
         <span key={i} data-kind={lineKind(line, item)}>{line || ' '}{'\n'}</span>)}</pre>}
-      {item.truncated && <Notice tone="warning">{t("内容没有完整显示。拿不准时请拒绝，再让智能体分步说明。")}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       <footer>
         {more > 0 && <small>{t("另有 {count} 项等你批准", { count: more })}</small>}
-        <button type="button" className="cete_btn" disabled={busy} onClick={() => void answer('deny')}>{t("拒绝")}</button>
-        {item.canRemember && <button type="button" className="cete_btn" disabled={busy}
-          title={item.rememberFor !== undefined ? t("{name} 在本会话的同一目录中再运行「{command}」时不再询问。重启后失效。", { name, command: item.rememberFor })
-            : item.kind === 'web' ? t("{name} 在本会话中搜索和读取网页时不再询问。重启后失效。", { name })
-            : t("{name} 在本会话中修改已授权目录时不再询问。重启后失效。", { name })}
+        <button type="button" className="cete_btn cete_btn_subtle" disabled={busy} onClick={() => void answer('deny')}>{t("拒绝")}</button>
+        {item.canRemember && <button type="button" className="cete_btn" disabled={busy} title={rememberTitle}
           onClick={() => void answer('allow-session')}>{item.rememberFor === undefined || item.rememberFor.length > 40 ? t("本会话都允许")
             : t("本会话都允许 {command}", { command: item.rememberFor })}</button>}
-        <button type="button" className="cete_btn cete_btn_primary" disabled={busy} onClick={() => void answer('allow')}>{t("允许这一次")}</button>
+        <button type="button" className={item.truncated ? 'cete_btn cete_btn_danger' : 'cete_btn cete_btn_primary'} disabled={busy} onClick={() => void answer('allow')}>
+          {item.truncated ? t("仍要允许") : t("允许这一次")}
+        </button>
       </footer>
     </section>
   )

@@ -76,8 +76,8 @@ export function ReplyProcess({ reasoning = '', thinkingMs, steps: calls, duratio
     <span className="cete_process_clock">{[steps.length ? t("第 {count} 步", { count: steps.length }) : '', time].filter(Boolean).join(' · ')}</span>
   </> : <>
     {steps.length ? <>
-      {time && <strong>{t("用时 {duration}", { duration: time })}</strong>}
-      {summary && <span>{summary}</span>}
+      {summary && <strong>{summary}</strong>}
+      {time && <span>{t("用时 {duration}", { duration: time })}</span>}
       {errors}
     </> : <span>{thinkingMs ? t("思考了 {duration}", { duration: formatDuration(thinkingMs) }) : t("思考过程")}</span>}
   </>

@@ -36,7 +36,8 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   const tabs = kind === 'tabs'
   const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'], rail: ['cete_rail_tabs', 'cete_rail_tab'] }[look]
   return <div className={[row, className].join(' ').trim()} data-fill={fill || undefined}
-    role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-describedby={describedBy}
+    role={tabs ? 'tablist' : 'radiogroup'} aria-orientation={look === 'rail' ? 'vertical' : undefined}
+    aria-label={label} aria-describedby={describedBy}
     onKeyDown={event => {
       const buttons = Array.from(event.currentTarget.querySelectorAll('button')).filter(button => !button.disabled)
       const at = buttons.indexOf(event.target as HTMLButtonElement)
@@ -53,7 +54,7 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
         {...(tabs ? { role: 'tab', 'aria-selected': on, id: panel && panel + '-tab-' + item.id, 'aria-controls': panel } : { role: 'radio', 'aria-checked': on })}
         tabIndex={on || !items.some(other => other.id === value) ? 0 : -1} disabled={disabled || item.disabled} title={item.title} onClick={() => onChange(item.id)}>
         {item.lead ?? (item.icon && <Icon name={item.icon} size={14} />)}
-        <span>{item.label}</span>{!!item.count && <> <span className="cete_count">{item.count}</span></>}
+        <span className={look === 'rail' ? 'cete_sr_only' : undefined}>{item.label}</span>{!!item.count && <> <span className="cete_count">{item.count}</span></>}
       </button>
     })}
   </div>
