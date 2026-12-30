@@ -3,6 +3,7 @@ import { t } from '../../i18n/index.ts'
 import { Icon } from '../ui/icons.tsx'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { Dialog } from '../ui/Dialog.tsx'
+import { resolveBuiltInTheme } from '../../themes/index.ts'
 import type { DiagramImage, DrawDiagram } from './asset.ts'
 
 let loading: Promise<DrawDiagram> | undefined
@@ -55,7 +56,7 @@ export function Diagram({ code, source }: { code: string; source: (action?: Reac
     if (dark === undefined) return
     let current = true
     setFailed(false)
-    loadDrawing().then(draw => draw(code, dark, palette)).then(
+    loadDrawing().then(draw => draw(code, dark, resolveBuiltInTheme(palette))).then(
       next => { if (current) setImage(next) },
       () => { if (current) setFailed(true) },
     )

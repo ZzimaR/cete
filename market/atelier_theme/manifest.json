@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "atelier_theme",
+  "name": "Atelier Forest · 松林主题包",
+  "version": "1.0.0",
+  "description": "Pure-JSON light/dark forest theme and quick /brief & /checklist slash commands. 纯 JSON 松林明暗主题与快捷斜杠命令。",
+  "author": "Cete",
+  "icon": {
+    "symbol": "sparkle",
+    "color": "#1f6f54"
+  },
+  "services": [],
+  "skills": [],
+  "agents": [],
+  "themes": [
+    {
+      "id": "forest",
+      "name": "松林 · Forest",
+      "colors": {
+        "canvas": ["#f9fcfb", "#131b18"],
+        "rail": ["#edf4f1", "#0e1512"],
+        "surface": ["#ffffff", "#1b2521"],
+        "surface-2": ["#eef5f2", "#23302b"],
+        "overlay": ["#ffffff", "#24312c"],
+        "accent": ["#164a38", "#cdeee0"],
+        "on-accent": ["#ffffff", "#0f1915"],
+        "brand": ["#1f7a5a", "#5cd4a6"],
+        "fg": ["#14241e", "#e6f0ec"],
+        "fg-2": ["#314a40", "#c4d6ce"],
+        "fg-3": ["#4b665b", "#96afa4"],
+        "fg-4": ["#5d756b", "#7e968c"],
+        "line": ["#164a381a", "#cdeee01a"],
+        "line-strong": ["#164a3836", "#cdeee033"],
+        "border-input": ["#728f83", "#5f7a6f"],
+        "hover": ["#164a380c", "#cdeee014"],
+        "tip": ["#162721", "#2a3b34"]
+      }
+    }
+  ],
+  "commands": [
+    {
+      "name": "brief",
+      "description": "Summarize the discussion into 3 crisp bullet points",
+      "prompt": "Summarize the key points, decisions, and next actions from this thread in at most 3 crisp bullet points."
+    },
+    {
+      "name": "checklist",
+      "description": "Turn the current plan into a concrete verification checklist",
+      "prompt": "Convert our current plan into a concise, actionable verification checklist with clear pass/fail criteria."
+    }
+  ]
+}

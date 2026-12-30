@@ -16,7 +16,7 @@ export const strings = (v: unknown): v is string[] => Array.isArray(v) && v.leng
 export const executable = (v: unknown): v is string => safe(v) && isAbsolute(v) && !/^[\\/]{2}/.test(v) &&
   (process.platform !== 'win32' || /^[a-z]:[\\/].*\.exe$/i.test(v))
 export const identifier = (s: string) => safe(s) && /^[a-z][a-z0-9_]{0,19}$/.test(s)
-export const hexColor = (v: unknown): v is string => typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)
+export const hexColor = (v: unknown): v is string => typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)
 export function httpsUrl(raw: unknown): string {
   if (!safe(raw) || raw.length > 512) throw Error('Invalid URL')
   const url = new URL(raw.trim())

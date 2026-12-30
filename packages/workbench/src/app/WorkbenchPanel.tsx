@@ -23,6 +23,7 @@ import { TooltipLayer } from '../components/ui/TooltipLayer.tsx'
 import { MemoryCenter } from '../features/memory/MemoryCenter.tsx'
 import { SaveMemoryModal } from '../features/memory/SaveMemoryModal.tsx'
 import { PluginPage } from '../features/plugins/PluginCenter.tsx'
+import { refreshInstalledPlugins } from '../features/plugins/pluginContributions.ts'
 import { SaveSkillModal } from '../features/skills/SaveSkillModal.tsx'
 import { StudioProgress } from '../features/conversation/StudioProgress.tsx'
 import { StudioReport } from '../features/conversation/StudioReport.tsx'
@@ -100,6 +101,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const { atBottom, setAtBottom, scrollRef, attachScroller, handleScroll, scrollToBottom,
     followHistory, cancelFollow } = useConversationScroll()
   const prefs = useWorkbenchPreferences()
+  useEffect(() => { void refreshInstalledPlugins() }, [])
   const sessionState = useWorkSessions(selectedId, prefs)
   const sessionId = sessionState.scope.sessionId
   const [studio, setStudio] = useState<GoalRecord>()

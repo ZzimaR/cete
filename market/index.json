@@ -1,5 +1,17 @@
 [
   {
+    "id": "atelier_theme",
+    "name": "Atelier Forest · 松林主题包",
+    "version": "1.0.0",
+    "description": "Pure-JSON light/dark forest theme and quick /brief & /checklist slash commands. 纯 JSON 松林明暗主题与快捷斜杠命令。",
+    "author": "Cete",
+    "icon": {
+      "symbol": "sparkle",
+      "color": "#1f6f54"
+    },
+    "sha256": "422430354155e2bc0cc25bd414da4188dcbe7caad0fa8b7299c0a67b8858421a"
+  },
+  {
     "id": "filesystem_mcp",
     "name": "Filesystem MCP · 文件服务",
     "version": "1.0.0",
