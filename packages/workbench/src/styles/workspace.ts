@@ -4,23 +4,31 @@ export const workspaceStyles = `
   position: relative; flex: none; margin: 0 var(--cete-row-end) 12px var(--cete-row-x); display: grid; gap: 1px;
 }
 .cete_workspace_nav button {
+  position: relative;
   display: flex; align-items: center; gap: var(--cete-row-gap); padding: 0 var(--cete-row-pad); width: 100%; height: var(--cete-row-h);
-  border-radius: 10px; border: 0; background: transparent; justify-content: flex-start; cursor: pointer;
+  border-radius: 8px; border: 0; background: transparent; justify-content: flex-start; cursor: pointer;
   color: var(--cete-fg); font: inherit; font-size: 14px; font-weight: 450; text-align: start;
   transition: color var(--cete-fast), background var(--cete-fast);
 }
+.cete_workspace_nav button[data-group-break=true] { margin-top: 8px; }
+.cete_workspace_nav button[data-group-break=true]::after {
+  content: ''; position: absolute; left: var(--cete-row-pad); right: var(--cete-row-pad); top: -4px; height: 1px; background: var(--cete-line); pointer-events: none;
+}
 .cete_workspace_nav button svg { flex: none; width: 16px; height: 16px; margin-inline: calc((var(--cete-row-lead) - 16px) / 2); color: var(--cete-fg-2); }
 .cete_workspace_nav button small { margin-left: auto; color: var(--cete-fg-3); font-size: 12px; white-space: nowrap; }
+.cete_nav_badges { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; pointer-events: none; }
+.cete_nav_live_dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cete-ok); animation: cete_pulse 1.8s ease-in-out infinite; }
 .cete_workspace_nav .cete_nav_badge {
-  margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600; line-height: 14px;
   display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
+.cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: var(--cete-canvas); }
 .cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav button:hover { background: var(--cete-hover); }
 .cete_workspace_nav button[data-active=true] { background: var(--cete-selected-rail); }
-.cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
-.cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-accent); }
+.cete_workspace_nav button:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }
+.cete_workspace_nav button:is(:hover, :focus-visible, [data-active=true]) svg { color: var(--cete-brand); }
 @media (hover: hover) {
   .cete_workspace_nav button small { opacity: 0; transition: opacity var(--cete-fast) ease; }
   .cete_workspace_nav button:is(:hover, :focus-visible) small { opacity: 1; }

@@ -8,9 +8,10 @@ import { useShellDialog } from './useShellDialog.ts'
  * closes the front window first on Escape, and returns the focus when it closes.
  * Mark the field that should have the focus with `data-autofocus`.
  */
-export function Dialog({ label, labelledBy, alert, className = '', busy = false, onClose, onKeyDown, children }: {
+export function Dialog({ label, labelledBy, describedBy, alert, className = '', busy = false, onClose, onKeyDown, children }: {
   label?: string
   labelledBy?: string
+  describedBy?: string
   /** Asks a question that must be answered first. */
   alert?: boolean
   className?: string
@@ -25,7 +26,7 @@ export function Dialog({ label, labelledBy, alert, className = '', busy = false,
   // React passes these events on from windows and file fields inside this one.
   const own = (event: React.SyntheticEvent) => event.target === event.currentTarget
   return <dialog ref={ref} className={'cete_modal ' + className} role={alert ? 'alertdialog' : undefined}
-    aria-label={label} aria-labelledby={labelledBy}
+    aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy}
     onCancel={event => {
       if (!own(event)) return
       event.preventDefault()
@@ -60,7 +61,7 @@ export function DialogHead({ title, id, busy, onClose, children }: {
 }) {
   return <div className="cete_modal_head">
     {children}
-    <strong id={id} className="cete_modal_title">{title}</strong>
+    <h2 id={id} className="cete_modal_title">{title}</h2>
     <button type="button" className="cete_icon_btn" disabled={busy} title={t("关闭")} aria-label={t("关闭")} onClick={onClose}>
       <Icon name="close" size={16} />
     </button>

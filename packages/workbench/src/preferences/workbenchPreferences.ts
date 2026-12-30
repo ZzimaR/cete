@@ -78,6 +78,8 @@ export interface WorkbenchPreferences {
   showStarters: boolean
   defaultContextMode: 'standard' | 'clean'
   sendShortcut: 'enter' | 'modifier'
+  /** What pressing send does while a reply is already running: wait in queue or interrupt and send immediately. */
+  busySendBehavior: 'queue' | 'interrupt'
   /** The user's own avatar. Empty means the account picture, or the first portrait without one. */
   portrait: string
 }
@@ -88,7 +90,7 @@ export const defaults: WorkbenchPreferences = {
   navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
-  sound: true, soundVolume: 60, startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', portrait: '',
+  sound: true, soundVolume: 60, startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', busySendBehavior: 'queue', portrait: '',
 }
 
 const storageKey = 'cete.workbench.preferences.v1'
@@ -120,6 +122,7 @@ function read(): WorkbenchPreferences {
     if (stored.defaultContextMode === 'clean') values.defaultContextMode = 'clean'
     if (typeof stored.portrait === 'string') values.portrait = stored.portrait
     if (stored.sendShortcut === 'modifier') values.sendShortcut = 'modifier'
+    if (stored.busySendBehavior === 'interrupt') values.busySendBehavior = 'interrupt'
     return values
   } catch { return defaults }
 }

@@ -104,8 +104,7 @@ try {
   for (const chip of restrictions) {
     if (await chip.getAttribute('aria-pressed') !== 'true') await chip.click()
   }
-  await shell.getByRole('button', { name: '保存', exact: true }).click()
-  await shell.locator('.cete_agent_save').waitFor({ state: 'detached' })
+  await shell.locator('.cete_agent_page').getByText('已保存').waitFor()
   await shell.getByRole('button', { name: '返回', exact: true }).click()
   // Re-open the page and verify the saved tool restrictions.
   await shell.locator('.cete_header_more').click()
@@ -144,7 +143,7 @@ try {
   // Switch to Storage tab and test attachment cleanup via alertdialog
   await openSettings(shell)
   const settingsDialog = shell.locator('.cete_cfg_shell')
-  await settingsDialog.getByRole('tab', { name: '数据' }).click()
+  await settingsDialog.getByRole('tab', { name: '数据与备份' }).click()
   await settingsDialog.getByRole('button', { name: '清理附件', exact: true }).click()
   const cleanConfirm = shell.getByRole('alertdialog')
   await cleanConfirm.waitFor()
@@ -185,18 +184,14 @@ try {
   assert.equal(queuedSends[1].explicitSkillIds.length, 1)
   assert.deepEqual(queuedSends.map(body => body.text), ['First inflight message', 'Second queued message'])
 
-  // 8. Delete dialog inside BotEditorModal: toggling workspace cleanup checkbox must NOT close modal
+  // 8. Delete dialog inside BotEditorModal: never offers a workspace deletion checkbox
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
   await shell.locator('.cete_header_more').click()
   await shell.getByRole('menuitem', { name: '编辑', exact: true }).click()
   await shell.getByRole('button', { name: '删除', exact: true }).click()
   const delConfirm = shell.getByRole('alertdialog')
   await delConfirm.waitFor()
-  const wsCheckbox = delConfirm.getByRole('checkbox')
-  assert.equal(await wsCheckbox.isChecked(), false, 'Workspace cleanup checkbox must default to unchecked')
-  await wsCheckbox.click()
-  assert.equal(await wsCheckbox.isChecked(), true, 'Clicking checkbox must check it without closing the modal')
-  assert.equal(await delConfirm.isVisible(), true, 'ConfirmDialog must remain open after checking checkbox')
+  assert.equal(await delConfirm.getByRole('checkbox').count(), 0, 'Delete dialog must not offer deleting project workspaces')
   await delConfirm.getByRole('button', { name: '取消', exact: true }).click()
   await delConfirm.waitFor({ state: 'hidden' })
   await shell.getByRole('button', { name: '取消', exact: true }).click()

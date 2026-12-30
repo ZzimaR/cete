@@ -22,8 +22,8 @@ export const modalStyles = `
 .cete_lightbox_img {
   max-width: 92vw;
   max-height: 88vh;
-  border-radius: 10px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+  box-shadow: var(--cete-shadow-modal);
 }
 
 .cete_modal {
@@ -37,20 +37,20 @@ export const modalStyles = `
   padding: 0;
   height: fit-content;
   color: var(--cete-fg);
-  animation: cete_pop var(--cete-move) cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: cete_pop var(--cete-move) var(--cete-ease) both;
 }
 .cete_modal:not([open]) { display: none; }
 /* A form fills its window like the parts it holds. */
 .cete_modal > form:not(.cete_modal_body) { display: contents; }
-/* Every dialog has the same surface and the same dimmed page behind it. */
+/* Every dialog has the same overlay surface and dimmed backdrop. */
 .cete_modal {
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
-  box-shadow: 0 24px 64px -18px #0000005c;
+  background: var(--cete-surface-overlay);
+  box-shadow: var(--cete-shadow-modal);
 }
 .cete_modal::backdrop { background: var(--cete-scrim); animation: cete_fade var(--cete-fast) ease-out both; }
-@keyframes cete_pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes cete_pop { from { opacity: 0; transform: translateY(5px) scale(0.985); } to { opacity: 1; transform: none; } }
 .cete_modal_head {
   padding: 18px 18px 14px 22px;
   display: flex;
@@ -59,7 +59,7 @@ export const modalStyles = `
   gap: 14px;
 }
 .cete_modal_title_wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cete_modal_title { font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
+.cete_modal_title { margin: 0; font-weight: 600; font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
 .cete_modal_sub { font-size: 12px; color: var(--cete-fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cete_modal_head, .cete_modal_foot { flex-shrink: 0; }
 .cete_modal_body > * { flex-shrink: 0; }
@@ -74,12 +74,13 @@ export const modalStyles = `
 }
 .cete_modal_foot {
   padding: 12px 18px 12px 22px;
-  border-top: 0.5px solid var(--cete-line);
+  border-top: 1px solid var(--cete-line);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
+.cete_modal_foot_start { margin-inline-end: auto; }
 
 .cete_av_grid {
   display: grid;
@@ -97,11 +98,11 @@ export const modalStyles = `
   gap: 4px;
   padding: 6px 2px 5px;
   border: none;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }

@@ -43,10 +43,20 @@ export function DesktopWorkspace({ desktop }: { desktop: DesktopState }) {
   </>
 }
 
-export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
+export function DesktopStartup({ desktop }: { desktop: DesktopState }) {
   const report = useReported()
   const settings = desktop.settings
   if (!settings) return null
+  const set = (patch: SettingsPatch) => void report(desktop.save(patch))
+  return <SettingGroup title={t("桌面与窗口")}>
+    <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
+    {!onMac() && <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
+  </SettingGroup>
+}
+
+export function NotificationOptions({ desktop }: { desktop: DesktopState }) {
+  const report = useReported()
+  const settings = desktop.settings
   const { sound, soundVolume } = useWorkbenchPreferences()
   const saved = useContext(SaveReport)
   const set = (patch: SettingsPatch) => void report(desktop.save(patch))
@@ -54,11 +64,17 @@ export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
     saved(updatePreferences(patch))
     playChime('done')
   }
-  return <SettingGroup title={t("提醒与窗口")}>
-    <Toggle label={t("提示音")} hint={t("回复完成、失败或等你批准时响一声。设为免打扰的会话完成时不响。")} value={sound} onChange={value => change({ sound: value })} />
-    {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
-    <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
-    <Toggle label={t("开机时启动 Cete")} value={settings.startAtLogin} disabled={desktop.busy} onChange={startAtLogin => set({ startAtLogin })} />
-    {!onMac() && <Toggle label={t("关闭窗口时最小化到托盘")} hint={t("定时任务和正在进行的回复会继续运行。")} value={settings.closeToTray} disabled={desktop.busy} onChange={closeToTray => set({ closeToTray })} />}
-  </SettingGroup>
+  return <>
+    <SettingGroup title={t("提示音")}>
+      <Toggle label={t("提示音")} hint={t("回复完成、失败或等你批准时响一声。设为免打扰的会话完成时不响。")} value={sound} onChange={value => change({ sound: value })} />
+      {sound && <Slider label={t("音量")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
+    </SettingGroup>
+    {settings && <SettingGroup title={t("系统通知")}>
+      <Toggle label={t("系统通知")} hint={t("Cete 不在前台时，回复完成或等你批准会弹出系统通知。")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />
+    </SettingGroup>}
+  </>
+}
+
+export function DesktopWindow({ desktop }: { desktop: DesktopState }) {
+  return <><NotificationOptions desktop={desktop} /><DesktopStartup desktop={desktop} /></>
 }

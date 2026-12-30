@@ -11,7 +11,8 @@ export const settingsStyles = `
 .cete_set_card > .cete_plugin_grid { border: 0; padding-top: 4px; }
 .cete_plugin_card {
   position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 88px; padding: 16px;
-  border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface);
+  border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised);
+  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease;
 }
 .cete_plugin_card > div { flex: 1; min-width: 0; }
 .cete_plugin_card button {
@@ -19,9 +20,9 @@ export const settingsStyles = `
   font: inherit; font-size: 14px; font-weight: 600; line-height: 1.4; text-align: start; cursor: pointer;
 }
 /* The whole card opens the plugin. Its switch stays above. */
-.cete_plugin_card button::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
+.cete_plugin_card button::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
 .cete_plugin_card button:focus-visible { outline: none; }
-.cete_plugin_card button:focus-visible::after { outline: 2px solid var(--cete-accent-ring); outline-offset: 1px; }
+.cete_plugin_card button:focus-visible::after { outline: 2px solid var(--cete-focus); outline-offset: 1px; }
 .cete_plugin_card p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 .cete_plugin_card small { display: block; margin-top: 8px; font-size: 12px; color: var(--cete-fg-3); }
 @media (hover: hover) { .cete_plugin_card:hover { border-color: var(--cete-line-strong); background: var(--cete-hover); } }
@@ -53,75 +54,90 @@ export const settingsStyles = `
 .cete_service_form small { font-size: 12px; margin-top: -10px; color: var(--cete-fg-3); }
 
 /* ── Settings ─────────────────────────────────────────────────────────────────
-   One surface: groups are told apart by their heading, space and hairlines instead of boxes. */
+   Structured ADS-inspired layout: grouped rail + raised card containers. */
 .cete_cfg_shell { background: var(--cete-canvas); color: var(--cete-fg); height: 100%; font-size: 14px; }
 .cete_cfg_shell * { box-sizing: border-box; }
 .cete_shell[data-page=settings] > :is(.cete_sidebar, .cete_sidebar_resize) { display: none; }
 .cete_cfg_shell { container: settings / inline-size; }
-.cete_cfg_shell > .cete_set_scroll { flex: 1; padding-top: 20px; }
-.cete_set_layout { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(220px, 24cqi, 268px) minmax(0, 1fr); }
-/* Settings answer at once. Nothing here slides, fades or shrinks under the pointer, except the thumb of a switch. */
-.cete_set_layout, .cete_set_layout :not(.cete_set_switch), .cete_set_layout :not(.cete_set_switch)::before, .cete_set_layout *::after,
-.cete_set_layout select::picker(select), .cete_set_layout select::picker-icon { transition: none !important; }
+.cete_set_layout { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(228px, 24cqi, 268px) minmax(0, 1fr); }
 .cete_set_layout :is(button, [role=button]):active { scale: none !important; }
 .cete_set_layout select:open::picker(select) { animation: none !important; }
 
 .cete_set_nav {
-  display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 12px 16px;
-  background: var(--cete-rail); border-right: .5px solid var(--cete-line);
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; padding: 0 12px 16px;
+  background: var(--cete-surface-sunken); border-right: 1px solid var(--cete-line);
 }
-.cete_set_top { flex: none; display: flex; align-items: center; min-height: 52px; margin-bottom: -8px; padding-left: max(0px, var(--cete-frame-leading, 0px) - 12px); }
-/* The way back, the search field and the sections are one column of equal boxes, so icons, words and edges line up. */
+.cete_set_top { flex: none; display: flex; align-items: center; min-height: 52px; margin-bottom: -6px; padding-left: max(0px, var(--cete-frame-leading, 0px) - 12px); }
 .cete_set_back, .cete_set_search, .cete_set_tabs button {
-  display: flex; flex: none; align-items: center; gap: 10px; height: 36px; padding: 0 11px; border: 1px solid transparent; border-radius: 10px;
-  background: transparent; color: var(--cete-fg-2); font: inherit; font-size: 14px; text-align: start; white-space: nowrap;
+  display: flex; flex: none; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--cete-fg-2); font: inherit; font-size: 13px; font-weight: 500; text-align: start; white-space: nowrap;
+  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
 :is(.cete_set_back, .cete_set_search, .cete_set_tabs button) > svg { flex: none; color: var(--cete-fg-3); }
 .cete_set_back, .cete_set_tabs button { cursor: pointer; }
 :is(.cete_set_back, .cete_set_tabs button):hover { background: var(--cete-hover); color: var(--cete-fg); }
-.cete_set_search { border-color: var(--cete-line-strong); }
-.cete_set_search:focus-within { border-color: var(--cete-accent-ring); }
+.cete_set_search { border-color: var(--cete-border-input); background: var(--cete-surface-raised); }
+.cete_set_search:focus-within { border-color: var(--cete-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 16%, transparent); }
 .cete_cfg_shell .cete_set_search input {
-  flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--cete-fg); font: inherit;
+  flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; color: var(--cete-fg); font: inherit; font-weight: 400;
 }
 .cete_set_search input::placeholder { color: var(--cete-fg-4); }
+.cete_set_hits { display: grid; gap: 2px; padding: 4px; border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised); }
+.cete_set_hit {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--cete-fg); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+}
+.cete_set_hit:hover { background: var(--cete-hover); }
+.cete_set_hit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_set_hit > small { flex: none; font-size: 12px; color: var(--cete-fg-3); }
 .cete_set_tabs { display: grid; gap: 2px; }
-.cete_set_tabs button[aria-selected=true] { background: var(--cete-selected-rail); color: var(--cete-fg); font-weight: 500; }
-.cete_set_tabs button[aria-selected=true] > svg { color: var(--cete-fg); }
-.cete_cfg_shell :is(.cete_set_back, .cete_set_tabs button):focus-visible { outline: 2px solid var(--cete-accent-ring); outline-offset: -2px; }
-/* A hairline between sections about different things. */
-.cete_set_tabs button[data-lead] { position: relative; margin-top: 16px; }
-.cete_set_tabs button[data-lead]::before { content: ''; position: absolute; inset: -10px 10px auto; border-top: 1px solid var(--cete-line); pointer-events: none; }
+.cete_set_group_label {
+  padding: 14px 10px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--cete-fg-3); user-select: none;
+}
+.cete_set_group_label:first-child { padding-top: 4px; }
+.cete_set_tabs button { position: relative; }
+.cete_set_tabs button[aria-selected=true] { background: var(--cete-selected-rail); color: var(--cete-fg); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .cete_set_body { animation: cete_in var(--cete-fast) var(--cete-ease) both; }
+}
+.cete_set_tabs button[aria-selected=true] > svg { color: var(--cete-brand); }
+.cete_cfg_shell :is(.cete_set_back, .cete_set_tabs button):focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }
 
 .cete_set_scroll { min-width: 0; min-height: 0; overflow-y: auto; scroll-padding-top: 72px; scrollbar-gutter: stable both-edges; padding: 0 32px 80px; }
 /* The window buttons sit above the bar, so it starts below them. */
 .cete_cfg_shell .cete_set_scroll::-webkit-scrollbar-track { margin-top: 52px; }
-.cete_set_body { display: grid; gap: 44px; min-width: 0; max-width: 760px; margin: 0 auto; }
-/* The title keeps a slim bar at the top while its section scrolls. The state sits beside it, clear of the window buttons. */
+.cete_set_body { display: grid; gap: 32px; min-width: 0; max-width: 760px; margin: 0 auto; }
 .cete_set_head {
-  position: sticky; top: -36px; z-index: 3; display: flex; align-items: center; gap: 14px; min-height: 92px; margin: 0 -12px -28px; padding: 42px 12px 10px;
-  background: var(--cete-canvas);
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 0 -12px -12px; padding: 24px 12px 12px;
+  background: var(--cete-canvas); border-bottom: 1px solid var(--cete-line);
 }
-.cete_set_head::after {
-  content: ''; position: absolute; inset: 100% 0 auto; height: 12px; background: linear-gradient(var(--cete-canvas), transparent); pointer-events: none;
-}
-.cete_set_head h2 { margin: 0; font-size: 24px; font-weight: 640; letter-spacing: -.02em; line-height: 1.3; }
+.cete_set_head h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
 .cete_set_head > .cete_btn { margin-inline-start: auto; }
 .cete_set_group { min-width: 0; }
-.cete_set_group_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-bottom: 8px; }
-.cete_set_group_head > .cete_text_action { margin: 0 -7px 0 auto; }
-.cete_set_group h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; line-height: 1.4; }
-.cete_set_note { max-width: 600px; margin: -6px 0 14px; font-size: 13px; line-height: 1.6; color: var(--cete-fg-3); }
-.cete_set_card > * { border-top: 1px solid var(--cete-line); }
-.cete_set_row { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; min-height: 60px; padding: 13px 0; }
+.cete_set_group_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 8px; }
+.cete_set_group_head > .cete_text_action { margin: 0 -8px 0 auto; }
+.cete_set_group h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.005em; line-height: 1.4; color: var(--cete-fg); }
+.cete_set_note { max-width: 620px; margin: -4px 0 10px; font-size: 13px; line-height: 1.55; color: var(--cete-fg-3); }
+.cete_set_card {
+  background: var(--cete-surface-raised); border: 1px solid var(--cete-line); border-radius: 8px; padding: 0 16px;
+}
+.cete_set_card:has(> .cete_plugin_grid, > .cete_providers, > .cete_provider_empty) {
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+}
+.cete_set_card > * + * { border-top: 1px solid var(--cete-line); }
+.cete_set_card:has(> .cete_plugin_grid, > .cete_providers) > * + * { border-top: 0; }
+.cete_set_row { display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; min-height: 56px; padding: 12px 0; border-radius: 6px; transition: background var(--cete-move) ease; }
+.cete_set_row[data-flash=true] { margin-inline: -10px; padding-inline: 10px; background: var(--cete-brand-soft); }
+.cete_set_group[data-flash=true] { background: var(--cete-brand-soft); border-radius: 8px; }
 .cete_set_copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 240px; }
+.cete_set_copy label { cursor: pointer; }
 .cete_set_copy strong { font-size: 14px; font-weight: 500; line-height: 1.45; }
 .cete_set_copy > span { max-width: 520px; font-size: 13px; line-height: 1.55; text-wrap: pretty; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 .cete_set_copy > em { font-style: normal; font-size: 13px; color: var(--cete-err); }
 .cete_set_control { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; min-width: 0; }
 /* Buttons, lists, fields and short choices share one height, corner and outline, so a column of them reads as one set. */
-:is(.cete_set_control, .cete_set_group_head) .cete_btn, .cete_set_control :is(select.cete_input, .cete_set_field .cete_input), .cete_usage_head select.cete_input { height: 32px; border-radius: 10px; font-size: 13px; }
-.cete_cfg_shell :is(.cete_set_control :is(select, .cete_set_field input), .cete_usage_head select).cete_input { background: transparent; }
+:is(.cete_set_control, .cete_set_group_head) .cete_btn, .cete_set_control :is(select.cete_input, .cete_set_field .cete_input), .cete_usage_head select.cete_input { height: 32px; border-radius: 6px; font-size: 13px; }
+.cete_cfg_shell :is(.cete_set_control :is(select, .cete_set_field input), .cete_usage_head select).cete_input { background: var(--cete-surface-raised); }
 .cete_sidebar_options { width: min(420px, 100%); }
 /* Rows follow the pointer while one is dragged, and the list is saved when it is let go. */
 .cete_order_row {
@@ -132,7 +148,7 @@ export const settingsStyles = `
 .cete_order_row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_order_row[data-off] > :is(svg, span) { opacity: .5; }
 .cete_order_row .cete_icon_btn { margin-inline-end: -4px; cursor: grab; touch-action: none; }
-.cete_order_row[data-drag] { position: relative; z-index: 1; border-color: transparent; border-radius: 10px; background: var(--cete-surface); box-shadow: var(--cete-shadow-card); }
+.cete_order_row[data-drag] { position: relative; z-index: 1; border-color: transparent; border-radius: 8px; background: var(--cete-surface-overlay); box-shadow: var(--cete-shadow-overlay); }
 .cete_order_row[data-drag] .cete_icon_btn { cursor: grabbing; }
 .cete_cfg_shell :is(.cete_set_control, .cete_usage_head) select.cete_input:hover:enabled { background: var(--cete-hover); }
 .cete_set_slider { width: 190px; accent-color: var(--cete-brand); cursor: pointer; }
@@ -147,7 +163,7 @@ export const settingsStyles = `
 .cete_set_field .cete_input { width: 240px; max-width: 100%; }
 .cete_set_field[data-number] .cete_input { width: 104px; padding-right: 42px; font-variant-numeric: tabular-nums; }
 .cete_set_field[data-number] > span { position: absolute; right: 12px; font-size: 13px; color: var(--cete-fg-3); pointer-events: none; }
-.cete_cfg_shell .cete_set_control .cete_set_field input.cete_input:focus { border-color: var(--cete-accent-ring); box-shadow: none; }
+.cete_cfg_shell .cete_set_control .cete_set_field input.cete_input:focus { border-color: var(--cete-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 16%, transparent); }
 .cete_cfg_shell .cete_set_control .cete_set_field input.cete_input[aria-invalid=true] { border-color: var(--cete-err); }
 .cete_set_value { font-size: 13px; color: var(--cete-fg-2); text-align: end; overflow-wrap: anywhere; }
 code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-size: 12px; }
@@ -168,21 +184,21 @@ code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-s
 /* While it is held, the thumb leans towards the side it is about to move to. */
 .cete_set_switch:active:enabled::before { width: 20px; }
 .cete_set_switch:checked:active:enabled::before { transform: translateX(12px); }
-:is(.cete_cfg_shell, .cete_sidebar_options) .cete_set_switch:focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
+:is(.cete_cfg_shell, .cete_sidebar_options) .cete_set_switch:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: 2px; }
 .cete_set_toggle:has(input:disabled), .cete_set_toggle input:disabled { cursor: default; }
 .cete_set_switch:disabled { opacity: .5; }
 
 .cete_set_radio { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; cursor: pointer; }
 .cete_set_radio:has(input:disabled) { cursor: default; }
 .cete_set_radio input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--cete-brand); cursor: inherit; }
-.cete_cfg_shell .cete_set_radio input:focus-visible { outline: 2px solid var(--cete-accent); outline-offset: 2px; }
+.cete_cfg_shell .cete_set_radio input:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: 2px; }
 .cete_set_radios { padding-block: 5px; }
 .cete_set_more > summary {
   display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 48px; padding-inline-end: 8px; font-size: 13px; color: var(--cete-fg-2); list-style: none; cursor: pointer;
 }
 .cete_set_more > summary::-webkit-details-marker { display: none; }
 .cete_set_more > summary:hover { color: var(--cete-fg); }
-.cete_set_more > summary svg { flex: none; color: var(--cete-fg-3); }
+.cete_set_more > summary svg { flex: none; color: var(--cete-fg-3); transition: transform var(--cete-move) var(--cete-ease); }
 .cete_set_more[open] > summary svg { transform: rotate(90deg); }
 .cete_set_more > .cete_set_row { border-top: 1px solid var(--cete-line); }
 .cete_look_preview { display: flex; align-items: center; gap: 14px; padding: 18px 0; font-size: var(--cete-reading-size, 14px); line-height: 1.6; overflow-wrap: anywhere; }
@@ -198,17 +214,16 @@ code.cete_set_value, .cete_set_copy code { font-family: var(--cete-mono); font-s
 }
 @container settings (max-width: 760px) {
   .cete_set_layout { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  .cete_set_nav { display: grid; grid-template-columns: auto minmax(0, 260px); justify-content: space-between; gap: 4px 12px; overflow: visible; padding-bottom: 8px; border: 0; border-bottom: .5px solid var(--cete-line); }
+  .cete_set_nav { display: grid; grid-template-columns: auto minmax(0, 260px); justify-content: space-between; gap: 4px 12px; overflow: visible; padding-bottom: 8px; border: 0; border-bottom: 1px solid var(--cete-line); }
   .cete_set_top { margin-bottom: 0; }
   .cete_set_search { align-self: center; }
-  .cete_set_nav > :is(.cete_set_tabs, .cete_hint) { grid-column: 1 / -1; }
+  .cete_set_nav > :is(.cete_set_tabs, .cete_set_hits, .cete_hint) { grid-column: 1 / -1; }
   .cete_set_scroll { padding: 0 20px 56px; }
   .cete_cfg_shell .cete_set_scroll::-webkit-scrollbar-track { margin-top: 0; }
-  .cete_set_head { top: 0; min-height: 0; padding-block: 18px 10px; }
+  .cete_set_head { top: 0; min-height: 0; padding-block: 16px 10px; }
   .cete_set_tabs { display: flex; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
+  .cete_set_group_label { display: none; }
   .cete_set_tabs button { gap: 8px; }
-  .cete_set_tabs button[data-lead] { margin: 0; }
-  .cete_set_tabs button[data-lead]::before { display: none; }
 }
 @container settings (max-width: 560px) {
   .cete_set_scroll { padding-inline: 12px; }

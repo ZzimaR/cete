@@ -11,6 +11,13 @@ import { TerminalPane } from './TerminalPane.tsx'
 import { sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
 
 const usualWidth = 48
+const WIDTH_KEY = 'cete.sidePanelWidth.v1'
+function readPanelWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(WIDTH_KEY))
+    return Number.isFinite(raw) && raw >= 32 && raw <= 68 ? raw : usualWidth
+  } catch { return usualWidth }
+}
 /** Sections that keep running while another tab is showing. */
 const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'terminal' || tab.section === 'browser'
 
@@ -36,7 +43,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
   content: ReactNode
 }) {
   const { tabs, current, section, wide } = panel
-  const [width, setWidth] = useState(usualWidth)
+  const [width, setWidth] = useState(readPanelWidth)
   const host = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -78,7 +85,11 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
     else if (!panel.listed) giveBack()
   }
   const close = () => { panel.close(); giveBack(current?.file?.trigger) }
-  const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
+  const resize = (n: number) => {
+    const clamped = Math.max(32, Math.min(68, Math.round(n)))
+    setWidth(clamped)
+    try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
+  }
   const expand = wide ? t("恢复分栏") : t("放大面板")
   const title = panel.room ? t("群聊面板") : t("会话侧栏")
   return <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>

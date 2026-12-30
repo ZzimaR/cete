@@ -62,11 +62,13 @@ interface SpeedConfig {
 }
 
 /** The one control for strength. The water follows the handle. */
-export function EffortDial<T extends string>({ config, busy, held = false, preview, setPreview, close }: {
+export function EffortDial<T extends string>({ config, busy, held = false, stayOpen = false, preview, setPreview, close }: {
   config: EffortConfig<T>
   busy: boolean
   /** The button that opened it is being dragged and moves the handle. */
   held?: boolean
+  /** Keep the panel open after choosing a level; the user closes it by clicking outside or pressing Escape. */
+  stayOpen?: boolean
   preview?: number
   setPreview: (value?: number) => void
   close: () => void
@@ -89,7 +91,7 @@ export function EffortDial<T extends string>({ config, busy, held = false, previ
     const option = options[next]
     if (!option || busy) return cancel()
     if (!inherited && option.id === selected) {
-      close()
+      if (!stayOpen) close()
       return cancel()
     }
     // Keep both labels on the chosen level while the host persists the setting.
@@ -201,7 +203,7 @@ export function ModelControl<T extends string>({ model, provider, reasoning, spe
     </div>
     {(effort || speed) && <Popover id={effortId} label={t("当前会话的推理强度")} side="above" align="center" className="cete_model_menu cete_effort_menu"
       onChange={open => { if (!open) setPreview(undefined) }}>
-      {reasoning && <EffortDial close={() => closePopover(effortId)} config={reasoning} busy={busy} preview={preview} setPreview={setPreview} />}
+      {reasoning && <EffortDial stayOpen close={() => closePopover(effortId)} config={reasoning} busy={busy} preview={preview} setPreview={setPreview} />}
       {speed && <label className="cete_effort_speed">
         <Icon name="bolt" size={16} />
         <span>{t("快速模式")}<small>{t("回复更快，会更快用完方案额度")}</small></span>

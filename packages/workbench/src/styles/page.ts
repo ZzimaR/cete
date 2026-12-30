@@ -1,10 +1,15 @@
 export const pageStyles = `
 /* ── Full pages: one title bar, content centered below it ───────────────────── */
 .cete_page { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cete_page_chrome { flex: none; display: flex; flex-direction: column; }
+.cete_page_title_wrap { display: flex; flex-direction: column; min-width: 0; }
 .cete_page_title {
   display: flex; align-items: center; gap: 9px; margin: 0; min-width: 0;
-  font-size: 16px; font-weight: 620; letter-spacing: -.005em; white-space: nowrap; overflow: hidden;
+  font-size: 16px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; overflow: hidden;
 }
+.cete_page_subtitle { font-size: 12px; color: var(--cete-fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_page_subbar { padding: 0 24px; border-bottom: 1px solid var(--cete-line); background: var(--cete-canvas); }
+.cete_page_subbar .cete_line_tabs { border-bottom: 0; margin-bottom: -1px; }
 .cete_page_title svg { flex: none; color: var(--cete-fg-3); }
 .cete_page_head { container: page-head / inline-size; }
 .cete_page_actions { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -30,7 +35,8 @@ export const pageStyles = `
 .cete_agent_now { display: flex; align-items: center; gap: 10px; min-height: 56px; font-size: 14px; }
 .cete_agent_now i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cete-fg-4); }
 .cete_agent_now[data-busy=true] i { background: var(--cete-ok); }
-.cete_agent_now strong { font-weight: 550; }
+.cete_agent_now[data-failed=true] i { background: var(--cete-err); }
+.cete_agent_now strong { font-weight: 600; }
 .cete_agent_now > span { margin-left: auto; color: var(--cete-fg-3); font-size: 13px; }
 .cete_agent_need { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-size: 14px; }
 .cete_agent_need > svg { flex: none; color: var(--cete-amber); }
@@ -70,8 +76,10 @@ export const pageStyles = `
 .cete_agent_save {
   position: absolute; z-index: 4; left: 50%; bottom: 20px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 8px 8px 8px 18px;
-  background: var(--cete-surface); border: 1px solid var(--cete-line-strong); border-radius: 16px; box-shadow: 0 14px 36px -12px #0000004d; font-size: 13px;
+  background: var(--cete-surface-overlay); border: 1px solid var(--cete-line-strong); border-radius: 12px; box-shadow: var(--cete-shadow-overlay); font-size: 13px;
+  animation: cete_float_in var(--cete-fast) var(--cete-ease) both;
 }
+@keyframes cete_float_in { from { opacity: 0; translate: 0 6px; } }
 .cete_agent_save > span { margin-right: 14px; min-width: 0; overflow-wrap: anywhere; }
 .cete_agent_save > span[data-error=true] { color: var(--cete-err); }
 .cete_agent_save .cete_btn { flex: none; }

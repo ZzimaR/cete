@@ -173,9 +173,11 @@ interface MessageOptions {
 }
 
 export interface OutboxPayload extends MessageOptions {
-  action: 'submit' | 'edit' | 'remove' | 'promote' | 'resume' | 'stop'
+  action: 'submit' | 'edit' | 'remove' | 'promote' | 'interrupt' | 'resume' | 'stop'
   id: string
   sessionId?: string
+  /** Abort any active run in this session and send this message immediately. */
+  interrupt?: boolean
 }
 
 export interface SendPayload extends ConversationPayload, MessageOptions {

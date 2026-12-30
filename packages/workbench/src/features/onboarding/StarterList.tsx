@@ -29,7 +29,7 @@ export function StarterList({ items, busy }: { items: readonly Starter[]; busy?:
         {items.length > ROWS && <button type="button" aria-label={t("换一批")} title={t("换一批")} onClick={() => setFrom((from + ROWS) % items.length)}>
           <Icon name="shuffle" size={14} /><span>{t("换一批")}</span>
         </button>}
-        <button type="button" aria-label={t("不再显示")} title={t("可在设置的「输入与通知」中重新打开")} onClick={() => updatePreferences({ showStarters: false })}>
+        <button type="button" aria-label={t("不再显示")} title={t("可在设置的「对话与输入」中重新打开")} onClick={() => updatePreferences({ showStarters: false })}>
           <Icon name="close" size={14} /><span>{t("不再显示")}</span>
         </button>
       </footer>

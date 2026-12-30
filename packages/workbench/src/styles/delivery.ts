@@ -74,7 +74,7 @@ export const deliveryStyles = `
 .cete_csv td { padding: 5px 10px; border: 1px solid var(--cete-line); min-width: 64px; white-space: pre-wrap; }
 .cete_csv tr:first-child { background: var(--cete-subtle); font-weight: 600; }
 @container (max-width: 760px) {
-  .cete_folder_switch > span { max-width: 10ch; }
+  .cete_folder_switch > span { max-width: 16ch; }
   .cete_composer_tools:has(.cete_shortcut:not(.cete_quick_tool), .cete_dispatch_tag) .cete_project_access:not(.cete_folder_switch) > span { display: none; }
 }
 @container (min-width: 460px) and (max-width: 580px) {

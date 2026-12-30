@@ -52,7 +52,7 @@ export function ReviewReceipt({ id, conversationId, sessionId, reviewer, reviewe
   return <div className="cete_review_receipt" ref={receipt}>
     <div className="cete_receipt_bar">
       {reviewer && revisions && <span>
-        {identity ? <MemberChip id={identity} name={reviewer.slice(1)} /> : <MentionText text={reviewer} />}
+        {identity ? <MemberChip id={identity} name={reviewer.replace(/^@/, '')} /> : <MentionText text={reviewer} />}
         {' '}{revisions === '0' ? t("已复核") : t("已复核 · 修订 {count} 次", { count: revisions })}
       </span>}
       <button className="cete_text_action" type="button" aria-expanded={open}

@@ -1,6 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import type { RoomView } from './useInspector.ts'
-import { t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
 import {
   isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord,
@@ -258,37 +258,39 @@ export function ProjectDrawer({
           <div className="cete_proj_member_list">
             {members.map(m => {
               const perm = m.mode === 'agent' ? memberPermMeta(m.permissionPreset) : null
+              const memberName = displayRosterName(m)
+              const memberDesc = displayBotDescription(m)
               return (
                 <div key={m.id} className="cete_roster_pop_row">
                   <BotAvatar
                     preset={m.avatarPreset}
                     seed={m.id}
                     color={m.avatarColor}
-                    letter={m.avatarEmoji || m.name.slice(0, 1)}
+                    letter={(m.avatarEmoji ? t(m.avatarEmoji) : '') || memberName.slice(0, 1)}
                     size={24}
                     animate
                   />
                   <div className="cete_roster_pop_info">
                     <div className="cete_roster_pop_name">
-                      <span>{m.name}</span>
+                      <span>{memberName}</span>
                       {perm ? (
                         <button
                           type="button"
                           className="cete_perm_pill"
                           data-tone={perm.tone}
-                          title={t("点击查看或调整 {name} 的执行权限", { name: m.name })}
+                          title={t("点击查看或调整 {name} 的执行权限", { name: memberName })}
                           onClick={() => onEditMemberPermissions?.(m)}
                         >
                           {perm.label}
                         </button>
                       ) : null}
                     </div>
-                    <div className="cete_roster_pop_desc">{m.description || t("群成员")}</div>
+                    <div className="cete_roster_pop_desc">{memberDesc || t("群成员")}</div>
                   </div>
                   <div className="cete_roster_pop_acts">
-                    <button type="button" className="cete_icon_btn" title={t("点击在输入框 @{name}", { name: m.name })}
-                      aria-label={t("点击在输入框 @{name}", { name: m.name })} onClick={() => onMention(m.name)}>@</button>
-                    <button type="button" className="cete_icon_btn" title={t("私信 {name}", { name: m.name })} onClick={() => onOpenBot(m.id)}>
+                    <button type="button" className="cete_icon_btn" title={t("点击在输入框 @{name}", { name: memberName })}
+                      aria-label={t("点击在输入框 @{name}", { name: memberName })} onClick={() => onMention(m.name)}>@</button>
+                    <button type="button" className="cete_icon_btn" title={t("私信 {name}", { name: memberName })} onClick={() => onOpenBot(m.id)}>
                       <Icon name="mail" size={15} />
                     </button>
                   </div>

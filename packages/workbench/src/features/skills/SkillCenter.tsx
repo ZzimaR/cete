@@ -19,10 +19,10 @@ export interface SkillCenterProps {
 type SourceFilter = 'all' | SkillSource
 
 const SOURCE_LABELS: Record<SkillSource, string> = localize({
-  builtin: t("内置模板"),
-  manual: t("手动创建"),
-  learned: t("对话沉淀"),
-  imported: t("导入"),
+  builtin: '内置模板',
+  manual: '手动创建',
+  learned: '对话沉淀',
+  imported: '导入',
 })
 
 /** One tab of the plugin page. */
@@ -208,7 +208,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       <div className="cete_center_toolbar">
         <Tabs label={t("技能来源筛选")} value={filter} onChange={setFilter} items={[
           { id: 'all', label: `${t("全部")} (${skills.length})` }, { id: 'manual', label: t("手动创建") },
-          { id: 'learned', label: t("对话沉淀") }, { id: 'builtin', label: t("内置模板") },
+          { id: 'learned', label: t("对话沉淀") }, { id: 'imported', label: t("导入") }, { id: 'builtin', label: t("内置模板") },
         ]} />
         <div className="cete_center_filters">
           <input
@@ -248,7 +248,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
             className="cete_textarea"
             rows={7}
             required
-            placeholder={'---\nname: 竞品分析\ndescription: 对比产品功能与市场定位\ntriggers:\n  - 竞品\n---\n\n## 执行步骤\n1. 确认分析目标\n2. 制作对比表'}
+            placeholder={t('---\nname: 竞品分析\ndescription: 对比产品功能与市场定位\ntriggers:\n  - 竞品\n---\n\n## 执行步骤\n1. 确认分析目标\n2. 制作对比表')}
             value={importText}
             onChange={e => setImportText(e.target.value)}
           />
@@ -374,7 +374,9 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
             <div className="cete_cfg_card cete_skill_card" key={skill.id}>
               <div className="cete_cfg_head">
                 <strong>{skill.name}</strong>
-                <span className="cete_chip">{SOURCE_LABELS[skill.source ?? 'manual']}</span>
+                <span className="cete_chip" data-tone={skill.source === 'learned' ? 'warn' : skill.source === 'imported' ? 'ok' : skill.source === 'builtin' ? 'info' : undefined}>
+                  {SOURCE_LABELS[skill.source ?? 'manual']}
+                </span>
               </div>
               {skill.description ? <p className="cete_hint" style={{ margin: '4px 0 8px' }}>{skill.description}</p> : null}
               <div className="cete_memory_badges" style={{ marginBottom: 8 }}>
@@ -469,7 +471,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       {removeTarget ? (
         <ConfirmDialog
           title={t("删除技能")}
-          message={`确定删除技能「${removeTarget.name}」？已绑定该技能的智能体会自动解除绑定。`}
+          message={t("确定删除技能「{name}」？已绑定该技能的智能体会自动解除绑定。", { name: removeTarget.name })}
           confirmLabel={t("确认删除")}
           busy={saving}
           onConfirm={() => void handleDelete(removeTarget)}

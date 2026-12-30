@@ -1,6 +1,6 @@
 import { BUTLER_ID } from '@cete/contracts/butler.ts'
 import { displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
 import { SidebarButtonOptions } from '../settings/WorkbenchOptions.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
@@ -71,14 +71,14 @@ export const sidebarTargets = (shell: HTMLElement | null) =>
 function RecentPlaceholders({ groups, loading, preview, global }: {
   groups: ReadonlyArray<{ cwd: string; shown: WorkSession[] }>; loading: boolean; preview: boolean; global: boolean
 }) {
+  const next = loading ? undefined : JSON.stringify(groups.map(group => ({
+    head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
+  })))
   const [shape, setShape] = useState('[]')
-  if (!loading) {
-    const next = JSON.stringify(groups.map(group => ({
-      head: groups.length > 1 && Boolean(group.cwd), rows: group.shown.map(row => !global && preview && Boolean(row.lastPreview)),
-    })))
-    if (next !== shape) setShape(next)
-    return null
-  }
+  useEffect(() => {
+    if (next !== undefined && next !== shape) setShape(next)
+  }, [next, shape])
+  if (!loading) return null
   const list = (JSON.parse(shape) as Array<{ head: boolean; rows: boolean[] }>).map((group, i) => (
     <div key={i} className={global ? undefined : 'cete_project_group'}>
       {group.head && <div className="cete_project_head" />}
@@ -156,7 +156,7 @@ export function ConversationSidebar({
   const isDarkUi = prefs.theme === 'dark' || (prefs.theme === 'system' && typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
   const toggleTheme = () => updatePreferences({ theme: isDarkUi ? 'light' : 'dark' })
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const { bindings, menu } = useSessionMenu(sessions)
+  const { bindings, openMenu, menu } = useSessionMenu(sessions)
   const [tag, setTag] = useState(-1)
   const [status, setStatus] = useState<SessionFilter>('active')
   const clearFilters = () => { setStatus('active'); setTag(-1) }
@@ -293,7 +293,7 @@ export function ConversationSidebar({
   }
   const renderProjects = (bot: PublicBotRecord, list: SessionProjectGroup[]) => {
     const key = (folder: string) => bot.id + '\n' + folder
-    return <ProjectSessions bindings={bindings} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
+    return <ProjectSessions bindings={bindings} openMenu={openMenu} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
       titleFor={titleFor} isUnread={isSessionUnread} mark={statusIcon} open={openSession}
       start={group => startSession(bot.id, group.rows.find(row => row.project && !row.draft)?.id ?? null)}
       isFolded={folder => treeExpanded[key(folder)] === false}
@@ -532,20 +532,26 @@ export function ConversationSidebar({
             const subParts = [owner?.kind === 'room' ? `# ${ownerName}` : ownerName, row.project && projectName(row.project.cwd),
               prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
             return (
-              <button type="button" key={row.id} {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
-                title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
-                <span className="cete_session_row_body">
-                  <span className="cete_session_row_top">
-                    <span className="cete_session_row_title">{titleFor(row)}</span>
-                    <SessionMarks row={row} />
-                    {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
-                    {statusIcon(row, 11)}
-                    <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+              <div key={row.id} className="cete_session_wrap">
+                <button type="button" {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
+                  title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
+                  {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
+                  <span className="cete_session_row_body">
+                    <span className="cete_session_row_top">
+                      <span className="cete_session_row_title">{titleFor(row)}</span>
+                      <SessionMarks row={row} />
+                      {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
+                      {statusIcon(row, 11)}
+                      <small>{row.draft || row.hasDraft ? t("草稿") : relativeTime(row.lastAtMs, true)}</small>
+                    </span>
+                    <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
                   </span>
-                  <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
-                </span>
-              </button>
+                </button>
+                <button type="button" className="cete_icon_btn cete_session_more" title={t("更多操作")} aria-label={t("更多会话操作")}
+                  onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
+                  <Icon name="more" size={13} />
+                </button>
+              </div>
             )
           })}
           {!inbox && sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("重试加载会话")}</button>}
@@ -565,7 +571,7 @@ export function ConversationSidebar({
             moveToGroup(grouping.id, groupName.trim())
             setGrouping(undefined)
           }}>
-          <DialogHead title={t("移动到分组") + ' · ' + grouping.name} onClose={() => setGrouping(undefined)} />
+          <DialogHead title={t("移动到分组") + ' · ' + displayRosterName(grouping)} onClose={() => setGrouping(undefined)} />
           <div className="cete_modal_body cete_group_form">
           <input className="cete_input" data-autofocus maxLength={48} aria-label={t("分组名称")} value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={t("留空就不分组")} />
           {roomGroups.some(([name]) => name) && <select className="cete_input" aria-label={t("选择已有分组")} value="" onChange={event => setGroupName(event.target.value)}>
@@ -583,6 +589,9 @@ export function ConversationSidebar({
       <div className="cete_sidebar_foot">
         <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={() => setCustomize(true)}
           onUsage={onUsage} onGuide={onGuide} />
+        <button type="button" className="cete_icon_btn" title={t("设置")} aria-label={t("设置")} onClick={openSettings}>
+          <Icon name="settings" size={16} />
+        </button>
       </div>
     </aside>
       {customize && <Dialog className="cete_sidebar_options" label={t("自定义侧栏")} onClose={() => setCustomize(false)}>

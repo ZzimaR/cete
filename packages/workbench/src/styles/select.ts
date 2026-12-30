@@ -52,7 +52,10 @@ export const selectStyles = `
   border-radius: inherit;
   background: color-mix(in srgb, var(--cete-accent) 40%, black);
   color: white;
-  font: 600 12px/1 sans-serif;
+  font-family: var(--cete-font);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
   pointer-events: none;
   opacity: var(--chip-jump-opacity, 0);
   transition: opacity var(--cete-fast) ease;
@@ -95,7 +98,7 @@ export const selectStyles = `
 
 /* ── Dropdowns: one native select. The list keeps its semantics and opens above everything, also inside dialogs. ── */
 .cete_select { position: relative; display: flex; min-width: 0; width: 100%; }
-.cete_select > select.cete_input { flex: 1; width: 100%; height: 36px; }
+.cete_select > select.cete_input { flex: 1; width: 100%; height: 32px; }
 .cete_select_compact { width: auto; min-width: 112px; }
 .cete_select_leading { position: absolute; z-index: 1; left: 10px; top: 0; bottom: 0; display: flex; align-items: center; pointer-events: none; }
 :is(.cete_shell, .cete_cfg_shell) .cete_select:has(> .cete_select_leading) > select.cete_input { padding-inline-start: 38px; }/* A theme's swatch pairs its background with its button color, a little stronger than on the page and the same in light and dark. */
@@ -108,7 +111,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
 .cete_swatch_pick::before { position: absolute; z-index: 1; left: 10px; top: calc(50% - 9px); pointer-events: none; }
 .cete_cfg_shell .cete_swatch_pick select.cete_input { padding-inline-start: 38px; }
 :is(.cete_shell, .cete_cfg_shell) :is(select, .cete_model_select):focus-visible {
-  outline: 1px solid var(--cete-accent-ring); outline-offset: -1px; box-shadow: none;
+  outline: 2px solid var(--cete-focus); outline-offset: -2px; box-shadow: none;
 }
 @supports (appearance: base-select) and selector(::picker(select)) {
   :is(.cete_shell, .cete_cfg_shell) select,
@@ -116,11 +119,11 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   :is(.cete_shell, .cete_cfg_shell) select {
     align-items: center; cursor: pointer; min-width: 0; gap: 8px; text-overflow: ellipsis;
   }
-  :is(.cete_shell, .cete_cfg_shell) select.cete_input { padding-inline: 10px 12px; border-radius: 10px; }
+  :is(.cete_shell, .cete_cfg_shell) select.cete_input { padding-inline: 10px 12px; border-radius: 6px; }
   :is(.cete_shell, .cete_cfg_shell) select:disabled { cursor: not-allowed; opacity: .55; }
   :is(.cete_shell, .cete_cfg_shell) select:focus { box-shadow: none; }
   :is(.cete_shell, .cete_cfg_shell) select:open {
-    outline: none; border-color: var(--cete-accent-ring); background: var(--cete-surface);
+    outline: none; border-color: var(--cete-focus); background: var(--cete-surface-raised);
   }
   :is(.cete_shell, .cete_cfg_shell) select::picker-icon {
     content: ""; flex: none; width: 6px; height: 6px; margin: -3px 2px 0 auto;
@@ -131,8 +134,8 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
     box-sizing: border-box; margin-block: 6px; padding: 6px;
     min-width: max(anchor-size(width), 144px); max-width: min(320px, 94vw); max-height: min(330px, 46dvh);
     overflow: auto; overscroll-behavior: contain;
-    color: var(--cete-fg); background: var(--cete-surface); border: 1px solid var(--cete-line);
-    border-radius: 16px; box-shadow: var(--cete-picker-shadow); font: inherit;
+    color: var(--cete-fg); background: var(--cete-surface-overlay); border: 1px solid var(--cete-line);
+    border-radius: 8px; box-shadow: var(--cete-shadow-overlay); font: inherit;
   }
   :is(.cete_shell, .cete_cfg_shell) select::picker(select)::-webkit-scrollbar { width: 8px; }
   :is(.cete_shell, .cete_cfg_shell) select::picker(select)::-webkit-scrollbar-thumb {
@@ -143,10 +146,10 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   :is(.cete_shell, .cete_cfg_shell) select::picker(select)::-webkit-scrollbar-track { background: transparent; margin-block: 10px; }
   :is(.cete_shell, .cete_cfg_shell) select optgroup {
     padding: 6px 0 0; border-top: 1px solid var(--cete-line); margin-top: 4px;
-    font-size: 12px; font-weight: 500; color: var(--cete-fg-3);
+    font-size: 12px; font-weight: 600; color: var(--cete-fg-3);
   }
   :is(.cete_shell, .cete_cfg_shell) select option {
-    display: flex; align-items: center; gap: 10px; min-height: 34px; box-sizing: border-box; padding: 6px 10px; border-radius: 10px;
+    display: flex; align-items: center; gap: 10px; min-height: 32px; box-sizing: border-box; padding: 6px 10px; border-radius: 6px;
     background: transparent; color: var(--cete-fg); cursor: pointer; font-size: 13px; font-weight: 400;
     line-height: 1.45; white-space: normal; overflow-wrap: anywhere;
   }
@@ -154,7 +157,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
     order: 1; margin-left: auto; content: ""; flex: none; width: 5px; height: 10px;
     border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translate(-2px,-1px) rotate(45deg);
   }
-  :is(.cete_shell, .cete_cfg_shell) select option:checked { font-weight: 550; }
+  :is(.cete_shell, .cete_cfg_shell) select option:checked { font-weight: 600; }
   .cete_select option[hidden] { display: none; }
   /* Second line. It is not part of the option's text, so the closed field shows the name alone. */
   .cete_select > select:has(option[data-sub])::picker(select) { min-width: max(anchor-size(width), 240px); }
@@ -174,8 +177,8 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   }
 }
 @keyframes cete_select_in {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ── Smooth Collapsible Section (SmoothCollapse) ── */
@@ -226,6 +229,10 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   grid-template-rows: 1fr;
   opacity: 1;
 }
+.cete_collapse_inner {
+  min-height: 0;
+  overflow: hidden;
+}
 .cete_collapse_body {
   display: flex;
   flex-direction: column;
@@ -235,11 +242,11 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
 
 /* ── Tag Chips Input & Overlapping Avatar Stack ── */
 .cete_tag_input {
-  min-height: 36px;
+  min-height: 32px;
   padding: 4px 8px;
-  border-radius: 10px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: var(--cete-canvas);
+  border-radius: 6px;
+  border: 1px solid var(--cete-border-input);
+  background: var(--cete-surface-raised);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -248,8 +255,8 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_tag_input:focus-within {
-  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 60%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 12%, transparent);
+  border-color: var(--cete-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 18%, transparent);
 }
 .cete_shell .cete_tag_field:focus-visible,
 .cete_cfg_shell .cete_tag_field:focus-visible {

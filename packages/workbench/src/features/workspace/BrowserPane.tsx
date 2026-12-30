@@ -67,6 +67,10 @@ export function BrowserPane({ url, active, onPage }: { url?: string; active: boo
       <button type="button" className="cete_icon_btn" disabled={!page.forward} title={t("前进")} aria-label={t("前进")} onClick={() => view.current?.goForward()}><Icon name="arrowRight" size={15} /></button>
       {page.loading ? <button type="button" className="cete_icon_btn" title={t("停止")} aria-label={t("停止")} onClick={() => view.current?.stop()}><Icon name="close" size={15} /></button>
         : <button type="button" className="cete_icon_btn" disabled={!first} title={t("刷新")} aria-label={t("刷新")} onClick={() => view.current?.reload()}><Icon name="refresh" size={15} /></button>}
+      <span className="cete_hint" style={{ display: 'inline-flex', alignItems: 'center', flex: 'none' }}
+        title={address.startsWith('https://') ? 'HTTPS' : /^http:\/\/(?:localhost|127\.|\[::1\])/.test(address) ? t("本机预览") : 'HTTP'}>
+        <Icon name={address.startsWith('https://') ? 'shield' : 'globe'} size={14} />
+      </span>
       <input ref={input} className="cete_input" aria-label={t("网址")} placeholder={t("输入网址，例如 localhost:3000")} value={address} spellCheck={false}
         onChange={event => { setAddress(event.target.value); setRefused(false) }} onFocus={event => event.target.select()} />
       <button type="button" className="cete_icon_btn" disabled={!first} title={t("在系统浏览器中打开")} aria-label={t("在系统浏览器中打开")}

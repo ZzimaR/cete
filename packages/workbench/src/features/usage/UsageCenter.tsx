@@ -70,10 +70,12 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
   sessions: Map<string, { title: string; open: () => void }>
 }) {
   const [date, setDate] = useState('')
+  const [tab, setTab] = useState<'overview' | 'budgets' | 'pricing'>('overview')
   const [range, setRange] = useState<Range>('month')
   const [group, setGroup] = useState<Group>('model')
   const [data, setData] = useState<UsageReport>()
   const [error, setError] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [scope, setScope] = useState('*')
   const [period, setPeriod] = useState<Budget['period']>('month')
@@ -82,13 +84,17 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
   const generation = useRef(0)
   const plans = usePlans()
 
-  async function load(change?: UsageChange) {
+  async function load(change?: UsageChange, notice?: string) {
     const id = ++generation.current
     setBusy(true)
     setError('')
+    if (change) setSavedNotice('')
     try {
       const next = await ceteApi.usage(date || range, change)
-      if (generation.current === id) setData(next)
+      if (generation.current === id) {
+        setData(next)
+        if (notice) setSavedNotice(notice)
+      }
     } catch (err) {
       if (generation.current === id) setError(String(err))
     } finally {
@@ -149,6 +155,22 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
 
   return (
     <div className="cete_usage">
+      <Tabs<'overview' | 'budgets' | 'pricing'>
+        look="line"
+        label={t("用量与预算")}
+        value={tab}
+        onChange={next => { setTab(next); setSavedNotice('') }}
+        items={[
+          { id: 'overview', label: t("概览") },
+          { id: 'budgets', label: t("预算"), count: data?.budgets.length || undefined },
+          { id: 'pricing', label: t("价格") },
+        ]}
+      />
+
+      {error && <Notice tone="error">{error}</Notice>}
+      {savedNotice && <Notice tone="success" onClose={() => setSavedNotice('')}>{savedNotice}</Notice>}
+
+      {tab === 'overview' && <>
       {(chatGPT || plans.length > 0) && <section className="cete_usage_part" aria-label={t("订阅额度")}>
         <h3>{t("订阅额度")}</h3>
         <p>{t("由各家账号统计，也包含在 Cete 之外的使用。")}</p>
@@ -169,8 +191,6 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
         {date && <button type="button" className="cete_filter_pill" data-active="true" onClick={() => setDate('')}>{date}<Icon name="close" size={11} /></button>}
         {busy && !data && <span className="cete_spinner" role="status" aria-label={t("正在加载…")} />}
       </div>
-
-      {error && <Notice tone="error">{error}</Notice>}
 
       {data && v && (
         <>
@@ -216,141 +236,135 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
             {group === 'session' && data.firstSessionDay && <small>{t("会话排行从 {date} 开始，仅统计可归属的调用。", { date: data.firstSessionDay })}</small>}
             {!!v.unknown && <small>{t("{count} 次调用未计费，其中 {missing} 次未完整上报用量。", { count: v.unknown, missing: v.missing })}</small>}
           </section>
-
-          <div className="cete_usage_box cete_usage_more">
-          <details>
-            <summary className="cete_usage_summary">
-              <strong>{t("费用预算")}</strong>
-              <small>{data.budgets.length ? t("{count} 条预算", { count: data.budgets.length }) : t("未设置")}</small>
-              <Icon name="chevronRight" size={14} className="cete_usage_chev" />
-            </summary>
-            <div className="cete_usage_details_body">
-              <p className="cete_usage_desc">{t("达到 80% 和 100% 时在收件箱提醒。限制只检查已入账费用，进行中、并发和未计价请求可能超额。")}</p>
-              {data.budgets.length > 0 && (
-                <div className="cete_usage_limits">
-                  {data.budgets.map(b => {
-                    const target = botById.get(b.scope)
-                    const ratio = b.period !== 'task' && b.limit > 0 ? Math.min(100, (b.spent / b.limit) * 100) : 0
-                    return (
-                      <div className="cete_usage_limit" key={b.scope + b.period} data-selected={b.scope === scope && b.period === period || undefined}>
-                        <button type="button" className="cete_usage_limit_target" onClick={() => { setPeriod(b.period); setScope(b.scope) }}>
-                          {target ? avatarFor(target, 22) : (
-                            <span className="cete_usage_lead"><Icon name="globe" size={15} /></span>
-                          )}
-                          <span className="cete_usage_limit_name">{names.get(b.scope) ?? b.scope}</span>
-                          <span className="cete_chip">{periods[b.period]}</span>
-                        </button>
-                        <div className="cete_usage_limit_right">
-                          {b.period !== 'task' && (
-                            <progress className="cete_usage_progress" value={b.spent} max={b.limit} data-warn={ratio >= 80 || undefined} />
-                          )}
-                          <span className="cete_usage_limit_amount">
-                            {b.period !== 'task' ? `${money(b.spent)} / ` : ''}{exact(b.limit)}
-                          </span>
-                          <span className="cete_chip" data-tone={b.block ? 'error' : undefined}>
-                            {b.block ? t("超额限制") : t("仅提醒")}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              <form
-                className="cete_usage_form"
-                key={JSON.stringify([scope, period, budget])}
-                onSubmit={e => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  void load({ budget: { scope, period, limit: Number(form.get('limit')), block: form.has('block') } })
-                }}
-              >
-                <div className="cete_field">
-                  <span className="cete_label">{t("预算范围")}</span>
-                  <CeteSelect
-                    ariaLabel={t("预算范围")}
-                    value={scope}
-                    onChange={setScope}
-                    options={[
-                      {
-                        value: '*',
-                        label: t("全局"),
-                        sub: t("所有智能体与群聊汇总"),
-                        leading: (
-                          <span className="cete_usage_lead"><Icon name="globe" size={15} /></span>
-                        ),
-                      },
-                      ...bots.map(b => ({
-                        value: b.id,
-                        label: displayBotName(b.id, b.name),
-                        sub: b.kind === 'room' ? t("群聊 · {count} 位成员", { count: b.memberIds.length }) : (b.description || (b.mode === 'agent' ? 'Agent' : 'Chat')),
-                        leading: avatarFor(b, 20),
-                      })),
-                    ]}
-                  />
-                </div>
-                <div className="cete_field">
-                  <span className="cete_label">{t("预算周期")}</span>
-                  <CeteSelect
-                    ariaLabel={t("预算周期")}
-                    value={period}
-                    onChange={v => setPeriod(v as Budget['period'])}
-                    options={Object.entries(periods).map(([key, name]) => ({ value: key, label: name }))}
-                  />
-                </div>
-                <label className="cete_field">
-                  <span className="cete_label">{t("美元上限，填 0 移除")}</span>
-                  <input className="cete_input" type="number" min="0" step="any" required name="limit" defaultValue={budget?.limit} />
-                </label>
-                <div className="cete_usage_form_actions">
-                  <label className="cete_usage_check">
-                    <input type="checkbox" name="block" defaultChecked={budget?.block} />
-                    <span>{t("达到上限后阻止新调用")}</span>
-                  </label>
-                  <button className="cete_btn cete_btn_primary" disabled={busy}>{t("保存预算")}</button>
-                </div>
-              </form>
-            </div>
-          </details>
-
-          <details>
-            <summary className="cete_usage_summary">
-              <strong>{t("模型价格")}</strong>
-              <small>USD / 1M tokens</small>
-              <Icon name="chevronRight" size={14} className="cete_usage_chev" />
-            </summary>
-            <div className="cete_usage_details_body">
-              <p className="cete_usage_desc">{t("官方 API 按工作日 UTC 峰谷估算，未扣除法定节假日。自定义价格仅影响后续调用，同名路由共用价格。")}</p>
-              {modelCandidates.length > 0 && (
-                <div className="cete_usage_model_picks">
-                  {modelCandidates.map(id => (
-                    <button
-                      type="button"
-                      className="cete_filter_pill cete_usage_model_pick"
-                      data-active={model === id}
-                      key={id}
-                      onClick={() => setModel(id)}
-                    >
-                      {id}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <label className="cete_field">
-                <span className="cete_label">{t("模型标识")}</span>
-                <input
-                  className="cete_input cete_usage_mono"
-                  aria-label={t("模型标识")}
-                  placeholder="custom/model"
-                  value={model}
-                  onChange={e => setModel(e.target.value)}
-                />
-              </label>
-              <PriceForm model={model} price={price} busy={busy} onChange={change => void load(change)} />
-            </div>
-          </details>
-          </div>
         </>
+      )}
+      </>}
+
+      {tab === 'budgets' && data && (
+        <section className="cete_usage_box cete_usage_details_body" aria-label={t("费用预算")}>
+          <p className="cete_usage_desc">{t("达到 80% 和 100% 时在收件箱提醒。限制只检查已入账费用，进行中、并发和未计价请求可能超额。")}</p>
+          {data.budgets.length > 0 && (
+            <div className="cete_usage_limits">
+              {data.budgets.map(b => {
+                const target = botById.get(b.scope)
+                const ratio = b.period !== 'task' && b.limit > 0 ? (b.spent / b.limit) * 100 : 0
+                const level = ratio >= 100 ? 'over' : ratio >= 80 ? 'warn' : 'ok'
+                return (
+                  <div className="cete_usage_limit" key={b.scope + b.period} data-selected={b.scope === scope && b.period === period || undefined}>
+                    <button type="button" className="cete_usage_limit_target" onClick={() => { setPeriod(b.period); setScope(b.scope) }}>
+                      {target ? avatarFor(target, 22) : (
+                        <span className="cete_usage_lead"><Icon name="globe" size={15} /></span>
+                      )}
+                      <span className="cete_usage_limit_name">{names.get(b.scope) ?? b.scope}</span>
+                      <span className="cete_chip">{periods[b.period]}</span>
+                    </button>
+                    <div className="cete_usage_limit_right">
+                      {b.period !== 'task' && (
+                        <progress className="cete_usage_progress" value={b.spent} max={b.limit} data-level={level} data-warn={ratio >= 80 || undefined} />
+                      )}
+                      <span className="cete_usage_limit_amount">
+                        {b.period !== 'task' ? `${money(b.spent)} / ` : ''}{exact(b.limit)}
+                      </span>
+                      <span className="cete_chip" data-tone={b.block ? 'error' : undefined}>
+                        {b.block ? t("超额限制") : t("仅提醒")}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <form
+            className="cete_usage_form"
+            key={JSON.stringify([scope, period, budget])}
+            onSubmit={e => {
+              e.preventDefault()
+              const form = new FormData(e.currentTarget)
+              void load({ budget: { scope, period, limit: Number(form.get('limit')), block: form.has('block') } }, t("预算已保存。"))
+            }}
+          >
+            <div className="cete_field">
+              <span className="cete_label">{t("预算范围")}</span>
+              <CeteSelect
+                ariaLabel={t("预算范围")}
+                value={scope}
+                onChange={setScope}
+                options={[
+                  {
+                    value: '*',
+                    label: t("全局"),
+                    sub: t("所有智能体与群聊汇总"),
+                    leading: (
+                      <span className="cete_usage_lead"><Icon name="globe" size={15} /></span>
+                    ),
+                  },
+                  ...bots.map(b => ({
+                    value: b.id,
+                    label: displayBotName(b.id, b.name),
+                    sub: b.kind === 'room' ? t("群聊 · {count} 位成员", { count: b.memberIds.length }) : (b.description || (b.mode === 'agent' ? 'Agent' : 'Chat')),
+                    leading: avatarFor(b, 20),
+                  })),
+                ]}
+              />
+            </div>
+            <div className="cete_field">
+              <span className="cete_label">{t("预算周期")}</span>
+              <CeteSelect
+                ariaLabel={t("预算周期")}
+                value={period}
+                onChange={v => setPeriod(v as Budget['period'])}
+                options={Object.entries(periods).map(([key, name]) => ({ value: key, label: name }))}
+              />
+            </div>
+            <label className="cete_field">
+              <span className="cete_label">{t("美元上限，填 0 移除")}</span>
+              <input className="cete_input" type="number" min="0" step="any" required name="limit" defaultValue={budget?.limit} />
+            </label>
+            <div className="cete_usage_form_actions">
+              <label className="cete_usage_check">
+                <input type="checkbox" name="block" defaultChecked={budget?.block} />
+                <span>{t("达到上限后阻止新调用")}</span>
+              </label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {budget && <button type="button" className="cete_btn cete_btn_danger" disabled={busy}
+                  onClick={() => void load({ budget: { scope, period, limit: 0, block: false } }, t("预算已保存。"))}>{t("移除预算")}</button>}
+                <button className="cete_btn cete_btn_primary" disabled={busy}>{t("保存预算")}</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {tab === 'pricing' && data && (
+        <section className="cete_usage_box cete_usage_details_body" aria-label={t("模型价格")}>
+          <p className="cete_usage_desc">{t("官方 API 按工作日 UTC 峰谷估算，未扣除法定节假日。自定义价格仅影响后续调用，同名路由共用价格。")}</p>
+          {modelCandidates.length > 0 && (
+            <div className="cete_usage_model_picks">
+              {modelCandidates.map(id => (
+                <button
+                  type="button"
+                  className="cete_filter_pill cete_usage_model_pick"
+                  data-active={model === id}
+                  key={id}
+                  onClick={() => setModel(id)}
+                >
+                  {id}
+                </button>
+              ))}
+            </div>
+          )}
+          <label className="cete_field">
+            <span className="cete_label">{t("模型标识")}</span>
+            <input
+              className="cete_input cete_usage_mono"
+              aria-label={t("模型标识")}
+              placeholder="custom/model"
+              value={model}
+              onChange={e => setModel(e.target.value)}
+            />
+          </label>
+          <PriceForm model={model} price={price} busy={busy} onChange={change => void load(change, t("价格已保存。"))} />
+        </section>
       )}
     </div>
   )

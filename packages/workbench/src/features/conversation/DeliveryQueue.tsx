@@ -7,13 +7,13 @@ import type { Conversation } from './useRunStream.ts'
 
 interface Props {
   conversation: Pick<Conversation,
-    'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow' | 'resumeQueue'>
+    'sending' | 'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow' | 'interruptQueuedNow' | 'resumeQueue'>
 }
 
 export function DeliveryQueue({
   conversation,
 }: Props) {
-  const { queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue } = conversation
+  const { sending, queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, interruptQueuedNow, resumeQueue } = conversation
   const held = queuedMessages.filter(item => item.held)
   const [editingQueue, setEditingQueue] = useState<{ id: string; text: string } | null>(null)
   useEffect(() => {
@@ -120,6 +120,17 @@ export function DeliveryQueue({
                   >
                     <Icon name="arrowUp" size={14} />
                   </button>
+                  {sending && !item.error && (
+                    <button
+                      type="button"
+                      className="cete_icon_btn"
+                      title={t("打断当前回复并立即发送")}
+                      aria-label={t("打断并立即发送")}
+                      onClick={() => interruptQueuedNow(item.id)}
+                    >
+                      <Icon name="bolt" size={14} />
+                    </button>
+                  )}
                 </>
               )}
             </div>

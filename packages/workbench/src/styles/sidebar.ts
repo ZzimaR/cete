@@ -112,7 +112,7 @@ export const sidebarStyles = `
   gap: var(--cete-row-gap);
   min-height: var(--cete-row-h);
   padding: 3px var(--cete-row-pad);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   outline: none;
   transition: background var(--cete-fast) ease;
@@ -177,6 +177,7 @@ export const sidebarStyles = `
   min-height: 54px;
   display: flex;
   align-items: center;
+  gap: 4px;
   position: relative;
   padding: 6px var(--cete-row-x);
   border-top: 1px solid var(--cete-line);
@@ -193,7 +194,7 @@ export const sidebarStyles = `
   background: none;
   border: none;
   padding: 5px 8px 5px 2px;
-  border-radius: 10px;
+  border-radius: 8px;
   font: inherit;
   text-align: start;
   transition: background var(--cete-fast) ease;

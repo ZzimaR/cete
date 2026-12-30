@@ -78,11 +78,26 @@ export function SidebarButtonOptions() {
   </>
 }
 
+export function GeneralOptions() {
+  const prefs = useWorkbenchPreferences()
+  const report = useContext(SaveReport)
+  const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
+  const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
+  return <>
+    <SettingGroup title={t("语言与地区")}>
+      <Choice<LanguageChoice> label={t("界面语言")} value={language}
+        options={[['system', t("跟随系统")], ['zh', '简体中文'], ['en', 'English']]} onChange={choice => report(setDesktopLanguage(choice))} />
+    </SettingGroup>
+    <SettingGroup title={t("启动")}>
+      <Choice label={t("打开工作台时")} value={Number(prefs.startNewSession)}
+        options={[[0, t("恢复上次会话")], [1, t("新建会话")]]} onChange={value => set({ startNewSession: Boolean(value) })} />
+    </SettingGroup>
+  </>
+}
+
 export function AppearanceOptions() {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
-  const expanded = useExpandedReplies()
-  const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
     <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
@@ -95,16 +110,12 @@ export function AppearanceOptions() {
       <Choice<WorkbenchPreferences['theme']> label={t("显示模式")} value={prefs.theme}
         options={[['system', t("跟随系统")], ['light', t("浅色")], ['dark', t("深色")]]}
         onChange={theme => set({ theme })} />
-      <Choice<LanguageChoice> label={t("界面语言")} value={language}
-        options={[['system', t("跟随系统")], ['zh', '简体中文'], ['en', 'English']]} onChange={choice => report(setDesktopLanguage(choice))} />
       <Choice<WorkbenchPreferences['fontSize']> label={t("消息字号")} value={prefs.fontSize}
         options={[['small', t("较小")], ['default', t("默认")], ['large', t("较大")]]} onChange={fontSize => set({ fontSize })} />
       <Toggle label={t("减少动效")} hint={t("系统已开启减少动效时，头像和界面将保持静止。")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />
-      <Toggle label={t("默认展开执行过程和用量")} hint={t("在正文上方显示思考和工具记录，下方显示模型、耗时与 Token 用量。单条消息仍可独立切换。")}
-        value={expanded} onChange={value => report(setExpandedReplies(value))} />
     </SettingGroup>
     <SettingGroup title={t("侧栏")} action={<Reset label={t("恢复默认")}
-      keys={['sidebarLayout', 'sessionScope', 'recentLimit', 'compact', 'showUnread', 'sessionSort', 'sessionPreview']} />}>
+      keys={['sidebarLayout', 'sessionScope', 'recentLimit', 'compact', 'showUnread']} />}>
       <Choice<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
         options={preferenceChoices(sidebarLayouts)} onChange={sidebarLayout => set({ sidebarLayout })} />
       <Choice<WorkbenchPreferences['sessionScope']> label={t("会话视图")} hint={t("会话放在各智能体下方，或集中在侧栏顶部。")} value={prefs.sessionScope} menu
@@ -121,18 +132,24 @@ export function AppearanceOptions() {
 export function InputOptions() {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
+  const expanded = useExpandedReplies()
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
     <SettingGroup title={t("输入与发送")}>
       <Choice<WorkbenchPreferences['sendShortcut']> label={t("发送快捷键")} value={prefs.sendShortcut}
         hint={prefs.sendShortcut === 'enter' ? t("使用 Shift+Enter 换行。") : t("直接按 Enter 换行。")}
         options={[['enter', 'Enter'], ['modifier', 'Ctrl / ⌘ + Enter']]} onChange={sendShortcut => set({ sendShortcut })} />
+      <Choice<WorkbenchPreferences['busySendBehavior']> label={t("回复中发送消息")} value={prefs.busySendBehavior}
+        hint={prefs.busySendBehavior === 'queue' ? t("按快捷键将消息加入队列，等待本轮结束后发送。可用 Alt+Enter 立即打断发送。") : t("按快捷键立即打断当前回复并发送新消息。可用 Alt+Enter 加入队列。")}
+        options={[['queue', t("排队发送")], ['interrupt', t("打断并发送")]]} onChange={busySendBehavior => set({ busySendBehavior })} />
       <Toggle label={t("输入时预览草稿标题")} hint={t("用正在输入的第一行作为新会话的标题。")} value={prefs.previewDraftTitle}
         onChange={previewDraftTitle => set({ previewDraftTitle })} />
     </SettingGroup>
-    <SettingGroup title={t("开始工作")}>
-      <Choice label={t("打开工作台时")} value={Number(prefs.startNewSession)}
-        options={[[0, t("恢复上次会话")], [1, t("新建会话")]]} onChange={value => set({ startNewSession: Boolean(value) })} />
+    <SettingGroup title={t("消息显示")}>
+      <Toggle label={t("默认展开执行过程和用量")} hint={t("在正文上方显示思考和工具记录，下方显示模型、耗时与 Token 用量。单条消息仍可独立切换。")}
+        value={expanded} onChange={value => report(setExpandedReplies(value))} />
+    </SettingGroup>
+    <SettingGroup title={t("新会话")}>
       <Toggle label={t("起始提示")} hint={t("空白会话里列出几条可以直接试的任务。")} value={prefs.showStarters}
         onChange={showStarters => set({ showStarters })} />
       <Choice<WorkbenchPreferences['defaultContextMode']> label={t("新会话默认上下文")} value={prefs.defaultContextMode}

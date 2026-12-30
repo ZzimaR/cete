@@ -245,11 +245,12 @@ export function useRunStream(
       setDraftsForId(sessionKey, NO_DRAFTS)
       setRelayQueueForId(sessionKey, null)
       setRunForId(sessionKey, null)
+      if (watchId) syncNow()
       await onFinish(target, sessionKey, ended)
     }
   }
 
-  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue }
+  const { queuedMessages, activeId, stopDelivery, submit, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, interruptQueuedNow, resumeQueue, syncNow }
     = useOutbox(sessionKey, selectedBot, visible && !sendDraft, sessionId, setBannerError, (target, next, previous, submitted) => {
       const id = sessionKey
       if (previous?.revision !== next.revision || previous?.active?.id !== next.active?.id
@@ -292,6 +293,7 @@ export function useRunStream(
     overrideAttachmentIds?: string[],
     overrideQuotes?: readonly MessageQuote[],
     replyOrder?: ReplyOrder,
+    interrupt?: boolean,
   ) => {
     if (!selectedBot || uploadTargets.current.has(sessionKey)) return
     const submitted = overrideText ?? composerText
@@ -313,7 +315,7 @@ export function useRunStream(
         setBannerError(error instanceof Error ? error.message : String(error))
         return false
       }
-    } else if (!await submit(outgoing)) return false
+    } else if (!await submit(outgoing, interrupt ? { interrupt: true } : undefined)) return false
     setComposerText(previous => previous === submitted ? '' : previous)
     if (usingDraftAttachments) {
       setPendingAtts(previous => previous.filter(a => !attachmentIds.includes(a.id)))
@@ -339,7 +341,7 @@ export function useRunStream(
     loadMessages, resetHistory, setHistoryRefresh, composerText, setComposerText, pendingAtts,
     setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, queuedMessages,
-    removeQueuedMessage, updateQueuedMessage, sendQueuedNow, resumeQueue,
+    removeQueuedMessage, updateQueuedMessage, sendQueuedNow, interruptQueuedNow, resumeQueue,
     handleSend, handleResumeFromMessage, handleStop, stopping: Boolean(stopId),
   }
 }

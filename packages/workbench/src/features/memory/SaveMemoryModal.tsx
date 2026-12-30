@@ -173,13 +173,17 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sourceSe
                   placeholder={t("例如：偏好、规范（回车添加）")}
                 />
               </div>
-              <label className="cete_field">
+              <div className="cete_field">
                 <span className="cete_label">{t("重要度")}</span>
-                <select className="cete_input" value={importance} onChange={e => edit({ importance: Number(e.target.value) })}>
-                  {[t("1 · 参考"), t("2 · 较低"), t("3 · 普通"), t("4 · 重要"), t("5 · 核心")].map((label, i) =>
-                    <option key={i} value={i + 1}>{label}</option>)}
-                </select>
-              </label>
+                <CeteSelect
+                  ariaLabel={t("重要度")}
+                  value={String(importance)}
+                  onChange={v => edit({ importance: Number(v) })}
+                  options={[t("1 · 参考"), t("2 · 较低"), t("3 · 普通"), t("4 · 重要"), t("5 · 核心")].map((label, i) => ({
+                    value: String(i + 1), label,
+                  }))}
+                />
+              </div>
             </div>
             <label className="cete_member_row">
               <input type="checkbox" checked={pinned} onChange={e => edit({ pinned: e.target.checked })} />
@@ -188,10 +192,12 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sourceSe
           </details>
         </div>
         <div className="cete_modal_foot">
-          {error || tooLong
-            ? <Notice tone="error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</Notice>
-            : <span className="cete_hint">{savedText.length} / 4000</span>}
-          <button type="button" className="cete_btn" disabled={saving} onClick={onClose}>{t("取消")}</button>
+          <div className="cete_modal_foot_start">
+            {error || tooLong
+              ? <Notice tone="error">{tooLong ? t("记忆内容不能超过 4000 个字符。") : error}</Notice>
+              : <span className="cete_hint">{savedText.length} / 4000</span>}
+          </div>
+          <button type="button" className="cete_btn cete_btn_subtle" disabled={saving} onClick={onClose}>{t("取消")}</button>
           <button type="submit" className="cete_btn cete_btn_primary" disabled={!canSave}>
             {saving ? t("保存中...") : sharing && roomDecision ? t("保存为群决定") : t("保存记忆")}
           </button>

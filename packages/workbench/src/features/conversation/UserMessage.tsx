@@ -1,4 +1,4 @@
-import { t } from '../../i18n/index.ts'
+import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { quotesOf } from '@cete/contracts/quote.ts'
@@ -40,27 +40,28 @@ export function UserMessage({
   }
   if (msg.dmFromBotName) {
     const fromBot = msg.dmFromBotId ? botById.get(msg.dmFromBotId) : undefined
+    const fromName = displayBotName(msg.dmFromBotId, msg.dmFromBotName, fromBot)
     return (
-      <div data-cete-message="" className="cete_turn cete_dm_incoming" data-role="dm">
+      <div data-cete-message={msg.id} className="cete_turn cete_dm_incoming" data-role="dm">
         <div className="cete_dm_in_card">
           <div className="cete_dm_in_head">
             <BotAvatar
               preset={fromBot ? fromBot.avatarPreset : msg.dmFromAvatar}
               seed={msg.dmFromBotId || msg.dmFromBotName}
               color={fromBot?.avatarColor || msg.dmFromColor}
-              letter={msg.dmFromBotName.slice(0, 1).toUpperCase()}
+              letter={fromName.slice(0, 1).toUpperCase()}
               size={18}
               animate={false}
             />
             <Icon name="mail" size={12} />
-            <span className="cete_dm_in_from">{t("来自智能体")} <strong>{msg.dmFromBotName}</strong> {t("的私信")}</span>
+            <span className="cete_dm_in_from">{t("来自智能体")} <strong>{fromName}</strong> {t("的私信")}</span>
             <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
             {fromBot ? (
               <button
                 type="button"
                 className="cete_dm_jump"
                 onClick={() => selectItem(fromBot.id)}
-                title={`切换到 ${fromBot.name} 的对话`}
+                title={t("切换到 {name} 的对话", { name: displayRosterName(fromBot) })}
               >
                 {t("查看对话")} <Icon name="arrowRight" size={11} />
               </button>
@@ -194,7 +195,7 @@ export function UserMessage({
           ) : null}
           <button
             type="button"
-            className="cete_icon_btn"
+            className="cete_icon_btn cete_icon_danger"
             title={t("删除消息")}
             aria-label={t("删除消息")}
             disabled={sending}

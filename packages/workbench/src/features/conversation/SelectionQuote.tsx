@@ -54,8 +54,9 @@ export function SelectionQuote({ onQuote }: { onQuote: (messageId: string, text:
     const lines = [...picked.range.getClientRects()].filter(rect => rect.width > 1)
     const first = lines[0] ?? picked.range.getBoundingClientRect(), last = lines.at(-1) ?? first
     const { width, height } = node.getBoundingClientRect()
+    const headerBottom = document.querySelector('.cete_header')?.getBoundingClientRect().bottom ?? 56
     const above = first.top - height - 8
-    node.style.top = Math.round(above > 56 ? above : Math.min(last.bottom + 8, window.innerHeight - height - 8)) + 'px'
+    node.style.top = Math.round(above > headerBottom + 4 ? above : Math.min(last.bottom + 8, window.innerHeight - height - 8)) + 'px'
     node.style.left = Math.round(Math.max(8, Math.min(first.left + first.width / 2 - width / 2, window.innerWidth - width - 8))) + 'px'
   }, [picked])
   if (!picked) return null

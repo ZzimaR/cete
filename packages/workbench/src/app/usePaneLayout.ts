@@ -10,7 +10,9 @@ export function usePaneLayout(shell: RefObject<HTMLDivElement | null>, preview: 
     if (!node) return
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width
-      if (width) setSize(width < 768 ? 'phone' : width <= 790 ? 'single' : width <= 790 + 258 ? 'split' : 'desktop')
+      if (!width) return
+      const side = parseFloat(getComputedStyle(node).getPropertyValue('--cete-sidebar-w')) || 258
+      setSize(width < 768 ? 'phone' : width <= 790 ? 'single' : width <= 790 + side ? 'split' : 'desktop')
     })
     observer.observe(node)
     return () => observer.disconnect()

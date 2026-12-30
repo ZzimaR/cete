@@ -503,7 +503,7 @@ export function MessageActions({
         </button>
       ) : null}
       {onDelete ? (
-        <button type="button" className="cete_icon_btn" title={t("删除消息")} aria-label={t("删除消息")} disabled={disabled} onClick={onDelete}>
+        <button type="button" className="cete_icon_btn cete_icon_danger" title={t("删除消息")} aria-label={t("删除消息")} disabled={disabled} onClick={onDelete}>
           <Icon name="trash" size={14} />
         </button>
       ) : null}

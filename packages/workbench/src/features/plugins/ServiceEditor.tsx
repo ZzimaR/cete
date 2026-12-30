@@ -25,9 +25,11 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
   const [command, setCommand] = useState('command' in initial ? initial.command : '')
   const [args, setArgs] = useState('args' in initial ? initial.args.join('\n') : '')
   const [key, setKey] = useState<string>()
+  const [revealKey, setRevealKey] = useState(false)
   const savedNames = existing && 'command' in existing ? existing.env ?? [] : []
   const [variables, setVariables] = useState(() => ('command' in initial ? initial.env ?? [] : []).map(name => ({ name, value: '' })))
   const [pasted, setPasted] = useState<ServiceConfig[]>()
+  const [pasteText, setPasteText] = useState('')
   const [roles, setRoles] = useState(existing?.roles ?? [])
   const [selection, setSelected] = useState(existing?.selected)
   const selected = selection ?? []
@@ -69,6 +71,7 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
     setVariables(Object.entries(values).map(([name, value]) => ({ name, value })))
     setResult(undefined)
     setPasted(undefined)
+    setPasteText('')
   }
   const change = (index: number, next: Partial<typeof variables[number]>) =>
     setVariables(variables.map((item, i) => i === index ? { ...item, ...next } : item))
@@ -83,9 +86,12 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
     <SettingGroup title={existing ? t("管理服务") : t("添加服务")} action={
       <button type="button" className="cete_btn cete_btn_sm" onClick={close}>{t("返回")}</button>}>
       <div className="cete_service_form" onInput={() => setResult(undefined)}>
-        {!existing && <label>{t("从配置粘贴")}<textarea className="cete_textarea" spellCheck={false} value=""
+        {!existing && <label>{t("从配置粘贴")}<textarea className="cete_textarea" spellCheck={false} value={pasteText}
           placeholder={'{ "mcpServers": { … } }'} onChange={e => {
-            const found = readServiceConfig(e.target.value)
+            const raw = e.target.value
+            setPasteText(raw)
+            if (!raw.trim()) { setPasted(undefined); return }
+            const found = readServiceConfig(raw)
             if (found.length === 1) fill(found[0]!)
             else setPasted(found)
           }} /></label>}
@@ -102,8 +108,10 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
         {remote ? <>
           <label>{t("服务地址")}<input type="url" className="cete_input" placeholder="https://example.org/mcp" value={url}
             onChange={e => { setUrl(e.target.value); setKey(undefined) }} /></label>
-          <label>{t("访问令牌（可选）")}<input type="password" autoComplete="off" className="cete_input"
-            placeholder={savedKey ? t("已加密保存，留空沿用") : 'Bearer'} value={key ?? ''} onChange={e => setKey(e.target.value || undefined)} /></label>
+          <label>{t("访问令牌（可选）")}<span className="cete_secret_wrap"><input type={revealKey ? 'text' : 'password'} autoComplete="off" className="cete_input"
+            placeholder={savedKey ? t("已加密保存，留空沿用") : 'Bearer'} value={key ?? ''} onChange={e => setKey(e.target.value || undefined)} />
+            <button type="button" className="cete_icon_btn" aria-label={revealKey ? t("隐藏密钥") : t("显示密钥")}
+              onClick={() => setRevealKey(v => !v)}><Icon name={revealKey ? 'eyeOff' : 'eye'} size={15} /></button></span></label>
           {savedKey && <button type="button" className="cete_btn cete_btn_sm" onClick={() => { setKey(''); setResult(undefined) }}>
             {key === '' ? t("保存后移除令牌") : t("移除令牌")}</button>}
         </> : <>
@@ -143,6 +151,7 @@ export function ServiceEditor({ initial, bots, manage, close, existing, taken }:
       </SettingGroup>
       <div className="cete_extension_actions">
         <button type="button" className="cete_btn cete_btn_primary" disabled={!roles.length || !selected.length} onClick={() => void save()}>{t("保存并启用")}</button>
+        {(!roles.length || !selected.length) && <span className="cete_hint">{t("请至少选择 1 个工具并授权 1 位智能体。")}</span>}
       </div>
     </>}
     {existing && (confirm ? <Notice tone="warning" actions={<>

@@ -18,6 +18,7 @@ import { LifetimeEditor } from './MemoryLifetime.tsx'
 import { MemoryRow, type MemoryAction } from './MemoryRow.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
+import { Tabs } from '../../components/ui/Tabs.tsx'
 import { CeteSelect, TagChipsInput } from '../../components/ui/ui.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 
@@ -265,7 +266,15 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
     a.kind.localeCompare(b.kind))
   return (
     <section className="cete_page" aria-label={t("记忆")}>
-      <PageHeader icon="brain" title={t("记忆")}>
+      <PageHeader icon="brain" title={t("记忆")} bottomBar={
+        <Tabs<View> look="line" label={t("记忆状态")} value={view} onChange={next => show(next)} items={[
+          { id: 'active', label: views.active, count: !place ? counts.active || undefined : undefined },
+          { id: 'pending', label: views.pending, count: !place ? counts.pending || undefined : undefined },
+          { id: 'lessons', label: views.lessons },
+          { id: 'archived', label: views.archived, count: !place ? counts.archived || undefined : undefined },
+          { id: 'expired', label: views.expired, count: !place ? counts.expired || undefined : undefined },
+        ]} />
+      }>
         {!editing && <button type="button" className="cete_btn cete_btn_primary" onClick={() => openNew()}>
           <Icon name="plus" size={14} /> {t("新增记忆")}
         </button>}

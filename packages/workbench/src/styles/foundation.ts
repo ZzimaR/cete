@@ -8,21 +8,49 @@ export const foundationStyles = `
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
 .cete_shell, .cete_cfg_shell {
   ${themeVariables(defaultTheme)}
+  /* 4-level elevation surface aliases (sunken < default < raised < overlay). */
+  --cete-surface-sunken: var(--cete-rail);
+  --cete-surface-default: var(--cete-canvas);
+  --cete-surface-raised: var(--cete-surface);
+  --cete-surface-overlay: var(--cete-overlay);
+  --cete-border: var(--cete-line);
+  --cete-focus: var(--cete-brand);
   --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
-  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
+  --cete-accent-ring: color-mix(in srgb, var(--cete-brand) 65%, transparent);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
   --cete-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
-  --cete-mono: 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace;
+  --cete-mono: 'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace;
+  --cete-font-math: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", math;
   --cete-scrim: #0000005c;
   /* The line around buttons and fields. */
-  --cete-outline: inset 0 0 0 1px var(--cete-line-strong);
+  --cete-outline: inset 0 0 0 1px var(--cete-border-input);
   /* The plate under a chosen row, without a line. It stands out from what lies behind it: a gray one on a page,
      a bright one on the tinted sidebar. Hover stays weaker than both. */
   --cete-selected: light-dark(color-mix(in srgb, var(--cete-fg) 8%, transparent), color-mix(in srgb, var(--cete-fg) 10%, transparent));
   --cete-selected-rail: light-dark(var(--cete-surface), var(--cete-surface-2));
-  --cete-shadow-card: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
+  /* Paired elevation shadows across light and dark modes. */
+  --cete-shadow-raised: 0 1px 2px light-dark(#10182012, #00000059), 0 0 0 1px var(--cete-line);
+  --cete-shadow-overlay: 0 1px 2px light-dark(#1018200f, #00000066), 0 8px 20px -4px light-dark(#10182022, #00000080), 0 16px 36px -12px light-dark(#1018201f, #00000099);
+  --cete-shadow-modal: 0 20px 56px -14px light-dark(#10182038, #000000b3);
+  --cete-shadow-card: var(--cete-shadow-raised);
+  --cete-picker-shadow: var(--cete-shadow-overlay);
+  /* Crisp enterprise radius and 8px-base spacing tokens. */
+  --cete-radius-xs: 2px;
+  --cete-radius-sm: 4px;
+  --cete-radius-md: 6px;
+  --cete-radius-lg: 8px;
+  --cete-radius-xl: 12px;
+  --cete-radius-full: 999px;
+  --cete-space-050: 4px;
+  --cete-space-075: 6px;
+  --cete-space-100: 8px;
+  --cete-space-150: 12px;
+  --cete-space-200: 16px;
+  --cete-space-250: 20px;
+  --cete-space-300: 24px;
+  --cete-space-400: 32px;
   /* Motion: color changes, things that move or open, and small one-off gestures. */
   --cete-fast: .14s;
   --cete-move: .2s;
@@ -33,7 +61,7 @@ export const foundationStyles = `
   /* Messages sit this far inside the message box on both sides. The text in the box starts on the same line. */
   --cete-content-inset: 16px;
   --cete-page-width: 920px;
-  accent-color: var(--cete-accent);
+  accent-color: var(--cete-brand);
 }
 
 ${otherThemes}
@@ -60,18 +88,20 @@ ${otherThemes}
   box-sizing: border-box;
 }
 
-.cete_shell :is(button, a, summary, [tabindex], select):focus-visible,
-.cete_cfg_shell :is(button, select):focus-visible {
-  outline: 2px solid var(--cete-accent);
+.cete_shell :is(button, a, summary, [tabindex], select, input[type=checkbox], input[type=radio], input[type=range]):focus-visible,
+.cete_cfg_shell :is(button, a, summary, [tabindex], select, input[type=checkbox], input[type=radio], input[type=range]):focus-visible {
+  outline: 2px solid var(--cete-focus);
   outline-offset: 2px;
 }
 .cete_shell :is(input, textarea),
 .cete_cfg_shell :is(input, textarea) {
   color-scheme: inherit;
+  caret-color: var(--cete-fg);
   background-clip: padding-box;
 }
-.cete_shell :is(input, textarea):focus-visible,
-.cete_cfg_shell :is(input, textarea):focus-visible {
+/* Only text inputs that paint their own focus ring suppress the default outline. */
+.cete_shell :is(input.cete_input, textarea.cete_textarea, .cete_composer_input, .cete_tag_field):focus-visible,
+.cete_cfg_shell :is(input.cete_input, textarea.cete_textarea, .cete_tag_field):focus-visible {
   outline: none;
 }
 .cete_shell :is(input, textarea):-webkit-autofill,
@@ -97,7 +127,7 @@ ${otherThemes}
   flex: none;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: var(--cete-fg-3);
   display: inline-flex;
@@ -112,45 +142,55 @@ ${otherThemes}
 }
 .cete_icon_btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .cete_icon_btn[data-active='true'],
-.cete_icon_btn[data-active='true']:hover:not(:disabled) { color: var(--cete-accent); }
-.cete_icon_btn_xs { width: 18px; height: 18px; border-radius: 6px; }
+.cete_icon_btn[data-active='true']:hover:not(:disabled) { color: var(--cete-brand); }
+.cete_icon_btn_xs { width: 18px; height: 18px; border-radius: 4px; }
 .cete_icon_btn:focus-visible,
 .cete_item:focus-visible,
 .cete_btn:focus-visible,
 .cete_send:focus-visible,
 .cete_try button:focus-visible {
-  outline: 2px solid var(--cete-accent-ring);
-  outline-offset: 1px;
+  outline: 2px solid var(--cete-focus);
+  outline-offset: 2px;
+}
+
+.cete_sr_only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .cete_chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
+  height: 22px;
   padding: 0 7px;
-  border-radius: 6px;
-  font-size: 11px;
+  border-radius: 4px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 500;
   white-space: nowrap;
   flex: none;
   background: var(--cete-subtle);
-  color: var(--cete-fg-3);
+  color: var(--cete-fg-2);
 }
-.cete_chip[data-tone='agent'] { background: color-mix(in srgb, var(--cete-ok) 13%, transparent); color: var(--cete-ok); }
-.cete_chip[data-tone='warn'] { background: color-mix(in srgb, var(--cete-amber) 14%, transparent); color: var(--cete-amber); }
-.cete_chip[data-tone='error'] { background: color-mix(in srgb, var(--cete-err) 12%, transparent); color: var(--cete-err); }
-.cete_chip[data-tone='room'] { background: color-mix(in srgb, var(--cete-done) 13%, transparent); color: var(--cete-done); }
+.cete_chip[data-tone='agent'], .cete_chip[data-tone='success'] { background: color-mix(in srgb, var(--cete-ok) 13%, transparent); color: var(--cete-ok); }
+.cete_chip[data-tone='info'] { background: color-mix(in srgb, var(--cete-brand) 12%, transparent); color: var(--cete-brand); }
+.cete_chip[data-tone='warn'], .cete_chip[data-tone='warning'] { background: color-mix(in srgb, var(--cete-amber) 14%, transparent); color: var(--cete-amber); }
+.cete_chip[data-tone='error'], .cete_chip[data-tone='danger'] { background: color-mix(in srgb, var(--cete-err) 12%, transparent); color: var(--cete-err); }
+.cete_chip[data-tone='room'], .cete_chip[data-tone='discovery'] { background: color-mix(in srgb, var(--cete-done) 13%, transparent); color: var(--cete-done); }
 .cete_chip[data-tone='model'] {
   background: transparent;
   color: var(--cete-fg-3);
-  box-shadow: inset 0 0 0 1px var(--cete-line);
+  box-shadow: inset 0 0 0 1px var(--cete-line-strong);
   max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--cete-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .cete_spinner {

@@ -1,5 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import React from 'react'
 import type { BotTeamActivityItem, PublicBotRecord } from '@cete/contracts/types.ts'
 import { failureText } from '../attention/failure.ts'
@@ -25,11 +25,12 @@ export function TeamActivity({
   activeTeamActivity, bot,
 }: Props) {
   const items = activeTeamActivity?.items ?? []
+  const botName = displayRosterName(bot)
   return (
-    <div className="cete_activity_wrap" role="region" aria-label={t("{name} 的群聊动态", { name: bot.name })}>
+    <div className="cete_activity_wrap" role="region" aria-label={t("{name} 的群聊动态", { name: botName })}>
       <div className="cete_activity_bar">
         <div className="cete_activity_note">
-          <span>{t("{name} 的群聊动态", { name: bot.name })}</span>
+          <span>{t("{name} 的群聊动态", { name: botName })}</span>
         </div>
         <button
           type="button"
@@ -52,7 +53,7 @@ export function TeamActivity({
           <Icon name="users" size={24} />
           <div className="cete_hero_title">{t("暂无群聊动态")}</div>
           <div className="cete_hero_desc">
-            {t("{name} 在群聊中发言后，回复会出现在这里。", { name: bot.name })}
+            {t("{name} 在群聊中发言后，回复会出现在这里。", { name: botName })}
           </div>
         </div>
       ) : (
@@ -63,6 +64,7 @@ export function TeamActivity({
               item.modelUsed ? item.modelUsed.split('/').pop() : '',
               item.durationMs ? formatDuration(item.durationMs) : '',
             ].filter(Boolean).join(' · ')
+            const roomLabel = displayBotName(item.roomId, item.roomName)
             return (
               <article key={`${item.roomId}:${item.messageId}`} className="cete_activity_card">
                 <div className="cete_activity_head">
@@ -71,11 +73,11 @@ export function TeamActivity({
                       preset={item.roomAvatar}
                       seed={item.roomId}
                       color={item.roomColor}
-                      letter={item.roomName.slice(0, 1).toUpperCase()}
+                      letter={roomLabel.slice(0, 1).toUpperCase()}
                       size={20}
                       animate={false}
                     />
-                    <span className="cete_activity_room_name">{item.roomName}</span>
+                    <span className="cete_activity_room_name">{roomLabel}</span>
                     {!item.isCurrentMember ? (
                       <span className="cete_chip" title={t("该智能体已不在当前群聊成员列表中")}>{t("曾参与")}</span>
                     ) : null}
@@ -96,7 +98,7 @@ export function TeamActivity({
                     type="button"
                     className="cete_btn cete_btn_sm"
                     onClick={() => selectItem(item.roomId, item.sessionId)}
-                    title={t("打开来源群聊「{name}」", { name: item.roomName })}
+                    title={t("打开来源群聊「{name}」", { name: roomLabel })}
                   >
                     <span>{t("打开")}</span>
                   </button>

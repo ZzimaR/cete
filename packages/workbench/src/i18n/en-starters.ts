@@ -59,5 +59,4 @@ export const starterStrings: Record<string, string> = {
   "看两位智能体协作写一封通知": "Watch two agents write a notice together",
   "起始提示": "Starter prompts",
   "空白会话里列出几条可以直接试的任务。": "List a few tasks to try in an empty session.",
-  "可在设置的「输入与通知」中重新打开": "Turn them back on in Settings, under Input & notifications",
 }

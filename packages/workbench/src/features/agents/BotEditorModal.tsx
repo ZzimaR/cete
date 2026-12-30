@@ -162,8 +162,10 @@ export function BotEditorModal({
   const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? DEFAULT_ROOM_MODE)
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? roomTurns.default)
   const [saving, setSaving] = useState(false)
+  const [saveState, setSaveState] = useState<boolean | 'saving'>()
+  const fadeTimer = useRef<number | undefined>(undefined)
+  const pageBodyRef = useRef<HTMLDivElement | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
-  const [deleteWorkspace, setDeleteWorkspace] = useState(false)
   const [error, setError] = useState('')
   const nameRef = useRef<HTMLInputElement | null>(null)
 
@@ -175,9 +177,10 @@ export function BotEditorModal({
   ])
   const opened = useRef(fingerprint)
   const changed = fingerprint !== opened.current
-  const guard = useDiscardGuard(changed && !saving)
-  usePageGuard(page?.closeGuard, changed, saving, guard.leave)
+  const guard = useDiscardGuard(!page && changed && !saving)
+  usePageGuard(page?.closeGuard, false, false, guard.leave)
   const requestClose = () => { if (!saving) guard.leave(onClose) }
+  useEffect(() => () => window.clearTimeout(fadeTimer.current), [])
   const soloBots = allBots.filter(b => b.kind === 'bot' && b.id !== initial?.id)
   const joinedRooms = useMemo(
     () => (kind === 'bot' && initial?.id ? allBots.filter(b => b.kind === 'room' && b.memberIds.includes(initial.id)) : []),
@@ -195,14 +198,18 @@ export function BotEditorModal({
     setMemberIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
 
-  const submit = async (root: ParentNode) => {
+  const submit = async (root: ParentNode, targetFingerprint = fingerprint) => {
     if (saving) return
     if (!name.trim()) {
       setError(t("请输入名称。"))
-      nameRef.current?.focus()
+      if (!page) nameRef.current?.focus()
       return
     }
     setSaving(true)
+    if (page) {
+      window.clearTimeout(fadeTimer.current)
+      setSaveState('saving')
+    }
     setError('')
     try {
       const mergedFolders = readWorkspaceFolders(root, cwd, extraCwds)
@@ -241,21 +248,41 @@ export function BotEditorModal({
         }),
         timeoutSec: timeoutSecText.trim() ? withinLimits(timeoutSecText, settings.defaultTimeoutSec) : null,
       })
-      if (page) page.onReset()
-      else onClose()
+      if (page) {
+        opened.current = targetFingerprint
+        setSaveState(true)
+        fadeTimer.current = window.setTimeout(() => setSaveState(undefined), 2200)
+      } else {
+        onClose()
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+      if (page) {
+        setSaveState(false)
+        fadeTimer.current = window.setTimeout(() => setSaveState(undefined), 6000)
+      }
     } finally {
       setSaving(false)
     }
   }
+
+  // On the Agent page, changes save automatically after a brief debounce without needing a Save button.
+  useEffect(() => {
+    if (!page || !changed || saving) return
+    if (!name.trim()) { setError(t("请输入名称。")); return }
+    const snapshot = fingerprint
+    const timer = window.setTimeout(() => {
+      void submit(pageBodyRef.current ?? document, snapshot)
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [page, changed, saving, fingerprint])
 
   const handleDelete = async () => {
     if (!initial || !onDelete) return
     setSaving(true)
     setError('')
     try {
-      await onDelete(initial.id, deleteWorkspace)
+      await onDelete(initial.id, false)
       setDeleteDialogOpen(false)
       onClose()
     } catch (err) {
@@ -409,7 +436,7 @@ export function BotEditorModal({
 
               <div className="cete_field_grid">
                 <label className="cete_field">
-                  <span className="cete_label">Temperature（0 – 2）</span>
+                  <span className="cete_label">Temperature (0 – 2)</span>
                   <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder={t("模型默认")} />
                 </label>
                 <label className="cete_field">
@@ -423,13 +450,10 @@ export function BotEditorModal({
         <ConfirmDialog
           title={t(room ? "删除群聊" : "删除智能体")}
           message={initial.canManageBots
-            ? t("确定删除「{name}」及其聊天记录吗？删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initialName })
-            : t("确定删除「{name}」及其聊天记录吗？此操作无法撤销。", { name: initialName })}
+            ? t("确定删除「{name}」及其聊天记录和智能体记忆吗？本地项目文件夹不会被删除。删除后可从侧栏创建新的管家，原配置和聊天记录无法恢复。", { name: initialName })
+            : t("确定删除「{name}」及其聊天记录和智能体记忆吗？本地项目文件夹不会被删除，此操作无法撤销。", { name: initialName })}
           confirmLabel={t("确认删除")}
           busy={saving}
-          checkboxLabel={t("同时清理 Cete 托管工作目录（workspace，不影响外部自定义路径）")}
-          checkboxChecked={deleteWorkspace}
-          onCheckboxChange={setDeleteWorkspace}
           onConfirm={() => void handleDelete()}
           onCancel={() => setDeleteDialogOpen(false)}
         />
@@ -442,9 +466,8 @@ export function BotEditorModal({
     onResolved={onMemoryResolved} />
 
   if (page) return (
-    <AgentPageFrame page={page} title={name.trim() || title} sub={previewSub} changed={changed} saving={saving} error={error}
+    <AgentPageFrame page={page} title={name.trim() || title} sub={previewSub} saveState={saveState} error={error} bodyRef={pageBodyRef}
       avatar={<BotAvatar preset={avatarPreset} seed={avatarSeed} color={avatarColor} letter={letter} size={30} state={saving ? 'thinking' : 'idle'} animate />}
-      onSave={root => void submit(root)} onDiscard={page.onReset}
       sections={{
         overview: <>
           {page.overview}
@@ -452,7 +475,7 @@ export function BotEditorModal({
             <div className="cete_agent_delete">
               <span className="cete_hint">{t("删除智能体和它的聊天记录。此操作无法撤销。")}</span>
               <button type="button" className="cete_btn cete_btn_danger" disabled={saving}
-                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}>
+                onClick={() => setDeleteDialogOpen(true)}>
                 <Icon name="trash" size={14} /> {t("删除智能体")}
               </button>
             </div>
@@ -635,7 +658,7 @@ export function BotEditorModal({
               <button
                 type="button"
                 className="cete_btn cete_btn_danger"
-                onClick={() => { setDeleteWorkspace(false); setDeleteDialogOpen(true) }}
+                onClick={() => setDeleteDialogOpen(true)}
                 disabled={saving}
               >
                 <Icon name="trash" size={14} /> {t("删除")}

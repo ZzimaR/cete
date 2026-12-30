@@ -57,11 +57,12 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
     ['schedule', 'clock', '定时执行', '安排周期任务，查看记录'],
   ] as const
   return <section className="cete_page" aria-label={t("使用指南")}>
-    <PageHeader icon="book" title={t("使用指南")} />
-    <div className="cete_scroll"><div className="cete_guide">
-      <Tabs label={t("使用指南")} value={section} onChange={setSection} items={[
+    <PageHeader icon="book" title={t("使用指南")} bottomBar={
+      <Tabs look="line" label={t("使用指南")} value={section} onChange={setSection} items={[
         { id: 'home', label: t("常用操作") }, { id: 'book', label: t("使用手册") }, { id: 'keys', label: t("快捷键") },
       ]} />
+    } />
+    <div className="cete_scroll"><div className="cete_guide" data-wide={section === 'book' || undefined}>
       {section === 'book' && <Handbook />}
       {section === 'home' && <>
       {members.length >= 2 && bot && <>

@@ -25,9 +25,9 @@ dialog.cete_wizard[data-browse=true] {
   min-height: 68px; padding-inline: 22px;
 }
 .cete_dock_filters { padding: 8px 12px; display: grid; gap: 3px; overflow-y: auto; }
-.cete_wizard .cete_dock_filters button { padding: 10px 12px; gap: 12px; border-radius: 10px; color: var(--cete-fg-2); text-align: left; }
-.cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); }
-.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-selected); color: var(--cete-fg); font-weight: 500; }
+.cete_wizard .cete_dock_filters button { padding: 8px 10px; gap: 10px; border-radius: 6px; color: var(--cete-fg-2); text-align: left; font-size: 13px; }
+.cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); color: var(--cete-fg); }
+.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-selected-rail); color: var(--cete-fg); font-weight: 600; }
 .cete_dock_filters svg { flex: none; }
 .cete_pier { position: relative; margin-top: auto; width: 100%; flex: 0 0 auto; aspect-ratio: 96 / 72; color: var(--cete-fg); }
 .cete_pier > svg { display: block; width: 100%; height: 100%; }
@@ -55,11 +55,11 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_close { justify-self: end; align-self: center; }
 [data-browse=true] > .cete_dock_close { margin-right: 15px; }
 .cete_dock_search {
-  display: flex; justify-self: end; align-self: center; margin-right: 58px; width: min(215px, 32%); height: 34px;
-  border-radius: 10px; padding: 0 10px; box-shadow: var(--cete-outline); align-items: center; gap: 7px;
+  display: flex; justify-self: end; align-self: center; margin-right: 58px; width: min(215px, 32%); height: 32px;
+  border-radius: 6px; padding: 0 10px; border: 1px solid var(--cete-border-input); background: var(--cete-surface-raised); align-items: center; gap: 7px;
   color: var(--cete-fg-3); box-sizing: border-box;
 }
-.cete_dock_search:focus-within, .cete_dock_generate:focus-within { outline: 1px solid var(--cete-accent-ring); }
+.cete_dock_search:focus-within, .cete_dock_generate:focus-within { border-color: var(--cete-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 16%, transparent); }
 .cete_dock_search input, .cete_dock_generate textarea {
   color: var(--cete-fg); background: transparent; outline: none; border: 0; font: inherit; min-width: 0; padding: 0; flex: 1;
 }
@@ -73,18 +73,26 @@ dialog.cete_wizard[data-browse=true] {
 .cete_team_example small { color: var(--cete-fg-3); }
 .cete_dock_search input::placeholder, .cete_dock_generate textarea::placeholder { color: var(--cete-fg-4); opacity: 1; }
 .cete_dock_list { grid-area: 2/2; border-top: 1px solid var(--cete-line); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
-.cete_wizard_cards { padding: 6px 12px; }
+.cete_wizard_cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(276px, 100%), 1fr)); gap: 10px; padding: 14px 16px; }
 .cete_wizard .cete_wizard_cards button {
-  width: 100%; text-align: left; gap: 14px; height: 68px; padding: 0 13px; border-radius: 10px; line-height: 1.5;
+  width: 100%; text-align: left; gap: 12px; min-height: 76px; padding: 12px 14px;
+  border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised); line-height: 1.45;
+  transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
-.cete_wizard .cete_wizard_cards button:is(:hover,:focus-visible) { background: var(--cete-hover); }
-.cete_dock_copy { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.cete_dock_copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_dock_copy strong { font-weight: 600; font-size: 14px; }
-.cete_dock_copy strong i { margin-left: 8px; font-style: normal; font-weight: 400; font-size: 12px; color: var(--cete-fg-3); }
-.cete_dock_copy > span { font-size: 13px; color: var(--cete-fg-3); }
-.cete_wizard_cards small { color: var(--cete-fg-3); font-size: 12px; }
-.cete_wizard_cards small { flex: none; }
+.cete_wizard .cete_wizard_cards button:is(:hover,:focus-visible) {
+  background: var(--cete-hover); border-color: var(--cete-line-strong); box-shadow: var(--cete-shadow-raised);
+}
+.cete_dock_copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.cete_dock_copy > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.cete_dock_copy strong i { margin-left: 6px; font-style: normal; font-weight: 400; font-size: 12px; color: var(--cete-fg-3); }
+.cete_dock_copy > span {
+  font-size: 12px; color: var(--cete-fg-3); line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cete_wizard_cards small {
+  flex: none; padding: 2px 7px; border-radius: 4px; background: var(--cete-subtle);
+  color: var(--cete-fg-2); font-size: 11px; font-weight: 500;
+}
 .cete_wizard_cards button > svg { flex: none; color: var(--cete-fg-4); }
 .cete_dock_pair { display: grid; width: 40px; height: 42px; flex: none; }
 .cete_dock_pair > * { grid-area: 1/1; }

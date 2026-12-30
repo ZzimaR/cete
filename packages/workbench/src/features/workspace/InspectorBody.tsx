@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { inspectorPath, type ReviewList, type TerminalEntry } from '@cete/contracts/desktop.ts'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { fetchJson } from '../../api/http.ts'
@@ -36,24 +36,40 @@ interface Props {
   children: ReactNode
 }
 
-function useInspection<T>(query: string, poll = false) {
+function useInspection<T>(query: string, shouldPoll?: (data: T | undefined) => boolean) {
   const [state, setState] = useState<{ query: string; data?: T; error?: string }>()
+  const pollRef = useRef(shouldPoll)
+  pollRef.current = shouldPoll
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     let timer: number | undefined
     async function load() {
+      let latest: T | undefined
       try {
-        const data = await fetchJson<T>(inspectorPath + '?' + query, { signal })
-        if (!signal.aborted) setState({ query, data })
+        latest = await fetchJson<T>(inspectorPath + '?' + query, { signal })
+        if (!signal.aborted) setState({ query, data: latest })
       } catch (err) {
         if (!signal.aborted) setState({ query, error: String(err) })
       }
-      if (poll && !signal.aborted) timer = window.setTimeout(load, 850)
+      if (pollRef.current && !signal.aborted && !document.hidden && pollRef.current(latest)) {
+        timer = window.setTimeout(load, 850)
+      }
     }
+    const onVisible = () => {
+      if (!document.hidden && pollRef.current && !signal.aborted) {
+        window.clearTimeout(timer)
+        void load()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
     void load()
-    return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [query, poll])
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [query])
   return { ...(state?.query === query && state) }
 }
 
@@ -87,7 +103,7 @@ function HeadReview({ query }: { query: string }) {
 }
 
 function CommandLog({ query, stop }: { query: string; stop: Props['stop'] }) {
-  const { data, error } = useInspection<TerminalEntry[]>(query + '&tab=terminal', true)
+  const { data, error } = useInspection<TerminalEntry[]>(query + '&tab=terminal', items => Boolean(items?.some(entry => entry.running)))
   return <>
     {error ? <Notice tone="error">{error}</Notice> : !data ? <span className="cete_spinner" /> :
       !data.length ? <Empty lead={<Icon name="terminal" size={20} />}>{t("本次启动后，这个会话还没有运行命令。")}</Empty> :
@@ -122,7 +138,8 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
   const session = sessions.active
   const sessionId = session?.projectSource ?? sessions.scope.sessionId
   const query = new URLSearchParams({ target, session: sessionId ?? '' }).toString()
-  const turn = messages.slice(messages.findLastIndex(m => m.role === 'user'))
+  const lastUserIdx = messages.findLastIndex(m => m.role === 'user')
+  const turn = lastUserIdx >= 0 ? messages.slice(lastUserIdx) : []
   const changes = turn.filter(m => m.changes?.length)
   const work = [...messages, ...drafts].flatMap(m => m.steps ?? []).filter(step => step.name === 'subagent')
   const idle = !tasks.error && tasks.page?.tasks.length === 0

@@ -5,13 +5,13 @@ export const providerStyles = `
 /* The list stays in view beside long models. One that is taller than the window stops at its last row instead of its first. */
 .cete_providers > nav { position: sticky; top: min(72px, calc(100dvh - var(--providers) * var(--row) - 24px)); align-self: start; display: grid; margin-inline-start: -8px; }
 .cete_provider_row {
-  display: flex; align-items: center; gap: 12px; width: 100%; height: var(--row); padding: 0 8px; border: 0; border-radius: 10px;
+  display: flex; align-items: center; gap: 12px; width: 100%; height: var(--row); padding: 0 8px; border: 0; border-radius: 8px;
   background: none; color: var(--cete-fg); font: inherit; text-align: start; cursor: pointer;
 }
 .cete_provider_row[aria-current] { background: var(--cete-selected); }
 .cete_provider_mark {
-  flex: none; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; border: 1px solid var(--cete-line); border-radius: 10px;
-  background: var(--cete-surface); color: var(--cete-fg-2); font-size: 14px; font-weight: 600; line-height: 1;
+  flex: none; display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; border: 1px solid var(--cete-line); border-radius: 8px;
+  background: var(--cete-surface-raised); color: var(--cete-fg-2); font-size: 14px; font-weight: 600; line-height: 1;
 }
 .cete_provider_mark img { width: 20px; height: 20px; object-fit: contain; }
 /* A logo with a version for dark backgrounds is drawn twice, and the theme shows one of them. */
@@ -52,8 +52,8 @@ ${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border
 .cete_provider_group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--cete-fg-3); }
 .cete_provider_group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cete_provider_tile {
-  display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 52px; padding: 9px 12px; border: 1px solid var(--cete-line); border-radius: 10px;
-  background: none; color: var(--cete-fg); font: inherit; text-align: start; cursor: pointer;
+  display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 52px; padding: 9px 12px; border: 1px solid var(--cete-line); border-radius: 8px;
+  background: var(--cete-surface-raised); color: var(--cete-fg); font: inherit; text-align: start; cursor: pointer;
   transition: background var(--cete-fast), border-color var(--cete-fast);
 }
 .cete_provider_tile > span:not(.cete_provider_mark) { flex: 1; min-width: 0; }
@@ -115,20 +115,20 @@ ${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border
 .cete_provider_bar .cete_icon_btn { flex: none; }
 .cete_provider_bar > span + .cete_icon_btn { margin-inline-start: auto; }
 .cete_model_search {
-  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 11px; border-radius: 10px; box-shadow: var(--cete-outline); color: var(--cete-fg-3);
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--cete-border-input); border-radius: 6px; background: var(--cete-surface-raised); color: var(--cete-fg-3);
 }
 .cete_model_search svg { flex: none; }
 .cete_model_search input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--cete-fg); font: inherit; font-size: 13px;
 }
-.cete_model_search:focus-within { box-shadow: inset 0 0 0 1px var(--cete-accent-ring); }
+.cete_model_search:focus-within { border-color: var(--cete-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-focus) 16%, transparent); }
 .cete_model_menu .cete_model_search { margin-bottom: 4px; }
 .cete_provider_list { margin-inline: -8px; }
-.cete_provider_list h4 { margin: 0; padding: 12px 8px 4px; font-size: 12px; font-weight: 500; color: var(--cete-fg-3); }
+.cete_provider_list h4 { margin: 0; padding: 12px 8px 4px; font-size: 12px; font-weight: 600; color: var(--cete-fg-3); }
 /* A name, two facts and the way to its settings are one button. The switch beside it only offers the model. */
-.cete_model_entry { display: flex; align-items: center; gap: 12px; padding-inline-end: 8px; border-radius: 10px; }
+.cete_model_entry { display: flex; align-items: center; gap: 12px; padding-inline-end: 8px; border-radius: 8px; }
 .cete_provider_add, .cete_model_entry > button {
-  display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 0; border-radius: 10px;
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 0; border-radius: 8px;
   background: none; color: var(--cete-fg); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
 }
 .cete_provider_add { color: var(--cete-brand); }

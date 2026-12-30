@@ -55,7 +55,7 @@ export const sessionStyles = `
 .cete_recent_bar .cete_icon_btn { flex: none; width: 26px; height: 26px; }
 .cete_sidebar .cete_item {
   --cete-item-bg: var(--cete-rail);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 @media (min-width: 768px) {
   .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 32px; }
@@ -72,10 +72,10 @@ export const sessionStyles = `
   --cete-item-bg: var(--cete-selected-rail);
   background: var(--cete-item-bg);
 }
-/* When its open session is listed below, only that session is highlighted. */
+/* When its open session is listed below, keep a subtle parent tint so context stays anchored. */
 .cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true] {
-  --cete-item-bg: var(--cete-rail);
-  background: transparent;
+  --cete-item-bg: color-mix(in srgb, var(--cete-selected-rail) 45%, transparent);
+  background: var(--cete-item-bg);
 }
 @media (hover: hover) {
   .cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:hover { background: var(--cete-hover); }
@@ -189,6 +189,16 @@ export const sessionStyles = `
 .cete_session_placeholder, .cete_tree_sessions[data-loading]::before { visibility: hidden; }
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
+.cete_session_wrap { position: relative; min-width: 0; }
+.cete_session_more {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 22px; height: 22px; z-index: 2;
+}
+@media (hover: hover) {
+  .cete_session_wrap:not(:hover, :focus-within) .cete_session_more { opacity: 0; pointer-events: none; }
+  .cete_session_wrap:is(:hover, :focus-within) .cete_session_row small { opacity: 0; }
+}
+.cete_session_row { position: relative; }
 .cete_session_row[aria-current=true] { background: var(--cete-selected-rail); }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }

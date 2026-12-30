@@ -23,7 +23,7 @@ try {
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     await again('--settings')
-    await page.getByRole('tab', { name: '输入与通知' }).waitFor()
+    await page.getByRole('tab', { name: '通用' }).waitFor()
     await again('--new-session')
     await page.waitForFunction(() => document.activeElement?.matches('.cete_composer_input'))
     await page.keyboard.type('draft ' + attempt)
@@ -51,7 +51,7 @@ try {
   assert.deepEqual(labels(await menuItems('tray')), ['打开 Cete', '新会话', '设置…', '开机时启动', '退出 Cete'])
   const choose = label => app.evaluate((_electron, label) => globalThis.tray.menu.items.find(item => item.label === label).click(), label)
   await choose('设置…')
-  await page.getByRole('tab', { name: '输入与通知' }).click()
+  await page.getByRole('tab', { name: '通用' }).click()
   await choose('开机时启动')
   await page.waitForFunction(async () => (await window.ceteDesktop.getSettings()).startAtLogin)
   assert.equal((await menuItems('tray')).find(item => item.label === '开机时启动').checked, true)

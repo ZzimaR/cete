@@ -11,7 +11,7 @@ export const sharedColors = {
   amber: ['#a04a05', '#f5bd5c'],
   done: ['#4f46e5', '#a5b4fc'],
   sky: ['#2058d9', '#60a5fa'],
-  peach: ['#c25e1e', '#f4a261'],
+  peach: ['#a84b0e', '#f4a261'],
   /** The light on the pier. */
   lamp: ['#eda63a', '#f5bd5c'],
   /** The water in the reasoning effort slider and the swimmers beside a running step. */
@@ -20,16 +20,16 @@ export const sharedColors = {
   'wave-deep': ['#285aa4', '#93bbff'],
   /** Models in the usage chart. Neighbors stay apart for every kind of color vision, so keep the order. */
   'series-1': ['#477fc7', '#699eec'],
-  'series-2': ['#e07b39', '#d9752f'],
+  'series-2': ['#d46b27', '#e08544'],
   'series-3': ['#12a08c', '#12a48f'],
   'series-4': ['#7c62d6', '#9a86ea'],
   'series-5': ['#dd6f9c', '#d9608f'],
-  /** Code, softened with the text color on the page. */
-  'code-keyword': ['#9652eb', '#9652eb'],
-  'code-name': ['#3180f7', '#3180f7'],
-  'code-string': ['#e44f27', '#e44f27'],
+  /** Code syntax tokens tuned for WCAG AA contrast in both light and dark modes. */
+  'code-keyword': ['#7c3aed', '#c4a7ff'],
+  'code-name': ['#1d5fd6', '#8ab8ff'],
+  'code-string': ['#b83b18', '#ff9d7e'],
   'code-number': ['#923968', '#efabc9'],
-  'code-title': ['#bd7802', '#bd7802'],
+  'code-title': ['#9a5b00', '#f5c26b'],
 } as const satisfies Record<string, readonly [light: string, dark: string]>
 export type SharedColor = keyof typeof sharedColors
 

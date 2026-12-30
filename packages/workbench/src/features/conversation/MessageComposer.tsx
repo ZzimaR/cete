@@ -1,7 +1,7 @@
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
-import { localize, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, localize, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
@@ -62,7 +62,7 @@ function ReviewPartner({ roomId, sessionId, members, onSelect }: {
     {members.length === 1 ? <MemberChip id={partner.id} name={partner.name} /> :
       <select className="cete_input cete_review_partner" aria-label={t("选择复核人")} value={partner.id}
         onChange={e => setChosen(e.target.value)}>
-        {members.map(m => <option key={m.id} value={m.id}>{m.name}{load && ' · ' + t("本群 {count} 项待办", { count: count(m) })}</option>)}
+        {members.map(m => <option key={m.id} value={m.id}>{displayRosterName(m)}{load && ' · ' + t("本群 {count} 项待办", { count: count(m) })}</option>)}
       </select>}
   </div>
 }
@@ -107,11 +107,16 @@ export function MessageComposer({
   sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, bots, roomMembers, selectedBot, skills, selectedSkillIds,
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onCompact, compacting, onUsage, onConfigure, onMissingKey, resume, onResumed, onEditAccess, onProjectMoved, onBotSaved, needsCredential, modelStatus,
 }: Props) {
-  const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
+  const { sendShortcut, busySendBehavior } = useWorkbenchPreferences()
+  const modifier = sendShortcut === 'modifier'
+  const interruptDefault = busySendBehavior === 'interrupt'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, handleSend } = conversation
   const [capture, setCapture] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
+  const [popDismissed, setPopDismissed] = useState(false)
+  useEffect(() => { setPopDismissed(false) }, [selectedId])
+  useEffect(() => { if (!composerText) setPopDismissed(false) }, [composerText])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const { mode: dispatchMode, limit: reviewReworks = 1 } = arrangement
   // Autosize composer.
@@ -203,14 +208,14 @@ export function MessageComposer({
     input?.focus()
     input?.setSelectionRange(input.value.length, input.value.length)
   }
-  const sendComposer = async (mode = dispatchMode) => {
+  const sendComposer = async (mode = dispatchMode, interrupt = false) => {
     if (needsCredential && (composerText.trim() || pendingAtts.length)) {
       onMissingKey()
       return
     }
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
     if (await handleSend(undefined, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined,
-      undefined, undefined, mode === 'chat' && selectedBot.kind === 'room' ? chosenOrder(composerText, roomMembers, arrangement.order) : undefined)) {
+      undefined, undefined, mode === 'chat' && selectedBot.kind === 'room' ? chosenOrder(composerText, roomMembers, arrangement.order) : undefined, interrupt)) {
       setArrangement({ mode: 'chat' })
       if (skillsToSend && selectedIdRef.current === selectedId) setSelectedSkillIds([])
     }
@@ -222,8 +227,8 @@ export function MessageComposer({
     void sendComposer()
   }, [resume, needsCredential])
 
-  const showMention = mentionOptions.length > 0
-  const showSlash = !showMention && slashOptions.length > 0
+  const showMention = !popDismissed && mentionOptions.length > 0
+  const showSlash = !popDismissed && !showMention && slashOptions.length > 0
 
   return (
     <>
@@ -244,36 +249,48 @@ export function MessageComposer({
       }}
     >
       {showMention ? (
-        <div className="cete_mention_pop">
-          {mentionOptions.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              className="cete_mention_opt"
-              data-active={i === mentionIdx % mentionOptions.length}
-              onMouseDown={(e) => { e.preventDefault(); applyMention(m.name) }}
-            >
-              {avatarFor(m, 20)}
-              <span>{m.name}</span>
-              <span className="cete_mention_desc">{m.description}</span>
-            </button>
-          ))}
+        <div className="cete_mention_pop" role="listbox" aria-label={t("点名成员")}>
+          {mentionOptions.map((m, i) => {
+            const active = i === mentionIdx % mentionOptions.length
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className="cete_mention_opt"
+                data-active={active}
+                onMouseEnter={() => setMentionIdx(i)}
+                onMouseDown={(e) => { e.preventDefault(); applyMention(m.name) }}
+              >
+                {avatarFor(m, 20)}
+                <span>{displayRosterName(m)}</span>
+                <span className="cete_mention_desc">{displayBotDescription(m)}</span>
+              </button>
+            )
+          })}
         </div>
       ) : showSlash ? (
         <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
-          {slashOptions.map((sk, i) => (
-            <button
-              key={sk.id}
-              type="button"
-              className="cete_mention_opt"
-              data-active={i === mentionIdx % slashOptions.length}
-              onMouseDown={(e) => { e.preventDefault(); applySlashSkill(sk) }}
-            >
-              <Icon name="sparkle" size={14} />
-              <span>/{sk.name}</span>
-              <span className="cete_mention_desc">{sk.description}</span>
-            </button>
-          ))}
+          {slashOptions.map((sk, i) => {
+            const active = i === mentionIdx % slashOptions.length
+            return (
+              <button
+                key={sk.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                className="cete_mention_opt"
+                data-active={active}
+                onMouseEnter={() => setMentionIdx(i)}
+                onMouseDown={(e) => { e.preventDefault(); applySlashSkill(sk) }}
+              >
+                <Icon name="sparkle" size={14} />
+                <span>/{sk.name}</span>
+                <span className="cete_mention_desc">{sk.description}</span>
+              </button>
+            )
+          })}
         </div>
       ) : null}
 
@@ -399,7 +416,7 @@ export function MessageComposer({
         value={composerText}
         onCompositionStart={event => onComposingChange?.(true, event.currentTarget.value)}
         onCompositionEnd={event => onComposingChange?.(false, event.currentTarget.value)}
-        onChange={e => { setComposerText(e.target.value); setMentionIdx(0) }}
+        onChange={e => { setComposerText(e.target.value); setMentionIdx(0); setPopDismissed(false) }}
         onPaste={(e) => {
           const files = e.clipboardData?.files
           if (files && files.length > 0) {
@@ -410,6 +427,7 @@ export function MessageComposer({
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (showMention) {
+            if (e.key === 'Escape') { e.preventDefault(); setPopDismissed(true); return }
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + mentionOptions.length) % mentionOptions.length); return }
             if (e.key === 'Enter' || e.key === 'Tab') {
@@ -420,6 +438,7 @@ export function MessageComposer({
             }
           }
           if (showSlash) {
+            if (e.key === 'Escape') { e.preventDefault(); setPopDismissed(true); return }
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
             if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIdx(i => (i - 1 + slashOptions.length) % slashOptions.length); return }
             if (e.key === 'Enter' || e.key === 'Tab') {
@@ -434,19 +453,27 @@ export function MessageComposer({
             setQuotes(previous => previous.slice(0, -1))
             return
           }
-          if (e.key === 'Enter' && !e.shiftKey && (!modifier || e.ctrlKey || e.metaKey)) {
-            e.preventDefault()
-            void sendComposer()
+          if (e.key === 'Enter' && !e.shiftKey) {
+            if (sending && !parallel && e.altKey && !e.ctrlKey && !e.metaKey) {
+              e.preventDefault()
+              void sendComposer(dispatchMode, !interruptDefault)
+              return
+            }
+            if (!e.altKey && (!modifier || e.ctrlKey || e.metaKey)) {
+              e.preventDefault()
+              void sendComposer(dispatchMode, sending && !parallel ? interruptDefault : false)
+            }
           }
         }}
         placeholder={dispatchMode === 'review' ? t("@执行人 @验收人 写明任务和验收要求…") : sending
-          ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…") : t("输入下一条消息，本轮结束后发送…")
+          ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…")
+            : interruptDefault ? t("输入消息，发送时将打断当前回复…") : t("输入下一条消息，本轮结束后发送…")
           : selectedBot.kind === 'room' && (selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === 'relay' && dispatchMode === 'chat'
           ? t("直接说目标，自动选人。也可 @ 指定成员…")
-          : (selectedBot.kind === 'room' ? selectedBot.name : selectedName).length > 14
+          : selectedName.length > 14
           ? t("发送消息…")
           : selectedBot.kind === 'room'
-          ? t("给「{name}」发消息…", { name: selectedBot.name })
+          ? t("给「{name}」发消息…", { name: selectedName })
           : t("给 {name} 发消息…", { name: selectedName })}
       />
 
@@ -509,8 +536,6 @@ export function MessageComposer({
               {reviewReworks ? t("返工 ≤ {count} 次", { count: reviewReworks }) : t("不自动返工")}
             </button>
           )}
-          <span className="cete_composer_hint">{modifier ? t("Ctrl / ⌘ + Enter 发送")
-            : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} setSessionFast={sessions.setFast}
           status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
@@ -521,6 +546,13 @@ export function MessageComposer({
               title={t("让点名成员在后台处理，不打断当前回复")}
               onClick={() => void sendComposer('parallel')}>
               {t("并行派发")}
+            </button>
+          )}
+          {sending && !parallel && (composerText.trim() || pendingAtts.length > 0) && (
+            <button type="button" className="cete_btn" disabled={uploading}
+              title={interruptDefault ? t("加入发送队列，本轮结束后发送（Alt+Enter）") : t("打断当前回复并立即发送（Alt+Enter）")}
+              onClick={() => void sendComposer(dispatchMode, !interruptDefault)}>
+              {interruptDefault ? t("排队发送") : t("打断发送")}
             </button>
           )}
           {inlineStop && (
@@ -535,10 +567,10 @@ export function MessageComposer({
             className="cete_send"
             data-queue={sending}
             disabled={uploading || (!composerText.trim() && pendingAtts.length === 0)}
-            onClick={() => void sendComposer()}
-            title={parallel ? t("并行派发") : sending ? t("加入发送队列") : t("发送")}
+            onClick={() => void sendComposer(dispatchMode, sending && !parallel ? interruptDefault : false)}
+            title={parallel ? t("并行派发") : sending ? (interruptDefault ? t("打断当前回复并立即发送") : t("加入发送队列")) : t("发送")}
           >
-            {parallel ? t("并行派发") : sending ? t("排队发送") : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
+            {parallel ? t("并行派发") : sending ? (interruptDefault ? t("打断发送") : t("排队发送")) : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
           </button>}
         </div>
       </div>

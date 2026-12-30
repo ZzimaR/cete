@@ -1,7 +1,7 @@
 /** Drawn by `components/ui/Notice.tsx`. */
 export const noticeStyles = `
 .cete_notice {
-  --cete-tone: var(--cete-accent);
+  --cete-tone: var(--cete-brand);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9,15 +9,15 @@ export const noticeStyles = `
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  padding: 9px 10px;
-  border-radius: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
   text-align: start;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.55;
   color: var(--cete-fg-2);
-  background: var(--cete-surface);
-  box-shadow: inset 0 0 0 1px var(--cete-line), 0 1px 2px #00000008;
+  background: var(--cete-surface-raised);
+  box-shadow: var(--cete-shadow-raised);
 }
 .cete_notice[data-tone=success] { --cete-tone: var(--cete-ok); }
 .cete_notice[data-tone=warning] { --cete-tone: var(--cete-amber); }

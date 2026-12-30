@@ -33,7 +33,7 @@ try {
   await shell.locator('.cete_hero_title').waitFor()
   assert.equal(await welcome.count(), 0)
   await openSettings(shell)
-  await shell.getByRole('tab', { name: '输入与通知' }).click()
+  await shell.getByRole('tab', { name: '对话与输入' }).click()
   await shell.getByRole('switch', { name: '起始提示' }).click()
   await page.keyboard.press('Escape')
   await welcome.waitFor()

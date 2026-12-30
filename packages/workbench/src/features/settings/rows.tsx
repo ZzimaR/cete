@@ -56,11 +56,15 @@ export function Choice<T extends string | number>({ label, hint, value, options,
   swatches?: boolean; controlRef?: React.Ref<HTMLSelectElement>
 }) {
   const id = useId()
+  const isSelect = menu || options.length > 3
   const describedBy = hint ? id + '-hint' : undefined
   return <div className="cete_set_row" data-stacked={stacked || undefined}>
-    <div className="cete_set_copy"><strong>{label}</strong>{hint && <span id={describedBy}>{hint}</span>}</div>
+    <div className="cete_set_copy">
+      {isSelect ? <label htmlFor={id}><strong>{label}</strong></label> : <strong>{label}</strong>}
+      {hint && <span id={describedBy}>{hint}</span>}
+    </div>
     <div className={swatches ? 'cete_set_control cete_swatch_pick' : 'cete_set_control'} data-swatch={swatches ? value : undefined}>
-      {menu || options.length > 3 ? <select ref={controlRef} className="cete_input" aria-label={label} aria-describedby={describedBy}
+      {isSelect ? <select id={id} ref={controlRef} className="cete_input" aria-label={label} aria-describedby={describedBy}
         value={value} disabled={disabled} onChange={event => {
           const next = options.find(([option]) => String(option) === event.target.value)
           if (next) onChange(next[0])
@@ -82,7 +86,7 @@ export function Slider({ label, value, onChange }: { label: string; value: numbe
   }
   const shown = draft ?? value
   return <SettingRow label={label}>
-    <input type="range" className="cete_set_slider" aria-label={label} min={0} max={100} step={5} value={shown}
+    <input type="range" className="cete_set_slider" aria-label={label} aria-valuetext={shown + '%'} min={0} max={100} step={5} value={shown}
       onChange={event => setDraft(Number(event.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
     <output className="cete_set_value">{shown}%</output>
   </SettingRow>
@@ -125,12 +129,13 @@ export function TextSetting({ label, hint, value, onSave, disabled, placeholder,
     setProblem('')
     if (!await onSave(next)) setProblem(t("未能保存，请检查后重试。"))
   }
+  const fieldId = id + '-input'
   return <div className="cete_set_row" data-stacked={stacked || undefined}>
-    <div className="cete_set_copy"><strong>{label}</strong>{hint && <span id={id}>{hint}</span>}
+    <div className="cete_set_copy"><label htmlFor={fieldId}><strong>{label}</strong></label>{hint && <span id={id}>{hint}</span>}
       {problem && <em role="alert">{problem}</em>}</div>
     <div className="cete_set_control">
       <span className="cete_set_field" data-number={number ? true : undefined}>
-        <input className="cete_input" aria-label={label} aria-describedby={hint ? id : undefined} aria-invalid={Boolean(problem)}
+        <input id={fieldId} className="cete_input" aria-label={label} aria-describedby={hint ? id : undefined} aria-invalid={Boolean(problem)}
           spellCheck={false} inputMode={number ? 'numeric' : undefined} placeholder={placeholder} maxLength={maxLength}
           value={draft ?? value} disabled={disabled}
           onChange={event => { setDraft(event.target.value); setProblem('') }}

@@ -87,7 +87,7 @@ export function AgentModelPicker({ bot, session, setSessionEffort, setSessionFas
       reasoning={effort ? {
         selected: effort.id, inherited: !own, standard: standard?.name,
         options: levels.map(item => ({ id: item.id, name: item.name })),
-        select: async level => { await save('effort', () => setSessionEffort(level)) }, reset: () => void save('effort', () => setSessionEffort('')),
+        select: async level => { await save('effort', () => setSessionEffort(level), true) }, reset: () => void save('effort', () => setSessionEffort(''), true),
       } : undefined} />
     {hasMenu && <Popover id={modelId} side="above" align="end" className="cete_model_menu cete_model_browser"
       label={t("「{name}」使用的模型", { name: bot.name })} onChange={open => { if (!open) setFailed(undefined) }}>

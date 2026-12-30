@@ -47,7 +47,7 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
       })
       .catch(err => {
         if (ac.signal.aborted) return
-        setError(`自动提炼草稿失败（可手动编辑）：${err instanceof Error ? err.message : String(err)}`)
+        setError(t("自动提炼草稿失败（可手动编辑）：{error}", { error: err instanceof Error ? err.message : String(err) }))
         setInstructions(fallbackText.slice(0, 4000))
       })
       .finally(() => {
@@ -94,17 +94,19 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
 
   return (
     <Dialog className="cete_workspace_modal" label={t("从对话创建技能")} busy={saving} onClose={onClose}>
+      <form onSubmit={handleSubmit}>
         <DialogHead title={t("从对话创建技能")} busy={saving} onClose={onClose} />
-        <form className="cete_modal_body" onSubmit={handleSubmit}>
+        <div className="cete_modal_body">
           <div className="cete_field">
             <span className="cete_label">{t("提取范围")}</span>
             <Tabs kind="choice" label={t("提取范围")} value={scope} onChange={setScope} disabled={loading}
               items={[{ id: 'turn', label: t("当前任务（推荐）") }, { id: 'recent3', label: t("最近 3 轮对话") }]} />
           </div>
           {loading ? (
-            <p className="cete_hint">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
+            <p className="cete_hint" role="status">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
+          <fieldset className="cete_extensions" disabled={loading || saving}>
           <div className="cete_field_grid">
             <label className="cete_field">
               {t("技能名称")}
@@ -155,13 +157,15 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
               {t("同时为「{name}」启用（默认智能匹配）", { name: conversation.name })}
             </label>
           ) : null}
-          <div className="cete_workspace_actions">
-            <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || loading || !name.trim() || !instructions.trim()}>
-              {saving ? t("保存中...") : t("保存技能")}
-            </button>
-            <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
-          </div>
-        </form>
+          </fieldset>
+        </div>
+        <div className="cete_modal_foot">
+          <button type="button" className="cete_btn cete_btn_subtle" disabled={saving} onClick={onClose}>{t("取消")}</button>
+          <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || loading || !name.trim() || !instructions.trim()}>
+            {saving ? t("保存中...") : t("保存技能")}
+          </button>
+        </div>
+      </form>
     </Dialog>
   )
 }

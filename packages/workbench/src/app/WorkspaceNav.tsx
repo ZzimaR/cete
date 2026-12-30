@@ -32,30 +32,33 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
     : unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount })
     : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")
   return <nav className="cete_workspace_nav" aria-label={t("Cete 工作台")}>
-    {visible.map(id => {
+    {visible.map((id, idx) => {
       const label = t(navigationButtons[id])
-      if (id === 'new') return <button key={id} type="button" className="cete_session_launch" disabled={!canStart} onClick={onStart}
+      const prev = visible[idx - 1]
+      const isUtility = (k: string) => k === 'new' || k === 'search'
+      const groupBreak = idx > 0 && isUtility(prev!) !== isUtility(id)
+      const breakAttr = groupBreak ? { 'data-group-break': 'true' as const } : {}
+      if (id === 'new') return <button key={id} type="button" className="cete_session_launch" {...breakAttr} disabled={!canStart} onClick={onStart}
         title={withKeys(label, 'new')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
-      if (id === 'search') return <button key={id} type="button" className="cete_nav_search" disabled={!canStart} onClick={onFind}
+      if (id === 'search') return <button key={id} type="button" className="cete_nav_search" {...breakAttr} disabled={!canStart} onClick={onFind}
         aria-label={label} title={withKeys(t("查找智能体、会话和历史消息"), 'find')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
-      if (id === 'inbox') return <button key={id} {...page('tasks')} className="cete_nav_inbox_btn" aria-label={t("任务与收件箱")} title={inbox}>
+      if (id === 'inbox') return <button key={id} {...page('tasks')} {...breakAttr} className="cete_nav_inbox_btn" aria-label={t("任务与收件箱")} title={inbox}>
         <Icon name={buttonIcons[id]} size={16} />{label}
-        {needCount > 0 ? (
-          <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>
-        ) : unreadInboxCount > 0 ? (
-          <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
-        ) : activeTasksCount > 0 ? (
-          <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
-        ) : null}
+        {(needCount > 0 || unreadInboxCount > 0 || activeTasksCount > 0) && <span className="cete_nav_badges">
+          {activeTasksCount > 0 && <span className="cete_nav_live_dot" aria-hidden="true" />}
+          {needCount > 0 && <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>}
+          {unreadInboxCount > 0 && <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>}
+          {!needCount && !unreadInboxCount && activeTasksCount > 0 && <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>}
+        </span>}
       </button>
-      if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" aria-haspopup="dialog" onClick={onMarket}>
+      if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" {...breakAttr} aria-haspopup="dialog" onClick={onMarket}>
         <Icon name={buttonIcons[id]} size={18} />{label}<small>{t("智能体与招募")}</small>
       </button>
-      return <button key={id} {...page(id)} data-page={id}><Icon name={buttonIcons[id]} size={16} />{label}</button>
+      return <button key={id} {...page(id)} {...breakAttr} data-page={id}><Icon name={buttonIcons[id]} size={16} />{label}</button>
     })}
   </nav>
 }

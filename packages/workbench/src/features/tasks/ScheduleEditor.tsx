@@ -70,8 +70,10 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
         .catch(error => { if (live && seq === reqSeqRef.current) setError(errorMessage(error)) })
     }
     refresh()
-    const timer = window.setInterval(refresh, 6000)
-    return () => { live = false; window.clearInterval(timer) }
+    const timer = window.setInterval(() => { if (!document.hidden) refresh() }, 6000)
+    const onVisible = () => { if (!document.hidden) refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { live = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [])
   const tasks = only ? state.tasks.filter(task => task.botId === only) : state.tasks
   const runs = only ? state.runs.filter(entry => entry.botId === only) : state.runs
@@ -143,7 +145,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
             <div className="cete_memory_badges">
               {task.skillIds.map(sid => {
                 const sk = skills.find(s => s.id === sid)
-                return <span className="cete_chip" key={sid}>✨ {sk ? `${sk.name} (v${sk.version ?? 1})` : t("已删除的技能")}</span>
+                return <span className="cete_chip" key={sid}><Icon name="sparkle" size={11} /> {sk ? `${sk.name} (v${sk.version ?? 1})` : t("已删除的技能")}</span>
               })}
             </div>
           ) : null}
@@ -187,7 +189,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
         <div className="cete_cfg_card" key={entry.id}>
           <strong>{entry.taskName} · {{ running: t("运行中"), completed: t("已完成"), partial: t("部分完成"), failed: t("失败"), interrupted: t("已中断") }[entry.status]}</strong>
           <span className="cete_hint">{formatTime(entry.startedAtMs)}</span>
-          {entry.detail ? <span>{entry.detail}</span> : null}
+          {entry.detail ? <span>{t(entry.detail)}</span> : null}
           {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId, entry.sessionId)}>{t("查看会话")}</button> : null}
         </div>
       ))}
