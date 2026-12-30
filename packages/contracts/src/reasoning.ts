@@ -6,9 +6,19 @@ export const effortNames = {
 } as const
 export type Effort = keyof typeof effortNames
 
+/** The strongest level an endpoint accepts, as told by the user. `none` sends no strength at all. */
+export type LevelRange = 'none' | 'high' | 'xhigh' | 'max'
+
+/** Only DeepSeek and the ChatGPT plan have a complete list of levels. Elsewhere the user may know more than Cete. */
+export const levelsEditable = (provider: ProviderId) => provider !== official && provider !== 'chatgpt'
+
 /** Only expose distinct strengths known to work on the selected endpoint. */
-export function supportedEfforts(provider: ProviderId, model: string): Effort[] {
+export function supportedEfforts(provider: ProviderId, model: string, own?: LevelRange): Effort[] {
   if (provider === official) return ['off', 'low', 'high', 'max']
+  if (own && levelsEditable(provider)) {
+    const all: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+    return own === 'none' ? [] : all.slice(0, all.indexOf(own) + 1)
+  }
   if (provider === 'chatgpt') {
     // Only expose controls for documented Responses models returned by the account.
     // https://developers.openai.com/api/docs/guides/reasoning
@@ -40,6 +50,8 @@ export function supportedEfforts(provider: ProviderId, model: string): Effort[] 
   if ((provider === 'openai' || provider === 'chatgpt') && /^gpt-5\.(2|4)(?:-\d{4}-\d{2}-\d{2})?$/.test(model)) {
     return ['off', 'low', 'medium', 'high', 'xhigh']
   }
+  // MiniMax-M3 ignores the strength. https://platform.minimax.cn/docs/api-reference/text-openai-api
+  if (provider === 'minimax' && /^MiniMax-(?:M4|M4-Highspeed|M3\.1-Flash)$/.test(model)) return ['low', 'medium', 'high', 'xhigh', 'max']
   if (provider === 'anthropic' && claudeThinks(model)) return ['low', 'medium', 'high', 'xhigh', 'max']
   return []
 }
@@ -52,6 +64,13 @@ export function claudeThinks(model: string) {
 /** Claude Haiku 4.5 and models before the 4.6 generation hold 200K tokens, later ones 1M. */
 export function claudeWindow(model: string) {
   return claudeThinks(model) || /^claude-(?:opus|sonnet)-4-6(?:-|$)/.test(model) ? 1_000_000 : 200_000
+}
+
+/** How many tokens a model holds, where its provider documents that. */
+export function contextWindow(provider: ProviderId, model: string): number | undefined {
+  if (provider === official) return 1_000_000
+  if (provider === 'anthropic') return claudeWindow(model)
+  if (provider === 'minimax' && /^MiniMax-M(?:3|3\.1-Flash|4|4-Highspeed)$/.test(model)) return 1_000_000
 }
 
 /** What a model uses until the user picks a strength. */

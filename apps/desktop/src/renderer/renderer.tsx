@@ -22,11 +22,11 @@ if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
 function App({ initial }: { initial: DesktopSettings }) {
   useLocaleRefresh()
   const language = getLocale()
-  const { theme, palette } = useWorkbenchPreferences()
+  const { theme, palette, antigravity } = useWorkbenchPreferences()
   useEffect(() => {
     document.documentElement.lang = language
-    void host.setAppearance({ language, theme, palette })
-  }, [language, theme, palette])
+    void host.setAppearance({ language, theme, palette, antigravity })
+  }, [language, theme, palette, antigravity])
   const [settings, update] = useState(initial)
   useEffect(() => host.onSettings(update), [])
   const form = useMemo<ConfigPageForm>(() => ({

@@ -15,11 +15,10 @@ import { SessionListMenu } from './SessionListMenu.tsx'
 import { SidebarInbox } from './SidebarInbox.tsx'
 import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
-import { CeteLogo, avatarFor } from '../../components/avatars/avatars.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
-import type { Conversation } from '../conversation/useRunStream.ts'
 import { relativeTime } from '../../components/ui/time.ts'
 import { projectName } from '../workspace/projects.ts'
 
@@ -125,15 +124,12 @@ interface Props {
   openInbox: (id?: string) => void
   unreadInboxCount: number
   children: React.ReactNode
-  conversation: Pick<Conversation,
-    'run'>
 }
 
 export function ConversationSidebar({
   sessions, titleFor, openSession, startSession, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusWarning, onCollapseSidebar, onUsage, onGuide, botStateFor,
-  selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children, conversation,
+  selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children,
 }: Props) {
-  const { run } = conversation
   const [groups, setGroups] = useState(readChannelGroups)
   const roster = useRef<HTMLDivElement>(null)
   const { collapsed, setCollapsed, treeExpanded, toggleTreeExpanded, ensureTreeExpanded, inbox, setInbox, fold, locate } =
@@ -408,9 +404,9 @@ export function ConversationSidebar({
     <div key={key} className="cete_section">
       <div className="cete_section_head">
         <button type="button" className="cete_section_toggle" aria-expanded={!collapsed[key]} onClick={() => setCollapsed(c => ({ ...c, [key]: !c[key] }))}>
-          <Icon name={collapsed[key] ? 'chevronRight' : 'chevronDown'} size={12} />
           <span>{title}</span>
           {collapsed[key] && <span className="cete_section_count">{items.length}</span>}
+          <Icon name={collapsed[key] ? 'chevronRight' : 'chevronDown'} size={12} />
           {collapsed[key] && <GroupMark items={items} botStateFor={botStateFor} isUnread={isUnread} />}
         </button>
         <div className="cete_section_acts">
@@ -442,9 +438,8 @@ export function ConversationSidebar({
       setCustomize(true)
     }}>
       {menu}
-      <div className="cete_brand" data-window-drag="">
-        <span className="cete_brand_logo"><CeteLogo size={24} active={Boolean(run)} /></span>
-        <div className="cete_brand_actions" data-window-drag-controls="">
+      <div className="cete_sidebar_top" data-window-drag="">
+        <div data-window-drag-controls="">
           {prefs.buttonOrder.map(action => {
             if (prefs.hiddenButtons.includes(action)) return null
             if (action === 'collapse') return onCollapseSidebar && (
@@ -489,8 +484,8 @@ export function ConversationSidebar({
           <div className="cete_sessions_recent">
             <div className="cete_recent_bar">
               <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
-                <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
                 <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span>
+                <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
               </button>
               <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
                 <Icon name="external" size={15} />
@@ -512,12 +507,12 @@ export function ConversationSidebar({
         {!treeMode && selected && !minimal && <div className="cete_sessions_recent" aria-busy={!collapsed.recent && !inbox && loadingRecent}>
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
-              <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
               {inbox ? <span>{unreadOnly ? t("未读通知") : t("收件箱")}</span> : <>
                 <span>{status === 'archived' ? t("已归档") : status === 'drafts' ? t("仅草稿") : status === 'pinned' ? t("仅置顶")
                   : status === 'active' && prefs.sessionSort === 'activity' ? t("最近会话") : t("会话列表")}</span>
                 {!globalRecent && <small>· {displayRosterName(selected)}</small>}
               </>}
+              <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
             </button>
             {inbox ? <button type="button" className="cete_icon_btn" title={t("打开收件箱")} aria-label={t("打开收件箱")} onClick={() => openInbox()}>
               <Icon name="external" size={15} />

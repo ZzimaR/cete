@@ -29,6 +29,10 @@ export const menuStyles = `
 .cete_menu_row small { margin-inline-start: 8px; font-size: 12px; font-weight: 400; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_menu_row:is([aria-checked=true], [aria-pressed=true], [aria-selected=true]) { font-weight: 550; }
 .cete_menu_title { display: block; padding: 6px 10px 3px; font-size: 12px; color: var(--cete-fg-3); }
+.cete_menu_title:has(.cete_provider_mark) { display: flex; align-items: center; gap: 8px; }
+.cete_menu_title .cete_provider_mark { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
+.cete_menu_title .cete_provider_mark[data-logo] { border: 0; background: none; }
+.cete_menu_title .cete_provider_mark img { width: 16px; height: 16px; }
 .cete_menu { max-width: min(340px, calc(100vw - 16px)); }
 .cete_popover [role=group] + [role=group] { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--cete-line); }
 .cete_model_options { max-height: min(420px, 60dvh); }
@@ -39,18 +43,18 @@ export const menuStyles = `
 .cete_model_select > svg { flex: none; color: var(--cete-fg-3); }
 @media (pointer: coarse) { .cete_menu_row { min-height: 44px; } }
 @media (prefers-reduced-motion: no-preference) {
-  /* Menus only fade. One of them holds a slider, which must not move while it opens. */
-  .cete_popover[data-ready=true] { animation: cete_fade var(--cete-fast) ease-out; }
-  .cete_mention_pop { animation: cete_fade var(--cete-fast) ease-out; }
+  /* Menus only fade. Growing by a few percent redraws every letter and picture at sizes in between, which looks like a twitch. */
+  .cete_popover[data-ready=true], .cete_mention_pop { animation: cete_fade var(--cete-fast) ease-out; }
   /* One highlight glides from row to row. */
-  .cete_popover::before {
+  :is(.cete_popover, [data-glide])::before {
     content: ""; position: absolute; pointer-events: none; z-index: -1;
     inset: 0 6px auto; height: var(--row-height, 0px); transform: translateY(var(--row-top, 0px));
     background: var(--cete-hover); border-radius: 10px; opacity: 0; transition: opacity var(--cete-fast);
   }
-  .cete_popover:has(.cete_menu_row:enabled:is(:hover, :focus-visible)):not(:has(.cete_model_list .cete_menu_row:is(:hover, :focus-visible)))::before {
+  [data-glide]::before { inset-inline: 0 4px; }
+  :is(.cete_popover:has(.cete_menu_row:enabled:is(:hover, :focus-visible)), [data-glide]:has(.cete_menu_row:is(:hover, :focus-within)))::before {
     opacity: 1; transition: opacity var(--cete-fast), transform var(--cete-move) var(--cete-ease), height var(--cete-move) ease;
   }
-  .cete_popover .cete_menu_row:enabled:is(:hover, :focus-visible):not(.cete_model_list *) { background: transparent; }
+  .cete_popover .cete_menu_row:enabled:is(:hover, :focus-visible) { background: transparent; }
 }
 `

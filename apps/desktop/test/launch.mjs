@@ -1,10 +1,11 @@
 // Starts the app for a test. Its windows are transparent to the eye and the mouse and never take the keyboard,
 // so the computer stays usable and the real mouse cannot disturb a test. They keep their place on the screen,
 // because Windows sizes a window beyond the edge differently. Notifications stay silent too.
-// CETE_TEST_VISIBLE=1 shows everything.
+// CETE_TEST_VISIBLE=1 shows everything. No test plays a sound on the speakers.
 import { _electron as electron } from 'playwright'
 
 export async function launch({ args = [], env, ...options }) {
+  args = [...args, '--mute-audio']
   if (process.env.CETE_TEST_VISIBLE === '1') return electron.launch({ args, env, ...options })
   // Chromium stops drawing windows it believes nobody can see.
   const app = await electron.launch({ ...options, env: { ...env, CETE_DESKTOP_UNSEEN: '1' }, args: [...args, '--disable-features=CalculateNativeWinOcclusion'] })

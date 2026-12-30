@@ -79,7 +79,7 @@ const settingsSections = {
       ...(desktop.settings?.customProviders ?? []).flatMap(({ id, name, model }) => [id, name, model]),
       ...(status?.models ?? []).flatMap(({ provider, providerName, id, name }) => [provider, providerName, t(providerName), id, name]),
     ].join(' '),
-    render: ({ desktop }) => <DesktopModels desktop={desktop} />,
+    render: ({ desktop, form }) => <DesktopModels desktop={desktop} form={form} />,
   },
   agents: {
     label: '智能体默认值', icon: 'users', desktopLoading: true,

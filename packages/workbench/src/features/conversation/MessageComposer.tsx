@@ -512,7 +512,8 @@ export function MessageComposer({
           <span className="cete_composer_hint">{modifier ? t("Ctrl / ⌘ + Enter 发送")
             : sending && !parallel ? t("Enter 加入排队 · Shift+Enter 换行") : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
-        {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
+        {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} setSessionFast={sessions.setFast}
+          status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
           onProviders={onConfigure} />}
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (

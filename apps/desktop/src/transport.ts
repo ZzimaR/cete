@@ -4,6 +4,9 @@ import type { ThemeName } from '@cete/workbench/themes'
 
 export type TrayAppearance = DesktopAppearance & { palette: ThemeName }
 
+/** What the menu of the tray icon needs to draw one entry. */
+export type TrayMenuItem = Pick<Electron.MenuItem, 'id' | 'label' | 'type' | 'checked'>
+
 export type TraySummary = {
   provider: string; input: number; cached: number; output: number; active: number; tasks: number; unread: number
 }

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ChatGPTAccounts } from '../src/main/chatgpt.ts'
+import { ChatGPTAccounts, listedModels } from '../src/main/chatgpt.ts'
+import { preferenceClass } from './preferences-fixture.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
 
 const hostUrn = /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -123,6 +123,12 @@ test('loopback login binds registration, identity and grants, rotates once, and 
   assert.deepEqual(await Promise.all([accounts.access(client, 'alpha'), accounts.access(client, 'alpha')]), ['fresh', 'fresh'])
   assert.equal(rotations, 1)
   pending = Promise.withResolvers<void>()
+  const abandoned = assert.rejects(accounts.manage({ kind: 'login', client }), { message: 'authorization' })
+  await pending.promise
+  assert.equal(await accounts.manage({ kind: 'cancel' }), 'ok')
+  await abandoned
+  assert.equal(accounts.status().active, client)
+  pending = Promise.withResolvers<void>()
   const interrupted = assert.rejects(accounts.manage({ kind: 'login', client }))
   await pending.promise
   assert.equal(await accounts.access(client, 'alpha'), 'fresh')
@@ -138,6 +144,84 @@ test('loopback login binds registration, identity and grants, rotates once, and 
   assert.equal(accounts.status().accounts[0]?.direct, false)
   assert.equal(await accounts.access(client, 'alpha'), undefined)
   assert.doesNotMatch(JSON.stringify(accounts.status()), /access_token|refresh_token|second/)
+})
+
+test('A model list keeps the order of the account and says only what it can confirm', () => {
+  assert.deepEqual(listedModels({ models: [
+    { slug: 'beta', display_name: 'Beta', description: '  Quick work  ', visibility: 'list', service_tiers: [{ id: 'priority' }], context_window: 272000 },
+    { slug: 'hidden', visibility: 'hide', service_tiers: [{ id: 'priority' }] },
+    { slug: 'alpha', description: 7, visibility: 'list', service_tiers: [null, { id: 'flex' }] },
+    { slug: 'plain', visibility: 'list', service_tiers: 'priority', context_window: '1M' },
+  ] }), [
+    { slug: 'beta', name: 'Beta', description: 'Quick work', fast: true, contextWindow: 272000 },
+    { slug: 'alpha', name: 'alpha' }, { slug: 'plain', name: 'plain' },
+  ])
+})
+
+test('An old model list is updated quietly, and a failure keeps the account as it was', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cete-models-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'fixture')
+  const host = { seal: (s: string) => s, decrypt: (s: string) => s, open: async () => assert.fail('Never opens the browser') }
+  const load = (expires = Date.now() + 3600000) => {
+    writeFileSync(file, JSON.stringify({ host: 'urn:uuid:' + randomUUID(), active: 'one', accounts: [{ client: 'one', subject: 's', name: 'n',
+      tokens: { access: 'token', refresh: 'renewable', expires, direct: true }, models: [{ slug: 'alpha', name: 'Alpha' }] }] }))
+    return new ChatGPTAccounts(file, host)
+  }
+  let requests = 0
+  let reply = async () => Response.json({ models: [{ slug: 'alpha', display_name: 'Alpha', visibility: 'list', service_tiers: [{ id: 'priority' }] }] })
+  t.mock.method(globalThis, 'fetch', async () => { requests++; return reply() })
+  let accounts = load()
+  assert.equal(await accounts.refreshModels(), true)
+  assert.equal(accounts.status().models[0]?.fast, true)
+  accounts = new ChatGPTAccounts(file, host)
+  assert.equal(await accounts.refreshModels(), false)
+  assert.equal(requests, 1)
+
+  // Someone who signs out while the list loads stays signed out.
+  accounts = load()
+  const waiting = Promise.withResolvers<void>(), asked = Promise.withResolvers<void>()
+  const answer = reply
+  reply = async () => { asked.resolve(); await waiting.promise; return answer() }
+  const slow = accounts.refreshModels()
+  await asked.promise
+  assert.equal(await accounts.access('one', 'alpha'), 'token')
+  reply = async () => new Response('', { status: 400 })
+  await accounts.manage({ kind: 'logout', client: 'one' })
+  waiting.resolve()
+  assert.equal(await slow, false)
+  assert.deepEqual(accounts.status().models, [])
+
+  for (const fail of [async () => new Response('', { status: 500 }), async () => { throw Error('offline') }, async () => Response.json({ models: [] })]) {
+    reply = fail
+    for (const expires of [undefined, 1]) {
+      accounts = load(expires)
+      assert.equal(await accounts.refreshModels(), false)
+      assert.equal(accounts.status().active, 'one')
+      assert.deepEqual(accounts.status().models, [{ slug: 'alpha', name: 'Alpha' }])
+    }
+  }
+  reply = async () => Response.json({ error: 'invalid_grant' }, { status: 400 })
+  accounts = load(1)
+  assert.equal(await accounts.refreshModels(), true)
+  assert.equal(accounts.status().accounts[0]?.signedIn, false)
+})
+
+test('Fast mode reaches Responses only for a model that offers it', async t => {
+  const models = [{ slug: 'alpha', name: 'Alpha', fast: true }, { slug: 'beta', name: 'Beta' }]
+  const client = new ModelClient(() => ({ provider: 'chatgpt', model: 'alpha', maxToolSteps: 4, reasoningEffort: 'off',
+    providerModels: { chatgpt: ['alpha', 'beta'] }, chatGPT: { accounts: [], active: 'one', models } }), () => 'unrelated', async () => 'test')
+  assert.deepEqual(client.listModels('chatgpt').map(item => item.fast), [true, undefined])
+  const tiers: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    tiers.push('service_tier' in body ? body.service_tier : 'absent')
+    return new Response('data: {"type":"response.completed"}\n\n')
+  })
+  for (const [model, fast] of [['alpha', true], ['alpha', false], ['beta', true]] as const) {
+    await Array.fromAsync(client.stream({ provider: 'chatgpt', model, messages: [], fast }))
+  }
+  assert.deepEqual(tiers, ['priority', 'absent', 'absent'])
 })
 
 test('ChatGPT uses stateless Responses with namespaced tools and stops at a plan limit', async t => {
@@ -170,18 +254,6 @@ test('ChatGPT uses stateless Responses with namespaced tools and stops at a plan
   assert.equal(count, 2)
 })
 
-async function preferenceClass() {
-  // The settings class only calls Electron's vault for API keys. This test uses no keys or real accounts.
-  const hook = registerHooks({
-    resolve(specifier, context, next) {
-      return specifier === 'electron' ? { url: 'data:text/javascript,export const safeStorage = {}', shortCircuit: true }
-        : next(specifier, context)
-    },
-  })
-  const { Preferences } = await import('../src/main/settings.ts').finally(() => hook.deregister())
-  return Preferences
-}
-
 test('ChatGPT discards legacy Off placeholders but remembers an explicit Off through restarts and model changes', async t => {
   const Preferences = await preferenceClass()
   const dir = mkdtempSync(join(tmpdir(), 'cete-legacy-effort-'))
@@ -199,6 +271,35 @@ test('ChatGPT discards legacy Off placeholders but remembers an explicit Off thr
     prefs.save({ model: 'fixture-unknown' })
     assert.equal(new Preferences(dir).save({ model }).reasoningEffort, 'off')
   }
+})
+
+test('ChatGPT models can be hidden, new ones appear, and the default stays', async t => {
+  const Preferences = await preferenceClass()
+  const dir = mkdtempSync(join(tmpdir(), 'cete-hidden-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  let slugs = ['one', 'two', 'three']
+  const load = () => {
+    const preferences = new Preferences(dir)
+    preferences.chatGPT = () => ({ accounts: [], active: 'fixture', models: slugs.map(slug => ({ slug, name: slug })) })
+    return preferences
+  }
+  const offered = (preferences = load()) => preferences.publicSettings().enabledModels.chatgpt
+  const preferences = load()
+  preferences.save({ updateProvider: { id: 'chatgpt', enabled: slugs } })
+  assert.equal(preferences.publicSettings().model, 'one')
+  preferences.save({ updateProvider: { id: 'chatgpt', enabled: ['one', 'three'] } })
+  assert.deepEqual(offered(), ['one', 'three'])
+  slugs = ['one', 'two', 'three', 'four']
+  assert.deepEqual(offered(), ['one', 'three', 'four'])
+  assert.deepEqual(load().publicSettings().providerModels.chatgpt, slugs)
+  // Another account without the hidden model must not bring it back.
+  slugs = ['one', 'four']
+  load().save({ updateProvider: { id: 'chatgpt', enabled: ['one'] } })
+  slugs = ['one', 'two', 'four']
+  assert.deepEqual(offered(), ['one'])
+  // Something can always be chosen.
+  slugs = ['two', 'four']
+  assert.deepEqual(offered(), slugs)
 })
 
 test('ChatGPT catalog names, saved efforts and per-turn overrides reach Responses without leaking API keys', async t => {

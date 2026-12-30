@@ -211,6 +211,7 @@ try {
     await panel.getByRole('tab', { name: '技能' }).click()
     await panel.locator('.cete_skill_card').filter({ hasText: '暂未绑定智能体' }).first().waitFor()
     await panel.getByRole('tab', { name: '已安装' }).click()
+    await panel.locator('.cete_plugin_card').getByRole('button', { name: /Review notes/ }).click()
     await button('创建智能体')
     await page.waitForFunction(async () => (await (await fetch('/api/cete/bots')).json()).bots.some(b => b.name.includes('Review editor')))
     await shot('plugins')

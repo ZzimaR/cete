@@ -35,8 +35,9 @@ export function usedTokens(usage: ProviderUsage | undefined) {
 export const estimateMessages = (messages: readonly Message[]) =>
   messages.reduce((total, message) => total + messageTokens(message), 0)
 
-/** Leave room for the reply. A small model keeps at least half of its window. */
-export function compactionLimit(window = ASSUMED_WINDOW) {
+/** Leave room for the reply. A small model keeps at least half of its window. The user may choose the percentage. */
+export function compactionLimit(window = ASSUMED_WINDOW, percent?: number) {
+  if (percent) return Math.floor(window * percent / 100)
   return Math.floor(Math.min(window * 0.85, Math.max(window * 0.5, window - 16_000)))
 }
 

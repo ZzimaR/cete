@@ -28,13 +28,36 @@ test('every theme reaches the page and the settings list', () => {
 test('text stays readable on every background in every theme', () => {
   for (const name of themeNames) for (const mode of [0, 1] as const) {
     const color = (key: ThemeColor | SharedColor) => themeColors(name)[key][mode]
-    for (const background of ['canvas', 'rail', 'surface', 'surface-2', 'session-selected'] as const) {
+    for (const background of ['canvas', 'rail', 'surface', 'surface-2'] as const) {
       for (const text of ['fg', 'fg-2', 'fg-3', 'fg-4', 'brand', 'ok', 'err', 'amber', 'done', 'sky'] as const) {
         const ratio = contrast(color(text), color(background))
         assert.ok(ratio >= 4.5, `${name} ${mode ? 'dark' : 'light'} ${text} on ${background}: ${ratio.toFixed(2)}`)
       }
     }
     assert.ok(contrast(color('on-accent'), color('accent')) >= 7)
+  }
+})
+
+test('a chosen row keeps its text readable and stands out more than the pointer', () => {
+  const [light, dark] = [...foundationStyles.match(/--cete-selected: ([^;]+);/)![1]!.matchAll(/var\(--cete-fg\) (\d+)%/g)].map(([, share]) => Number(share) / 100)
+  assert.match(foundationStyles, /--cete-selected-rail: light-dark\(var\(--cete-surface\), var\(--cete-surface-2\)\);/)
+  const channels = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))
+  const over = (top: string, share: number, below: string) => '#' + channels(top)
+    .map((value, i) => Math.round(value * share + channels(below)[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')
+  for (const name of themeNames) for (const mode of [0, 1] as const) {
+    const color = (key: ThemeColor | SharedColor) => themeColors(name)[key][mode]
+    const hovered = (below: string) => over(color('hover').slice(0, 7), parseInt(color('hover').slice(7), 16) / 255, below)
+    const plates = [
+      ...(['canvas', 'surface'] as const).map(key => [color(key), over(color('fg'), mode ? dark! : light!, color(key))]),
+      [color('rail'), color(mode ? 'surface-2' : 'surface')],
+    ] as [string, string][]
+    for (const [below, plate] of plates) {
+      assert.ok(contrast(plate, below) > contrast(hovered(below), below), `${name} ${mode ? 'dark' : 'light'} plate on ${below}`)
+      for (const text of ['fg', 'fg-2', 'fg-3'] as const) {
+        const ratio = contrast(color(text), plate)
+        assert.ok(ratio >= 4.5, `${name} ${mode ? 'dark' : 'light'} ${text} on ${plate}: ${ratio.toFixed(2)}`)
+      }
+    }
   }
 })
 

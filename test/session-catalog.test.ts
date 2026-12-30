@@ -138,6 +138,22 @@ test('A session keeps its own reasoning strength until it follows the agent agai
   assert.throws(() => open().list(), { code: 'CETE_RUN_FAILED' })
 })
 
+test('Fast mode stays with its session and its branches, and off is kept for models that are quick by default', () => {
+  const { catalog, open, disk } = fixture()
+  const created = catalog.create({ title: 'Plan', fast: true })
+  assert.equal(created.fast, true)
+  assert.equal(catalog.branch(created.id, 'm1', {}, () => {}).fast, true)
+  assert.equal('fast' in catalog.create({ title: 'Other' }), false)
+  const before = open().get(created.id).updatedAtMs
+  assert.equal(open().setFast(created.id, false).fast, false)
+  assert.equal(open().get(created.id).fast, false)
+  assert.equal(open().get(created.id).updatedAtMs, before)
+  assert.equal(open().setFast(created.id, true).fast, true)
+  const saved = disk.data as SessionCatalogData
+  disk.data = { ...saved, sessions: saved.sessions.map(row => ({ ...row, fast: 'yes' })) }
+  assert.throws(() => open().list(), { code: 'CETE_RUN_FAILED' })
+})
+
 test('The session catalog reloads each supported permission and rejects unfamiliar permissions', () => {
   const { catalog, open, disk } = fixture()
   const session = catalog.create({ title: 'Plan' })

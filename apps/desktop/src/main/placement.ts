@@ -30,26 +30,23 @@ export function trackPeek(anchor: Point, panel: Area, now: number) {
   }
 }
 
-export function placePeek(anchor: Point, area: Area, { width, height }: Pick<Area, 'width' | 'height'>, windows: boolean): Point {
+/** Right above the icon, or below it when the bar is at the top. Icons in the hidden area of Windows are no exception. */
+export function placePeek(icon: Area, area: Area, { width, height }: Pick<Area, 'width' | 'height'>): Point {
+  const gap = 8
   const clamp = (value: number, start: number, space: number) => {
     const margin = space >= 12 ? 6 : 0
     return Math.max(start + margin, Math.min(start + space - margin, value))
   }
-  const x = clamp(anchor.x - Math.round(width / 2), area.x, area.width - width)
-  const fitY = (y: number) => clamp(y, area.y, area.height - height)
-  // Windows overflow icons sit inside the work area. Electron reports only the
-  // icon, so allow for five columns plus padding on either side of the pointer.
-  const overflow = windows && inside(anchor, area)
-  const gap = overflow ? 272 : 16
-  if (overflow) {
-    const left = anchor.x - gap - width
-    const right = anchor.x + gap
-    const y = fitY(anchor.y - Math.round(height / 2))
-    if (left >= area.x + 6) return { x: left, y }
-    if (right + width <= area.x + area.width - 6) return { x: right, y }
+  const above = icon.y + icon.height / 2 > area.y + area.height / 2
+  return {
+    x: clamp(Math.round(icon.x + (icon.width - width) / 2), area.x, area.width - width),
+    y: clamp(above ? icon.y - height - gap : icon.y + icon.height + gap, area.y, area.height - height),
   }
-  const above = anchor.y > area.y + area.height / 2
-  return { x, y: fitY(above ? anchor.y - height - gap : anchor.y + gap) }
+}
+
+/** The icon under the pointer. Some systems report no position for it, or an old one. */
+export function iconAt(point: Point, reported: Area): Area {
+  return inside(point, reported) ? reported : { x: point.x - 12, y: point.y - 12, width: 24, height: 24 }
 }
 
 /** Reopens the window where it was, unless that screen is gone or too small. `areas` starts with the main screen. */

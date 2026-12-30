@@ -133,7 +133,7 @@ export class AgentTurnRunner {
           ceteWorkspace: grants,
           cetePermission: permission,
           ceteTurn: {
-            targetId, botId: bot.id, contextWindow: route.contextWindow,
+            targetId, botId: bot.id, contextWindow: route.contextWindow, compactAt: route.compactAt,
             ...(collabContext?.sessionId ? { sessionId: collabContext.sessionId } : {}),
             // Only a one-to-one chat can be picked up again when a background command ends.
             resumable: targetId === bot.id && !liveState && dmCallStack.length === 1,
@@ -143,6 +143,7 @@ export class AgentTurnRunner {
           provider: route.provider,
           model: route.model,
           ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+          ...(route.fast ? { fast: true } : {}),
           ...(route.temperature !== undefined ? { temperature: route.temperature } : {}),
           ...(route.maxTokens !== undefined ? { maxTokens: route.maxTokens } : {}),
         },

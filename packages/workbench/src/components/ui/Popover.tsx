@@ -9,17 +9,18 @@ function anchorOf(id: string) {
   return button?.closest('[data-popover-anchor]') ?? button
 }
 
+/** Buttons marked `data-aside` belong to the row they sit in, so the arrow keys pass over them. */
 const rows = (panel: HTMLElement) =>
-  Array.from(panel.querySelectorAll('button')).filter(item => !item.disabled && item.offsetParent)
+  Array.from(panel.querySelectorAll('button')).filter(item => !item.disabled && item.offsetParent && !('aside' in item.dataset))
 
 // Use the real row bounds so wrapped text, separators and scroll don't shift the highlight.
 function followRow(event: SyntheticEvent<HTMLElement>) {
-  const menu = event.currentTarget
-  const row = (event.target as Element).closest<HTMLElement>('.cete_menu_row:enabled')
-  // Rows inside a list of their own scroll apart from the menu, so they keep a plain highlight.
-  if (!row || row.offsetParent !== menu || row.closest('.cete_model_list')) return
-  menu.style.setProperty('--row-top', row.offsetTop + 'px')
-  menu.style.setProperty('--row-height', row.offsetHeight + 'px')
+  const row = (event.target as Element).closest<HTMLElement>('.cete_menu_row:not(:disabled)')
+  // A list that scrolls apart from the menu has a highlight of its own.
+  const list = row?.closest<HTMLElement>('[data-glide]') ?? event.currentTarget
+  if (!row || row.offsetParent !== list) return
+  list.style.setProperty('--row-top', row.offsetTop + 'px')
+  list.style.setProperty('--row-height', row.offsetHeight + 'px')
 }
 
 /**
@@ -35,7 +36,7 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
   className?: string
   /** Where it opens when there is room. */
   side?: 'above' | 'below'
-  align?: 'start' | 'end'
+  align?: 'start' | 'center' | 'end'
   /** At least as wide as the button. */
   fit?: boolean
   onChange?: (open: boolean) => void
@@ -50,14 +51,17 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
     const panel = ref.current!
     const anchor = point?.anchor ?? anchorOf(id)
     if (!open || !anchor) return
+    // A choice made in the panel can change the label of its button. A slider must stay under the pointer meanwhile.
+    const opened = point ? 0 : anchor.getBoundingClientRect().width
     const place = () => {
       const at = point ? new DOMRect(point.x, point.y) : anchor.getBoundingClientRect()
       if (fit) panel.style.minWidth = at.width + 'px'
       const { offsetWidth: width, offsetHeight: height } = panel
       const below = at.bottom + 6, above = at.top - height - 6
       const under = side === 'below' ? below + height + 8 <= innerHeight || above < 8 : above < 8 && below + height + 8 <= innerHeight
-      const left = align === 'start' ? at.left : at.right - width
-      panel.style.left = Math.max(8, Math.min(left, innerWidth - width - 8)) + 'px'
+      const wanted = { start: at.left, center: at.right - (opened + width) / 2, end: at.right - width }[align]
+      // Half a pixel would blur the text.
+      panel.style.left = Math.round(Math.max(8, Math.min(wanted, innerWidth - width - 8))) + 'px'
       panel.style.top = Math.max(8, Math.min(under ? below : above, innerHeight - height - 8)) + 'px'
     }
     place()

@@ -2,7 +2,7 @@ import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'no
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { ChatGPTAction, ChatGPTFailure, ChatGPTState } from '@cete/contracts/desktop.ts'
+import { FAST_TIER, type ChatGPTAction, type ChatGPTFailure, type ChatGPTState } from '@cete/contracts/desktop.ts'
 import { validModel } from '@cete/contracts/providers.ts'
 import { authorizationPage } from './authorization.ts'
 
@@ -12,7 +12,7 @@ const permission = 'chatgpt.tokens.use.direct'
 const opaque = () => randomBytes(32).toString('base64url')
 const newHostId = () => 'urn:uuid:' + randomUUID()
 type Tokens = { access: string; refresh?: string; expires: number; direct: boolean }
-type Account = { client: string; subject: string; name: string; tokens?: Tokens; models?: ChatGPTState['models'] }
+type Account = { client: string; subject: string; name: string; tokens?: Tokens; models?: ChatGPTState['models']; listedAt?: number }
 type Registration = { host: string; active?: string; accounts: Account[] }
 type Host = { open(url: string): Promise<void>; seal(value: string): string | undefined; decrypt(value: string): string }
 type Grant = { access_token?: string; refresh_token?: string; expires_in?: number; id_token?: string; scope?: string; error?: string }
@@ -145,6 +145,28 @@ async function revoke(client_id: string, token: string) {
   return false
 }
 
+/** The models an account offers, in its own order. Everything but the ID is optional. */
+export function listedModels(catalog: unknown): ChatGPTState['models'] {
+  const { models } = catalog as { models: { slug: string; display_name?: unknown; description?: unknown; visibility: string
+    service_tiers?: unknown; context_window?: unknown }[] }
+  return models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug)).map(m => ({
+    slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug,
+    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 160) } : {}),
+    ...(Array.isArray(m.service_tiers) && m.service_tiers.some(tier => tier?.id === FAST_TIER) ? { fast: true } : {}),
+    ...(Number.isSafeInteger(m.context_window) && Number(m.context_window) > 0 ? { contextWindow: Number(m.context_window) } : {}),
+  }))
+}
+
+async function offeredModels(access: string) {
+  const response = await request(resource + '/models', undefined, access)
+  if (!response.ok) throw Error()
+  const visible = listedModels(await response.json())
+  if (!visible.length) throw Error()
+  return visible
+}
+
+const listLifetime = 86400000
+
 /** Only main owns the renewable credentials. Serialize rotation and account changes. */
 export class ChatGPTAccounts {
   private data: Registration = { host: newHostId(), accounts: [] }
@@ -209,6 +231,26 @@ export class ChatGPTAccounts {
     })
   }
 
+  /** Update an old or incomplete model list without asking anything. Resolves to whether the account changed. */
+  async refreshModels() {
+    const current = () => this.data.accounts.find(a => a.client === this.data.active)
+    const account = current()
+    if (!account?.tokens?.direct || (account.listedAt ?? 0) > Date.now() - listLifetime) return false
+    try {
+      const access = await this.enqueue(() => this.renew(account))
+      if (!access) return true
+      // Read the list outside the queue, so a slow reply never holds up a conversation that needs a token.
+      const models = await offeredModels(access)
+      return await this.enqueue(async () => {
+        if (current() !== account || !account.tokens?.direct) return false
+        const changed = JSON.stringify(models) !== JSON.stringify(account.models)
+        Object.assign(account, { models, listedAt: Date.now() })
+        this.save()
+        return changed
+      })
+    } catch { return false }
+  }
+
   // Waiting for the browser must not hold up token refresh for the active conversation.
   private async signIn(client?: string) {
     const pending = this.pending = new AbortController()
@@ -229,6 +271,7 @@ export class ChatGPTAccounts {
 
   async manage(action: ChatGPTAction) {
     this.pending?.abort()
+    if (action.kind === 'cancel') return 'ok'
     const login = action.kind === 'login' ? await atStep('authorization', () => this.signIn(action.client)) : undefined
     return this.enqueue(async () => {
       let account = this.data.accounts.find(a => a.client === action.client)
@@ -236,6 +279,7 @@ export class ChatGPTAccounts {
         const ok = account.tokens.refresh && await revoke(account.client, account.tokens.refresh)
         delete account.tokens
         delete account.models
+        delete account.listedAt
         if (this.data.active === account.client) delete this.data.active
         this.save()
         return ok ? 'ok' : 'local'
@@ -257,15 +301,8 @@ export class ChatGPTAccounts {
       const selected = account
       const access = await atStep('exchange', () => this.renew(selected))
       if (!access) throw new ChatGPTError('exchange')
-      account.models = await atStep('models', async () => {
-        const response = await request(resource + '/models', undefined, access)
-        if (!response.ok) throw Error()
-        const { models } = await response.json() as { models: { slug: string; display_name: string; visibility: string }[] }
-        const visible = models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug))
-          .map(m => ({ slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug }))
-        if (!visible.length) throw Error()
-        return visible
-      })
+      account.models = await atStep('models', () => offeredModels(access))
+      account.listedAt = Date.now()
       this.data.active = account.client
       this.save()
       return 'ok'

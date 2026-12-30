@@ -48,7 +48,7 @@ export const conversationStyles = `
   --cete-frame-leading: 78px;
 }
 .cete_shell[data-sidebar='false'] .cete_header {
-  padding-left: max(12px, var(--cete-frame-leading, 12px));
+  padding-left: max(18px, var(--cete-frame-leading, 18px));
 }
 .cete_header_left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cete_header_title {

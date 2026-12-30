@@ -6,9 +6,9 @@ export type IconName =
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'shuffle' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
-  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'filter' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
+  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'filter' | 'sliders' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply' | 'quote'
   | 'alert' | 'info' | 'ask' | 'key' | 'plan'
-  | 'chat' | 'compose'
+  | 'chat' | 'compose' | 'bolt' | 'star' | 'grip'
 
 const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   locate: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></>,
@@ -17,6 +17,9 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   globe: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
   external: <path d="M14 4h6v6m0-6-9 9m-1-8H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  bolt: <path d="M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6Z" />,
+  star: <path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z" />,
+  grip: <g fill="currentColor" stroke="none">{[6, 12, 18].map(y => <g key={y}><circle cx="9" cy={y} r="1.5" /><circle cx="15" cy={y} r="1.5" /></g>)}</g>,
   fish: <g fill="currentColor" stroke="none">
     <path fillRule="evenodd" d="M1.25 13.6C1.25 9 4.5 6.7 9 6.7c5.8 0 6.1 4.8 9.4 5.6-1.4-2.1-1.5-4.2-.4-6.5 2.2.8 3.5 2.4 3.6 4.3.8-.7 1.5-.9 2.3-.9-.2 2.8-1.6 4.6-4 5.4-1.9 4.2-5.6 6.2-10.1 6.2-4 0-6.6-1.9-7.8-4.5 2 .9 4.2 1 6.2.1.9-.4.5-1.5-.4-1.2-2.8.7-4.7 0-6.55-1.6ZM6 11.8a1.35 1.35 0 1 0 2.7 0 1.35 1.35 0 1 0-2.7 0Z" />
     <path className="cete_spout" d="M9.4 5.4Q3 3 6.2 1.9q2.3-.4 3.2 3.5M10.7 5.4Q11 .7 13.4 1q3.2 1-2.7 4.4" />
@@ -80,6 +83,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></>,
   moon: <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />,
   cpu: <><rect x="6" y="6" width="12" height="12" rx="2" /><rect x="9.5" y="9.5" width="5" height="5" rx="0.8" /><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5" /></>,
+  sliders: <><path d="M4 8h8m6 0h2M4 16h2m6 0h8" /><circle cx="15" cy="8" r="2.6" /><circle cx="9" cy="16" r="2.6" /></>,
   filter: <path d="M4 7h16M7 12h10M10 17h4" />,
   sort: <><path d="M4 6h11M4 12h8M4 18h5M17 7v11m0 0-3-3m3 3 3-3" /></>,
   chevronUp: <path d="m18 15-6-6-6 6" />,

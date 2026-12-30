@@ -29,7 +29,7 @@ pnpm run desktop:release
 
 还没有密钥也可以先写消息。发送时会弹出同样的输入框，连接成功后草稿自动发出。模型调用可能产生费用。
 
-- **可以同时连接多家。** DeepSeek、Anthropic、Moonshot AI、阿里云百炼（北京）、智谱 AI、硅基流动、OpenAI、Google Gemini、Groq、OpenRouter，以及本机的 Ollama、LM Studio 和自定义接口。
+- **可以同时连接多家。** DeepSeek、Anthropic、Moonshot AI、阿里云百炼（北京）、智谱 AI、MiniMax、硅基流动、OpenAI、Google Gemini、Groq、OpenRouter，以及本机的 Ollama、LM Studio 和自定义接口。
 - **默认模型。** 没有单独选择模型的智能体和后台任务使用默认模型。更换默认模型后，它们的对话内容会发给新的服务商。
 - **自定义接口** 需兼容流式 Chat Completions 或 Anthropic Messages。Agent 模式还需要支持工具调用。
 - **密钥怎么保存。** 各服务商的密钥互相隔离。系统支持加密时加密保存，不支持时只在本次运行中保留。没有已保存的 DeepSeek 密钥时，会读取环境变量 `DEEPSEEK_API_KEY`，其他服务商不读环境变量。
@@ -182,7 +182,7 @@ pnpm run desktop:release
 
 You can write a message before you have a key. Sending opens the same form, and the draft goes out once connected. Requests may incur charges.
 
-- **Connect several providers at once.** DeepSeek, Anthropic, Moonshot AI, Alibaba Cloud (Beijing), Zhipu AI, SiliconFlow, OpenAI, Google Gemini, Groq, OpenRouter, a local Ollama or LM Studio, or a custom endpoint.
+- **Connect several providers at once.** DeepSeek, Anthropic, Moonshot AI, Alibaba Cloud (Beijing), Zhipu AI, MiniMax, SiliconFlow, OpenAI, Google Gemini, Groq, OpenRouter, a local Ollama or LM Studio, or a custom endpoint.
 - **Default model.** Agents without their own choice and background tasks use the default model. Changing it sends their context to the new provider.
 - **Custom endpoints** need streaming Chat Completions or Anthropic Messages. Agent mode also needs tool calling.
 - **How keys are kept.** Each provider has its own key. Keys are encrypted when the system supports it and otherwise kept only for the current run. Without a stored DeepSeek key, Cete reads the `DEEPSEEK_API_KEY` environment variable. Other providers do not use environment variables.
@@ -306,10 +306,10 @@ Tool definitions and validation live in `packages/core/src/tools`. Boundary test
 
 ### 品牌素材 / Brand assets
 
-[DeepSeek ICON.svg](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg) 仅用于标识已接入的服务。权利归原权利人所有，项目许可证不授予商标权。其他服务商只显示名称。Cete 与服务商无隶属或背书关系。
+界面里的 [DeepSeek](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg)、[ChatGPT](https://developers.openai.com/siwc/ui-ux-guidelines)、[Kimi](https://www.kimi.com/en/resources/kimi-brand)、[MiniMax](https://www.minimax.io/brand-vi)、[硅基流动](https://www.siliconflow.cn/brand)、[OpenRouter](https://openrouter.ai/brand)、[LM Studio](https://lmstudio.ai/brand) 和 [Antigravity](https://antigravity.google/press/) 标志取自各家公开的文件，未作修改，仅用于标识已接入的服务。ChatGPT 标志只出现在 ChatGPT 连接上，不用于读取本机 Codex 余量的插件。Antigravity 标志只用于读取本机 Antigravity 余量的插件。权利归原权利人所有，项目许可证不授予商标权。要求事先批准或没有公开标志文件的服务商显示首字母。权利人提出异议时会移除对应标志。Cete 与服务商无隶属或背书关系。
 
 内容搜索使用随包附带的 [ripgrep](https://github.com/BurntSushi/ripgrep)，由 [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep) 打包。随包附带的开源组件及许可证可以在「设置 → 关于 → 开源许可」查看，由 [licenses.mjs](licenses.mjs) 在构建时生成。
 
-The original DeepSeek icon identifies the integrated provider. Rights remain with their owners. This project's license grants no trademark rights. Other providers are shown by name only. Cete has no affiliation with or endorsement from the providers.
+The [DeepSeek](https://github.com/deepseek-ai/awesome-deepseek-integration/tree/main/docs/_logo%20svg), [ChatGPT](https://developers.openai.com/siwc/ui-ux-guidelines), [Kimi](https://www.kimi.com/en/resources/kimi-brand), [MiniMax](https://www.minimax.io/brand-vi), [SiliconFlow](https://www.siliconflow.cn/brand), [OpenRouter](https://openrouter.ai/brand), [LM Studio](https://lmstudio.ai/brand) and [Antigravity](https://antigravity.google/press/) logos in the interface come from files their owners publish. They are unchanged and only identify the integrated services. The ChatGPT logo marks only the ChatGPT connection, not the plugin that reads local Codex limits. The Antigravity logo marks only the plugin that reads local Antigravity limits. Rights remain with their owners. This project's license grants no trademark rights. Providers that ask for approval first, or publish no logo file, show their first letter. A logo is removed when its owner objects. Cete has no affiliation with or endorsement from the providers.
 
 File search uses the bundled [ripgrep](https://github.com/BurntSushi/ripgrep), packaged by [@vscode/ripgrep](https://github.com/microsoft/vscode-ripgrep). The licenses of all bundled components are listed under **Settings → About → Open source licenses**. [licenses.mjs](licenses.mjs) collects them during the build.

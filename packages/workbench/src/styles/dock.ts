@@ -27,7 +27,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_filters { padding: 8px 12px; display: grid; gap: 3px; overflow-y: auto; }
 .cete_wizard .cete_dock_filters button { padding: 10px 12px; gap: 12px; border-radius: 10px; color: var(--cete-fg-2); text-align: left; }
 .cete_wizard .cete_dock_filters button:hover { background: var(--cete-hover); }
-.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-session-selected); color: var(--cete-fg); font-weight: 600; }
+.cete_wizard .cete_dock_filters button[aria-pressed=true] { background: var(--cete-selected); color: var(--cete-fg); font-weight: 500; }
 .cete_dock_filters svg { flex: none; }
 .cete_pier { position: relative; margin-top: auto; width: 100%; flex: 0 0 auto; aspect-ratio: 96 / 72; color: var(--cete-fg); }
 .cete_pier > svg { display: block; width: 100%; height: 100%; }
@@ -56,7 +56,7 @@ dialog.cete_wizard[data-browse=true] {
 [data-browse=true] > .cete_dock_close { margin-right: 15px; }
 .cete_dock_search {
   display: flex; justify-self: end; align-self: center; margin-right: 58px; width: min(215px, 32%); height: 34px;
-  border-radius: 10px; padding: 0 10px; background: var(--cete-subtle); align-items: center; gap: 7px;
+  border-radius: 10px; padding: 0 10px; box-shadow: var(--cete-outline); align-items: center; gap: 7px;
   color: var(--cete-fg-3); box-sizing: border-box;
 }
 .cete_dock_search:focus-within, .cete_dock_generate:focus-within { outline: 1px solid var(--cete-accent-ring); }
@@ -111,7 +111,7 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_empty { min-height: 80%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--cete-fg-3); }
 .cete_dock_footer { grid-area: 3/2; display: grid; min-width: 0; gap: 10px; padding: 14px 20px 19px; border-top: 1px solid var(--cete-line); }
 .cete_dock_origin { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
-.cete_dock_reuse { justify-self: start; max-width: 100%; color: var(--cete-fg-2); background: var(--cete-surface); font: inherit; font-size: 13px; border: none; }
+.cete_dock_reuse { justify-self: start; max-width: 100%; color: var(--cete-fg-2); background: none; font: inherit; font-size: 13px; border: none; }
 .cete_dock_generate {
   display: flex; align-items: center; gap: 12px; color: var(--cete-fg-3); min-height: 54px; padding: 9px 10px 9px 16px;
   border-radius: 16px; border: 1px solid var(--cete-line-strong); box-sizing: border-box; box-shadow: 0 2px 5px #00000005;

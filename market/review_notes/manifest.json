@@ -1,7 +1,8 @@
 {
   "id": "review_notes",
   "name": "Review notes · 审查笔记",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "description": "Turns review findings into a short report ordered by severity. 把审查发现整理成按严重程度排列的简短报告。",
   "services": [],
   "skills": [
     {

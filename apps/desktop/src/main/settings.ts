@@ -22,9 +22,14 @@ import {
   type ProviderId,
 } from '@cete/contracts/providers.ts'
 import { defaultEffort, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { readModelOptions, type ModelOptions } from '@cete/contracts/model-options.ts'
 import { settings } from '@cete/contracts/settings.ts'
 
-type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; explicitOff?: boolean; models?: string[]; enabled?: string[] }
+type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; explicitOff?: boolean; models?: string[]; enabled?: string[]
+  /** ChatGPT only. Its account decides which models exist, so a new one is offered until it is switched off. */
+  hidden?: string[]
+  /** What the user changed about single models. */
+  options?: Record<string, ModelOptions> }
 interface Stored {
   provider: ProviderId
   profiles: Partial<Record<ProviderId, Profile>>
@@ -57,6 +62,15 @@ function sanitizeModelList(id: ProviderId, raw: unknown): string[] | undefined {
     }
   }
   return unique.size > 0 ? [...unique] : []
+}
+
+function sanitizeOptions(id: ProviderId, raw: unknown): Record<string, ModelOptions> | undefined {
+  if (!raw || typeof raw !== 'object') return
+  const kept = Object.entries(raw).flatMap(([model, value]) => {
+    const options = validModel(id, model) ? readModelOptions(value) : undefined
+    return options ? [[model, options] as const] : []
+  }).slice(0, MAX_CACHED_MODELS)
+  return kept.length ? Object.fromEntries(kept) : undefined
 }
 
 /** Models offered to agents. Profiles from before the choice existed offer everything that can chat. */
@@ -106,8 +120,9 @@ function apply(stored: Stored, patch: SettingsPatch) {
     stored.model = patch.model
   }
   const previous = stored.profiles[stored.provider]
-  const allowed = supportedEfforts(stored.provider, stored.model)
-  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? previous?.reasoningEffort) ?? defaultEffort(allowed, stored.provider, stored.model)
+  const own = previous?.options?.[stored.model]
+  const allowed = supportedEfforts(stored.provider, stored.model, own?.levels)
+  stored.reasoningEffort = nearestEffort(allowed, patch.reasoningEffort ?? own?.effort ?? previous?.reasoningEffort) ?? defaultEffort(allowed, stored.provider, stored.model)
   const cachedModels = patch.models !== undefined ? sanitizeModelList(stored.provider, patch.models) : previous?.models
   const profile: Profile = {
     ...previous,
@@ -115,6 +130,9 @@ function apply(stored: Stored, patch: SettingsPatch) {
     reasoningEffort: stored.reasoningEffort,
     ...(previous?.enabled && !previous.enabled.includes(stored.model) ? { enabled: [...previous.enabled, stored.model] } : {}),
     ...(cachedModels !== undefined ? { models: cachedModels } : {}),
+    // A strength of the model's own would otherwise win over the one chosen just now.
+    ...(patch.reasoningEffort !== undefined && own?.effort
+      ? { options: { ...previous?.options, [stored.model]: { ...own, effort: stored.reasoningEffort } } } : {}),
   }
   if (stored.provider === 'chatgpt') {
     if (!allowed.length) profile.reasoningEffort = previous?.reasoningEffort
@@ -184,8 +202,10 @@ export class Preferences {
         const { model, encryptedKey, reasoningEffort } = profile
         const models = sanitizeModelList(id, profile.models)
         const enabled = sanitizeModelList(id, profile.enabled)
-        const restored: Profile = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}),
-          ...(enabled?.length ? { enabled } : {}) }
+        const hidden = id === 'chatgpt' ? sanitizeModelList(id, profile.hidden) : undefined
+        const options = sanitizeOptions(id, profile.options)
+        const restored: Profile = { model, encryptedKey, reasoningEffort, ...(models ? { models } : {}), ...(options ? { options } : {}),
+          ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
         // Before ChatGPT had an effort menu, every save wrote an Off placeholder.
         if (id === 'chatgpt' && reasoningEffort === 'off') {
           if (profile.explicitOff === true) restored.explicitOff = true
@@ -215,18 +235,22 @@ export class Preferences {
     const configuredProviders: Record<string, boolean> = {}
     const providerModels: Record<string, string[]> = {}
     const enabledModels: Record<string, string[]> = {}
+    const modelOptions: DesktopSettings['modelOptions'] = {}
     const keyStorage: Record<string, CredentialStorage> = {}
     for (const id of [...Object.keys(providers) as ProviderId[], ...values.customProviders.map(item => item.id)]) {
       configuredProviders[id] = Boolean(this.keys.get(id)?.key)
       keyStorage[id] = this.keys.get(id)?.storage ?? 'none'
       if (profiles[id]?.models?.length) providerModels[id] = [...profiles[id]!.models!]
       enabledModels[id] = [...offeredModels(id, profiles[id], this.modelFor(id))]
+      if (profiles[id]?.options) modelOptions[id] = structuredClone(profiles[id]!.options!)
     }
     const chatGPT = this.chatGPT?.()
     const connected = !!chatGPT?.models.length
     configuredProviders.chatgpt = connected
     keyStorage.chatgpt = connected ? 'system' : 'none'
-    enabledModels.chatgpt = providerModels.chatgpt = chatGPT?.models.map(m => m.slug) ?? []
+    const listed = providerModels.chatgpt = chatGPT?.models.map(m => m.slug) ?? []
+    const shown = listed.filter(model => !profiles.chatgpt?.hidden?.includes(model) || values.provider === 'chatgpt' && model === values.model)
+    enabledModels.chatgpt = shown.length ? shown : listed
     return {
       ...values,
       chatGPT,
@@ -235,6 +259,7 @@ export class Preferences {
       keyStorage,
       providerModels,
       enabledModels,
+      modelOptions,
       dataDir: this.dataDir,
       credentialStorage: keyStorage[values.provider] ?? 'none',
       hasKey: values.provider === 'chatgpt' ? connected : Boolean(this.credential()),
@@ -335,12 +360,26 @@ export class Preferences {
     }
 
     if (patch.updateProvider !== undefined) {
-      const { id, apiKey, models, enabled } = patch.updateProvider
+      const { id, apiKey, models, enabled, options } = patch.updateProvider
       if (!isProvider(id, next.customProviders)) throw Error('Invalid provider')
       const profile: Profile = { ...next.profiles[id], model: this.modelFor(id) }
       next.profiles[id] = profile
       if (models !== undefined) profile.models = sanitizeModelList(id, models)
       if (enabled !== undefined) setOffered(id, profile, enabled)
+      if (options !== undefined) {
+        const current = id === next.provider ? next.model : undefined
+        const before = current && profile.options?.[current]?.effort
+        profile.options = sanitizeOptions(id, { ...profile.options, ...options })
+        // The provider's strength is a copy of the default model's own. Without the original, the copy goes as well.
+        if (before && !profile.options?.[current]?.effort) delete profile.reasoningEffort
+      }
+      if (id === 'chatgpt' && profile.enabled) {
+        const { enabled: offered, hidden = [] } = profile
+        const listed = this.chatGPT?.().models.map(item => item.slug) ?? []
+        // Another account may list the models that are missing here.
+        profile.hidden = [...hidden.filter(model => !listed.includes(model)), ...listed.filter(model => !offered.includes(model))]
+        delete profile.enabled
+      }
       if (typeof apiKey === 'string') setKey(id, profile, apiKey)
       if (next.provider === id) next.model = profile.model
       adopt(id)

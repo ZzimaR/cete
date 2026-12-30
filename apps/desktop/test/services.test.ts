@@ -107,7 +107,12 @@ test('Plugin downloads are pinned and passive. Tool names cannot collide after n
   const data = readFileSync(resolve('market/review_notes/manifest.json'))
   const plugin = verifyPackage(item, data)
   assert.throws(() => verifyPackage(item, Buffer.concat([data, Buffer.from(' ')])))
-  assert.throws(() => verifyPackage({ ...item, version: '1.0.1' }, data))
+  assert.throws(() => verifyPackage({ ...item, version: '9.9.9' }, data))
+  assert.ok(plugin.description)
+  for (const description of ['x'.repeat(201), 'hidden\u202etext', 5, null]) {
+    assert.throws(() => bundle({ ...plugin, description } as typeof plugin))
+  }
+  assert.ok(!('description' in bundle({ ...plugin, description: undefined })))
   assert.ok(!('roles' in bundle({ ...plugin, roles: ['owner'] } as typeof plugin)))
   assert.notEqual(toolId('a', 'tool.a'), toolId('a', 'tool-a'))
   assert.notEqual(toolId('a', 'tool'), toolId('b', 'tool'))

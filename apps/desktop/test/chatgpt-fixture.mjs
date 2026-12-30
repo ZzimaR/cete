@@ -4,7 +4,10 @@ import { openSettings } from './ui/navigation.mjs'
 // Keep the app's actual sign-in transaction, callback, signature checks and account persistence.
 // Only the test issuer, browser and model catalog are simulated. Never send a prompt.
 export async function installChatGPTFixture(app, models) {
-  await app.evaluate(async ({ shell, safeStorage }, models) => {
+  await app.evaluate(async ({ ipcMain, shell, safeStorage }, models) => {
+    // A connected plan reads its limits by itself. Never ask the Codex app of this computer in a test.
+    ipcMain.removeHandler('settings:plan-usage')
+    ipcMain.handle('settings:plan-usage', () => undefined)
     const fixture = globalThis.chatGPTFixture = {
       models, account: 'alex', opens: 0, modelRequests: [], revoked: [], unexpected: [],
     }
@@ -66,7 +69,9 @@ export async function installChatGPTFixture(app, models) {
       if (url === 'https://api.openai.com/v1/models') {
         fixture.modelRequests.push(init.headers.Authorization)
         const names = { 'gpt-6.2-sol': 'GPT-6.2 Sol', 'gpt-6.3-astra': 'GPT-6.3 Astra', 'gpt-6.1-terra': 'GPT-6.1 Terra' }
-        return Response.json({ models: fixture.models.map(slug => ({ slug, display_name: names[slug] ?? slug, visibility: 'list' })) })
+        // Known models describe themselves and offer quicker replies. The others only have an ID.
+        return Response.json({ models: fixture.models.map(slug => ({ slug, display_name: names[slug] ?? slug, visibility: 'list',
+          ...(names[slug] && { description: 'Everyday work with a balance of speed and depth.', service_tiers: [{ id: 'priority', name: 'Fast' }] }) })) })
       }
       fixture.unexpected.push(String(url))
       throw Error('Unexpected request in the ChatGPT fixture')

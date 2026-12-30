@@ -4,6 +4,7 @@ export const providers = {
   moonshot: { name: 'Moonshot AI', url: 'https://api.moonshot.cn/v1', model: 'kimi-k3.1-pro' },
   qwen: { name: '阿里云百炼（北京）', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
   zhipu: { name: '智谱 AI', url: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-5.3-flash' },
+  minimax: { name: 'MiniMax', url: 'https://api.minimax.cn/v1', model: 'MiniMax-M4' },
   siliconflow: { name: '硅基流动', url: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen3-32B' },
   anthropic: { name: 'Anthropic', url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-6' },
   chatgpt: { name: 'ChatGPT', url: 'https://api.openai.com/v1', model: '' },

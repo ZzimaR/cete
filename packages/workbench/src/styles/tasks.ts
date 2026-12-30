@@ -50,28 +50,23 @@ export const taskStyles = `
   box-shadow: 0 0 0 2px var(--cete-accent-soft);
 }
 .cete_filter_pill {
-  border-color: transparent;
-  border-radius: 6px;
   min-height: 30px;
   font: inherit;
-  font-size: 12px;
 }
-.cete_task_filters .cete_filter_pill[data-active=true] { font-weight: 600; border-color: transparent; }
 .cete_task_filters .cete_filter_pill:hover:not([data-active=true]) { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_filter_pill {
   padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid var(--cete-line);
+  border: 1px solid transparent;
   background: transparent;
   color: var(--cete-fg-3);
   font-size: 12px;
   cursor: pointer;
 }
 .cete_filter_pill[data-active='true'] {
-  background: var(--cete-accent-soft);
-  border-color: var(--cete-accent-ring);
-  color: var(--cete-accent);
-  font-weight: 500;
+  background: var(--cete-selected);
+  color: var(--cete-fg);
+  font-weight: 600;
 }
 .cete_tasks_list {
   flex: 1;

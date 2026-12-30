@@ -22,7 +22,15 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 | Menu | `Menu.tsx` |
 | Dropdown | Native select, or `CeteSelect` in `ui.tsx` for a picture or second line |
 | Error, warning or confirmation | `Notice.tsx`. Only the icon carries color, and buttons go into `actions` |
-| Tabs and short choices | `Tabs.tsx`: `segment` inside a page, `line` across a page or window |
+| Tabs and short choices | `Tabs.tsx`: `segment` inside a page, `line` across a page or window, `rail` for icons beside a list. A long rail scrolls and fades by itself |
+| Reasoning strength in a chat | `EffortDial` in `ComposerControls.tsx` |
+| Everything that can be changed about one model | `ModelTuning.tsx`. Each setting has a “Default” that follows the provider |
+| On or off | `Switch` and `Toggle` in `rows.tsx` |
+| List whose highlight follows the pointer | `data-glide` on a list of `cete_menu_row` inside `Popover.tsx` |
+| Choosing a model | `ModelBrowser.tsx` |
+| Logo of a provider | `ProviderMark.tsx`. Use a logo only where its owner hands it out and does not ask for approval first |
+| What is left of a plan | `PlanUsage.tsx`: `PlanGlass` at a glance, `PlanLimits` for every limit |
+| Plugin card and its page | `PluginCards.tsx` |
 | Files, terminals, pages and lists beside a chat | A section of `SidePanel.tsx`, described in `useInspector.ts` |
 | Empty page | `Empty` in `ui.tsx` |
 | Relative time | `relativeTime` in `time.ts` |
@@ -39,6 +47,9 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 | `cete_text_action` | A quiet action in or under text, such as “Show all” | 28 px |
 | `cete_icon_btn` | A familiar action with an icon alone. Needs `title` and `aria-label` | 28 px |
 
+- **A button has an outline.** It has the color of the page and a 1 px line around it, `--cete-outline`. Search fields use the same line. The one primary button is filled.
+- **A chosen row has a plate and no line.** This holds for sessions, navigation, settings sections, providers, models and file tabs. The plate stands out from what lies behind it: `--cete-selected-rail` in the sidebar and the settings navigation, `--cete-selected` on a page, in a window or a menu. `--cete-hover` is weaker and only follows the pointer.
+- **Short choices are a gray track with a raised thumb.** That is `segment` in `Tabs.tsx`.
 - Place buttons with the class of their container. Do not give one button its own height, corner, color or font size.
 - A button starts with a verb and says what happens. Only links inside text are underlined.
 - In a window, the main action is last, on the right.
@@ -49,7 +60,8 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 - **Corners:** 6 px for small controls and rows, 10 px for buttons, fields, cards and menus, 16 px for windows and the message box, 999 px for round ones.
 - **Space:** 4, 6, 8, 12, 16, 24 and 32 px. Rows that belong together are closer to each other than to the next group.
 - **Color:** only theme variables. Text uses `--cete-fg` to `--cete-fg-4` by importance, surfaces `--cete-canvas`, `--cete-surface` and `--cete-subtle`, the pointer `--cete-hover`. Warning, error and success colors mark a state and never decorate.
-- **Motion:** `--cete-fast` for color and hover, `--cete-slow` for something that opens. Respect reduced motion. Settings do not animate.
+- **Motion:** `--cete-fast` for color and hover, `--cete-slow` for something that opens. Respect reduced motion. Settings do not animate, except the thumb of a switch. Menus fade and never change size as they open.
+- **Scrolling:** a page has one scrollbar. Give a list inside it its full height, and keep what must stay in view with `position: sticky`. The bar of a full-height page starts below the window buttons.
 
 `test/style-scale.test.ts` and `test/palette.test.ts` check type, corners, motion and color.
 

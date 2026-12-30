@@ -32,6 +32,7 @@ interface ModelOptions {
   provider: string
   model: string
   reasoningEffort?: string
+  fast?: boolean
   temperature?: number
   maxTokens?: number
 }
@@ -53,7 +54,7 @@ type StreamChunk =
   | { type: 'finish'; reason: { kind: string; failure?: { message?: string; code?: string } } }
 
 interface ResolvedModelInfo {
-  context?: { contextWindow?: number }
+  context?: { contextWindow?: number; compactAt?: number }
   reasoning?: { defaultEffort?: string; efforts: readonly { id: string; name: string; description?: string }[] }
 }
 
@@ -62,6 +63,8 @@ interface ModelInfo {
   provider: string
   name: string
   description?: string
+  fast?: boolean
+  fastDefault?: boolean
   inputModalities?: readonly string[]
 }
 

@@ -1,7 +1,7 @@
 import type { SharedColor } from './shared.ts'
 
 /** Every neutral color a theme decides, as light and dark. The rest of the interface is derived from these. */
-export type ThemeColor = 'canvas' | 'rail' | 'surface' | 'surface-2' | 'session-selected' | 'accent' | 'on-accent' |
+export type ThemeColor = 'canvas' | 'rail' | 'surface' | 'surface-2' | 'accent' | 'on-accent' |
   'fg' | 'fg-2' | 'fg-3' | 'fg-4' | 'line' | 'line-strong' | 'hover' | 'tip'
 
 export type ColorPair = readonly [light: string, dark: string]

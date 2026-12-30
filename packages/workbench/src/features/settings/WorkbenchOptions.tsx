@@ -1,44 +1,62 @@
-import { useContext, useSyncExternalStore } from 'react'
+import { useContext, useState, useSyncExternalStore } from 'react'
 import { themeNames, themes } from '../../themes/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Switch, Toggle } from './rows.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { defaults, navigationButtons, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
-  updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { buttonIcons, defaults, navigationButtons, sidebarButtons, preferenceChoices, recentSessionLimits, sessionScopes, sidebarLayouts,
+  updatePreferences, useWorkbenchPreferences, type NavigationButton, type SidebarButton, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 
 function Reset({ keys, label }: { keys: ReadonlyArray<keyof WorkbenchPreferences>; label: string }) {
   const prefs = useWorkbenchPreferences()
   const report = useContext(SaveReport)
   const changed = keys.some(key => JSON.stringify(prefs[key]) !== JSON.stringify(defaults[key]))
-  return changed && <button type="button" className="cete_btn"
+  return changed && <button type="button" className="cete_text_action"
     onClick={() => report(updatePreferences(Object.fromEntries(keys.map(key => [key, defaults[key]]))))}>{label}</button>
 }
 
-function ButtonRows<T extends string>({ names, order, hidden, reorder, hide }: {
+/** Drag a row by its handle, or move it with the arrow keys while the handle has the focus. */
+function ButtonRows<T extends SidebarButton | NavigationButton>({ names, order, hidden, reorder, hide }: {
   names: Record<T, string>; order: T[]; hidden: T[]; reorder: (order: T[]) => void; hide: (hidden: T[]) => void
 }) {
-  const move = (index: number, direction: number) => {
+  const [drag, setDrag] = useState<{ index: number; y: number; height: number; by: number }>()
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= order.length) return
     const next = order.slice()
-    next.splice(index + direction, 0, ...next.splice(index, 1))
+    next.splice(to, 0, ...next.splice(from, 1))
     reorder(next)
+  }
+  const target = drag && Math.max(0, Math.min(order.length - 1, drag.index + Math.round(drag.by / drag.height)))
+  /** Rows between the old and the new place make room for the one that is dragged. */
+  const shift = (index: number) => {
+    if (!drag || target === undefined) return 0
+    if (index === drag.index) return Math.max(-drag.index * drag.height, Math.min((order.length - 1 - drag.index) * drag.height, drag.by))
+    return index > drag.index && index <= target ? -drag.height : index < drag.index && index >= target ? drag.height : 0
   }
   return order.map((id, index) => {
     const label = t(names[id])
-    return <div className="cete_set_row cete_order_row" key={id}>
-      <div className="cete_set_copy"><strong>{label}</strong></div>
-      <div className="cete_set_control">
-        {([-1, 1] as const).map(dir => {
-          const title = dir < 0 ? t("上移 {name}", { name: label }) : t("下移 {name}", { name: label })
-          return <button type="button" key={dir} className="cete_icon_btn" aria-label={title} title={title}
-            disabled={index + dir < 0 || index + dir >= order.length} onClick={() => move(index, dir)}>
-            <Icon name={dir < 0 ? 'arrowUp' : 'arrowDown'} size={15} />
-          </button>
-        })}
-        <Switch label={label} value={!hidden.includes(id)}
-          onChange={visible => hide(visible ? hidden.filter(key => key !== id) : [...hidden, id])} />
-      </div>
+    const off = hidden.includes(id)
+    return <div className="cete_order_row" key={id} data-off={off || undefined} data-drag={drag?.index === index || undefined}
+      style={{ '--shift': shift(index) + 'px' } as React.CSSProperties}>
+      <button type="button" className="cete_icon_btn" aria-label={t("移动 {name}", { name: label })} title={t("拖动排序，或按上下方向键")}
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setDrag({ index, y: event.clientY, height: event.currentTarget.parentElement!.offsetHeight, by: 0 })
+        }}
+        onPointerMove={event => { if (drag?.index === index) setDrag({ ...drag, by: event.clientY - drag.y }) }}
+        onPointerUp={() => { if (target !== undefined) move(index, target); setDrag(undefined) }}
+        onPointerCancel={() => setDrag(undefined)}
+        onKeyDown={event => {
+          const by = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+          if (!by) return
+          event.preventDefault()
+          move(index, index + by)
+        }}><Icon name="grip" size={16} /></button>
+      <Icon name={buttonIcons[id]} size={16} />
+      <span>{label}</span>
+      <Switch label={label} value={!off} onChange={visible => hide(visible ? hidden.filter(key => key !== id) : [...hidden, id])} />
     </div>
   })
 }

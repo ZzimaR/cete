@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { connectedPlans, limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import { antigravityWindows, quotaReader } from '../src/main/plan-usage.ts'
 
 test('Antigravity retains only quota windows, including zero and missing reset dates', () => {
@@ -38,4 +39,16 @@ test('Usage reads are allowlisted, coalesced, and retried only after the cache e
   t.mock.timers.tick(60_000)
   await read('codex')
   assert.deepEqual(calls, ['antigravity', 'codex', 'codex'])
+})
+
+test('A connected plan shows the limit that runs out first', () => {
+  const past = Date.now() - 1000
+  const rows = [{ group: 'a', name: '5h', remaining: 64 }, { group: 'a', name: 'week', remaining: 22 }, { group: 'a', name: 'old', remaining: 0, resetAt: past }]
+  assert.equal(tightestLimit(rows)?.name, 'week')
+  assert.equal(tightestLimit([rows[2]!]), undefined)
+  assert.equal(tightestLimit(null), undefined)
+  assert.deepEqual([31, 30, 10, 0].map(limitLevel), [undefined, 'low', 'out', 'out'])
+  assert.deepEqual([0, 0.4, 37.9].map(limitAmount), ['0%', '<1%', '37%'])
+  assert.deepEqual(connectedPlans({ chatGPT: true, antigravity: true, windows: true }), ['codex', 'antigravity'])
+  assert.deepEqual(connectedPlans({ chatGPT: true, antigravity: true, windows: false }), [])
 })

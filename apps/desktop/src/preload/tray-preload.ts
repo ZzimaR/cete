@@ -1,15 +1,38 @@
 import { ipcRenderer } from 'electron'
-import { defaultTheme, themes, type ThemeColor, type ThemeName } from '@cete/workbench/themes'
+import { defaultTheme } from '@cete/workbench/themes'
+import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
+import { limitAmount, limitLevel, planNames, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import type { TrayAppearance, TraySummary } from '../transport.ts'
+import { dress, paint } from './tray-look.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const number = (n: number) => n.toLocaleString('en-US')
 
-/** The panel is its own page, so it takes the few colors it needs from the workbench theme. */
-function paint(theme: ThemeName) {
-  for (const name of ['fg', 'fg-3', 'fg-4', 'canvas', 'line-strong', 'on-accent'] satisfies ThemeColor[]) {
-    document.documentElement.style.setProperty('--' + name, `light-dark(${themes[theme].colors[name].join(', ')})`)
-  }
+/** One line for each connected plan, with the limit that runs out first. */
+function plan(source: QuotaSource) {
+  const row = document.createElement('div')
+  const [name, left, bar, fill] = ['span', 'b', 'div', 'i'].map(tag => document.createElement(tag))
+  row.id = 'plan-' + source
+  name!.textContent = planNames[source]
+  left!.textContent = '…'
+  bar!.className = 'bar'
+  bar!.append(fill!)
+  row.append(name!, left!, bar!)
+  return row
+}
+
+function limits(source: QuotaSource, rows?: QuotaWindow[]) {
+  const row = document.getElementById('plan-' + source)
+  if (!row) return
+  const en = document.documentElement.lang === 'en'
+  const limit = tightestLimit(rows)
+  const reset = limit?.resetAt && new Date(limit.resetAt)
+  const when = reset && reset.toLocaleString(en ? 'en-US' : 'zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit',
+    ...(reset.toDateString() !== new Date().toDateString() && { month: 'numeric', day: 'numeric' }) })
+  row.dataset.level = limit && limitLevel(limit.remaining)
+  row.querySelector('b')!.textContent = !limit ? '—' : en ? limitAmount(limit.remaining) + ' left' : '剩余 ' + limitAmount(limit.remaining)
+  row.querySelector('b')!.title = when ? (en ? 'Resets ' : '重置时间 ') + when : ''
+  row.querySelector('i')!.style.width = (limit?.remaining ?? 0) + '%'
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -18,17 +41,21 @@ window.addEventListener('DOMContentLoaded', () => {
     el(id).addEventListener('click', () => ipcRenderer.send('tray:action', id))
   }
   window.addEventListener('keydown', e => { if (e.key === 'Escape') ipcRenderer.send('tray:action', 'hide') })
+  ipcRenderer.on('tray:plans', (_event, appearance: TrayAppearance, sources: QuotaSource[]) => {
+    dress(appearance)
+    el('plans').replaceChildren(...sources.map(plan))
+    ipcRenderer.send('tray:size', document.documentElement.getBoundingClientRect().height)
+  })
+  ipcRenderer.on('tray:limits', (_event, source: QuotaSource, rows?: QuotaWindow[]) => limits(source, rows))
   ipcRenderer.on('tray:data', (_event, appearance: TrayAppearance, data?: TraySummary) => {
     const en = appearance.language === 'en'
-    document.documentElement.lang = appearance.language
-    document.documentElement.style.colorScheme = appearance.theme === 'system' ? 'light dark' : appearance.theme
-    paint(appearance.palette)
+    dress(appearance)
     document.title = en ? 'Cete · Overview' : 'Cete · 概览'
-    el('today').textContent = en ? 'Today’s usage · UTC' : '今日用量 · UTC'
+    el('today').textContent = en ? 'Today’s usage' : '今日用量'
     el('running').textContent = en ? 'Running' : '运行中'
     el('jobs').textContent = en ? 'Active tasks' : '活跃任务'
     el('inbox').textContent = en ? 'Unread' : '未读收件'
-    el('open').textContent = en ? 'Open Cete ↗' : '打开 Cete ↗'
+    el('open').textContent = en ? 'Open Cete' : '打开 Cete'
     el('refresh').textContent = en ? 'Refresh' : '刷新'
     el('settings').textContent = en ? 'Settings' : '设置'
     if (!data) { el('time').textContent = en ? 'Unavailable' : '暂不可用'; return }

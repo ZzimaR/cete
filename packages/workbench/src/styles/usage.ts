@@ -11,6 +11,23 @@ export const usageStyles = `
 
 .cete_usage > * + * { margin-top: 32px; }
 .cete_usage > .cete_usage_toolbar + * { margin-top: 20px; }
+.cete_usage > .cete_usage_part + .cete_usage_toolbar { margin-top: 16px; }
+.cete_usage_part > h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.cete_usage_part > h3 + p { margin-top: 4px; }
+/* One account per row: who it is on the left, what is left on the right. */
+.cete_subscriptions { margin-top: 12px; border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); container-type: inline-size; }
+.cete_subscription { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 12px 24px; align-items: center; padding: 16px; }
+.cete_subscription + .cete_subscription { border-top: 1px solid var(--cete-line); }
+.cete_subscription > header { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cete_subscription > header > strong { font-size: 14px; font-weight: 600; }
+.cete_subscription > header > .cete_provider_mark { width: 28px; height: 28px; border: 0; background: none; }
+.cete_subscription > header > .cete_provider_mark img { width: 24px; height: 24px; }
+.cete_subscription > p { margin: 0; }
+.cete_subscription > div > p:last-child { margin: 12px 0 0; }
+.cete_subscription p > .cete_usage_link { margin-inline-start: 4px; }
+.cete_subscription .cete_quota_groups section { grid-template-columns: repeat(auto-fit, minmax(max(160px, 34%), 1fr)); gap: 12px 24px; }
+.cete_subscription .cete_quota_groups h5 { grid-column: 1 / -1; }
+@container (max-width: 520px) { .cete_subscription { grid-template-columns: minmax(0, 1fr); } }
 .cete_usage_toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cete_usage_toolbar .cete_filter_pill { display: inline-flex; align-items: center; gap: 6px; }
 
@@ -77,6 +94,7 @@ export const usageStyles = `
 .cete_usage :is(th, td):first-child { width: 100%; max-width: 0; padding: 0; text-align: left; }
 .cete_usage_entity { display: flex; align-items: center; gap: 10px; }
 .cete_usage_lead { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--cete-fg-3); }
+.cete_usage_lead img { width: 18px; height: 18px; object-fit: contain; }
 .cete_usage_name, .cete_usage_session { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cete_usage_name small { margin-left: 8px; font-size: 12px; }
 .cete_usage_session { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
@@ -116,8 +134,7 @@ export const usageStyles = `
   background: var(--cete-subtle);
 }
 .cete_usage_limit[data-selected='true'] {
-  border-color: var(--cete-accent-ring);
-  background: var(--cete-accent-soft);
+  background: var(--cete-selected);
 }
 .cete_usage_limit_target {
   display: inline-flex;
@@ -191,6 +208,9 @@ export const usageStyles = `
   gap: 10px;
   align-items: end;
 }
+/* In a window of its own the button shares the row with the fields. */
+.cete_usage_form[data-compact] { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+.cete_usage_form[data-compact] .cete_usage_form_actions { grid-column: auto; }
 .cete_usage_form_actions {
   grid-column: 1 / -1;
   display: flex;
@@ -214,7 +234,7 @@ export const usageStyles = `
 @container usage (max-width: 620px) {
   .cete_usage_totals { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .cete_usage_totals > div:nth-child(odd) { padding-left: 2px; border: 0; }
-  .cete_usage_form { grid-template-columns: minmax(0, 1fr); }
+  .cete_usage_form, .cete_usage_form[data-compact] { grid-template-columns: minmax(0, 1fr); }
   .cete_usage :is(th, td) { padding-left: 12px; }
   .cete_usage_share { width: auto; }
   .cete_usage_share i { display: none; }

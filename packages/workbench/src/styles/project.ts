@@ -35,9 +35,9 @@ export const projectStyles = `
   color: var(--cete-fg);
 }
 .cete_proj_drawer_toggle[data-active="true"] {
-  background: var(--cete-accent-soft);
-  border-color: transparent;
-  color: var(--cete-accent);
+  background: none;
+  border-color: var(--cete-line-strong);
+  color: var(--cete-fg);
 }
 .cete_header_cwd_pill {
   display: inline-flex;
@@ -48,7 +48,7 @@ export const projectStyles = `
   padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--cete-line-strong);
-  background: var(--cete-surface-2);
+  background: none;
   color: var(--cete-fg-2);
   font-family: var(--cete-mono);
   font-size: 12px;
@@ -72,9 +72,9 @@ export const projectStyles = `
   }
 }
 .cete_header_cwd_pill[data-active='true'] {
-  background: var(--cete-accent-soft);
-  border-color: transparent;
-  color: var(--cete-accent);
+  background: none;
+  border-color: var(--cete-accent-ring);
+  color: var(--cete-fg);
 }
 .cete_header_cwd_extra {
   font-size: 11px;

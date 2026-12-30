@@ -1,28 +1,31 @@
+import type { ReactNode } from 'react'
 import { isBuiltInProvider, localProviders, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
 import { logos } from './logos.ts'
-import { Icon } from '../../components/ui/icons.tsx'
 
 const origins = [
   ...(Object.keys(providers) as BuiltInProviderId[]).map(id => ({ id: id as string, url: providers[id].url as string })), ...localProviders,
 ]
 
 /** A custom connection to a known address belongs to that provider, whatever the user named it. */
-function known(id: string, url?: string) {
-  if (isBuiltInProvider(id) || localProviders.some(item => item.id === id)) return id
+function known(id?: string, url?: string) {
+  if (!id) return
+  if (id === 'antigravity' || isBuiltInProvider(id) || localProviders.some(item => item.id === id)) return id
   return url && origins.find(item => item.url === url)?.id
 }
 
-/** The provider's logo where its owner allows that, otherwise its first letter on a color of its own. */
-export function ProviderMark({ id, name, url }: { id: string; name: string; url?: string }) {
-  const provider = known(id, url)
-  if (provider === 'chatgpt') return <span className="cete_provider_mark" data-chatgpt="" aria-hidden="true">
-    <Icon name="chat" size={18} />
-  </span>
-  const logo = provider ? logos[provider] : undefined
-  if (logo) return <span className="cete_provider_mark" data-logo="" aria-hidden="true">
+/** Only the logo, for a place without room for a mark of its own. */
+export function ProviderLogo({ id, url, fallback }: { id?: string; url?: string; fallback: ReactNode }) {
+  const logo = logos[known(id, url) ?? '']
+  return logo ? <>
     <img src={logo.light} alt="" data-swap={logo.dark ? '' : undefined} />
     {logo.dark && <img src={logo.dark} alt="" data-dark="" />}
-  </span>
+  </> : fallback
+}
+
+/** The provider's logo where its owner allows that, otherwise its first letter on a color of its own. Anything from outside, such as a plugin, has no `id` and gets the letter. */
+export function ProviderMark({ id, name, url }: { id?: string; name: string; url?: string }) {
+  const provider = known(id, url)
+  if (provider && logos[provider]) return <span className="cete_provider_mark" data-logo="" aria-hidden="true"><ProviderLogo id={provider} fallback={null} /></span>
   const at = provider ? origins.findIndex(item => item.id === provider) : [...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0)
   return <span className="cete_provider_mark" data-tone={at % 5 + 1} aria-hidden="true">{[...name.trim()][0]?.toUpperCase()}</span>
 }

@@ -56,10 +56,10 @@ export const pageStyles = `
 .cete_agent_delta del { color: var(--cete-err); text-decoration: none; }
 .cete_agent_rooms > span { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .cete_agent_rooms button {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 10px 4px 5px; border: 0; border-radius: 999px;
-  background: var(--cete-subtle); color: var(--cete-fg-2); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 10px 4px 5px; border: 1px solid var(--cete-line-strong); border-radius: 999px;
+  background: none; color: var(--cete-fg-2); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cete_agent_rooms button:hover { color: var(--cete-fg); }
+.cete_agent_rooms button:hover { background: var(--cete-hover); color: var(--cete-fg); }
 .cete_agent_page .cete_set_block { gap: 20px; }
 .cete_agent_page .cete_prompt_panel { display: flex; flex-direction: column; gap: 12px; }
 .cete_agent_page .cete_prompt_panel :is(.cete_prompt_input, .cete_prompt_preview) { min-height: 220px; max-height: 52dvh; field-sizing: content; }

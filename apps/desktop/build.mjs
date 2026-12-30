@@ -100,7 +100,7 @@ const bundles = await Promise.all([
     legalComments: 'eof',
   }),
   bundle({
-    entryPoints: ['src/preload/preload.ts', 'src/preload/tray-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' },
+    entryPoints: ['src/preload/preload.ts', 'src/preload/tray-preload.ts', 'src/preload/tray-menu-preload.ts'], outdir: 'dist', outExtension: { '.js': '.cjs' },
     external: ['electron'], platform: 'node', target: 'node22', format: 'cjs',
   }),
   bundle({
@@ -121,6 +121,7 @@ await Promise.all([
   copyFile('../../docs/guide.md', 'dist/guide.md'),
   copyFile('../../docs/guide.en.md', 'dist/guide.en.md'),
   copyFile('src/renderer/tray.html', 'dist/tray.html'),
+  copyFile('src/renderer/tray-menu.html', 'dist/tray-menu.html'),
   copyFile('src/renderer/index.html', 'dist/index.html'),
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),

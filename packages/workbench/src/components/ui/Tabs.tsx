@@ -24,8 +24,8 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   items: ReadonlyArray<TabItem<T>>
   onChange: (value: T) => void
   kind?: 'tabs' | 'choice'
-  /** A raised pill, or an underline across a page or window. */
-  look?: 'segment' | 'line'
+  /** A raised pill, an underline across a page or window, or a column of icons named by their `title`. */
+  look?: 'segment' | 'line' | 'rail'
   /** Share the full width equally. */
   fill?: boolean
   disabled?: boolean
@@ -34,7 +34,7 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   className?: string
 }) {
   const tabs = kind === 'tabs'
-  const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'] }[look]
+  const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'], rail: ['cete_rail_tabs', 'cete_rail_tab'] }[look]
   return <div className={[row, className].join(' ').trim()} data-fill={fill || undefined}
     role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-describedby={describedBy}
     onKeyDown={event => {

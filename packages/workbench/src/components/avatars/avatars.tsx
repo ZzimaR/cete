@@ -351,7 +351,7 @@ function getCeteLogoPaths(): ColorPath[] {
 }
 
 /** Luminous 48×48 outline-free pixel-art brand mark matching `icon.svg`. */
-export function CeteLogo({ size = 26, active = false }: { size?: number; active?: boolean }) {
+export function CeteLogo({ size = 26 }: { size?: number }) {
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const bg = `cl-bg-${uid}`
   const aura = `cl-au-${uid}`
@@ -360,7 +360,6 @@ export function CeteLogo({ size = 26, active = false }: { size?: number; active?
   return (
     <svg
       className="cete_logo_svg"
-      data-active={active ? 'true' : undefined}
       width={size}
       height={size}
       viewBox="0 0 48 48"

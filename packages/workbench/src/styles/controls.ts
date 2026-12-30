@@ -4,8 +4,8 @@ export const controlsStyles = `
   height: 34px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: var(--cete-surface);
+  border: 1px solid var(--cete-line-strong);
+  background: transparent;
   color: var(--cete-fg);
   font: inherit;
   font-size: 13px;
@@ -45,7 +45,7 @@ export const controlsStyles = `
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
   50% { opacity: 1; transform: scale(1.1); }
 }
-
+
 .cete_input,
 .cete_textarea {
   width: 100%;

@@ -21,6 +21,7 @@ export interface LocalTurn {
   sessionId?: string
   botId: string
   contextWindow?: number
+  compactAt?: number
   /** The conversation can be picked up again after the turn has ended. */
   resumable: boolean
 }
@@ -34,6 +35,8 @@ interface TurnOptions {
   systemPrompt: () => string
   /** What the model can read at once. */
   contextWindow?: number
+  /** The percentage of it at which earlier steps are summarized. */
+  compactAt?: number
   /** Continue an earlier turn. The caller keeps the array, and it grows with this turn. */
   history?: Message[]
   /** Work started by this turn that must report back before the turn may end. */
@@ -125,7 +128,7 @@ export function createTurnRunner(options: TurnOptions) {
     for (let step = 0; ; step++) {
       signal.throwIfAborted()
       messages.push(...pending.splice(0))
-      if (canCompact && (size ?? estimateMessages(messages)) > compactionLimit(options.contextWindow) &&
+      if (canCompact && (size ?? estimateMessages(messages)) > compactionLimit(options.contextWindow, options.compactAt) &&
           compactable(messages, options.contextWindow)) canCompact = await compact()
       const offered = step < max ? options.tools.snapshot() : undefined
       const reply = await respond(offered, callIds).catch(async error => {

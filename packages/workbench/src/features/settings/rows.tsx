@@ -49,15 +49,15 @@ export function Switch({ label, describedBy, value, onChange, disabled }: {
 }
 
 /** Two or three short options are shown side by side. Longer lists use a select. */
-export function Choice<T extends string | number>({ label, hint, value, options, onChange, disabled, menu, swatches, controlRef }: {
+export function Choice<T extends string | number>({ label, hint, value, options, onChange, disabled, menu, stacked, swatches, controlRef }: {
   label: string; hint?: ReactNode; value: T; options: ReadonlyArray<readonly [T, string]>
-  onChange: (value: T) => void; disabled?: boolean; menu?: boolean
+  onChange: (value: T) => void; disabled?: boolean; menu?: boolean; stacked?: boolean
   /** Show each option's colors, looked up by its value in the styles. */
   swatches?: boolean; controlRef?: React.Ref<HTMLSelectElement>
 }) {
   const id = useId()
   const describedBy = hint ? id + '-hint' : undefined
-  return <div className="cete_set_row">
+  return <div className="cete_set_row" data-stacked={stacked || undefined}>
     <div className="cete_set_copy"><strong>{label}</strong>{hint && <span id={describedBy}>{hint}</span>}</div>
     <div className={swatches ? 'cete_set_control cete_swatch_pick' : 'cete_set_control'} data-swatch={swatches ? value : undefined}>
       {menu || options.length > 3 ? <select ref={controlRef} className="cete_input" aria-label={label} aria-describedby={describedBy}
@@ -104,9 +104,11 @@ export function RadioList<T extends string>({ label, value, options, onChange, d
 }
 
 /** Typed values are saved on Enter or when leaving the field. Escape restores the saved value. */
-export function TextSetting({ label, hint, value, onSave, disabled, placeholder, number, unit, stacked, children }: {
+export function TextSetting({ label, hint, value, onSave, disabled, placeholder, maxLength, number, unit, stacked, children }: {
   label: string; hint?: ReactNode; value: string; onSave: (value: string) => Promise<boolean>
-  disabled?: boolean; placeholder?: string; number?: { min: number; max: number }; unit?: string; stacked?: boolean; children?: ReactNode
+  disabled?: boolean; placeholder?: string; maxLength?: number
+  /** `optional` lets the field be left empty. */
+  number?: { min: number; max: number; optional?: boolean }; unit?: string; stacked?: boolean; children?: ReactNode
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string>()
@@ -116,8 +118,8 @@ export function TextSetting({ label, hint, value, onSave, disabled, placeholder,
     if (draft === undefined) return
     const next = draft.trim()
     if (next === value) { setDraft(undefined); setProblem(''); return }
-    if (number && !(next && Number.isInteger(Number(next)) && Number(next) >= number.min && Number(next) <= number.max)) {
-      setProblem(t("请输入 {min} 到 {max} 之间的整数。", number))
+    if (number && !(number.optional && !next) && !(next && Number.isInteger(Number(next)) && Number(next) >= number.min && Number(next) <= number.max)) {
+      setProblem(t("请输入 {min} 到 {max} 之间的整数。", { min: number.min, max: number.max }))
       return
     }
     setProblem('')
@@ -129,7 +131,7 @@ export function TextSetting({ label, hint, value, onSave, disabled, placeholder,
     <div className="cete_set_control">
       <span className="cete_set_field" data-number={number ? true : undefined}>
         <input className="cete_input" aria-label={label} aria-describedby={hint ? id : undefined} aria-invalid={Boolean(problem)}
-          spellCheck={false} inputMode={number ? 'numeric' : undefined} placeholder={placeholder}
+          spellCheck={false} inputMode={number ? 'numeric' : undefined} placeholder={placeholder} maxLength={maxLength}
           value={draft ?? value} disabled={disabled}
           onChange={event => { setDraft(event.target.value); setProblem('') }}
           onBlur={() => void commit()}

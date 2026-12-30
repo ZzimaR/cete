@@ -1,7 +1,8 @@
 import { retryStream, temporary, temporaryFault, temporaryStatus } from '@cete/core/runtime/retry.ts'
 import { contextOverflow, type Call, type Chunk, type Input, type Message } from '@cete/core/runtime/model.ts'
 export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
-import { claudeWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
+import { effortNames, nearestEffort } from '@cete/contracts/reasoning.ts'
+import { describeModel } from '@cete/contracts/model-options.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { responses, type Access, type ChatGPTSession } from './responses.ts'
@@ -16,7 +17,6 @@ import {
   providers,
   resolveProviderEndpoint,
   resolveProviderInfo,
-  supportsImages,
   validModel,
   type BuiltInProviderId,
   type CustomProvider,
@@ -34,7 +34,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT'> & {
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -182,30 +182,22 @@ export class ModelClient {
       : [...(id === settings.provider ? [settings.model] : []), ...(settings.providerModels?.[id] ?? [])])
     return [...new Set(offered)].filter(m => validModel(id, m)).map(model => {
       const known = id === official ? officialModels.find(item => item.id === model) : undefined
-      const label = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model)?.name : known?.name
-      const images = supportsImages(id, model)
-      return { id: model, name: label || model, provider: id,
-        inputModalities: known?.inputModalities ?? (images ? ['text', 'image'] : undefined) }
+      const { own, listed, images, fast } = describeModel(settings, id, model)
+      return { id: model, name: own.name || listed?.name || known?.name || model, provider: id,
+        ...(listed?.description ? { description: listed.description } : {}),
+        ...(fast ? { fast, ...(own.fast ? { fastDefault: true } : {}) } : {}),
+        inputModalities: images === undefined ? undefined : images ? ['text', 'image'] : ['text'] }
     })
-  }
-
-  private effortFor(id: ProviderId, model: string, wanted?: string): { levels: Effort[]; effort: Effort } {
-    const settings = this.settings()
-    const levels = supportedEfforts(id, model)
-    const inherit = id === (settings.provider ?? official) && (id !== 'chatgpt' || supportedEfforts(id, settings.model).length > 0)
-    const inherited = inherit ? settings.reasoningEffort : undefined
-    return { levels, effort: nearestEffort(levels, wanted) ?? nearestEffort(levels, inherited) ?? defaultEffort(levels, id, model) }
   }
 
   resolveModelInfo(provider?: string, model = this.settings().model) {
     const settings = this.settings()
     const id = provider ?? settings.provider ?? official
     if (!isProvider(id, settings.customProviders)) return {}
-    const { levels, effort } = this.effortFor(id, model)
-    if (!levels.length) return {}
+    const { levels, effort, window, own: { compactAt } } = describeModel(settings, id, model)
     return {
-      ...(id === official ? { context: { contextWindow: 1_000_000 } } : id === 'anthropic' ? { context: { contextWindow: claudeWindow(model) } } : {}),
-      reasoning: { defaultEffort: effort, efforts: levels.map(level => ({ id: level, name: effortNames[level] })) },
+      ...(window || compactAt ? { context: { ...(window ? { contextWindow: window } : {}), ...(compactAt ? { compactAt } : {}) } } : {}),
+      ...(levels.length ? { reasoning: { defaultEffort: effort, efforts: levels.map(level => ({ id: level, name: effortNames[level] })) } } : {}),
     }
   }
 
@@ -248,11 +240,15 @@ export class ModelClient {
       settings.enabledModels?.[id]?.includes(model) || settings.providerModels?.[id]?.includes(model)
     if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
     const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
-    if (images && supportsImages(id, model) === false) throw Error('图片消息请选择 DeepSeek Flash。')
-    const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)
+    const { levels, effort: standard, ...known } = describeModel(settings, id, model)
+    if (images && known.images === false) throw Error(id === official ? '图片消息请选择 DeepSeek Flash。' : '这个模型不接收图片，请换一个模型或移除图片。')
+    const effort = nearestEffort(levels, input.reasoningEffort) ?? standard
     if (id === 'chatgpt') {
       if (!session) throw Error('请重新登录 ChatGPT。')
-      yield* responses(input, model, this.access, parseStream, session, levels.length ? effort : undefined)
+      yield* responses(input, model, this.access, parseStream, session, {
+        effort: levels.length ? effort : undefined,
+        fast: input.fast && known.fast,
+      })
       return
     }
     const key = this.key(id)
@@ -283,7 +279,7 @@ export class ModelClient {
         ...(id === official ? {
           thinking: { type: effort === 'off' ? 'disabled' : 'enabled' },
           ...(effort !== 'off' ? { reasoning_effort: effort } : { temperature: input.temperature }),
-        } : id === 'openai' && levels.length ? { reasoning_effort: effort === 'off' ? 'none' : effort } : {}),
+        } : levels.length ? { reasoning_effort: effort === 'off' ? 'none' : effort } : {}),
         ...(id === 'openai' || id === 'groq'
           ? { max_completion_tokens: input.maxTokens }
           : { max_tokens: input.maxTokens }),

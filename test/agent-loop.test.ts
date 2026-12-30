@@ -131,6 +131,8 @@ test('compaction leaves room for the reply and does nothing when there is nothin
   assert.equal(compactionLimit(200_000), 170_000)
   assert.equal(compactionLimit(32_000), 16_000)
   assert.equal(compactionLimit(8000), 4000)
+  assert.equal(compactionLimit(200_000, 60), 120_000)
+  assert.equal(compactionLimit(undefined, 50), compactionLimit(undefined, 100) / 2)
   assert.equal(compactable([request('x')]), false)
   const signal = new AbortController().signal
   const silent = { async *stream() {} }

@@ -57,6 +57,4 @@ export const enMemory: Record<string, string> = {
   "由模型整理后直接新增，不会先问你。打开后会替换上面的选择，关闭后改为「先问我」。":
     "The model rewrites and adds notes without asking. Turning this on replaces the choice above. Turning it off switches to Ask me first.",
   "中文私聊已经会引用原话，这项只影响英文和群聊。会增加模型用量。": "Chinese direct chats already quote you, so this only affects English chats and rooms. Adds model usage.",
-  "跟随智能体的模型，会额外使用模型额度。关闭后，自动记住、整理和语义召回都会暂停。":
-    "Uses the agent's model and adds model usage. When off, automatic memory, consolidation and semantic recall pause.",
 }

@@ -26,6 +26,8 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
           name: text.textContent.trim(),
           text: range.getBoundingClientRect().left,
           mark: first?.matches('svg, .cete_av') ? middle(first) : undefined,
+          avatar: row.matches('.cete_item') && first?.matches('.cete_av') ? first.getBoundingClientRect().left : undefined,
+          head: row.matches('.cete_section_toggle, .cete_recent_head'),
           room: Math.min(...lines.map(line => line.top - box.top), ...lines.map(line => box.bottom - line.bottom)),
           weight: getComputedStyle(text.parentElement).fontWeight,
           height: row.matches('.cete_workspace_nav button, .cete_item:not(:has(.cete_item_sub))')
@@ -42,7 +44,9 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
   assert.ok(rows.length > 5, `${label}: too few rows to compare`)
   const tight = rows.filter(row => row.room < 3)
   assert.equal(tight.length, 0, `${label}: text touches the edge of its row. ${tight.map(row => `${row.name} ${row.room}`).join(', ')}`)
-  same('text start', rows, row => row.text)
+  // A heading starts where the avatars below it start, so it reads as one level above them.
+  same('heading start', rows, row => row.head ? row.text : row.avatar)
+  same('text start', rows.filter(row => !row.head), row => row.text)
   same('mark center', rows, row => row.mark)
   same('row height', rows, row => row.height)
   same('text weight', rows.filter(row => row.main), row => Number(row.weight))

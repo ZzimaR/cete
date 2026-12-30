@@ -16,7 +16,12 @@ export const foundationStyles = `
   --cete-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
   --cete-mono: 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace;
   --cete-scrim: #0000005c;
-  /* A raised card, and the selected row or tab. */
+  /* The line around buttons and fields. */
+  --cete-outline: inset 0 0 0 1px var(--cete-line-strong);
+  /* The plate under a chosen row, without a line. It stands out from what lies behind it: a gray one on a page,
+     a bright one on the tinted sidebar. Hover stays weaker than both. */
+  --cete-selected: light-dark(color-mix(in srgb, var(--cete-fg) 8%, transparent), color-mix(in srgb, var(--cete-fg) 10%, transparent));
+  --cete-selected-rail: light-dark(var(--cete-surface), var(--cete-surface-2));
   --cete-shadow-card: 0 2px 5px #19181508, 0 10px 30px -10px #19181530;
   /* Motion: color changes, things that move or open, and small one-off gestures. */
   --cete-fast: .14s;
@@ -211,11 +216,6 @@ ${otherThemes}
   display: block;
   flex: none;
   border-radius: 6px;
-  transition: filter var(--cete-move) ease, transform var(--cete-move) ease;
-}
-.cete_logo_svg[data-active='true'] {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, #38bdf8 55%, transparent));
-  animation: cete_ring 1.6s ease-in-out infinite;
 }
 @keyframes cete_ring {
   0%, 100% { filter: brightness(1); }
