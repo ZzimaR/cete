@@ -9,7 +9,7 @@ import { atomicWriteJson, fileRevision, readJsonFile } from '../persistence.ts'
 import { openCatalog, rejectLinks, sessionDirectory } from '../session-files.ts'
 import { readRepairable } from './damaged.ts'
 
-type StoredProject = ProjectRecord & ProjectNotes
+type StoredProject = ProjectRecord & ProjectNotes & { recentByTarget?: Record<string, number | null> }
 interface ProjectFile { version: 1; projects: StoredProject[] }
 
 const samePath = (a: string, b: string) => relative(a, b) === ''
@@ -39,9 +39,16 @@ export class ProjectStore {
     }
   }
 
-  list(): ProjectRecord[] {
-    return this.read().map(({ id, cwd, createdAtMs, openedAtMs }) =>
-      ({ id, cwd, createdAtMs, ...(openedAtMs !== undefined && { openedAtMs }) }))
+  list(scope?: { targetId: string; projects: ReadonlyMap<string, number>; cwd?: string }): ProjectRecord[] {
+    return this.read().flatMap(({ id, cwd, createdAtMs, openedAtMs, recentByTarget }) => {
+      if (scope) {
+        const sessionTime = scope.projects.get(id)
+        if (sessionTime === undefined && !(scope.cwd && samePath(scope.cwd, cwd))) return []
+        const recent = recentByTarget && Object.hasOwn(recentByTarget, scope.targetId) ? recentByTarget[scope.targetId] : undefined
+        openedAtMs = recent === null ? undefined : recent ?? sessionTime
+      }
+      return [{ id, cwd, createdAtMs, ...(openedAtMs !== undefined && { openedAtMs }) }]
+    })
   }
 
   at(cwd: string | undefined): ProjectRecord | undefined {
@@ -72,13 +79,19 @@ export class ProjectStore {
     return project
   }
 
-  open(cwd: string) {
+  open(cwd: string, targetId?: string) {
     const { id } = this.ensure(cwd)
-    this.change(id, project => ({ ...project, openedAtMs: Date.now() }))
+    if (targetId !== undefined) this.setRecent(id, targetId, Date.now())
+    else this.change(id, project => ({ ...project, openedAtMs: Date.now() }))
   }
 
-  hide(id: string) {
-    this.change(id, ({ openedAtMs: _, ...project }) => project)
+  hide(id: string, targetId?: string) {
+    if (targetId !== undefined) this.setRecent(id, targetId, null)
+    else this.change(id, ({ openedAtMs: _, ...project }) => project)
+  }
+
+  private setRecent(id: string, targetId: string, openedAtMs: number | null) {
+    this.change(id, project => ({ ...project, recentByTarget: { ...project.recentByTarget, [targetId]: openedAtMs } }))
   }
 
   move(id: string, cwd: string) {

@@ -32,7 +32,7 @@ export function TaskWelcome({ sessions, begin, more }: {
       if (cwd) {
         // Never resume another session's write grant or replace an existing draft.
         const session = await sessions.createProject(id, cwd, projectName(cwd).slice(0, 160), 'read-only')
-        await ceteApi.listProjects({ action: 'open', cwd: session.project!.cwd }).catch(() => undefined)
+        await ceteApi.listProjects({ action: 'open', cwd: session.project!.cwd, targetId: id }).catch(() => undefined)
         await begin(id, t("Describe the folder structure, how to start the project and what to watch for. Leave files unchanged."), false, session.id)
       } else if (id === 'bot-scribe') {
         await begin(id, t("Summarize the following material and list action items with owners and deadlines.") + '\n\n', false)

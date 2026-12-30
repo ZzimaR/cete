@@ -590,7 +590,7 @@ export function MessageComposer({
             side="above" align="start" face={<><Icon name="layers" size={14} />{t("This message")}<Icon name="chevronDown" size={12} /></>}>
             {() => arrangements}
           </MenuButton>}
-          <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
+          <ProjectPicker key={selectedBot.id} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
           {planning && (
             <button type="button" className="cete_dispatch_tag" title={t("Leave plan mode")} onClick={() => setPlanning(false)}>
               <Icon name="plan" size={13} />{t("Plan mode")}<Icon name="close" size={12} />

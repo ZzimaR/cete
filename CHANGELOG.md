@@ -6,6 +6,9 @@
 
 ### 简体中文
 
+- 项目切换菜单按智能体和群聊显示各自的项目。在一个菜单里移除最近项目不会影响其他菜单。
+- 切换智能体或群聊时复用已加载的会话目录，只刷新当前目标的会话。
+
 - **工作台国际化改为英文源键。** `packages/workbench` 界面文案改为以英文作为源键（同名不同义的文案通过 `ctx::` 前缀消歧，英文模式下由 `stripContext()` 去除），简体中文译文移至 `packages/workbench/src/i18n/zh-*.ts`；运行时、后端与持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容，并新增 `test/i18n-coverage.test.ts` 在 CI 中校验中文覆盖率。
 
 - **统一会话与群聊权限。** 打开项目后不再强行锁成只读，私聊可按会话自由切换权限；群聊支持在盾牌菜单和群概览侧栏里直接按当前会话调整每位成员的权限，或一键切换「全群只读」。ACP/Antigravity 智能体在「自动改文件」模式下同样支持免问联网搜索。
@@ -114,6 +117,9 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Each agent and room has its own project switcher history. Removing a recent project from one switcher leaves the others intact.
+- Switching agents or rooms reuses the loaded session catalog and refreshes only the current target.
 
 - **English-key i18n for the workbench.** `packages/workbench` UI copy now uses English source keys (with optional `ctx::` disambiguation prefixes stripped by `stripContext()` in English mode) and Simplified Chinese translations in `packages/workbench/src/i18n/zh-*.ts`. Runtime, backend and persisted Chinese messages remain compatible via `en-host.ts` and `en-contracts.ts`, and `test/i18n-coverage.test.ts` enforces Chinese coverage in CI.
 
