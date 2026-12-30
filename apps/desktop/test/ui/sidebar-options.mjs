@@ -2,12 +2,19 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { openApp } from './app.mjs'
-import { openUtility } from './navigation.mjs'
 
 for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
   const { page, close } = await openApp({ language, colorScheme, reducedMotion: 'reduce' })
   const en = language === 'en-US'
   const nav = page.locator('.cete_workspace_nav')
+  const items = nav.locator(':scope > button:not(.cete_nav_more)')
+  const more = nav.getByRole('button', { name: en ? 'More' : '更多', exact: true })
+  const menu = nav.getByRole('menu', { name: en ? 'More navigation' : '更多导航' })
+  const hiddenSearch = menu.getByRole('menuitem', { name: en ? 'Search' : '搜索', exact: true })
+  const customize = async () => {
+    await more.click()
+    await menu.getByRole('menuitem', { name: en ? 'Customize sidebar' : '自定义侧栏', exact: true }).click()
+  }
   const dialog = page.locator('.cete_sidebar_options')
   const group = dialog.getByRole('region', { name: en ? 'Sidebar navigation' : '侧栏导航' })
   const switches = group.getByRole('switch')
@@ -18,9 +25,11 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
   }
   try {
     await nav.waitFor()
-    const original = await nav.locator('button').allTextContents()
+    const original = await items.allTextContents()
     assert.equal(original.length, 6)
-    await nav.locator('[data-page=memory]').click({ button: 'right' })
+    assert.equal(await nav.locator(':scope > button').last().textContent(), en ? 'More' : '更多')
+    assert.equal(await page.locator('.cete_sidebar_top .cete_nav_more').count(), 0)
+    await customize()
     await group.waitFor()
     assert.equal(await switches.count(), 6)
     const names = () => group.locator('.cete_order_row > span').allTextContents()
@@ -41,26 +50,38 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await shot('options')
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
-    assert.deepEqual(await nav.locator('button').allTextContents(), original.slice(-2).reverse())
+    assert.deepEqual(await items.allTextContents(), original.slice(-2).reverse())
     await shot('two')
-    await nav.locator('[data-page=plugins]').click({ button: 'right' })
+    await more.click()
+    await hiddenSearch.waitFor()
+    assert.equal(await menu.getByRole('menuitem').count(), 5)
+    await shot('overflow')
+    await hiddenSearch.click()
+    await page.locator('.cete_session_search').waitFor()
+    await page.keyboard.press('Escape')
+    await customize()
     await switches.nth(4).click()
     await switches.nth(5).click()
-    await nav.waitFor({ state: 'detached' })
+    assert.equal(await items.count(), 0)
+    await page.keyboard.press('Escape')
     await page.reload()
     await page.locator('.cete_viewer').waitFor()
-    assert.equal(await nav.count(), 0)
+    await more.waitFor()
+    assert.equal(await items.count(), 0)
     await shot('empty')
     await page.keyboard.press('ControlOrMeta+k')
     await page.locator('.cete_session_search').waitFor()
     await page.keyboard.press('Escape')
-    await openUtility(page, en ? 'Customize sidebar' : '自定义侧栏')
+    await more.click()
+    await hiddenSearch.waitFor()
+    assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).slice(0, 6), [...before.slice(0, 4), before[5], before[4]])
+    await menu.getByRole('menuitem', { name: en ? 'Customize sidebar' : '自定义侧栏', exact: true }).click()
     await group.waitFor()
     await page.setViewportSize({ width: 420, height: 640 })
     await shot('narrow')
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth))
     await group.getByRole('button', { name: en ? 'Restore defaults' : '恢复默认' }).click()
-    assert.deepEqual(await nav.locator('button').allTextContents(), original)
+    assert.deepEqual(await items.allTextContents(), original)
   } finally {
     await close()
   }

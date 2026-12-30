@@ -9,6 +9,7 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
     const side = document.querySelector('.cete_sidebar')
     await Promise.all(side.getAnimations({ subtree: true }).filter(item => item.effect.getTiming().iterations !== Infinity)
       .map(item => item.finished.catch(() => {})))
+    const bounds = side.getBoundingClientRect()
     const middle = el => { const box = el.getBoundingClientRect(); return box.left + box.width / 2 }
     return [...side.querySelectorAll('.cete_workspace_nav button, .cete_section_toggle, .cete_recent_head, .cete_item, .cete_session_row, .cete_project_toggle')]
       .filter(row => row.checkVisibility()).map(row => {
@@ -27,6 +28,7 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
           text: range.getBoundingClientRect().left,
           mark: first?.matches('svg, .cete_av') ? middle(first) : undefined,
           avatar: row.matches('.cete_item') && first?.matches('.cete_av') ? first.getBoundingClientRect().left : undefined,
+          inset: row.matches('.cete_item, .cete_workspace_nav > button') ? Math.min(box.left - bounds.left, bounds.right - box.right) : undefined,
           head: row.matches('.cete_section_toggle, .cete_recent_head'),
           room: Math.min(...lines.map(line => line.top - box.top), ...lines.map(line => box.bottom - line.bottom)),
           weight: getComputedStyle(text.parentElement).fontWeight,
@@ -42,6 +44,7 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
       `${label}: ${kind} differs. ${list.map(row => `${row.name} ${value(row)}`).join(', ')}`)
   }
   assert.ok(rows.length > 5, `${label}: too few rows to compare`)
+  assert.ok(rows.filter(row => row.inset !== undefined).every(row => row.inset >= 14), `${label}: rows need space from both sidebar edges`)
   const tight = rows.filter(row => row.room < 3)
   assert.equal(tight.length, 0, `${label}: text touches the edge of its row. ${tight.map(row => `${row.name} ${row.room}`).join(', ')}`)
   // A heading starts where the avatars below it start, so it reads as one level above them.

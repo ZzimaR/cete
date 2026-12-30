@@ -508,15 +508,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       }}>
       {narrow && sidebarOpen ? <div className="cete_scrim" onClick={() => setSidebarOpen(false)} /> : null}
       {/* ── Sidebar ── */}
-      <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession} startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
-        isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
-        statusWarning={disconnected ? t("API key needed") : undefined}
-        onCollapseSidebar={() => setSidebarOpen(false)}
-        onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
-        botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-        openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
-        openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}>
-        <WorkspaceNav
+      <WorkspaceNav
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
           onMarket={() => setWizard('mine')}
           mainView={mainView} setMainView={view => {
@@ -527,9 +519,19 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           }}
           needCount={attention.approvals.length + unseenFailures.length + issues.length}
           unreadInboxCount={status?.unreadInboxCount ?? 0}
-          activeTasksCount={status?.activeTasksCount ?? 0}
-        />
-      </ConversationSidebar>
+          activeTasksCount={status?.activeTasksCount ?? 0}>
+        {(navigation, customize) => <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession}
+          startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
+          isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
+          statusWarning={disconnected ? t("API key needed") : undefined}
+          onCollapseSidebar={() => setSidebarOpen(false)} onCustomize={customize}
+          onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
+          botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
+          openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
+          openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}>
+          {navigation}
+        </ConversationSidebar>}
+      </WorkspaceNav>
 
       {!narrow && <SidebarResize split={!!panel.section} />}
 
