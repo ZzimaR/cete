@@ -536,9 +536,6 @@ export function MessageComposer({
               {reviewReworks ? t("返工 ≤ {count} 次", { count: reviewReworks }) : t("不自动返工")}
             </button>
           )}
-          <span className="cete_composer_hint">{modifier
-            ? (sending && !parallel ? (interruptDefault ? t("Ctrl / ⌘ + Enter 打断发送 · Alt+Enter 排队") : t("Ctrl / ⌘ + Enter 排队 · Alt+Enter 打断发送")) : t("Ctrl / ⌘ + Enter 发送"))
-            : sending && !parallel ? (interruptDefault ? t("Enter 打断发送 · Alt+Enter 加入排队") : t("Enter 加入排队 · Alt+Enter 打断发送")) : t("Enter 发送 · Shift+Enter 换行")}</span>
         </div>
         {selectedBot.kind === 'bot' && onEditModel && <AgentModelPicker bot={selectedBot} session={sessions.active} setSessionEffort={sessions.setEffort} setSessionFast={sessions.setFast}
           status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
