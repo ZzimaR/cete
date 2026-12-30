@@ -511,8 +511,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
         botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
         openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
-        openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}
-        conversation={conversation}>
+        openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}>
         <WorkspaceNav
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
           onMarket={() => setWizard('mine')}

@@ -9,8 +9,9 @@ const limit = 256 * 1024
 const market = 'https://raw.githubusercontent.com/ZzimaR/cete/main/market/'
 function checkIdentity(raw: PluginBundle | MarketItem) {
   if (!identifier(raw.id) || !safe(raw.name) || raw.name.length > 80 ||
-    !safe(raw.version) || !/^\d+\.\d+\.\d+$/.test(raw.version)) throw Error('Invalid package')
-  return { id: raw.id, name: raw.name, version: raw.version }
+    !safe(raw.version) || !/^\d+\.\d+\.\d+$/.test(raw.version) ||
+    raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200)) throw Error('Invalid package')
+  return { id: raw.id, name: raw.name, version: raw.version, ...(raw.description ? { description: raw.description } : {}) }
 }
 
 function instructions(text: string) {

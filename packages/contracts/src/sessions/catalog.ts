@@ -53,6 +53,8 @@ export interface SessionRecord extends SessionAccess, SessionOrganization {
   contextMode?: SessionContextMode
   /** Reasoning strength of this session. Missing means the agent's default. */
   reasoningEffort?: string
+  /** Quicker replies at a higher usage. Without a value the model decides. Ignored by models that do not offer it. */
+  fast?: boolean
   /** Agents only read and propose until the user starts the work. */
   planMode?: boolean
   parentSessionId?: string
@@ -71,6 +73,7 @@ export interface CreateSessionInput extends SessionAccess {
   contextMode?: SessionContextMode
   title: string
   reasoningEffort?: string
+  fast?: boolean
   planMode?: boolean
   clientRequestId?: string
 }
@@ -114,12 +117,13 @@ function validEffort(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(value)
 }
 
-function publicSession({ tags, muted, project, permission, reasoningEffort, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function publicSession({ tags, muted, project, permission, reasoningEffort, fast, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
     ...(contextMode ? { contextMode } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
+    ...(fast !== undefined ? { fast } : {}),
     ...(tags?.length ? { tags: tags.map(({ color, name }) => ({ color, name })) } : {}),
     ...(muted ? { muted } : {}),
     ...(planMode ? { planMode } : {}),
@@ -157,6 +161,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
     if (!validOrganization(item)) return false
+    if (item.fast !== undefined && typeof item.fast !== 'boolean') return false
     if (item.planMode !== undefined && typeof item.planMode !== 'boolean') return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)
@@ -239,7 +244,7 @@ export class SessionCatalog {
     }
     return this.insert(data, {
       project: source.project, permission: source.permission === 'read-only' || input.permission === 'read-only' ? 'read-only' : undefined,
-      contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, clientRequestId: input.clientRequestId,
+      contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, fast: source.fast, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
     }, {
       parentSessionId: source.id, parentMessageId: messageId,
@@ -279,6 +284,7 @@ export class SessionCatalog {
       ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       ...(reasoningEffort ? { reasoningEffort } : {}),
+      ...(typeof input.fast === 'boolean' ? { fast: input.fast } : {}),
       ...(input.planMode === true ? { planMode: true } : {}),
       createdAtMs: now, updatedAtMs: now, ...(clientRequestId ? { clientRequestId } : {}),
       ...(branch ? { parentSessionId: branch.parentSessionId, parentMessageId: branch.parentMessageId } : {}),
@@ -340,11 +346,15 @@ export class SessionCatalog {
     return publicSession(row)
   }
 
-  setPlanMode(id: string, on: boolean): SessionRecord {
+  setPlanMode(id: string, on: boolean) { return this.change(id, row => { if (on) row.planMode = true; else delete row.planMode }) }
+
+  /** Off is kept as well, because a model can be quick by default. */
+  setFast(id: string, on: boolean) { return this.change(id, row => { row.fast = on }) }
+
+  private change(id: string, edit: (row: StoredSession) => void): SessionRecord {
     const data = this.load()
     const row = this.find(data, id)
-    if (on) row.planMode = true
-    else delete row.planMode
+    edit(row)
     this.options.write(data)
     return publicSession(row)
   }

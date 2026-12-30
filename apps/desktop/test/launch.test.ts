@@ -3,30 +3,37 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { autostartEntry, commandFrom } from '../src/main/launch.ts'
-import { placePeek, placeWindow, trackPeek, WindowMemory } from '../src/main/placement.ts'
+import { iconAt, placePeek, placeWindow, trackPeek, WindowMemory } from '../src/main/placement.ts'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 
 const main = { x: 0, y: 0, width: 1920, height: 1040 }
 const second = { x: 1920, y: 0, width: 1280, height: 984 }
 
-const peek = { width: 324, height: 316 }
+const peek = { width: 324, height: 288 }
 
-test('The Windows peek clears the hidden icons even when hovering the last column or bottom row', () => {
-  const flyout = { x: 1540, y: 820, width: 260, height: 210 }
-  for (const x of [1566, 1774]) {
-    for (const y of [846, 1004]) {
-      const panel = placePeek({ x, y }, main, peek, true)
-      assert.ok(panel.x + peek.width < flyout.x)
-      assert.ok(panel.y <= y && y < panel.y + peek.height)
-      assert.ok(panel.y + peek.height <= main.height)
-    }
+/** An icon of 24 pixels around a point. */
+const icon = ({ x, y }: { x: number; y: number }) => ({ x: x - 12, y: y - 12, width: 24, height: 24 })
+
+test('The peek opens right above its icon, also among the hidden icons of Windows', () => {
+  for (const x of [1566, 1700]) for (const y of [846, 1004]) {
+    const panel = placePeek(icon({ x, y }), main, peek)
+    assert.equal(panel.x + peek.width / 2, x)
+    assert.equal(panel.y + peek.height, y - 12 - 8)
   }
+})
+
+test('An icon without a usable position is taken to be under the pointer', () => {
+  const pointer = { x: 1700, y: 900 }
+  const real = { x: 1690, y: 880, width: 32, height: 40 }
+  assert.deepEqual(iconAt(pointer, real), real)
+  for (const wrong of [{ x: 0, y: 0, width: 0, height: 0 }, { ...real, x: 100 }]) assert.deepEqual(iconAt(pointer, wrong), icon(pointer))
 })
 
 test('A slow approach keeps the peek open, but stopping, retreating and jitter do not', () => {
   const anchor = { x: 1774, y: 1004 }
-  const tray = { x: 1762, y: 992, width: 24, height: 24 }
-  const panel = { ...peek, ...placePeek(anchor, main, peek, true) }
+  const tray = icon(anchor)
+  // Far away on the left, so the pointer has a long way to go.
+  const panel = { ...peek, x: 1200, y: 720 }
   const keepOpen = trackPeek(anchor, panel, 0)
   for (let step = 1; step <= 12; step++) {
     assert.ok(keepOpen({ ...anchor, x: anchor.x - step * 24 }, tray, step * 120))
@@ -39,19 +46,11 @@ test('A slow approach keeps the peek open, but stopping, retreating and jitter d
   assert.equal(paused({ ...anchor, x: 1700 }, tray, 840), false)
 })
 
-test('Overflow on the left of a secondary display opens to the right, or above on a narrow display', () => {
-  const area = { ...second, x: -1280, y: -200 }
-  const anchor = { x: -1200, y: 730 }
-  const right = placePeek(anchor, area, peek, true)
-  assert.ok(right.x > anchor.x + 260 && right.x + peek.width <= 0)
-  const above = placePeek(anchor, { ...area, width: 420 }, peek, true)
-  assert.ok(above.y >= area.y && above.y + peek.height < anchor.y - 260)
-  assert.ok(above.x >= area.x && above.x + peek.width <= area.x + 420)
-})
-
-test('Ordinary taskbar and menu bar peeks stay close to their icons', () => {
-  assert.deepEqual(placePeek({ x: 1900, y: 1060 }, main, peek, true), { x: 1590, y: 718 })
-  assert.deepEqual(placePeek({ x: 1600, y: 12 }, main, peek, false), { x: 1438, y: 28 })
+test('Peeks stay on their display and close to the bar at any edge', () => {
+  assert.deepEqual(placePeek(icon({ x: 1900, y: 1060 }), main, peek), { x: 1590, y: 1040 - 6 - peek.height })
+  assert.deepEqual(placePeek(icon({ x: 1600, y: 12 }), main, peek), { x: 1438, y: 32 })
+  const left = placePeek(icon({ x: -1270, y: 730 }), { ...second, x: -1280, y: -200 }, peek)
+  assert.equal(left.x, -1274)
 })
 
 test('The window reopens where it was, on a screen that still exists', () => {

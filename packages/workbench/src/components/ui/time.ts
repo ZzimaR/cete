@@ -13,6 +13,15 @@ export function formatTime(ts: number): string {
   }
 }
 
+/** "2 h 14 min", the time left until a moment. */
+export function timeLeft(ts: number): string {
+  const minutes = Math.max(1, Math.ceil((ts - Date.now()) / 60_000))
+  const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24]
+  const parts = days ? [t("{count} 天", { count: days }), hours && t("{count} 小时", { count: hours })]
+    : [hours && t("{count} 小时", { count: hours }), minutes % 60 && t("{count} 分钟", { count: minutes % 60 })]
+  return parts.filter(Boolean).join(' ')
+}
+
 /** "5 minutes ago". The narrow sidebar leaves out "ago". */
 export function relativeTime(ts?: number, short = false): string {
   if (!ts) return ''

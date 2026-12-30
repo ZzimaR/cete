@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
 import { createReader } from './browser.ts'
 import { Questions } from './questions.ts'
-import { attachPeek } from './tray.ts'
+import { attachTray } from './tray.ts'
 import { commandFrom, hiddenArgument } from './launch.ts'
 import { minimum, placeWindow, WindowMemory } from './placement.ts'
 import { claimShortcut, openAtLogin, setLaunchTasks, setMenuBar, textMenu, trayMenu } from './system.ts'
@@ -19,6 +19,7 @@ import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
 import { ChatGPTAccounts, ChatGPTError } from './chatgpt.ts'
 import { queryDeepSeekBalance } from './deepseek.ts'
+import { connectedPlans } from '@cete/contracts/plan-limits.ts'
 import { planUsage } from './plan-usage.ts'
 import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
@@ -66,8 +67,8 @@ function syncWindowChrome() {
 }
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
-let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
-let peek: ReturnType<typeof attachPeek> | undefined
+let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme, antigravity: false }
+let panels: ReturnType<typeof attachTray> | undefined
 let preferences: Preferences
 let accounts: ChatGPTAccounts
 let integrations: ExtensionRegistry
@@ -96,7 +97,7 @@ let memory: WindowMemory
 /** The window was maximized last time but has not been shown yet. Maximizing would show it. */
 let maximizeFirst = false
 function show() {
-  peek?.hide()
+  panels?.hide()
   setTrayIcon(false)
   if (window?.isMinimized()) window.restore()
   if (maximizeFirst) { maximizeFirst = false; window?.maximize() }
@@ -177,6 +178,18 @@ async function checkActivity(busy: boolean) {
   stop()
 }
 
+/** Bring the saved choices in line with the models the signed-in ChatGPT account offers now. */
+function followChatGPT(listed: boolean) {
+  const current = preferences.publicSettings()
+  const models = current.enabledModels.chatgpt ?? []
+  if (models.length && listed) {
+    preferences.save({ updateProvider: { id: 'chatgpt', models, enabled: models } })
+  } else if (!models.length && current.provider === 'chatgpt') {
+    const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
+    preferences.save({ provider: next as typeof current.provider || official })
+  }
+}
+
 function receive(message: Reply) {
   if (message.kind === 'access') {
     const child = worker
@@ -205,7 +218,7 @@ function receive(message: Reply) {
     )
     return
   }
-  if (message.kind === 'overview') return peek?.update(appearance, message.summary)
+  if (message.kind === 'overview') return panels?.update(message.summary)
   if (message.kind === 'activity') return void checkActivity(message.busy)
   if (message.kind === 'ready' || message.kind === 'startup-failure') return
   if (message.kind === 'snapshot-failed') {
@@ -289,17 +302,29 @@ const terminals = new Terminals(process.platform === 'darwin' ? join(__dirname, 
   return response.ok ? (await response.json() as { folder?: string }).folder : undefined
 }, (channel, id, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, id, value) })
 
+const plans = () => connectedPlans({
+  chatGPT: !!accounts.status().active, antigravity: appearance.antigravity, windows: process.platform === 'win32',
+})
+
 function setTray(enabled: boolean) {
   if (!enabled) {
-    peek?.dispose()
-    peek = undefined
+    panels?.dispose()
+    panels = undefined
     tray?.destroy()
     tray = undefined
     return
   }
   if (tray) return
   tray = new Tray(trayIcon(false))
-  peek = attachPeek(tray, () => post({ kind: 'overview' }), settings => settings ? run('settings') : show())
+  panels = attachTray(tray, {
+    appearance: () => appearance,
+    plans,
+    refresh() {
+      post({ kind: 'overview' })
+      for (const source of plans()) void planUsage(source)?.then(rows => panels?.limits(source, rows))
+    },
+    open: settings => settings ? run('settings') : show(),
+  })
   if (process.platform !== 'win32') tray.setToolTip('Cete')
   tray.on('click', show)
   refreshTrayMenu()
@@ -315,7 +340,7 @@ function setTrayIcon(waiting: boolean) {
 }
 
 function refreshTrayMenu() {
-  tray?.setContextMenu(Menu.buildFromTemplate(trayMenu(text, preferences.publicSettings().startAtLogin, {
+  panels?.setMenu(Menu.buildFromTemplate(trayMenu(text, preferences.publicSettings().startAtLogin, {
     open: show, run, login: startAtLogin => { saveSettings({ startAtLogin }) },
   })))
 }
@@ -363,12 +388,12 @@ function registerSettings(backups: BackupManager) {
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
     const switched = language !== appearance.language
-    appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme }
+    appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme, antigravity: value.antigravity === true }
     if (switched) configure()
     nativeTheme.themeSource = theme
     syncWindowChrome()
     if (switched) refreshSystemMenus()
-    peek?.hide()
+    panels?.hide()
   })
   ipcMain.handle('backup:status', event => { trusted(event); return backups.status() })
   ipcMain.handle('backup:cancel', event => { trusted(event); backups.cancel() })
@@ -404,14 +429,7 @@ function registerSettings(backups: BackupManager) {
       }
       const result = await accounts.manage(action)
       if (refresh && result === 'ok') post({ kind: 'chatgpt-session', client: action.client, action: 'refresh' })
-      const current = preferences.publicSettings()
-      const models = current.enabledModels.chatgpt ?? []
-      if (models.length && result === 'ok') {
-        preferences.save({ updateProvider: { id: 'chatgpt', models, enabled: models } })
-      } else if (!models.length && current.provider === 'chatgpt') {
-        const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
-        preferences.save({ provider: next as typeof current.provider || official })
-      }
+      followChatGPT(result === 'ok')
       return result
     } catch (error) { return error instanceof ChatGPTError ? error.step : 'error' }
     finally {
@@ -724,6 +742,12 @@ async function start() {
   window.on('closed', () => { window = undefined; app.quit() })
   if (!unseen) setTray(true)
   launchWorker()
+  void accounts.refreshModels().then(changed => {
+    if (!changed || quitting) return
+    followChatGPT(true)
+    configure()
+    window?.webContents.send('settings:changed', preferences.publicSettings())
+  }).catch(() => undefined)
 }
 
 if (app.requestSingleInstanceLock()) {

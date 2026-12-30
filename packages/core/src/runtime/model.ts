@@ -15,6 +15,7 @@ export interface Input {
   tools?: ToolSchema[]
   signal?: AbortSignal
   reasoningEffort?: string
+  fast?: boolean
   maxTokens?: number
   temperature?: number
 }

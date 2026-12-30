@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { IconName } from '../components/ui/icons.tsx'
 import { t } from '../i18n/index.ts'
 import { defaultTheme, isThemeName, type ThemeName } from '../themes/index.ts'
 
@@ -25,13 +26,19 @@ function storedChoice<T extends string | number>(choices: readonly (readonly [T,
 }
 
 export const sidebarButtons = {
-  locate: '定位当前会话', fold: '展开或收起分组', filters: '排序与显示', collapse: '收起侧栏',
+  collapse: '收起侧栏', locate: '定位当前会话', fold: '展开或收起分组', filters: '排序与显示',
 }
 export type SidebarButton = keyof typeof sidebarButtons
+/** Every saved profile holds an order. This one was the default until the buttons moved to the left edge. */
+const formerOrder = 'locate,fold,filters,collapse'
 export const navigationButtons = {
   new: '新会话', search: '搜索', inbox: '收件箱', dock: '鱼才码头', plugins: '插件', memory: '记忆',
 }
 export type NavigationButton = keyof typeof navigationButtons
+export const buttonIcons = {
+  locate: 'locate', fold: 'fold', filters: 'filter', collapse: 'sidebar',
+  new: 'compose', search: 'search', inbox: 'mail', dock: 'fish', plugins: 'wrench', memory: 'brain',
+} as const satisfies Record<SidebarButton | NavigationButton, IconName>
 
 function knownButtons<T extends string>(value: unknown, ids: T[]): T[] {
   return Array.isArray(value) ? [...new Set(value.filter(id => ids.includes(id)))] : []
@@ -41,8 +48,10 @@ function orderedButtons<T extends string>(value: unknown, ids: T[]): T[] {
 }
 
 export interface WorkbenchPreferences {
-  codexUsage: boolean
-  antigravityUsage: boolean
+  /** Whether the local Antigravity is connected. ChatGPT keeps its own accounts. */
+  antigravity: boolean
+  /** Models kept at hand in the model list, as provider/model. */
+  starredModels: string[]
   buttonOrder: SidebarButton[]
   hiddenButtons: SidebarButton[]
   navigationOrder: NavigationButton[]
@@ -75,7 +84,7 @@ export interface WorkbenchPreferences {
 
 export const defaults: WorkbenchPreferences = {
   buttonOrder: Object.keys(sidebarButtons) as SidebarButton[], hiddenButtons: [],
-  codexUsage: false, antigravityUsage: false,
+  antigravity: false, starredModels: [],
   navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
@@ -89,13 +98,14 @@ function read(): WorkbenchPreferences {
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
-    values.codexUsage = stored.codexUsage === true
-    values.antigravityUsage = stored.antigravityUsage === true
+    // Earlier versions only had a switch for its limits.
+    values.antigravity = (stored.antigravity ?? stored.antigravityUsage) === true
+    if (Array.isArray(stored.starredModels)) values.starredModels = stored.starredModels.filter((key: unknown) => typeof key === 'string')
     for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'sessionPreview', 'sound'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme
-    values.buttonOrder = orderedButtons(stored.buttonOrder, defaults.buttonOrder)
+    if (String(stored.buttonOrder) !== formerOrder) values.buttonOrder = orderedButtons(stored.buttonOrder, defaults.buttonOrder)
     values.hiddenButtons = knownButtons(stored.hiddenButtons, defaults.buttonOrder)
     values.navigationOrder = orderedButtons(stored.navigationOrder, defaults.navigationOrder)
     values.hiddenNavigation = knownButtons(stored.hiddenNavigation, defaults.navigationOrder)

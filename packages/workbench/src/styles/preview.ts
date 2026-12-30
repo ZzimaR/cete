@@ -77,7 +77,7 @@ export const previewStyles = `
   color: var(--cete-fg-3); border-radius: 6px; transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_preview_tabs > div:hover { background: var(--cete-hover); color: var(--cete-fg-2); }
-.cete_preview_tabs > div[data-selected=true] { background: var(--cete-subtle); color: var(--cete-fg); }
+.cete_preview_tabs > div[data-selected=true] { background: var(--cete-selected); color: var(--cete-fg); }
 .cete_preview_tabs [role=tab] {
   display: flex; gap: 6px; align-items: center; min-width: 0; height: 30px; padding: 0 26px 0 9px;
   background: none; border: 0; border-radius: inherit; font: inherit; font-size: 13px; color: inherit; cursor: pointer;
@@ -136,7 +136,7 @@ export const previewStyles = `
   font: inherit; color: inherit; background: transparent; border: none; border-radius: 6px;
 }
 .cete_file_tools button:hover { background: var(--cete-hover); color: var(--cete-fg); }
-.cete_file_tools button[aria-pressed=true] { background: var(--cete-subtle); color: var(--cete-fg); }
+.cete_file_tools button[aria-pressed=true] { background: var(--cete-selected); color: var(--cete-fg); }
 .cete_file_modes { display: flex; gap: 3px; }
 .cete_file_preview footer { border-top: 1px solid var(--cete-line); gap: 14px; padding: 8px 16px; }
 .cete_file_doc, .cete_file_source {

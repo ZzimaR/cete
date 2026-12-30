@@ -4,8 +4,7 @@ export const sessionStyles = `
 .cete_sidebar[data-rail] {
   display: grid; grid-template: auto auto minmax(0, 1fr) auto / var(--cete-rail-w) minmax(0, 1fr);
 }
-.cete_sidebar[data-rail] > :is(.cete_brand, .cete_sidebar_foot) { grid-column: 1 / -1; }
-.cete_sidebar[data-rail] > .cete_brand { padding-left: max(16px, var(--cete-frame-leading, 16px)); }
+.cete_sidebar[data-rail] > :is(.cete_sidebar_top, .cete_sidebar_foot) { grid-column: 1 / -1; }
 .cete_sidebar[data-rail] > .cete_group_rail { grid-area: 2 / 1 / 4 / 2; }
 .cete_sidebar[data-rail] > .cete_sidebar_scroll { grid-area: 3 / 2; }
 .cete_sidebar[data-rail] .cete_viewer { padding-left: 0; }
@@ -70,13 +69,13 @@ export const sessionStyles = `
   }
 }
 .cete_sidebar .cete_item[data-selected=true] {
-  --cete-item-bg: var(--cete-session-selected);
+  --cete-item-bg: var(--cete-selected-rail);
   background: var(--cete-item-bg);
 }
 /* When its open session is listed below, only that session is highlighted. */
 .cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true] {
   --cete-item-bg: var(--cete-rail);
-  background: transparent; box-shadow: none;
+  background: transparent;
 }
 @media (hover: hover) {
   .cete_sidebar .cete_tree_node:has(.cete_tree_session[aria-current=true]) > .cete_item[data-selected=true]:hover { background: var(--cete-hover); }
@@ -107,9 +106,9 @@ export const sessionStyles = `
 }
 /* An open list shows by itself that it is open. The arrow appears when the pointer or the keyboard gets there. */
 @media (hover: hover) {
-  .cete_sidebar :is(.cete_tree_toggle, .cete_section_toggle > svg:first-child, .cete_recent_head > svg:first-child) { transition: opacity var(--cete-fast) ease; }
+  .cete_sidebar :is(.cete_tree_toggle, :is(.cete_section_toggle, .cete_recent_head) > svg) { transition: opacity var(--cete-fast) ease; }
   .cete_sidebar .cete_item:not(:hover, :focus-visible, :has(:focus-visible)) .cete_tree_toggle[aria-expanded=true],
-  .cete_sidebar :is(.cete_section_toggle, .cete_recent_head)[aria-expanded=true]:not(:hover, :focus-visible) > svg:first-child { opacity: 0; }
+  .cete_sidebar :is(.cete_section_head, .cete_recent_bar):not(:hover, :has(:focus-visible)) > [aria-expanded=true] > svg { opacity: 0; }
 }
 @media (max-height: 520px) {
   .cete_sessions_recent { margin-bottom: 5px; }
@@ -122,7 +121,6 @@ export const sessionStyles = `
 }
 .cete_recent_head span, .cete_session_row small, .cete_session_select svg, .cete_sessions_browser svg { flex: none; }
 .cete_recent_head { flex: 1; font-size: 12px; font-weight: 450; color: var(--cete-fg-3); padding: 7px var(--cete-row-pad); gap: 5px; }
-.cete_recent_head > svg:first-child { margin-right: calc((var(--cete-row-lead) - 12px) / 2 + var(--cete-row-gap) - 5px); }
 .cete_recent_head small { font-size: inherit; color: var(--cete-fg-4); }
 .cete_session_row small { margin-left: auto; font-size: 11px; color: var(--cete-fg-3); }
 .cete_sessions_recent svg { flex: none; }
@@ -191,9 +189,7 @@ export const sessionStyles = `
 .cete_session_placeholder, .cete_tree_sessions[data-loading]::before { visibility: hidden; }
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
-.cete_session_row[aria-current=true] {
-  background: var(--cete-session-selected);
-}
+.cete_session_row[aria-current=true] { background: var(--cete-selected-rail); }
 .cete_session_row[aria-current=true] svg, .cete_session_select > svg:first-child,
 .cete_session_result button[aria-pressed=true] { color: var(--cete-accent); }
 .cete_session_row:not([aria-current=true]):hover, .cete_session_select:hover,
@@ -366,12 +362,12 @@ export const sessionStyles = `
 .cete_sessions_browser form { width: 100%; }
 .cete_sessions_browser form input { flex: 1; min-width: 0; }
 .cete_session_result { border-radius: 10px; gap: 1px; padding: 3px 4px; }
-.cete_session_result[data-current=true] { background: var(--cete-active); }
+.cete_session_result[data-current=true] { background: var(--cete-selected); }
 .cete_session_hit { flex-direction: column; align-items: flex-start; flex: 1; gap: 3px; }
 .cete_session_hit > * { max-width: 100%; }
 .cete_session_hit small { font-size: 11px; color: var(--cete-fg-3); }
 .cete_session_excerpt { max-height: 180px; overflow-y: auto; margin: 8px 0; }
-.cete_session_excerpt button[aria-pressed=true] { background: var(--cete-active); color: var(--cete-accent); }
+.cete_session_excerpt button[aria-pressed=true] { background: var(--cete-selected); }
 .cete_sessions_browser .cete_modal_body > .cete_segment { margin-bottom: 12px; }
 .cete_session_excerpt svg { flex: none; }
 .cete_sessions_browser textarea.cete_input { display: block; margin: 8px 0; min-height: 110px; resize: vertical; }
@@ -381,7 +377,7 @@ export const sessionStyles = `
 .cete_session_tag_edit, .cete_session_tag_edit label { display: flex; align-items: center; gap: 8px; }
 .cete_session_tag_edit label { min-width: 96px; cursor: pointer; }
 .cete_session_tag_edit .cete_input { min-width: 0; flex: 1; }
-.cete_sidebar > .cete_brand { position: relative; }
+.cete_sidebar > .cete_sidebar_top { position: relative; }
 .cete_locate_notice { position: absolute; inset: 100% 6px auto; z-index: 5; }
 .cete_group_dialog { width: min(360px, 100%); }
 .cete_modal .cete_group_form { gap: 12px; }
@@ -391,9 +387,9 @@ export const sessionStyles = `
   font-size: 12px; font-style: normal; font-weight: 400; color: var(--cete-fg-3);
 }
 .cete_sidebar .cete_recent_bar .cete_icon_btn.cete_list_trigger,
-.cete_sidebar .cete_brand_actions .cete_icon_btn.cete_list_trigger { opacity: 1; color: var(--cete-fg-3); }
+.cete_sidebar .cete_sidebar_top .cete_icon_btn.cete_list_trigger { opacity: 1; color: var(--cete-fg-3); }
 .cete_sidebar .cete_recent_bar .cete_list_trigger:is([aria-expanded=true],[data-filtered=true]),
-.cete_sidebar .cete_brand_actions .cete_list_trigger:is([aria-expanded=true],[data-filtered=true]) {
+.cete_sidebar .cete_sidebar_top .cete_list_trigger:is([aria-expanded=true],[data-filtered=true]) {
   background: var(--cete-active); color: var(--cete-fg);
 }
 .cete_list_menu { width: min(290px, 100vw - 16px); }

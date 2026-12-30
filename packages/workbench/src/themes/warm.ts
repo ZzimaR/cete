@@ -8,7 +8,6 @@ export const warm: Theme = {
     rail: ['#f1f0ec', '#191918'],
     surface: ['#ffffff', '#282826'],
     'surface-2': ['#f3f2ee', '#30302e'],
-    'session-selected': ['#e2e1dd', '#292927'],
     accent: ['#1d1d1c', '#f5f4ef'],
     'on-accent': ['#ffffff', '#1b1b1a'],
     fg: ['#1d1d1c', '#f0efe9'],

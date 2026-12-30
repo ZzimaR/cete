@@ -17,7 +17,9 @@ export interface ResolvedRoute {
   temperature?: number
   maxTokens?: number
   contextWindow?: number
+  compactAt?: number
   reasoningEffort?: string
+  fast?: boolean
 }
 
 /** DeepSeek is offered before it has a key, so that the first thing a person sees is not an empty list. */
@@ -53,11 +55,11 @@ export async function listModels(ctx: Context): Promise<{
     return { models: [], defaultSelection }
   }
 
-  const resolveCapabilities = async (providerId: string, modelId: string): Promise<Pick<AvailableModelInfo, 'reasoning' | 'contextWindow'>> => {
+  const resolveCapabilities = async (providerId: string, modelId: string): Promise<Pick<AvailableModelInfo, 'reasoning' | 'contextWindow' | 'compactAt'>> => {
     if (typeof llm.resolveModelInfo !== 'function') return {}
     try {
       const info = await llm.resolveModelInfo(providerId, modelId)
-      const contextWindow = info?.context?.contextWindow
+      const { contextWindow, compactAt } = info?.context ?? {}
       const efforts = info?.reasoning?.efforts
       const reasoning = efforts?.length
         ? {
@@ -69,7 +71,7 @@ export async function listModels(ctx: Context): Promise<{
           ...(info?.reasoning?.defaultEffort ? { defaultEffort: String(info.reasoning.defaultEffort) } : {}),
         }
         : undefined
-      return { ...(contextWindow ? { contextWindow } : {}), ...(reasoning ? { reasoning } : {}) }
+      return { ...(contextWindow ? { contextWindow } : {}), ...(compactAt ? { compactAt } : {}), ...(reasoning ? { reasoning } : {}) }
     } catch {
       // Adapter does not expose extended model metadata
     }
@@ -88,6 +90,7 @@ export async function listModels(ctx: Context): Promise<{
           id: m.id,
           name: m.name,
           ...(m.description ? { description: m.description } : {}),
+          ...(m.fast ? { fast: true, ...(m.fastDefault ? { fastDefault: true } : {}) } : {}),
           supportsImages: Array.isArray(m.inputModalities) ? m.inputModalities.includes('image') : undefined,
           ...await resolveCapabilities(m.provider, m.id),
           available: !unavailableReason,
@@ -120,10 +123,12 @@ export function effectiveSelection(cfg: Pick<ResolvedCeteConfig, 'defaultProvide
   return host?.provider === provider && host.model === model ? host : { provider, model }
 }
 
-export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, { purpose, effort: chosen }: {
+export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string }, cfg: ResolvedCeteConfig, { purpose, effort: chosen, fast }: {
   purpose?: 'routing'
   /** Reasoning strength of the current session. Ignored by models that do not have it. */
   effort?: string
+  /** Quicker replies in the current session. Without a value the model decides. */
+  fast?: boolean
 } = {}): Promise<ResolvedRoute> {
   const mc = bot.modelConfig
   if (mc.source === 'custom') {
@@ -184,8 +189,10 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     provider,
     model,
     contextWindow: selected?.contextWindow,
+    ...(selected?.compactAt ? { compactAt: selected.compactAt } : {}),
     ...(mc.temperature !== undefined ? { temperature: mc.temperature } : {}),
     ...(mc.maxTokens !== undefined ? { maxTokens: mc.maxTokens } : {}),
     ...(effort ? { reasoningEffort: effort } : {}),
+    ...(selected?.fast && (fast ?? selected.fastDefault) ? { fast: true } : {}),
   }
 }

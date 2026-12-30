@@ -119,14 +119,15 @@ export function textMenu(page: WebContents, params: ContextMenuParams, text: Tex
   return items
 }
 
+/** Each entry has an id, which picks its icon where Cete draws the menu itself. */
 export function trayMenu(text: Text, startAtLogin: boolean, actions: { open(): void; run: Run; login(enabled: boolean): void }): MenuItemConstructorOptions[] {
   return [
-    { label: text('打开 Cete', 'Open Cete'), click: actions.open },
-    { label: text('新会话', 'New Session'), click: () => actions.run('new') },
+    { id: 'open', label: text('打开 Cete', 'Open Cete'), click: actions.open },
+    { id: 'new', label: text('新会话', 'New Session'), click: () => actions.run('new') },
     { type: 'separator' },
-    { label: text('设置…', 'Settings…'), click: () => actions.run('settings') },
-    { label: text('开机时启动', 'Start at Sign-in'), type: 'checkbox', checked: startAtLogin, click: item => actions.login(item.checked) },
+    { id: 'settings', label: text('设置…', 'Settings…'), click: () => actions.run('settings') },
+    { id: 'login', label: text('开机时启动', 'Start at Sign-in'), type: 'checkbox', checked: startAtLogin, click: item => actions.login(item.checked) },
     { type: 'separator' },
-    { label: text('退出 Cete', 'Quit Cete'), click: () => app.quit() },
+    { id: 'quit', label: text('退出 Cete', 'Quit Cete'), click: () => app.quit() },
   ]
 }

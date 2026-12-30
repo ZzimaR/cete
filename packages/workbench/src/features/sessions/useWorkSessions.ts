@@ -176,7 +176,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       row.id === key ? { ...row, ...saved, permission: saved.permission } : row)))
   }
   /** Preferences of the open session, which also exist before its first message. */
-  const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
+  const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'fast' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
     if (!active || creating.current.has(key)) throw new Error(t("设置未保存"))
     const change = (row: WorkSession): WorkSession => row.id === key || row.id === active.confirmedId
       ? { ...row, ...fields } : row
@@ -191,6 +191,8 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   /** An empty level follows the agent's default. */
   const setEffort = (reasoningEffort: string) => prefer({ reasoningEffort: reasoningEffort || undefined },
     sessionId => ceteApi.changeSession({ action: 'effort', botId: targetId, sessionId, reasoningEffort }))
+  const setFast = (fast: boolean) => prefer({ fast },
+    sessionId => ceteApi.changeSession({ action: 'fast', botId: targetId, sessionId, fast }))
   const setPlanMode = (planMode: boolean) => prefer({ planMode: planMode || undefined },
     sessionId => ceteApi.changeSession({ action: 'plan', botId: targetId, sessionId, planMode }))
   const createProject = async (botId: string, cwd: string, title: string, permission?: SessionAccess['permission']) =>
@@ -235,7 +237,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       const session = await ceteApi.changeSession({
         project: active.project, permission: active.permission,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
-        reasoningEffort: active.reasoningEffort, planMode: active.planMode,
+        reasoningEffort: active.reasoningEffort, fast: active.fast, planMode: active.planMode,
       })
       if (!session.id || session.targetId !== targetId || session.legacy) throw new Error(t("创建会话失败"))
       // The server has fixed the mode even if submission fails and the draft must be retried.
@@ -266,7 +268,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
-    operation, setOperation, drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, setPlanMode, openProject, createProject,
+    operation, setOperation, drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, setFast, setPlanMode, openProject, createProject,
     key, active, discardEmpty, sorted, refresh, refreshAll, start, choose, setMode, save, pin, pins,
     browser, browserScope, setBrowser, openBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),

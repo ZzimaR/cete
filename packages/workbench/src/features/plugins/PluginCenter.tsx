@@ -8,11 +8,13 @@ import { Empty } from '../../components/ui/ui.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { t } from '../../i18n/index.ts'
-import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
-import { SettingGroup, SettingRow, Toggle } from '../settings/rows.tsx'
-import { PlanUsage } from '../models/PlanUsage.tsx'
+import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { ProviderMark } from '../models/ProviderMark.tsx'
+import { SettingGroup, SettingRow } from '../settings/rows.tsx'
 import { SkillCenter, type SkillCenterProps } from '../skills/SkillCenter.tsx'
+import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
+import { PlanPluginCard, PlanPluginDetail, planPlugins } from './PlanPlugins.tsx'
 
 function endpoint(item: ServiceDraft) {
   return 'url' in item ? item.url : [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
@@ -25,8 +27,17 @@ function newer(next: string, current: string) {
   return at >= 0 && a![at]! > b![at]!
 }
 
-function Plugin({ plugin, installed, approve, cancel, manage, connect, added }: {
-  plugin: PluginBundle; installed?: PluginBundle; approve?: () => void; cancel?: () => void; manage: Manage
+/** What a plugin brings, such as "2 个技能 · 1 个智能体". */
+function contents({ skills, agents, services }: PluginBundle) {
+  return [
+    skills.length && (skills.length === 1 ? t("1 个技能") : t("{count} 个技能", { count: skills.length })),
+    agents.length && (agents.length === 1 ? t("1 个智能体") : t("{count} 个智能体", { count: agents.length })),
+    services.length && (services.length === 1 ? t("1 个服务") : t("{count} 个服务", { count: services.length })),
+  ].filter(Boolean).join(' · ')
+}
+
+function Plugin({ plugin, installed, approve, back, manage, connect, added }: {
+  plugin: PluginBundle; installed?: PluginBundle; approve?: () => void; back: () => void; manage: Manage
   connect: (item: ServiceDraft) => void; added: () => void
 }) {
   const [confirm, setConfirm] = useState(false)
@@ -45,45 +56,39 @@ function Plugin({ plugin, installed, approve, cancel, manage, connect, added }: 
     return !before ? <span className="cete_chip" data-tone="warn">{t("新增")}</span>
       : JSON.stringify(before) !== JSON.stringify(item) ? <span className="cete_chip" data-tone="warn">{t("有改动")}</span> : undefined
   }
-  return <SettingGroup title={plugin.name + ' · ' + (installed && installed.version !== plugin.version ? installed.version + ' → ' : '') + plugin.version} action={!approve &&
-    <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'export', id: plugin.id })}>
-      <Icon name="external" size={14} />{t("导出清单")}</button>}>
-    {plugin.services.map(item => <SettingRow key={item.id} label={<>{item.id}{mark('services', item)}</>} hint={endpoint(item)}>
-      {!approve && <button type="button" className="cete_btn" onClick={() => connect(item)}>{t("配置服务")}</button>}
-    </SettingRow>)}
-    {plugin.skills.map(skill => <SettingRow key={skill.name} label={<>{t("技能") + ' · ' + skill.name}{mark('skills', skill)}</>} hint={skill.instructions}>
-      {!approve && <button type="button" className="cete_btn" onClick={() => void create(() => ceteApi.saveSkill(skill))}>{t("添加技能")}</button>}
-    </SettingRow>)}
-    {plugin.agents.map(bot => <SettingRow key={bot.name} label={<>{t("智能体") + ' · ' + bot.name}{mark('agents', bot)}</>} hint={bot.systemPrompt}>
-      {!approve && <button type="button" className="cete_btn" onClick={() => void create(() =>
-        ceteApi.saveBot({ ...bot, mode: 'chat' }))}>{t("创建智能体")}</button>}
-    </SettingRow>)}
-    {(message || problem) && <div className="cete_set_block"><Notice tone={problem ? 'error' : 'success'}>{problem || message}</Notice></div>}
-    {approve ? <div className="cete_set_block"><Notice tone="warning" title={t("安装前请核对以上内容")} actions={<>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("取消")}</button>
+  const row = (key: string, label: string, hint: string, badge: React.ReactNode, act: string, run: () => void) =>
+    <SettingRow key={key} label={<>{label}{badge}</>} hint={hint}>
+      {!approve && <button type="button" className="cete_btn" onClick={run}>{act}</button>}
+    </SettingRow>
+  return <PluginDetail mark={<ProviderMark name={plugin.name} />} name={plugin.name} summary={plugin.description ?? contents(plugin)} back={back}
+    facts={[
+      [t("版本"), installed && installed.version !== plugin.version ? installed.version + ' → ' + plugin.version : plugin.version],
+      [t("包含"), contents(plugin)], [t("标识"), plugin.id],
+    ]}
+    actions={!approve && <>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'export', id: plugin.id })}>{t("导出清单")}</button>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(true)}>{t("卸载")}</button>
+    </>}>
+    {confirm && <Notice tone="warning" actions={<>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'uninstall', id: plugin.id })}>{t("确认卸载")}</button>
+    </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice>}
+    {(message || problem) && <Notice tone={problem ? 'error' : 'success'}>{problem || message}</Notice>}
+    {plugin.skills.length > 0 && <SettingGroup title={t("技能")}>{plugin.skills.map(skill =>
+      row(skill.name, skill.name, skill.instructions, mark('skills', skill), t("添加技能"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
+    {plugin.agents.length > 0 && <SettingGroup title={t("智能体")}>{plugin.agents.map(bot =>
+      row(bot.name, bot.name, bot.systemPrompt, mark('agents', bot), t("创建智能体"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
+    {plugin.services.length > 0 && <SettingGroup title={t("MCP 服务")}>{plugin.services.map(item =>
+      row(item.id, item.id, endpoint(item), mark('services', item), t("配置服务"), () => connect(item)))}</SettingGroup>}
+    {approve && <Notice tone="warning" title={t("安装前请核对以上内容")} actions={<>
+      <button type="button" className="cete_btn cete_btn_sm" onClick={back}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={approve}>{t("确认安装")}</button>
     </>}>
       {t("安装或替换同名插件不会自动运行程序、访问网络或授权工具。服务需另行配置。")}
       {plugin.services.some(s => 'command' in s) && t("本地程序将以你的系统账户运行。")}
       {plugin.services.some(s => 'url' in s) && t("远程服务会收到你批准的工具参数。")}
-    </Notice></div> : confirm ? <div className="cete_set_block"><Notice tone="warning" actions={<>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(false)}>{t("取消")}</button>
-      <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'uninstall', id: plugin.id })}>{t("卸载")}</button>
-    </>}>{t("移除插件清单？单独配置的服务和已创建的副本会保留。")}</Notice></div> :
-      <div className="cete_extension_actions"><button type="button" className="cete_btn cete_btn_sm" onClick={() => setConfirm(true)}>{t("卸载")}</button></div>}
-  </SettingGroup>
-}
-
-function UsagePlugins() {
-  const prefs = useWorkbenchPreferences()
-  if (!navigator.userAgent.includes('Windows')) return null
-  return <SettingGroup title={t("套餐余量")} note={t("启用后，在此页或模型列表中每分钟通过本机官方客户端查询余量。不会发送对话。")}>
-    <Toggle label="Codex" hint={t("使用本机 Codex 应用的当前账号。账号和额度可能与 Cete 连接的 ChatGPT 不同。")}
-      value={prefs.codexUsage} onChange={codexUsage => updatePreferences({ codexUsage })} />
-    <Toggle label="Antigravity" hint={t("需要已登录的 Antigravity CLI。开启后可查看各模型组的余量。")}
-      value={prefs.antigravityUsage} onChange={antigravityUsage => updatePreferences({ antigravityUsage })} />
-    <PlanUsage expanded />
-  </SettingGroup>
+    </Notice>}
+  </PluginDetail>
 }
 
 export type PluginTab = 'installed' | 'market' | 'skills' | 'services'
@@ -106,6 +111,8 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const [draft, setDraft] = useState<ServiceDraft>()
   const [problem, setProblem] = useState('')
   const [detail, setDetail] = useState('')
+  /** The plugin whose page is open, by its id. A built-in one is named after its plan. */
+  const [opened, setOpened] = useState('')
   const loadBots = () => void ceteApi.listBots().then(rows => setBots(rows.filter(row => row.kind === 'bot' && row.mode === 'agent')))
     .catch(() => setProblem(t("无法读取智能体列表。")))
   const manage: Manage = async input => {
@@ -122,7 +129,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     finally { setBusy(false) }
   }
   useEffect(() => { void manage({ action: 'list' }); loadBots() }, [])
-  const reset = () => { setDraft(undefined); setProblem(''); setState(prev => ({ ...prev, preview: undefined })) }
+  const reset = () => { setOpened(''); setDraft(undefined); setProblem(''); setState(prev => ({ ...prev, preview: undefined })) }
   const connect = (service: ServiceDraft) => {
     if (state.servers.some(s => s.id === service.id)) { setProblem(t("服务标识已存在，请先管理原服务。")); return }
     setTab('services')
@@ -135,6 +142,8 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     reset(); setTab(next)
     if (next === 'market' && !state.market) void manage({ action: 'market' })
   }
+  const plugin = state.plugins.find(item => item.id === opened)
+  const plan = planPlugins.find(id => id === opened)
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
     <Icon name="folder" size={15} />{t("从文件夹安装")}</button>
   return <fieldset className="cete_extensions" disabled={busy} aria-busy={busy}>
@@ -142,8 +151,9 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       { id: 'skills', label: t("技能") }, { id: 'services', label: t("MCP 服务") }]} />
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("处理中…")}</div>}
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
-    {state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} cancel={reset} approve={async () => {
-      if (await manage({ action: 'install', ticket: state.ticket! })) setTab('installed')
+    {state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} back={reset} approve={async () => {
+      const { id } = state.preview!
+      if (await manage({ action: 'install', ticket: state.ticket! })) { setTab('installed'); setOpened(id) }
     }} /> : tab === 'skills' ? <SkillCenter {...props} /> : tab === 'services' ? draft ? <ServiceEditor initial={draft} bots={bots} manage={manage} close={reset}
       existing={state.servers.find(s => s.id === draft.id)} taken={state.servers.map(s => s.id)} /> :
       <SettingGroup title={t("服务列表")} note={t("只向获授权的智能体提供工具，每次调用仍需批准。")} action={
@@ -158,26 +168,31 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
         </SettingRow>)}
         {!busy && !state.servers.length && <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有 MCP 服务")}>
           {t("连接本地程序或远程服务，再选择工具和智能体。")}</Empty>}
-      </SettingGroup> : tab === 'installed' ? <>
-        {state.plugins.length > 0 ? <div className="cete_extension_actions">{fromFolder}</div>
-          : !busy && <div>
-            <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有安装插件")}>{t("插件可以带来技能、智能体和 MCP 服务。")}</Empty>
-            <div className="cete_extension_actions" data-center="">
-              <button type="button" className="cete_btn cete_btn_primary" onClick={() => open('market')}>{t("浏览插件市场")}</button>{fromFolder}
-            </div>
-          </div>}
-        {state.plugins.map(plugin => <Plugin key={plugin.id} {...shared} plugin={plugin} />)}
-        <UsagePlugins />
+      </SettingGroup> : tab === 'installed' ? plan ? <PlanPluginDetail id={plan} back={reset} />
+        : plugin ? <Plugin key={plugin.id} {...shared} plugin={plugin} back={reset} /> : <>
+        <SettingGroup title={t("连接订阅方案")}>
+          <PluginGrid>{planPlugins.map(id => <PlanPluginCard key={id} id={id} open={() => setOpened(id)} />)}</PluginGrid>
+        </SettingGroup>
+        <SettingGroup title={t("我的插件")} action={state.plugins.length > 0 && fromFolder}>
+          {state.plugins.length ? <PluginGrid>{state.plugins.map(item => <PluginCard key={item.id} mark={<ProviderMark name={item.name} />} name={item.name}
+            summary={item.description ?? contents(item)} note={item.version + (item.description ? ' · ' + contents(item) : '')} open={() => setOpened(item.id)} />)}</PluginGrid>
+            : !busy && <div>
+              <Empty lead={<Icon name="wrench" size={21} />} title={t("还没有安装插件")}>{t("插件可以带来技能、智能体和 MCP 服务。")}</Empty>
+              <div className="cete_extension_actions" data-center="">
+                <button type="button" className="cete_btn cete_btn_primary" onClick={() => open('market')}>{t("浏览插件市场")}</button>{fromFolder}
+              </div>
+            </div>}
+        </SettingGroup>
       </> : <SettingGroup title={t("可用插件")} note={t("下载后会校验版本和 SHA-256，安装前可审查清单。")}
-        action={<button type="button" className="cete_icon_btn" aria-label={t("刷新")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
-        {state.market?.map(item => {
+        action={<button type="button" className="cete_icon_btn" title={t("刷新")} aria-label={t("刷新")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
+        {!!state.market?.length && <PluginGrid>{state.market.map(item => {
           const current = state.plugins.find(plugin => plugin.id === item.id)?.version
           const update = current && newer(item.version, current)
-          return <SettingRow key={item.id} label={<>{item.name}{current && <span className="cete_chip">{update ? t("可更新") : t("已安装")}</span>}</>}
-            hint={update ? current + ' → ' + item.version : item.version}>
-            <button type="button" className="cete_btn" onClick={() => void manage({ action: 'download', id: item.id })}>{update ? t("查看更新") : t("查看清单")}</button>
-          </SettingRow>
-        })}
+          return <PluginCard key={item.id} mark={<ProviderMark name={item.name} />} name={item.name} summary={item.description ?? t("打开查看包含的内容。")}
+            note={update ? current + ' → ' + item.version : item.version} open={() => void manage({ action: 'download', id: item.id })}>
+            {current && <span className="cete_chip" data-tone={update ? 'warn' : undefined}>{update ? t("可更新") : t("已安装")}</span>}
+          </PluginCard>
+        })}</PluginGrid>}
         {!busy && !state.market?.length && <Empty>{t("暂无可用插件")}</Empty>}
       </SettingGroup>}
   </fieldset>

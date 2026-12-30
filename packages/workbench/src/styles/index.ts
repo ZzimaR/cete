@@ -13,6 +13,7 @@ import { composerStyles } from './composer.ts'
 import { controlsStyles } from './controls.ts'
 import { tabStyles } from './tabs.ts'
 import { menuStyles } from './menu.ts'
+import { modelStyles } from './models.ts'
 import { noticeStyles } from './notice.ts'
 import { modalStyles } from './modal.ts'
 import { markdownStyles } from './markdown.ts'
@@ -68,6 +69,7 @@ export const CETE_CSS = [
   pageStyles,
   settingsStyles,
   providerStyles,
+  modelStyles,
 ].join('\n')
 
 export function ensureCeteStyles(): void {

@@ -75,7 +75,7 @@ try {
   await page.locator('.cete_provider_tile').filter({ hasText: 'ChatGPT' }).click()
   const login = page.getByRole('button', { name: 'Continue with ChatGPT' })
   await login.waitFor()
-  const usage = page.getByRole('link', { name: '查看方案用量' })
+  const usage = page.getByRole('link', { name: '管理用量' })
   assert.equal(await usage.count(), 0)
   await shot('account')
   await installChatGPTFixture(app, ['gpt-6.2-sol'])

@@ -34,6 +34,7 @@ export const keyPages: Record<BuiltInProviderId, string> = {
   moonshot: 'https://platform.moonshot.cn/console/api-keys',
   qwen: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
   zhipu: 'https://open.bigmodel.cn/usercenter/apikeys',
+  minimax: 'https://platform.minimax.cn/user-center/basic-information/interface-key',
   siliconflow: 'https://cloud.siliconflow.cn/account/ak',
   anthropic: 'https://platform.claude.com/settings/keys',
   chatgpt: 'https://chatgpt.com/settings/usage',

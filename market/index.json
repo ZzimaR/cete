@@ -2,7 +2,8 @@
   {
     "id": "review_notes",
     "name": "Review notes · 审查笔记",
-    "version": "1.0.0",
-    "sha256": "fc837e018ae680f60d7b0986e0eacbee1c6177de2f802add31678f6e99777edb"
+    "version": "1.0.1",
+    "description": "Turns review findings into a short report ordered by severity. 把审查发现整理成按严重程度排列的简短报告。",
+    "sha256": "4ce3a487c58eaf56f6852b0147c7cdb019156c99e0e181d32bc58e47d2c541b1"
   }
 ]

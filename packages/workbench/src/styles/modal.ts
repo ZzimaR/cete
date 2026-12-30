@@ -174,7 +174,7 @@ export const modalStyles = `
   gap: 9px;
   padding: 7px 9px;
   border-radius: 10px;
-  border: 0.5px solid var(--cete-line);
+  border: 1px solid var(--cete-line);
   background: transparent;
   color: var(--cete-fg);
   font: inherit;
@@ -186,8 +186,7 @@ export const modalStyles = `
 }
 .cete_member_pick > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_member_pick[data-active='true'] {
-  border-color: color-mix(in srgb, var(--cete-accent) 55%, transparent);
-  background: color-mix(in srgb, var(--cete-accent) 8%, transparent);
+  border-color: var(--cete-accent-ring);
 }
 .cete_check {
   width: 16px;
@@ -203,7 +202,7 @@ export const modalStyles = `
   font-variant-numeric: tabular-nums;
   line-height: 1;
   box-shadow: inset 0 0 0 1px var(--cete-line-strong);
-}
+}
 .cete_member_pick[data-active='true'] .cete_check { color: var(--cete-on-accent); background: var(--cete-accent); box-shadow: none; }
-
+
 `

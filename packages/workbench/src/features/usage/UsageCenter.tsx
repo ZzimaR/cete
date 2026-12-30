@@ -1,13 +1,18 @@
+import { PriceForm } from './PriceForm.tsx'
 import { UsageBars } from './UsageBars.tsx'
 import { UsageCalendar } from './UsageCalendar.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
+import type { QuotaSource } from '@cete/contracts/desktop.ts'
 import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '@cete/contracts/usage.ts'
 import { ceteApi } from '../../api/index.ts'
-import { deepSeekIcon } from '../models/logos.ts'
-import { ProviderUsage } from '../models/ProviderUsage.tsx'
+import { ProviderLogo } from '../models/ProviderMark.tsx'
+import { planNames } from '@cete/contracts/plan-limits.ts'
+import { PlanGlass, PlanLimits, usePlans, usePlanUsage } from '../models/PlanUsage.tsx'
+import { ProviderMark } from '../models/ProviderMark.tsx'
+import { ManageUsage } from '../models/ProviderUsage.tsx'
 import { displayBotName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
@@ -47,6 +52,15 @@ function splitModelId(id: string): { provider?: string; name: string } {
   return { provider: id.slice(0, idx), name: id.slice(idx + 1) }
 }
 
+/** What is left of a plan comes from the account behind it, so it also counts use outside Cete. */
+function Subscription({ source, children }: { source: QuotaSource; children?: ReactNode }) {
+  const rows = usePlanUsage(source)
+  return <article className="cete_subscription">
+    <header><PlanGlass source={source} rows={rows} /><strong>{planNames[source]}</strong></header>
+    <div><PlanLimits source={source} rows={rows} />{children}</div>
+  </article>
+}
+
 /** Enough rows to answer where most of it went. */
 const SHORT_LIST = 8
 
@@ -66,6 +80,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
   const [model, setModel] = useState('')
   const [all, setAll] = useState(false)
   const generation = useRef(0)
+  const plans = usePlans()
 
   async function load(change?: UsageChange) {
     const id = ++generation.current
@@ -114,10 +129,10 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
     : []
 
   const lead = (row: Breakdown) => {
-    if (group === 'model' && /deepseek/i.test(row.label)) return <span className="cete_usage_lead"><img src={deepSeekIcon} width={18} height={14} alt="" /></span>
     const entity = group === 'bot' || group === 'room' ? botById.get(row.label) : undefined
-    return entity ? avatarFor(entity, 24) : <span className="cete_usage_lead"><Icon size={15} name={
-      group === 'kind' ? KIND_ICONS[row.label] ?? 'sparkle' : GROUP_ICONS[group]} /></span>
+    const icon = <Icon size={15} name={group === 'kind' ? KIND_ICONS[row.label] ?? 'sparkle' : GROUP_ICONS[group]} />
+    return entity ? avatarFor(entity, 24) : <span className="cete_usage_lead">
+      {group === 'model' ? <ProviderLogo id={row.label.split('/')[0]} fallback={icon} /> : icon}</span>
   }
 
   const renderEntityTitle = (row: Breakdown) => {
@@ -134,6 +149,20 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
 
   return (
     <div className="cete_usage">
+      {(chatGPT || plans.length > 0) && <section className="cete_usage_part" aria-label={t("订阅额度")}>
+        <h3>{t("订阅额度")}</h3>
+        <p>{t("由各家账号统计，也包含在 Cete 之外的使用。")}</p>
+        <div className="cete_subscriptions">
+          {chatGPT && !plans.includes('codex') && <article className="cete_subscription">
+            <header><ProviderMark id="chatgpt" name="ChatGPT" /><strong>ChatGPT</strong></header>
+            <p>{t("Cete 中的 ChatGPT 请求使用这份额度。余量请在 ChatGPT 设置中查看。")} <ManageUsage /></p>
+          </article>}
+          {plans.map(source => <Subscription key={source} source={source}>
+            {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")} <ManageUsage /></p>}
+          </Subscription>)}
+        </div>
+      </section>}
+      <div className="cete_usage_part"><h3>{t("本机统计")}</h3><p>{t("只统计 Cete 发出的调用。费用按公开价格估算，不是账单。")}</p></div>
       <div className="cete_usage_toolbar">
         <Tabs kind="choice" label={t("统计范围")} value={date ? '' : range} onChange={key => { if (key) setRange(key as Range); setDate('') }} disabled={busy}
           items={(Object.keys(ranges) as Range[]).map(key => ({ id: key, label: ranges[key] }))} />
@@ -141,9 +170,6 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
         {busy && !data && <span className="cete_spinner" role="status" aria-label={t("正在加载…")} />}
       </div>
 
-      {chatGPT && <div className="cete_model_group"><header>
-        <strong>{t("ChatGPT 方案")}</strong><ProviderUsage provider="chatgpt" />
-      </header></div>}
       {error && <Notice tone="error">{error}</Notice>}
 
       {data && v && (
@@ -320,37 +346,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
                   onChange={e => setModel(e.target.value)}
                 />
               </label>
-              <form
-                className="cete_usage_form"
-                key={JSON.stringify([model, price])}
-                onSubmit={e => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  void load({
-                    price: {
-                      model: model.trim(),
-                      input: Number(form.get('input')),
-                      cached: Number(form.get('cached')),
-                      output: Number(form.get('output')),
-                    },
-                  })
-                }}
-              >
-                {(Object.keys(priceLabels) as (keyof typeof priceLabels)[]).map(key => (
-                  <label className="cete_field" key={key}>
-                    <span className="cete_label">{priceLabels[key]}</span>
-                    <input className="cete_input" required type="number" min="0" step="any" name={key} defaultValue={price?.[key]} />
-                  </label>
-                ))}
-                <div className="cete_usage_form_actions">
-                  <button className="cete_btn cete_btn_primary" disabled={busy || !model.trim()}>{t("保存价格")}</button>
-                  {price && (
-                    <button type="button" className="cete_btn cete_btn_danger" disabled={busy} onClick={() => void load({ removePrice: model })}>
-                      {t("移除自定义价格")}
-                    </button>
-                  )}
-                </div>
-              </form>
+              <PriceForm model={model} price={price} busy={busy} onChange={change => void load(change)} />
             </div>
           </details>
           </div>

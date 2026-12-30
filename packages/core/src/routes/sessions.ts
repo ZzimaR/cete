@@ -90,6 +90,9 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (action === 'effort' && typeof body.reasoningEffort === 'string') {
         return jsonResponse({ ok: true, session: store.setSessionEffort(botId, sessionId, body.reasoningEffort) })
       }
+      if (action === 'fast' && typeof body.fast === 'boolean') {
+        return jsonResponse({ ok: true, session: store.setSessionFast(botId, sessionId, body.fast) })
+      }
       if (action === 'organize') {
         return jsonResponse({ session: store.organizeSession(botId, sessionId, body) })
       }

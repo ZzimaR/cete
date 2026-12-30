@@ -12,13 +12,15 @@ export function MemoryOptions({ form }: { form: ConfigPageForm }) {
   const policy = read('memoryWritePolicy')
   const background = read('backgroundModelMode')
   const stopped = background === 'off'
+  // The model chosen on the models page is kept while learning is off.
+  const resumed = read('backgroundModel') ? 'custom' : 'follow_bot'
   const locked = readOnly || saving
   const atlas = read('memoryAtlas')
   // With the background model off, quoting would leave Chinese DMs without any recall, so both stop and resume together.
   const [held, setHeld] = useState(false)
   const quoting = policy === 'learn' && (atlas || (stopped && held))
   const setBackground = async (on: boolean) => {
-    const values: Partial<SettingValues> = { backgroundModelMode: on ? 'follow_bot' : 'off', ...(on ? held && { memoryAtlas: true } : atlas && { memoryAtlas: false }) }
+    const values: Partial<SettingValues> = { backgroundModelMode: on ? resumed : 'off', ...(on ? held && { memoryAtlas: true } : atlas && { memoryAtlas: false }) }
     if (await saveAll(values)) setHeld(!on && atlas)
   }
   // Settings outside the three common choices keep their own wording and stay visible.
@@ -28,7 +30,7 @@ export function MemoryOptions({ form }: { form: ConfigPageForm }) {
     void saveAll({
       memoryWritePolicy: next,
       // Quoting needs automatic saving and the background model. Another choice returns to ordinary recall.
-      ...(next === 'learn' ? { memoryAtlas: true, ...(stopped && { backgroundModelMode: 'follow_bot' }) } : atlas && { memoryAtlas: false }),
+      ...(next === 'learn' ? { memoryAtlas: true, ...(stopped && { backgroundModelMode: resumed }) } : atlas && { memoryAtlas: false }),
     })
   }
   return (
@@ -67,9 +69,9 @@ export function MemoryOptions({ form }: { form: ConfigPageForm }) {
             ? t("后台模型会筛选记忆并核对时效。在建议模式下，还会检查当前短消息中的长期约定，需确认后生效。会增加模型用量，关闭后仍可按关键词查找。")
             : t("让后台模型筛选相关记忆并核对时效，会增加模型用量。关闭后仍可按关键词查找。")}
           onChange={value => void save('semanticRecall', value)} />
-        {(stopped || background === 'follow_bot') && <Toggle label={t("后台学习模型")} disabled={locked} value={!stopped}
-          hint={t("跟随智能体的模型，会额外使用模型额度。关闭后，自动记住、整理和语义召回都会暂停。")}
-          onChange={value => void setBackground(value)} />}
+        <Toggle label={t("后台学习模型")} disabled={locked} value={!stopped}
+          hint={t("会额外使用模型额度。用哪个模型，在「模型」里选择。关闭后，自动记住、整理和语义召回都会暂停。")}
+          onChange={value => void setBackground(value)} />
       </details>
     </SettingGroup>
   )

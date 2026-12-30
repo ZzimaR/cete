@@ -1,7 +1,8 @@
 export const sidebarStyles = `
 /* ── Sidebar ────────────────────────────────────────────────────────────────── */
 /* Every row has the same two columns: a mark centered in the lead, then text. Center a mark of width W
-   with margin-inline: calc((var(--cete-row-lead) - W) / 2). test/browser/sidebar.mjs measures the result. */
+   with margin-inline: calc((var(--cete-row-lead) - W) / 2). A heading starts where the marks below it do, so it
+   reads as one level up. test/ui/sidebar.mjs in the desktop app measures the result. */
 .cete_sidebar {
   --cete-row-h: 34px;
   --cete-row-x: 10px;
@@ -38,21 +39,15 @@ export const sidebarStyles = `
 .cete_sidebar_resize:is(:hover,:active,:focus-visible)::after { opacity: .6; }
 .cete_shell:has(.cete_sidebar_resize:active) { cursor: col-resize; user-select: none; }
 
-.cete_brand {
+/* The buttons start where the marks of the rows below do. The button that opens a closed sidebar takes the same place. */
+.cete_sidebar_top {
   height: 52px;
-  padding: 0 10px 0 max(20px, var(--cete-frame-leading, 20px));
+  padding: 0 10px 0 max(18px, var(--cete-frame-leading, 18px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 9px;
   flex: none;
 }
-.cete_brand_actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.cete_brand_logo { display: inline-flex; }
+.cete_sidebar_top > div { display: inline-flex; align-items: center; gap: 2px; }
 
 .cete_sidebar_scroll {
   flex: 1;
@@ -92,16 +87,14 @@ export const sidebarStyles = `
   min-height: 24px;
   display: inline-flex;
   align-items: center;
-  gap: var(--cete-row-gap);
+  gap: 5px;
   color: var(--cete-fg-3);
   font: inherit;
   font-size: 12px;
   font-weight: 450;
   cursor: pointer;
 }
-.cete_section_toggle > svg:first-child, .cete_recent_head > svg:first-child {
-  flex: none; width: 12px; height: 12px; margin-inline: calc((var(--cete-row-lead) - 12px) / 2);
-}
+:is(.cete_section_toggle, .cete_recent_head) > svg { flex: none; }
 .cete_section_toggle > span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cete_section_toggle:hover { color: var(--cete-fg); }
 .cete_section_count {
@@ -110,7 +103,7 @@ export const sidebarStyles = `
   font-variant-numeric: tabular-nums;
 }
 .cete_section_list { display: flex; flex-direction: column; gap: 1px; }
-.cete_section_empty { padding: 6px 10px 4px calc(var(--cete-row-pad) + var(--cete-row-lead) + var(--cete-row-gap)); font-size: 12px; color: var(--cete-fg-4); }
+.cete_section_empty { padding: 6px 10px 4px var(--cete-row-pad); font-size: 12px; color: var(--cete-fg-4); }
 
 .cete_item {
   position: relative;
@@ -128,11 +121,8 @@ export const sidebarStyles = `
 @media (hover: hover) {
   .cete_item:hover { background: var(--cete-hover); }
 }
-.cete_item[data-selected='true'] {
-  background: var(--cete-session-selected);
-}
+.cete_item[data-selected='true'] { background: var(--cete-selected-rail); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cete_brand_logo:hover .cete_logo_svg { transform: translateY(-1px) rotate(-5deg); }
   .cete_item .cete_av { transition: transform var(--cete-fast) ease; }
   .cete_item:hover .cete_av { transform: translateY(-1px); }
 }

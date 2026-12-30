@@ -3,7 +3,7 @@ export const utilityStyles = `
 .cete_import_list { overflow-y: auto; max-height: 38vh; flex-shrink: 0; }
 .cete_modal.cete_sessions_browser .cete_modal_body .cete_import_list label { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 10px; border-radius: 10px; }
 .cete_import_list label:hover { background: var(--cete-hover); }
-.cete_import_list label:has(:checked) { background: var(--cete-active); }
+.cete_import_list label:has(:checked) { background: var(--cete-selected); }
 .cete_import_list input { width: 16px; height: 16px; flex: none; accent-color: var(--cete-accent); }
 .cete_import_list span { min-width: 0; overflow-wrap: anywhere; }
 .cete_import_list small { display: block; color: var(--cete-fg-3); margin-top: 4px; }

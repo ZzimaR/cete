@@ -1,7 +1,7 @@
 import { contextOverflow, type Chunk, type Input } from '@cete/core/runtime/model.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import { providers } from '@cete/contracts/providers.ts'
-import { CHATGPT_LIMIT } from '@cete/contracts/desktop.ts'
+import { CHATGPT_LIMIT, FAST_TIER } from '@cete/contracts/desktop.ts'
 import type { Effort } from '@cete/contracts/reasoning.ts'
 import type { parseStream } from './providers.ts'
 
@@ -70,7 +70,8 @@ function failed(session: ChatGPTSession, fault?: Fault, response?: Response): ne
   throw Error('ChatGPT 请求未完成，请检查模型和方案权限。')
 }
 
-export async function* responses(input: Input, model: string, access: Access | undefined, parse: typeof parseStream, session: ChatGPTSession, effort?: Effort): AsyncGenerator<Chunk> {
+export async function* responses(input: Input, model: string, access: Access | undefined, parse: typeof parseStream, session: ChatGPTSession,
+  { effort, fast }: { effort?: Effort; fast?: boolean } = {}): AsyncGenerator<Chunk> {
   checkSession(session)
   const token = await access?.(model, input.signal)
   checkSession(session)
@@ -84,6 +85,8 @@ export async function* responses(input: Input, model: string, access: Access | u
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model, store: false, stream: true, instructions: input.system, input: history(input), tools,
+      // The reply always names the default tier, even when this one was used.
+      service_tier: fast ? FAST_TIER : undefined,
       reasoning: effort ? { effort: effort === 'off' ? 'none' : effort } : undefined,
     }),
   })

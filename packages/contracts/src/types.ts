@@ -469,7 +469,13 @@ export interface AvailableModelInfo {
   description?: string
   supportsImages?: boolean
   contextWindow?: number
+  /** The percentage of the context at which earlier steps are summarized. */
+  compactAt?: number
   reasoning?: ModelReasoningInfo
+  /** Offers quicker replies at a higher usage. */
+  fast?: boolean
+  /** Uses them unless a session says otherwise. */
+  fastDefault?: boolean
   available: boolean
   unavailableReason?: string
 }

@@ -104,6 +104,7 @@ export class ChatTurnRunner {
           provider: route.provider,
           model: route.model,
           ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+          ...(route.fast ? { fast: true } : {}),
           ...(systemPrompt ? { system: systemPrompt } : {}),
           messages: requestMessages,
           ...(activeTools ? { tools: activeTools } : {}),

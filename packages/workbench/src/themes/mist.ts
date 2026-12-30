@@ -8,7 +8,6 @@ export const mist: Theme = {
     rail: ['#edf2f6', '#11161b'],
     surface: ['#ffffff', '#20272f'],
     'surface-2': ['#f0f4f8', '#28313b'],
-    'session-selected': ['#dee3e8', '#21252b'],
     accent: ['#17324f', '#e6eef6'],
     'on-accent': ['#ffffff', '#12181f'],
     fg: ['#16212c', '#e8edf2'],

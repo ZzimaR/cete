@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.ts'
 import { Icon } from '../components/ui/icons.tsx'
 import { withKeys } from '../components/ui/shortcuts.ts'
-import { navigationButtons, useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
+import { buttonIcons, navigationButtons, useWorkbenchPreferences } from '../preferences/workbenchPreferences.ts'
 
 export type MainView = 'guide' | 'chat' | 'memory' | 'plugins' | 'tasks' | 'settings' | 'agent'
 
@@ -36,14 +36,14 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
       const label = t(navigationButtons[id])
       if (id === 'new') return <button key={id} type="button" className="cete_session_launch" disabled={!canStart} onClick={onStart}
         title={withKeys(label, 'new')}>
-        <Icon name="compose" size={16} />{label}
+        <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
       if (id === 'search') return <button key={id} type="button" className="cete_nav_search" disabled={!canStart} onClick={onFind}
         aria-label={label} title={withKeys(t("查找智能体、会话和历史消息"), 'find')}>
-        <Icon name="search" size={16} />{label}
+        <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
       if (id === 'inbox') return <button key={id} {...page('tasks')} className="cete_nav_inbox_btn" aria-label={t("任务与收件箱")} title={inbox}>
-        <Icon name="mail" size={16} />{label}
+        <Icon name={buttonIcons[id]} size={16} />{label}
         {needCount > 0 ? (
           <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>
         ) : unreadInboxCount > 0 ? (
@@ -53,9 +53,9 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
         ) : null}
       </button>
       if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" aria-haspopup="dialog" onClick={onMarket}>
-        <Icon name="fish" size={18} />{label}<small>{t("智能体与招募")}</small>
+        <Icon name={buttonIcons[id]} size={18} />{label}<small>{t("智能体与招募")}</small>
       </button>
-      return <button key={id} {...page(id)} data-page={id}><Icon name={id === 'plugins' ? 'wrench' : 'brain'} size={16} />{label}</button>
+      return <button key={id} {...page(id)} data-page={id}><Icon name={buttonIcons[id]} size={16} />{label}</button>
     })}
   </nav>
 }

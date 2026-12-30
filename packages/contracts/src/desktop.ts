@@ -2,6 +2,7 @@ import { CETE_API_PREFIX } from './route.ts'
 import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
 import type { Effort } from './reasoning.ts'
+import type { ModelOptions } from './model-options.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
 export const importPath = CETE_API_PREFIX + 'local-history'
@@ -46,13 +47,19 @@ export interface QuotaWindow {
   resetAt?: number
 }
 
+/** How the model catalog and a request name quicker replies. */
+export const FAST_TIER = 'priority'
 export const CHATGPT_LIMIT = 'ChatGPT 方案或此应用的用量已达上限'
-export type ChatGPTAction = { kind: 'login'; client?: string } | { kind: 'logout' | 'select'; client: string }
+export type ChatGPTAction =
+  /** `cancel` stops waiting for the browser. */
+  | { kind: 'login'; client?: string } | { kind: 'cancel'; client?: undefined }
+  | { kind: 'logout' | 'select'; client: string }
 export type ChatGPTFailure = 'storage' | 'authorization' | 'exchange' | 'identity' | 'models'
 export interface ChatGPTState {
   active?: string
   accounts: { client: string; name: string; signedIn: boolean; direct: boolean }[]
-  models: { slug: string; name: string }[]
+  /** In the order the account lists them. */
+  models: { slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number }[]
 }
 
 export interface DesktopSettings {
@@ -70,6 +77,8 @@ export interface DesktopSettings {
   providerModels: Record<string, string[]>
   /** Models offered to agents, per provider. */
   enabledModels: Record<string, string[]>
+  /** What the user changed about single models, per provider. */
+  modelOptions: Record<string, Record<string, ModelOptions>>
   /** Endpoints the user added, including local servers. */
   customProviders: CustomProvider[]
   defaultWorkspace: string
@@ -124,9 +133,11 @@ export interface ProviderUpdate {
   apiKey?: string
   models?: string[]
   enabled?: string[]
+  /** Replaces the options of the named models. Null goes back to what is known about them. */
+  options?: Record<string, ModelOptions | null>
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'customProviders'>> & {
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'modelOptions' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId
@@ -160,7 +171,8 @@ export interface BackupStatus {
   previous?: string
 }
 
-export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
+/** What the tray needs to know from the workbench. `antigravity` is set while that plan is connected. */
+export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string; antigravity: boolean }
 
 export interface TerminalOpen { id: string; target: string; session?: string; cols: number; rows: number }
 /** `text` is what a terminal showed before its panel was closed, `code` is set once it has ended. */
@@ -253,11 +265,13 @@ export interface PluginBundle {
   id: string
   name: string
   version: string
+  /** One or two sentences about what it is for. */
+  description?: string
   services: ServiceDraft[]
   skills: { name: string; instructions: string }[]
   agents: { name: string; systemPrompt: string }[]
 }
-export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version'> & { sha256: string; url: string }
+export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version' | 'description'> & { sha256: string; url: string }
 export type ExtensionAction =
   | { action: 'list' | 'market' | 'folder' | 'program' }
   | { action: 'test'; draft: ServiceDraft; key?: string; values?: Record<string, string> }

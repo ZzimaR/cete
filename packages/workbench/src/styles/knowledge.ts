@@ -53,11 +53,11 @@ export const knowledgeStyles = `
 .cete_source_choices { display: grid; gap: 6px; max-height: min(40vh, 350px); overflow: auto; }
 .cete_source_choices label {
   display: flex; align-items: start; gap: 10px; padding: 10px; cursor: pointer;
-  border-radius: 10px; background: var(--cete-hover); font-size: 14px; line-height: 1.5;
+  border-radius: 10px; font-size: 14px; line-height: 1.5;
 }
 .cete_source_choices input { margin: 5px 0 0; accent-color: var(--cete-accent); flex: none; }
 .cete_source_choices label > span { display: grid; min-width: 0; gap: 8px; }
-.cete_source_choices label[data-selected=true] { background: color-mix(in srgb, var(--cete-accent) 8%, transparent); }
+.cete_source_choices label[data-selected=true] { background: var(--cete-selected); }
 .cete_source_choices .cete_rule { gap: 4px; }
 .cete_rule, .cete_rule_editor { display: grid; min-width: 0; gap: 10px; overflow-wrap: anywhere; }
 .cete_rule_row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; align-items: baseline; }
@@ -380,7 +380,7 @@ export const knowledgeStyles = `
 }
 .cete_skill_bind_row .cete_member_pick {
   flex: 1;
-}
+}
 /* ─── Composer /skill Tag Chip ─── */
 .cete_skill_tag {
   display: inline-flex;

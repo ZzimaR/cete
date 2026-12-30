@@ -676,6 +676,13 @@ export class CeteStore {
     })
   }
 
+  setSessionFast(targetId: string, sessionId: string, on: boolean): SessionRecord {
+    return withStoreLock(this.dir, () => {
+      this.resolveSessionId(targetId, sessionId, true)
+      return this.catalog(targetId).setFast(sessionId, on)
+    })
+  }
+
   organizeSession(targetId: string, sessionId: string, patch: SessionOrganization) {
     return withStoreLock(this.dir, () => this.catalog(targetId).organize(sessionId, patch))
   }

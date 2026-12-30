@@ -18,7 +18,7 @@ import { PlanCard } from './PlanCard.tsx'
 import { SelectionQuote } from './SelectionQuote.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CHATGPT_LIMIT } from '@cete/contracts/desktop.ts'
-import { ProviderUsage } from '../models/ProviderUsage.tsx'
+import { ManageUsage } from '../models/ProviderUsage.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
 import { ChangeCard } from '../workspace/FileChanges.tsx'
@@ -284,7 +284,7 @@ export function MessageList({
             <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
               text={stopped ? (msg.abortedReason === 'user' ? t("你停止了这条回复。") : t("这条回复已中止。"))
                 : failureText(timedOut ? '超时' : msg.error)}>
-              {!stopped && msg.error?.includes(CHATGPT_LIMIT) && <ProviderUsage provider="chatgpt" />}
+              {!stopped && msg.error?.includes(CHATGPT_LIMIT) && <ManageUsage />}
               {!stopped && failureCause(msg.error) === 'key' && (sender.kind === 'bot' && sender.modelConfig?.source === 'custom' ? (
                 <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, openModel: true, target: sender })}>{t("检查密钥")}</button>
               ) : onConfigure && <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("检查密钥")}</button>)}

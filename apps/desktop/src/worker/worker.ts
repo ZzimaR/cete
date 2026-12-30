@@ -1,4 +1,4 @@
-import { supportedEfforts } from '@cete/contracts/reasoning.ts'
+import { describeModel } from '@cete/contracts/model-options.ts'
 import { official, resolveProviderInfo } from '@cete/contracts/providers.ts'
 import { localHistory } from '../runtime/local-history.ts'
 import { importPath, inspectorPath } from '@cete/contracts/desktop.ts'
@@ -70,7 +70,7 @@ function register(tool: Tool) {
 const services: Record<string, unknown> = {
   llm,
   agentDefaultModel: { currentSelection: () => ({ provider: settings.provider, model: settings.model,
-    ...(supportedEfforts(settings.provider, settings.model).length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
+    ...(describeModel(settings, settings.provider, settings.model).levels.length ? { reasoningEffort: settings.reasoningEffort } : {}) }) },
   credentials: { resolve: (name: string) => name === 'DEEPSEEK_API_KEY' && keys[official] ? { value: keys[official] } : undefined },
   commands,
 }

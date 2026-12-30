@@ -30,7 +30,11 @@ test('Workbench preference storage accepts the displayed choices and falls back 
     assert.deepEqual(reload({ recentLimit: 999, sessionScope: 'invalid', sessionSort: 'invalid',
       rosterSort: 'invalid', sidebarLayout: 'invalid' }), defaults)
     assert.deepEqual(reload({ recentLimit: '5' }), defaults)
-    assert.deepEqual(reload({ buttonOrder: ['filters', 'unknown', 'filters'] }).buttonOrder, ['filters', 'locate', 'fold', 'collapse'])
+    assert.deepEqual(reload({ buttonOrder: ['filters', 'unknown', 'filters'] }).buttonOrder, ['filters', 'collapse', 'locate', 'fold'])
+    // The order everyone had saved before the buttons moved follows the new default.
+    assert.deepEqual(reload({ buttonOrder: ['locate', 'fold', 'filters', 'collapse'] }).buttonOrder, defaults.buttonOrder)
+    assert.equal(reload({ antigravityUsage: true }).antigravity, true)
+    assert.equal(reload({ antigravityUsage: true, antigravity: false }).antigravity, false)
     assert.deepEqual(reload({ hiddenButtons: ['fold', 'bad', 'fold'] }).hiddenButtons, ['fold'])
     const customized = reload({ navigationOrder: ['memory', 'invalid', 'memory'],
       hiddenNavigation: ['new', 'fold', 'new', 'search', 'inbox', 'dock'], hiddenButtons: ['fold'] })

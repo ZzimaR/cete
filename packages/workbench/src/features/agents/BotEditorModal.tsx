@@ -1,5 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
+import { ProviderMark } from '../models/ProviderMark.tsx'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
@@ -69,7 +70,7 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
       {providers.map(provider => {
         const group = shown.filter(model => model.provider === provider)
         return <div key={provider} role="group" aria-label={t(group[0]!.providerName)}>
-          <div className="cete_menu_title">{t(group[0]!.providerName)}</div>
+          <div className="cete_menu_title"><ProviderMark id={provider} name={t(group[0]!.providerName)} />{t(group[0]!.providerName)}</div>
           {group.map(model => row(keyOf(model), model.name, model.available ? model.description : t("未配置凭据")))}
         </div>
       })}

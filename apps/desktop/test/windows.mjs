@@ -25,11 +25,10 @@ async function reopen(app) {
 
 async function captureTray(app) {
   await app.evaluate(({ Tray }) => {
-    const original = Tray.prototype.setContextMenu
-    Tray.prototype.setContextMenu = function (menu) {
+    const original = Tray.prototype.on
+    Tray.prototype.on = function (...args) {
       globalThis.testTray = this
-      Tray.prototype.setContextMenu = original
-      return original.call(this, menu)
+      return original.apply(this, args)
     }
   })
 }
@@ -729,7 +728,7 @@ try {
       await host.saveSettings({ defaultPermission: 'workspace-write' })
       const other = await host.saveSettings({ provider: 'moonshot' })
       if (other.hasKey || other.model !== 'test-id' || 'profiles' in other) throw Error('Credential isolation failed')
-      for (const provider of ['qwen', 'zhipu', 'siliconflow', 'openai', 'gemini', 'groq', 'openrouter']) {
+      for (const provider of ['qwen', 'zhipu', 'minimax', 'siliconflow', 'openai', 'gemini', 'groq', 'openrouter']) {
         const third = await host.saveSettings({ provider })
         if (third.hasKey || !third.model || third.provider !== provider) throw Error('Provider isolation')
       }

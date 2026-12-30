@@ -6,30 +6,38 @@
 
 ### 简体中文
 
-- 模型列表按版本从新到旧列出 GPT 和 DeepSeek 模型。在 Windows 的「插件 → 已安装」中，可开启本机 Codex 和 Antigravity 余量显示。悬停或聚焦余量条可查看各组剩余比例与重置时间。本机 Codex 与 Cete 连接的 ChatGPT 可能使用不同的账号和额度。
-- 右键侧栏导航或从左下角头像菜单打开「自定义侧栏」，可调整六个入口的顺序，也可只留「插件」和「记忆」。全部隐藏后，仍可从头像菜单或「设置 → 外观」恢复。
-- 对话中的模型菜单可按服务商筛选、搜索和对比推理档位，点击档位名即可切换。DeepSeek 官方连接支持按需查询余额。ChatGPT 可查看方案用量，切换账号和刷新模型无需重新登录。
+- **重做模型选择。** 点输入框里的模型名，左侧图标切换服务商，右侧按服务商分组列出模型。每个模型旁边标着推理强度，点开或按住拖动，在波纹滑块上连同强度一起选好。服务商很多时，图标列单独滚动，余量水杯固定在分隔线下面。模型较多时可以点星标收藏。同一服务商里的模型按服务商给出的顺序排列。
+- **ChatGPT 快速模式。** 模型支持时，推理强度面板里会出现「快速模式」开关。打开后当前会话回复更快，也会更快用完方案额度。以前登录过的账号会在启动时自动更新模型列表。
+- 修复弹出菜单展开时轻微抖动，以及设置页滚动条伸到窗口关闭按钮旁边的问题。
+- **重做余量显示和 ChatGPT 连接。** 模型列表左侧用水杯表示余量，用得越多水位越低。悬停后每项额度单独一条，写明剩余比例和多久后重置。连接 ChatGPT 时会显示正在等待授权，可以随时取消。
+- **重做插件页。** 每个插件是一张卡片，写明用途和包含的内容，点开后有单独的详情页。最上面是「连接订阅方案」：连接 ChatGPT 后，模型列表里就有它的模型。在 Windows 上，ChatGPT 和 Antigravity 连接后，余量会自动显示在模型列表、「用量与预算」和托盘的悬浮窗口里，不用再单独打开开关。ChatGPT 的余量读取自本机 Codex 应用。以前打开过 Antigravity 余量的会保持连接。Antigravity 目前只显示余量，不能用来对话。
+- 「用量与预算」分成「订阅额度」和「本机统计」，前者由各家账号统计，后者只算 Cete 发出的调用。
+- 右键侧栏导航或从左下角头像菜单打开「自定义侧栏」，拖动或按上下方向键调整六个入口的顺序，也可只留「插件」和「记忆」。全部隐藏后，仍可从头像菜单或「设置 → 外观」恢复。
+- DeepSeek 官方连接支持按需查询余额。ChatGPT 可前往官网管理用量，切换账号和刷新模型无需重新登录。
 - 从设置新建会话后可直接输入。重建管家后，消息中的默认姓名跟随界面语言。工作室会为复核保留回合，暂停时可从进度中查看此前的成果和未验收草稿。群聊点名后明确禁止命令时，同轮也会禁用异步委派。
 - 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
 - 招募预览显示当前默认权限与已有成员的实际权限。更新新建角色的交付和复核分工，工作室会退回超过明确字数上限的报告。重复测试 MCP 服务时保留本次令牌和工具选择。
 - 在鱼才码头的团队模板中启动科研或数据分析工作室。提交摘录、指定 PDF 页或表格前可查看成员和回合上限，在群里跟踪复核、暂停或取消，完成后阅读报告并下载包含依据的 ZIP。
 - 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
 - 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
-- 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。Windows 托盘预览会避开隐藏图标面板。
+- 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。托盘的概览窗口会贴着图标正上方打开，图标收在 Windows 隐藏区域时也一样。
 - ChatGPT 模型可在设置、智能体和会话中选择推理强度。支持关闭推理的模型会额外显示 Off。
 - 修复了 ChatGPT 授权页面打不开，以及浏览器授权后账号验证失败的问题。之前尝试过登录的用户可以直接重试。登录失败时会提示具体步骤。
 - **DSH 插件单独维护。** 插件的代码、测试和发布流程移到 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，以后单独发布。这里只保留桌面版。已发布的插件不受影响，桌面版仍可从 DSH 导入数据。
 - **重做右侧面板。** 打开时先看到一张清单：文件、审查、终端、浏览器、任务列表、追问、命令记录和动态，群聊还有概览、流程和成果。点开的内容变成带图标、可以关闭的标签，旁边的「+」继续添加。每个会话记住自己的标签。窗口较窄时面板占满对话的位置，不再把页面挤乱。
 - **自带终端。** 在当前会话的工作目录里打开你自己的命令行，可以同时开几个，关上面板程序也继续运行。智能体看不到也用不了它。智能体运行过的命令改到「命令记录」。
 - **自带浏览器。** 在面板里打开网页，或预览本机正在运行的项目，例如 `localhost:3000`。网页和 Cete 的数据隔开，不能读取本机文件，也不能使用摄像头和麦克风。地址栏里的普通文字会用必应搜索，本机路径不会发出去。
-- **常驻系统托盘。** 右键托盘图标可以打开 Cete、新建会话、进设置、开关开机启动和退出。有请求等你批准而窗口收起时，图标显示红点。第一次使用时，关闭窗口默认收到托盘，可在设置里改。以前保存过的选择不变，Linux 默认直接退出。
+- **侧栏顶部更紧凑。** 去掉了标志，收起侧栏、定位、展开分组和排序按钮移到左边。自己调整过的顺序不变。
+- **常驻系统托盘。** 右键托盘图标可以打开 Cete、新建会话、进设置、开关开机启动和退出。有请求等你批准而窗口收起时，图标显示红点。第一次使用时，关闭窗口默认收到托盘，可在设置里改。Windows 上的右键菜单和应用里的菜单样式一致，打开时会收起悬浮窗口。以前保存过的选择不变，Linux 默认直接退出。
 - **更贴合系统。** Cete 记住窗口的位置和大小。任务栏图标的右键菜单可以新建会话和打开设置，macOS 有完整的菜单栏和程序坞菜单，输入框和选中的文字支持右键剪切、复制和粘贴。开机启动支持 Windows、macOS 和 Linux。
 - **按钮统一样式。** 任务、项目和会话里的小按钮用同一套高度、圆角和颜色，文字按钮不再带下划线。
 - 修复数据目录经过链接或联接时 Cete 无法启动的问题。
 - **侧栏入口不再重复。** 「记忆」直接显示在左侧栏，不用先点「更多」。技能统一放在「插件」里。
 - **可以查看开源许可。** 「设置 → 关于 → 开源许可」列出安装包里用到的开源组件和它们的许可证全文。
 - 修复桌面版智能体在使用工具时不知道今天日期的问题。查看回复用到的记忆时，带例外的规则显示你自己的原话。英文界面的记忆页显示内置智能体的英文名。
-- **重做模型设置。** 左边列出已连接的服务商，右边直接开关它的模型，不用再打开弹窗。OpenRouter 这类汇集多家的服务按厂商分组。更换密钥和断开连接收进「…」菜单，断开前会先确认。DeepSeek、OpenRouter 和 LM Studio 显示官方图标，其他服务商显示首字母。
+- **每个模型单独设置。** 在「设置 → 模型」里点一个模型，可以调整它的推理强度、默认是否用快速模式、上下文上限、用到多少时整理较早的内容、显示名称、是否接收图片和价格。自定义接口和汇集多家的服务还能指定支持哪几档推理强度。留空或选「默认」就按服务商给出的信息，也可以一次全部恢复。后台学习现在可以单独选一个模型。
+- **按钮和选中项有了统一的样式。** 按钮的底色和背景一致，外面一圈细线，只有每页最主要的按钮保留填色。选中的会话、导航和列表项用柔和的底色标出，没有边框。开关恢复滑动动画，输入框里的模型名前显示服务商的图标。侧栏分组标题靠左对齐，箭头移到文字右侧，悬停时出现。
+- **重做模型设置。** 左边列出已连接的服务商，右边直接开关它的模型，不用再打开弹窗。整页只有一条滚动条，服务商列表和搜索框会留在视野里。列表标出每个模型的上下文长度和推理强度，ChatGPT 的模型也可以逐个隐藏。新增内置服务商 MiniMax。OpenRouter 这类汇集多家的服务按厂商分组。更换密钥和断开连接收进「…」菜单，断开前会先确认。DeepSeek、ChatGPT、Kimi、MiniMax、硅基流动、OpenRouter 和 LM Studio 显示官方图标，其他服务商显示首字母。
 - **接入真实的 MCP 服务。** 常见的官方参考服务现在能直接测试和使用，以前大多数工具会因为参数结构被拒绝。命令可以只写 `npx`、`uvx` 这样的程序名，也可以直接粘贴服务说明里的 JSON 配置。服务需要的密钥作为环境变量加密保存。测试失败时显示程序自己的报错。市场会标出已安装和可更新，更新前显示新增和改动的内容。
 - **文件列表能看完整了。** 以前超过 60 项的文件夹会悄悄少列，现在分批显示，最多 2000 项，再多会写明还有多少没列出。附加目录里的子文件夹和文件也能打开预览。
 - **每天的用量按模型分色。** 用过多个模型时，柱状图把每天的用量按模型叠放并附图例，用得最多的 5 个之外归入「其他」。
@@ -101,30 +109,38 @@
 
 ### English
 
-- The picker orders versioned GPT and DeepSeek models newest first. On Windows, enable local Codex and Antigravity limits in Plugins → Installed. Hover or focus a meter for the remaining percentage and reset time per group. Local Codex and the ChatGPT connection in Cete may use different accounts and limits.
-- Right-click a sidebar navigation item or choose **Customize sidebar** from your profile menu to reorder the six items or keep just Plugins and Memory. Even if you hide them all, you can restore them from your profile menu or **Settings → Appearance**.
-- Filter models by provider, search and compare reasoning levels in the composer. Click a level to select it. Check the official DeepSeek balance on demand. View ChatGPT plan usage, switch accounts or refresh models without signing in again.
+- **A new model picker.** Select the model name in the message box. Icons on the left switch providers, and models are grouped by provider on the right. Each model shows its reasoning effort, and pressing or dragging it opens a dial with waves that chooses the model and the level together. With many providers, their icons scroll on their own and the plan glasses stay below a line. Star the models you use most when the list is long. Models of one provider keep the order it gives them.
+- **Fast mode for ChatGPT.** When a model offers it, the reasoning panel has a Fast mode switch. Replies in the current session arrive sooner and use your plan faster. Accounts that signed in before get an updated model list at startup.
+- Fixed menus twitching slightly as they open, and the scrollbar in Settings reaching up to the window buttons.
+- **New plan limits and ChatGPT connection.** A glass beside the model list shows what is left, and its water goes down as you use the plan. Pointing at it lists every limit with what is left and when it resets. Connecting ChatGPT shows that it is waiting for your browser and can be canceled at any time.
+- **A new plugin page.** Each plugin is a card that says what it does and contains, with a page of its own. At the top you connect a plan. Connecting ChatGPT adds its models to the model list. On Windows, the limits of ChatGPT and Antigravity then appear by themselves in the model list, under Usage and budgets and in the tray overview, without a separate switch. ChatGPT limits are read from the Codex app on this computer. If you had Antigravity limits on, it stays connected. Antigravity only shows its limits for now and cannot be used for chats.
+- **Usage and budgets** now separates **Plans**, counted by each account, from **On this computer**, which covers only requests made by Cete.
+- Right-click a sidebar navigation item or choose **Customize sidebar** from your profile menu. Drag the six items or press the up and down arrow keys to reorder them, or keep just Plugins and Memory. Even if you hide them all, you can restore them from your profile menu or **Settings → Appearance**.
+- Check the official DeepSeek balance on demand. Manage ChatGPT usage on its website, and switch accounts or refresh models without signing in again.
 - Type immediately after starting a session from Settings. Messages from a restored Butler show its default name in the interface language. Studios reserve turns for review and let you open earlier work and unapproved drafts from the paused plan. An explicit instruction against commands after a mention also disables background delegation for that turn.
 - Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.
 - Hiring previews show default access and each returning agent’s access. New roles have clearer delivery and review duties. Studios send overlong reports back for revision when they recognize an explicit limit. Retesting an MCP service preserves the current token and tool choices.
 - Start a research or data analysis studio from Team templates in Crew Dock. Check the roster and turn limit before sharing excerpts, PDF pages or a table. Track reviews, pause or cancel in the room, then read the report and download the ZIP with supporting evidence.
 - Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.
 - Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
-- Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. On Windows, tray previews leave space for hidden icons.
+- Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. The tray preview opens right above its icon, also among the hidden icons of Windows.
 - Choose reasoning effort for ChatGPT models in settings, per agent or per conversation. Models that can disable reasoning also offer Off.
 - Fixed ChatGPT sign-in failures when opening the login page and verifying the account after browser authorization. You can retry without resetting your profile. Errors now identify the step that failed.
 - **The DSH plugin is maintained separately.** Its code, tests and release workflow moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin), and it will be released on its own. Only the desktop app remains here. Published plugin versions are not affected, and Desktop can still import data from DSH.
 - **New side panel.** It opens with a list: Files, Review, Terminal, Browser, Tasks, Ask, Command log and Activity, plus Overview, Flow and Results in rooms. What you open becomes a tab with an icon that can be closed, and **+** beside the tabs adds more. Each session keeps its own tabs. In a narrow window the panel takes the place of the conversation instead of squeezing the page.
 - **A terminal inside Cete.** Open your own shell in the working folder of the session. You can have several, and programs keep running while the panel is closed. Agents can neither see nor use it. The commands agents ran are now under Command log.
 - **A browser inside Cete.** Open web pages in the panel, or preview a project running on this computer, such as `localhost:3000`. Pages are kept apart from Cete's data and cannot read local files or use the camera and microphone. Ordinary words in the address bar are searched for with Bing. Local paths are never sent.
-- **Always in the system tray.** Right-click the tray icon to open Cete, start a session, open settings, switch start at login on or off, or quit. The icon shows a red dot when a request waits for your approval and the window is hidden. On first use, closing the window keeps Cete in the tray, which you can change in settings. Saved choices stay as they are, and Linux quits by default.
+- **A more compact top of the sidebar.** The logo is gone, and the buttons that close the sidebar, find the open session, fold groups and sort are on the left. An order you chose yourself stays.
+- **Always in the system tray.** Right-click the tray icon to open Cete, start a session, open settings, switch start at login on or off, or quit. The icon shows a red dot when a request waits for your approval and the window is hidden. On first use, closing the window keeps Cete in the tray, which you can change in settings. On Windows the right-click menu looks like the menus in the app and closes the overview when it opens. Saved choices stay as they are, and Linux quits by default.
 - **Closer to your system.** Cete remembers where its window was and how big. The taskbar menu starts a session or opens settings, macOS has a full menu bar and Dock menu, and right-clicking text offers cut, copy and paste. Start at login works on Windows, macOS and Linux.
 - **One set of button styles.** Small buttons in tasks, projects and sessions share the same height, corners and colors, and text buttons are no longer underlined.
 - Fixed Cete not starting when its data folder is reached through a link or junction.
 - **No more duplicate entries in the sidebar.** Memory has its own row instead of sitting under More. Skills are found in Plugins.
 - **See the open source licenses.** **Settings → About → Open source licenses** lists the open source components in the app with their full license texts.
 - Fixed Desktop agents not knowing today's date when they use tools. When you look at the memories behind a reply, rules with an exception now show your own wording. The memory page uses the English names of built-in agents in English.
-- **New model settings.** Connected providers are listed on the left, and the models of the open one are switched on and off on the right, without a separate window. Services with models from many makers, such as OpenRouter, group them by maker. Replacing a key and disconnecting are in the “…” menu, and disconnecting asks first. DeepSeek, OpenRouter and LM Studio show their official logos. Other providers show their first letter.
+- **Settings for every model.** Select a model under Settings → Models to change its reasoning effort, whether it starts in fast mode, its context limit, when earlier messages are summarized, its display name, whether it takes images, and its price. For custom endpoints and services with models from many makers, you can also say which effort levels are available. Anything left empty or on Default follows the provider, and one button restores everything. Background learning can now use a model of its own.
+- **One look for buttons and selections.** Buttons share the color of the page and have a thin line around them. Only the main button of a page stays filled. A selected session, section or list row has a soft plate without a border. Switches slide again, and the model name in the message box shows the logo of its provider. Group headings in the sidebar start at the left edge, with the arrow to the right of the text on hover.
+- **New model settings.** Connected providers are listed on the left, and the models of the open one are switched on and off on the right, without a separate window. The page has a single scrollbar, and the list of providers and the search field stay in view. The list shows the context size and reasoning effort of every model, and ChatGPT models can be hidden one by one. MiniMax is a new built-in provider. Services with models from many makers, such as OpenRouter, group them by maker. Replacing a key and disconnecting are in the “…” menu, and disconnecting asks first. DeepSeek, ChatGPT, Kimi, MiniMax, SiliconFlow, OpenRouter and LM Studio show their official logos. Other providers show their first letter.
 - **Real MCP services connect.** The common official reference servers can now be tested and used. Most of their tools used to be rejected because of their parameter schemas. A command can be a program name such as `npx` or `uvx`, or you can paste the JSON configuration from a service's instructions. Keys a service needs are stored encrypted as environment variables. A failed test shows what the program printed. The marketplace marks installed items and updates, and shows what an update adds or changes.
 - **File lists are complete.** Folders with more than 60 entries used to be cut off without notice. They now load in steps, up to 2,000 entries, and say how many are left out beyond that. Files and folders inside additional directories open too.
 - **Daily usage by model.** With more than one model, each day in the chart is stacked by model with a legend. Everything beyond the five most used is grouped as Other.

@@ -123,7 +123,6 @@ export const consultationsStyles = `
   font-size: 13px;
 }
 .cete_consult_footer { margin-top: 6px; color: var(--cete-fg-3); }
-.cete_consult_footer button[type='button'] { background: var(--cete-surface); }
 .cete_consult_footer .cete_spinner { color: inherit; }
 .cete_consult [role='status'] { margin-top: 8px; }
 @container (max-width: 420px) {

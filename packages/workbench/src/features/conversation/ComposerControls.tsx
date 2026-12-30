@@ -5,7 +5,8 @@ import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
-import { deepSeekIcon } from '../models/logos.ts'
+import { ProviderLogo } from '../models/ProviderMark.tsx'
+import { Switch } from '../settings/rows.tsx'
 
 /** Opens above the message box, with its name on top. */
 export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {
@@ -44,25 +45,33 @@ function EffortWater({ strength }: { strength: number }) {
   </div>
 }
 
-interface EffortConfig<T extends string> {
-  id: string
+export interface EffortConfig<T extends string> {
   options: { id: T; name: string }[]
   selected: T
   inherited?: boolean
   /** Name of the level used when nothing is chosen here. */
   standard?: string
   select: (id: T) => Promise<void>
-  busy: boolean
-  error: boolean
   reset?: () => void
 }
 
-function EffortMenu<T extends string>({ config, preview, setPreview }: {
+/** Only for models that offer quicker replies for more of the allowance. */
+interface SpeedConfig {
+  fast: boolean
+  set: (fast: boolean) => void
+}
+
+/** The one control for strength. The water follows the handle. */
+export function EffortDial<T extends string>({ config, busy, held = false, preview, setPreview, close }: {
   config: EffortConfig<T>
+  busy: boolean
+  /** The button that opened it is being dragged and moves the handle. */
+  held?: boolean
   preview?: number
   setPreview: (value?: number) => void
+  close: () => void
 }) {
-  const { id, options, selected, inherited, standard, select, busy, error, reset } = config
+  const { options, selected, inherited, standard, select, reset } = config
   const levels = options.map(e => e.id)
   const last = options.length - 1
   const pointer = useRef<number | null>(null)
@@ -80,7 +89,7 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     const option = options[next]
     if (!option || busy) return cancel()
     if (!inherited && option.id === selected) {
-      closePopover(id)
+      close()
       return cancel()
     }
     // Keep both labels on the chosen level while the host persists the setting.
@@ -93,12 +102,14 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
     return Math.max(0, Math.min(last, last * (event.clientX - rect.left - 14) / Math.max(1, rect.width - 28)))
   }
   const percent = (value: number) => (100 * value / Math.max(1, last)) + '%'
-  return <PickerMenu id={id} label={t("当前会话的推理强度")} onDismiss={cancel}>
-    <div className="cete_effort_value" title={current.name}>
-      <ReasoningWaves level={current.id} levels={levels} />
-      <strong>{current.name}</strong>
+  const dragged = held || pointer.current !== null
+  const typing = !busy && preview !== undefined && !dragged
+  return <>
+    <div className="cete_effort_head">
+      <span>{typing ? t("按 Enter 确认，Esc 取消") : t("推理强度")}</span>
+      <strong title={current.name}><ReasoningWaves level={current.id} levels={levels} />{current.name}</strong>
     </div>
-    <div className="cete_effort_track" data-drag={pointer.current !== null}>
+    <div className="cete_effort_track" data-drag={dragged}>
       <div className="cete_effort_rail" aria-hidden="true">
         <EffortWater strength={position / Math.max(1, last)} />
         {levels.map((level, i) => <i key={level} style={{ left: percent(i) }} data-filled={i < position} />)}
@@ -131,16 +142,13 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
         }} />
     </div>
     <div className="cete_effort_stops">
-      {options.map((option, i) => <button type="button" key={option.id} className="cete_text_action"
+      {options.map((option, i) => <button type="button" key={option.id} style={{ left: percent(i) }}
         title={option.name} aria-pressed={i === index} disabled={busy} onClick={() => commit(i)}>{option.name}</button>)}
     </div>
-    {!busy && preview !== undefined && pointer.current === null &&
-      <div className="cete_effort_hint">{t("按 Enter 确认，Esc 取消")}</div>}
-    {reset && <button type="button" className="cete_menu_row cete_effort_reset" disabled={busy} onClick={reset}>
+    {reset && <button type="button" className="cete_menu_row cete_effort_reset" aria-pressed={inherited} disabled={busy} onClick={reset}>
       <span>{t("跟随默认")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
-    {error && <Notice tone="error">{t("设置未保存")}</Notice>}
-  </PickerMenu>
+  </>
 }
 
 export function ProjectAccess({ bot, menu, label }: { bot: PublicBotRecord; menu: string; label: string }) {
@@ -156,10 +164,16 @@ export function ProjectAccess({ bot, menu, label }: { bot: PublicBotRecord; menu
   </button>
 }
 
-export function ModelControl<T extends string>({ model, deepSeek, reasoning, scope, onEdit, modelTarget }: {
+export function ModelControl<T extends string>({ model, provider, reasoning, speed, effortId, busy, failed, scope, onEdit, modelTarget }: {
   model: string
-  deepSeek?: boolean
+  /** Where the model comes from. Its logo stands in front of the name. */
+  provider?: string
   reasoning?: EffortConfig<T>
+  speed?: SpeedConfig
+  /** Id of the panel for strength and speed. */
+  effortId: string
+  busy: boolean
+  failed: boolean
   scope: string
   onEdit?: () => void
   modelTarget?: string
@@ -168,22 +182,32 @@ export function ModelControl<T extends string>({ model, deepSeek, reasoning, sco
   const saved = reasoning?.options.find(e => e.id === reasoning.selected)
   const effort = (preview !== undefined ? reasoning?.options[Math.round(preview)] : undefined) ?? saved
   const title = [model, scope].join(' · ')
-  const effortTitle = [t("推理强度"), effort?.name, t("只用于当前会话")].join(' · ')
+  const effortTitle = [effort && t("推理强度"), effort?.name, speed?.fast && t("快速模式"), t("只用于当前会话")].filter(Boolean).join(' · ')
   return <>
     <div className="cete_model_picker" data-popover-anchor="" role="group" aria-label={t("模型与推理")}>
       <button type="button" className="cete_model_edit" title={title} aria-label={title}
         popoverTarget={modelTarget} onClick={onEdit} aria-haspopup="dialog">
-        {deepSeek ? <img width="18" height="14" src={deepSeekIcon} alt="" /> : <Icon name="layers" size={15} />}
-        <span className="cete_model_name">{deepSeek && model.startsWith('DeepSeek ')
+        <ProviderLogo id={provider} fallback={<Icon name="layers" size={15} />} />
+        <span className="cete_model_name">{model.startsWith('DeepSeek ')
           ? <><span className="cete_provider_name">DeepSeek </span>{model.slice(9)}</> : model}</span>
         <Icon name="chevronDown" size={12} />
       </button>
-      {reasoning && effort && <button type="button" className="cete_effort_picker" title={effortTitle} aria-haspopup="dialog"
-        aria-label={effortTitle} popoverTarget={reasoning.id}>
-        <ReasoningWaves level={effort.id} levels={reasoning.options.map(e => e.id)} />
-        <span>{effort.name}</span>
+      {(effort || speed) && <button type="button" className="cete_effort_picker" data-popover-anchor="" title={effortTitle} aria-haspopup="dialog"
+        aria-label={effortTitle} popoverTarget={effortId}>
+        {speed?.fast && <Icon name="bolt" size={14} className="cete_fast_mark" />}
+        {effort && !speed?.fast && <ReasoningWaves level={effort.id} levels={reasoning!.options.map(e => e.id)} />}
+        <span>{effort?.name ?? (speed?.fast ? t("快速") : t("标准"))}</span>
       </button>}
     </div>
-    {reasoning && <EffortMenu config={reasoning} preview={preview} setPreview={setPreview} />}
+    {(effort || speed) && <Popover id={effortId} label={t("当前会话的推理强度")} side="above" align="center" className="cete_model_menu cete_effort_menu"
+      onChange={open => { if (!open) setPreview(undefined) }}>
+      {reasoning && <EffortDial close={() => closePopover(effortId)} config={reasoning} busy={busy} preview={preview} setPreview={setPreview} />}
+      {speed && <label className="cete_effort_speed">
+        <Icon name="bolt" size={16} />
+        <span>{t("快速模式")}<small>{t("回复更快，会更快用完方案额度")}</small></span>
+        <Switch label={t("快速模式")} value={speed.fast} disabled={busy} onChange={speed.set} />
+      </label>}
+      {failed && <Notice tone="error">{t("设置未保存")}</Notice>}
+    </Popover>}
   </>
 }

@@ -204,7 +204,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
           limit: options.maxSubagents, changes: options.subagentChanges }))
       }
       const runner = createTurnRunner({
-        model: llm, agentOptions, sessionId, signal, tools: registry, maxToolSteps: limit, contextWindow: owner.contextWindow,
+        model: llm, agentOptions, sessionId, signal, tools: registry, maxToolSteps: limit, contextWindow: owner.contextWindow, compactAt: owner.compactAt,
         systemPrompt, history, middleware: () => [...rules], frame, emit,
         outstanding: () => waiting.size ? Promise.race(waiting) : undefined,
       })

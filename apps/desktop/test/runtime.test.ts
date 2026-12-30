@@ -54,6 +54,7 @@ test('desktop reasoning levels follow the model and send the chosen wire value',
     ['deepseek-official', 'deepseek-v4-pro', ['off', 'low', 'high', 'max']],
     ['openai', 'gpt-5.4', ['off', 'low', 'medium', 'high', 'xhigh']],
     ['openai', 'gpt-5.2', ['off', 'low', 'medium', 'high', 'xhigh']],
+    ['minimax', 'MiniMax-M4', ['low', 'medium', 'high', 'xhigh', 'max']],
   ] as const) {
     const client = new ModelClient(() => ({ model, provider, reasoningEffort: 'off', maxToolSteps: 3 }), () => 'test-only')
     assert.deepEqual(client.resolveModelInfo().reasoning?.efforts.map(opt => opt.id), levels)
@@ -70,7 +71,7 @@ test('compatible providers use fixed origins and reject stale routes before send
   const endpoints = {
     moonshot: 'https://api.moonshot.cn/v1', openrouter: 'https://openrouter.ai/api/v1',
     qwen: 'https://dashscope.aliyuncs.com/compatible-mode/v1', zhipu: 'https://open.bigmodel.cn/api/paas/v4',
-    siliconflow: 'https://api.siliconflow.cn/v1', openai: 'https://api.openai.com/v1',
+    minimax: 'https://api.minimax.cn/v1', siliconflow: 'https://api.siliconflow.cn/v1', openai: 'https://api.openai.com/v1',
     gemini: 'https://generativelanguage.googleapis.com/v1beta/openai', groq: 'https://api.groq.com/openai/v1',
   }
   const mock = t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
@@ -268,6 +269,8 @@ test('agents use models of several connected providers at once', async t => {
   assert.deepEqual(client.listModels('unknown'), [])
   assert.equal(client.resolveModelInfo('deepseek-official', model).reasoning?.defaultEffort, 'high')
   assert.deepEqual(client.resolveModelInfo('moonshot', 'kimi-k3.1-pro'), {})
+  // The size of a model is known even when its strength cannot be changed.
+  assert.deepEqual(client.resolveModelInfo('minimax', 'MiniMax-M3'), { context: { contextWindow: 1_000_000 } })
   // The strength chosen for the default provider does not leak to another one.
   assert.equal(client.resolveModelInfo('openai', 'gpt-5.4').reasoning?.defaultEffort, 'off')
   await Array.fromAsync(client.stream({ messages: [], provider: 'moonshot', model: 'kimi-k3.1-pro' }))
