@@ -2,7 +2,6 @@ import { BUTLER_ID } from '@cete/contracts/butler.ts'
 import { displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Viewer, type ViewerIdentity } from './Viewer.tsx'
-import { SidebarButtonOptions } from '../settings/WorkbenchOptions.tsx'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { rosterSorts, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
@@ -123,12 +122,13 @@ interface Props {
   openSettings: () => void
   openInbox: (id?: string) => void
   unreadInboxCount: number
+  onCustomize: () => void
   children: React.ReactNode
 }
 
 export function ConversationSidebar({
   sessions, titleFor, openSession, startSession, chatting, selectedId, bots, isUnread, isSessionUnread, viewer, statusWarning, onCollapseSidebar, onUsage, onGuide, botStateFor,
-  selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, children,
+  selectItem, setEditorMode, openSettings, openInbox, unreadInboxCount, onCustomize, children,
 }: Props) {
   const [groups, setGroups] = useState(readChannelGroups)
   const roster = useRef<HTMLDivElement>(null)
@@ -139,7 +139,6 @@ export function ConversationSidebar({
   const [dragState, setDragState] = useState<{ id: string; kind: 'bot' | 'room' } | null>(null)
   const [dropTarget, setDropTarget] = useState<{ id: string; pos: 'before' | 'after' } | null>(null)
   const prefs = useWorkbenchPreferences()
-  const [customize, setCustomize] = useState(false)
   const { sidebarLayout, rosterSort } = prefs
   const togglePinTarget = (id: string) => {
     setPinnedTargets(prev => {
@@ -331,7 +330,7 @@ export function ConversationSidebar({
           onClick={() => selectItem(bot.id)}
           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
         >
-          {avatarFor(bot, 28, live.state, live.state !== 'idle' && bot.id !== selectedId)}
+          {avatarFor(bot, 36, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
             <div className="cete_item_name">
               <span title={name}>{name}</span>
@@ -432,10 +431,10 @@ export function ConversationSidebar({
   )
 
   return (
-    <><aside className="cete_sidebar" data-rail={rail || undefined} onContextMenu={event => {
-      if (!(event.target instanceof Element && event.target.closest('.cete_workspace_nav'))) return
+    <aside className="cete_sidebar" data-rail={rail || undefined} onContextMenu={event => {
+      if (!(event.target instanceof Element && event.target.closest('.cete_workspace_nav > button'))) return
       event.preventDefault()
-      setCustomize(true)
+      onCustomize()
     }}>
       {menu}
       <div className="cete_sidebar_top" data-window-drag="">
@@ -535,7 +534,7 @@ export function ConversationSidebar({
               <div key={row.id} className="cete_session_wrap">
                 <button type="button" {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
                   title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                  {owner ? avatarFor(owner, 22, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
+                  {owner ? avatarFor(owner, 26, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
                   <span className="cete_session_row_body">
                     <span className="cete_session_row_top">
                       <span className="cete_session_row_title">{titleFor(row)}</span>
@@ -587,19 +586,12 @@ export function ConversationSidebar({
         </form>
       </Dialog>}
       <div className="cete_sidebar_foot">
-        <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={() => setCustomize(true)}
+        <Viewer identity={viewer} warning={statusWarning} dark={isDarkUi} onSettings={openSettings} onToggleTheme={toggleTheme} onCustomize={onCustomize}
           onUsage={onUsage} onGuide={onGuide} />
         <button type="button" className="cete_icon_btn" title={t("Settings")} aria-label={t("Settings")} onClick={openSettings}>
           <Icon name="settings" size={16} />
         </button>
       </div>
     </aside>
-      {customize && <Dialog className="cete_sidebar_options" label={t("Customize sidebar")} onClose={() => setCustomize(false)}>
-        <DialogHead title={t("Customize sidebar")} onClose={() => setCustomize(false)} />
-        <div className="cete_modal_body">
-          <SidebarButtonOptions />
-        </div>
-      </Dialog>}
-    </>
   )
 }

@@ -67,7 +67,7 @@ export function SidebarButtonOptions() {
   const report = useContext(SaveReport)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
-    <SettingGroup title={t("Sidebar navigation")} note={t("Turn off an item to hide it. Keyboard shortcuts still work.")}
+    <SettingGroup title={t("Sidebar navigation")} note={t("Hidden items move to More.")}
       action={<Reset label={t("Restore defaults")} keys={['navigationOrder', 'hiddenNavigation']} />}>
       <ButtonRows names={navigationButtons} order={prefs.navigationOrder} hidden={prefs.hiddenNavigation}
         reorder={navigationOrder => set({ navigationOrder })} hide={hiddenNavigation => set({ hiddenNavigation })} />
@@ -131,7 +131,6 @@ export function AppearanceOptions() {
       <Toggle label={t("Compact lists")} value={prefs.compact} onChange={compact => set({ compact })} />
       <Toggle label={t("Show unread indicators")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />
     </SettingGroup>
-    <SidebarButtonOptions />
   </>
 }
 

@@ -4,11 +4,10 @@ export const sidebarStyles = `
    with margin-inline: calc((var(--cete-row-lead) - W) / 2). A heading starts where the marks below it do, so it
    reads as one level up. test/ui/sidebar.mjs in the desktop app measures the result. */
 .cete_sidebar {
-  --cete-row-h: 34px;
-  --cete-row-x: 10px;
-  --cete-row-end: 13px;
+  --cete-row-h: 42px;
+  --cete-row-x: 16px;
   --cete-row-pad: 8px;
-  --cete-row-lead: 28px;
+  --cete-row-lead: 36px;
   --cete-row-gap: 8px;
   width: calc(var(--cete-sidebar-w) + var(--cete-rail-w, 0px));
   flex: none;
@@ -39,7 +38,7 @@ export const sidebarStyles = `
 .cete_sidebar_resize:is(:hover,:active,:focus-visible)::after { opacity: .6; }
 .cete_shell:has(.cete_sidebar_resize:active) { cursor: col-resize; user-select: none; }
 
-/* The buttons start where the marks of the rows below do. The button that opens a closed sidebar takes the same place. */
+/* Keep the window controls in place when the sidebar opens or closes. */
 .cete_sidebar_top {
   height: 52px;
   padding: 0 10px 0 max(18px, var(--cete-frame-leading, 18px));
@@ -56,7 +55,7 @@ export const sidebarStyles = `
   padding: 2px 9px 12px;
 }
 
-.cete_section + .cete_section { margin-top: 18px; }
+.cete_section + .cete_section { margin-top: 24px; }
 .cete_section_head {
   height: 32px;
   padding: 0 4px 0 var(--cete-row-pad);
@@ -90,7 +89,7 @@ export const sidebarStyles = `
   gap: 5px;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
   cursor: pointer;
 }
@@ -131,7 +130,7 @@ export const sidebarStyles = `
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 450;
   line-height: 1.25;
   color: var(--cete-fg);
@@ -145,7 +144,7 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] .cete_agent_mark { color: var(--cete-fg-3); }
 .cete_item_sub {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--cete-fg-3);
   white-space: nowrap;
   overflow: hidden;

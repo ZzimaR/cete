@@ -34,9 +34,11 @@ export const sessionStyles = `
 .cete_group_rail button > .cete_need { top: -7px; right: -7px; }
 .cete_sessions_recent { margin-bottom: 14px; overflow-anchor: none; }
 .cete_sidebar .cete_sidebar_scroll {
-  padding-inline: var(--cete-row-x) 3px; scrollbar-gutter: stable; scrollbar-width: auto;
+  --cete-sidebar-scrollbar: 10px;
+  padding-inline: var(--cete-row-x) calc(var(--cete-row-x) - var(--cete-sidebar-scrollbar));
+  scrollbar-gutter: stable; scrollbar-width: auto;
 }
-.cete_shell .cete_sidebar_scroll::-webkit-scrollbar { width: 10px; }
+.cete_shell .cete_sidebar_scroll::-webkit-scrollbar { width: var(--cete-sidebar-scrollbar); }
 .cete_shell .cete_sidebar_scroll::-webkit-scrollbar-thumb {
   border: 2px solid transparent; border-radius: 10px;
   background: transparent; background-clip: padding-box;
@@ -58,7 +60,7 @@ export const sessionStyles = `
   border-radius: 8px;
 }
 @media (min-width: 768px) {
-  .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 32px; }
+  .cete_shell[data-cete-compact=true] .cete_sidebar { --cete-row-h: 40px; }
   .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item { padding-block: 2px; }
   .cete_shell[data-cete-compact=true] .cete_sidebar .cete_item:has(.cete_item_sub) { padding-block: 4px; }
 }
@@ -135,11 +137,11 @@ export const sessionStyles = `
   min-height: 46px;
 }
 .cete_shell[data-cete-compact=true] :is(.cete_session_row, .cete_session_placeholder)[data-global=true] {
-  height: 40px;
-  min-height: 40px;
+  height: 44px;
+  min-height: 44px;
   padding-block: 3px;
 }
-.cete_session_row[data-global=true] .cete_av { flex: none; margin-inline: calc((var(--cete-row-lead) - 22px) / 2); }
+.cete_session_row[data-global=true] .cete_av { flex: none; margin-inline: calc((var(--cete-row-lead) - 26px) / 2); }
 .cete_session_row_body {
   flex: 1;
   min-width: 0;
@@ -162,7 +164,7 @@ export const sessionStyles = `
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 .cete_session_row_top small {
@@ -180,7 +182,7 @@ export const sessionStyles = `
   white-space: nowrap;
   text-overflow: ellipsis;
   margin-top: 0 !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   line-height: 1.25;
   font-style: normal;
   font-weight: 400;
@@ -264,15 +266,15 @@ export const sessionStyles = `
 }
 .cete_project_head > .cete_icon_btn { flex: none; width: 22px; height: 22px; }
 .cete_tree_session {
-  min-height: 28px;
+  min-height: 30px;
   padding: 4px var(--cete-row-pad);
   gap: 7px;
-  font-size: 13px;
+  font-size: 14px;
   border-radius: 6px;
 }
 .cete_shell[data-cete-compact=true] .cete_tree_session {
-  min-height: 25px;
-  padding-block: 2px;
+  min-height: 28px;
+  padding-block: 3px;
   font-size: 12px;
 }
 .cete_tree_session_text {
