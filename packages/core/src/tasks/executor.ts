@@ -11,7 +11,7 @@ import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError, errorMessage, isAbortError } from '../errors.ts'
 import type { CeteStore } from '../store.ts'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { clip } from '../text.ts'
+import { clip, clipMarkdown } from '../text.ts'
 import { deliverTaskNotice, reportTaskError } from './lifecycle.ts'
 import { ROOM_REVIEW, upstreamContext, reworkPrompt, parseRoomVerdict, acceptanceContext, renderChatDelivery, usesChatEnvelope, resultHeading, prepareDelivery, type Verdict } from './acceptance.ts'
 import type { CeteTaskInboxService } from './service.ts'
@@ -777,7 +777,7 @@ export class TaskExecutor {
               : {}),
             ...(handoffNames.length > 0 ? { mentionedBotNames: handoffNames } : {}),
             text: `**[后台任务已完成 · ${task.id}]**\n\n${receipt}${dmOut.text.length > 4000
-              ? clip(dmOut.text, 1200) + '\n\n完整结果可在任务中心或收件箱查看。'
+              ? clipMarkdown(dmOut.text, 1200) + '\n\n完整结果可在任务中心或收件箱查看。'
               : dmOut.text}`,
             changes: dmOut.changes,
             ...(dmOut.reasoning ? { reasoning: dmOut.reasoning } : {}),

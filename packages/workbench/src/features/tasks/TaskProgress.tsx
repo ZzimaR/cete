@@ -1,6 +1,6 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
-import { getLocale, localize, t } from '../../i18n/index.ts'
+import { displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
 import { stepActionLabel } from '../conversation/toolActivity.ts'
 import { DeliveryFiles } from '../workspace/FilePreview.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -95,7 +95,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           const related = tasks.get(id)
           return <li key={id}>
             <span>{id === task.parentTaskId ? t("上级任务") : t("前置任务")}</span>
-            {related ? <><MemberChip id={related.ownerId} name={related.ownerName} /> · <MentionText text={related.objective} /> · {taskStatus(related)}</> : id}
+            {related ? <><MemberChip id={related.ownerId} name={related.ownerName} /> · <MentionText text={displayTaskObjective(related.objective)} /> · {taskStatus(related)}</> : id}
           </li>
         })}
         {task.acceptance?.firstLineChoices && <li><span>{t("交付首行选项")}</span>{task.acceptance.firstLineChoices.join(' · ')}</li>}

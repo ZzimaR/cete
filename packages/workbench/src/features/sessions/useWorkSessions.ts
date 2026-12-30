@@ -173,7 +173,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: key, ...access })
     revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
     setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
-      row.id === key ? { ...row, ...saved, permission: saved.permission } : row)))
+      row.id === key ? { ...row, ...saved, permission: saved.permission, memberPermissions: saved.memberPermissions } : row)))
   }
   /** Preferences of the open session, which also exist before its first message. */
   const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'fast' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
@@ -235,7 +235,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     try {
       const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("新会话")
       const session = await ceteApi.changeSession({
-        project: active.project, permission: active.permission,
+        project: active.project, permission: active.permission, memberPermissions: active.memberPermissions,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
         reasoningEffort: active.reasoningEffort, fast: active.fast, planMode: active.planMode,
       })

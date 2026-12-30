@@ -3,7 +3,7 @@ import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayError, displayTaskObjective, t } from '../../i18n/index.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
@@ -71,10 +71,12 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
         items={groups.map(id => ({ id, label: labels[id], count: tasks.filter(task => taskGroup(task) === id).length, disabled: !available.includes(id) }))} />
       <div className="cete_room_list">
         {!rows.length && <span className="cete_hint">{t("这里暂时没有任务")}</span>}
-        {rows.map(task => <div className="cete_room_row" key={task.id}>
-          <button type="button" className="cete_room_subject" aria-label={task.objective} title={task.objective} aria-expanded={open === task.id}
+        {rows.map(task => {
+          const obj = displayTaskObjective(task.objective)
+          return <div className="cete_room_row" key={task.id}>
+          <button type="button" className="cete_room_subject" aria-label={obj} title={obj} aria-expanded={open === task.id}
             onClick={() => { setFilter(current); setOpen(open === task.id ? undefined : task.id) }}>
-            <span>{task.objective.split(/[\n，。；]/, 1)[0] || task.objective}</span><Icon name="chevronDown" size={14} />
+            <span>{obj.split(/[\n，。；]/, 1)[0] || obj}</span><Icon name="chevronDown" size={14} />
           </button>
           <div className="cete_room_people">
             <MemberChip id={task.ownerId} name={task.ownerName} />
@@ -106,9 +108,9 @@ export function RoomTasks({ id, state, room = true }: { room?: boolean; id: stri
               setError('')
               try {
                 if (await state.change(task, 'toggle')) setFilter(undefined)
-              } catch (err) { setError(String(err)) }
+              } catch (err) { setError(displayError(err)) }
             }}>{task.status === 'paused' ? resumeLabel(task) : t("暂停")}</button>}
-        </div>)}
+        </div>})}
       </div>
       {state.page?.truncated ? <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>
         : tasks.length >= 100 && <span className="cete_hint">{t("仅显示近期任务和进行中的任务")}</span>}

@@ -9,7 +9,8 @@ import { contextWindow } from '@cete/contracts/reasoning.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { AntigravityAccounts, listedModels, parseAntigravityModels, resolveAntigravityModelId } from '../src/plugins/index.ts'
 import { AcpClient } from '../src/runtime/acp.ts'
-import { encodeAcpPrompt, selectPermissionOption } from '../src/runtime/acp-agent.ts'
+import { encodeAcpPrompt, mapPermissionKind, selectPermissionOption } from '../src/runtime/acp-agent.ts'
+import { desktopApproval } from '../src/runtime/policy.ts'
 
 test('parseAntigravityModels groups effort variants and keeps standalone models', () => {
   const raw = [
@@ -188,4 +189,12 @@ test('encodeAcpPrompt includes data-URL images and flattens multi-turn history',
   assert.equal(blocks.length, 2)
   assert.equal(blocks[0]?.type, 'text')
   assert.deepEqual(blocks[1], { type: 'image', mimeType: 'image/png', data: 'AAAA' })
+})
+
+test('ACP web search permissions map to web and auto-allow under auto policy', () => {
+  for (const [kind, title] of [['search', 'web_search'], ['tool', 'search_web'], ['fetch', 'fetch_url'], ['web', 'browser']] as const) {
+    const mapped = mapPermissionKind(kind, title)
+    assert.equal(mapped, 'web')
+    assert.equal(desktopApproval('auto', { kind: mapped, tool: title }), 'allow')
+  }
 })

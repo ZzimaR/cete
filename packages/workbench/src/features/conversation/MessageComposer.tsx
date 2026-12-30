@@ -1,13 +1,14 @@
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
-import { displayBotDescription, displayRosterName, localize, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayQuotePreview, displayRosterName, localize, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
 import { DEFAULT_ROOM_MODE, type CeteStatusSnapshot, type DispatchMode, type PublicBotRecord, type SkillRecord } from '@cete/contracts/types.ts'
 import { FileIcon } from '../../components/ui/FileIcon.tsx'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
@@ -16,6 +17,7 @@ import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.
 import { SessionTelemetry } from '../sessions/SessionTelemetry.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import type { Conversation } from './useRunStream.ts'
+import { continueMarkdownList } from './listFormat.ts'
 
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
@@ -116,6 +118,8 @@ export function MessageComposer({
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const [popDismissed, setPopDismissed] = useState(false)
+  const [failedThumbs, setFailedThumbs] = useState<ReadonlySet<string>>(() => new Set())
+  const [previewImg, setPreviewImg] = useState<{ url: string; fileName: string } | null>(null)
   useEffect(() => { setPopDismissed(false) }, [selectedId])
   useEffect(() => { if (!composerText) setPopDismissed(false) }, [composerText])
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -249,6 +253,14 @@ export function MessageComposer({
   return (
     <>
     {capture && <WindowCapture close={() => setCapture(false)} upload={uploadFiles} />}
+    {previewImg && (
+      <Dialog className="cete_att_lightbox" label={previewImg.fileName} onClose={() => setPreviewImg(null)}>
+        <DialogHead title={previewImg.fileName} onClose={() => setPreviewImg(null)} />
+        <div className="cete_att_lightbox_body">
+          <img src={previewImg.url} alt={previewImg.fileName} />
+        </div>
+      </Dialog>
+    )}
     <div
       className="cete_composer"
       data-drag={dragging}
@@ -312,16 +324,18 @@ export function MessageComposer({
 
       {quotes.length > 0 && (
         <div className="cete_quote_row" role="group" aria-label={t("引用的内容")}>
-          {quotes.map(quote => (
-            <span key={quote.messageId + quote.preview} className="cete_reply_bar" title={`${quote.senderName}: ${quote.preview}`}>
+          {quotes.map(quote => {
+            const preview = displayQuotePreview(quote.preview)
+            return (
+            <span key={quote.messageId + quote.preview} className="cete_reply_bar" title={`${quote.senderName}: ${preview}`}>
               <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="quote" size={14} /></span>
               <span className="cete_reply_bar_who">{quote.senderName}</span>
-              <span className="cete_reply_bar_text">{quote.preview}</span>
+              <span className="cete_reply_bar_text">{preview}</span>
               <button
                 type="button"
                 className="cete_reply_bar_close"
                 title={t("取消引用")}
-                aria-label={t("取消引用") + ' · ' + quote.senderName + ' · ' + quote.preview.slice(0, 40)}
+                aria-label={t("取消引用") + ' · ' + quote.senderName + ' · ' + preview.slice(0, 40)}
                 onClick={() => {
                   setQuotes(previous => previous.filter(item => item !== quote))
                   textareaRef.current?.focus()
@@ -330,7 +344,8 @@ export function MessageComposer({
                 <Icon name="close" size={12} />
               </button>
             </span>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -354,15 +369,45 @@ export function MessageComposer({
 
       {pendingAtts.length > 0 ? (
         <div className="cete_att_list">
-          {pendingAtts.map(att => (
-            <span key={att.id} className="cete_att_chip">
-              <FileIcon path={att.fileName} />
-              <span>{att.fileName}</span>
-              <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
-                <Icon name="close" size={11} />
-              </button>
-            </span>
-          ))}
+          {pendingAtts.map((att, index) => {
+            const showThumb = att.isImage && att.url && !failedThumbs.has(att.id)
+            if (showThumb) {
+              return (
+                <div key={att.id} className="cete_att_thumb" title={att.fileName}>
+                  <button
+                    type="button"
+                    className="cete_att_thumb_open"
+                    aria-label={t("预览图片") + ' · ' + att.fileName}
+                    onClick={() => setPreviewImg({ url: att.url, fileName: att.fileName })}
+                  >
+                    <img
+                      src={att.url}
+                      alt={att.fileName}
+                      onError={() => setFailedThumbs(prev => new Set(prev).add(att.id))}
+                    />
+                    <span className="cete_att_thumb_idx" aria-hidden="true">{index + 1}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cete_att_thumb_remove"
+                    aria-label={t("移除附件") + ' · ' + att.fileName}
+                    onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </div>
+              )
+            }
+            return (
+              <span key={att.id} className="cete_att_chip">
+                <FileIcon path={att.fileName} />
+                <span>{att.fileName}</span>
+                <button type="button" className="cete_icon_btn cete_icon_btn_xs" onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}>
+                  <Icon name="close" size={11} />
+                </button>
+              </span>
+            )
+          })}
         </div>
       ) : null}
 
@@ -469,15 +514,29 @@ export function MessageComposer({
             setQuotes(previous => previous.slice(0, -1))
             return
           }
-          if (e.key === 'Enter' && !e.shiftKey) {
-            if (sending && !parallel && e.altKey && !e.ctrlKey && !e.metaKey) {
+          if (e.key === 'Enter') {
+            const isSend = !e.shiftKey && !e.altKey && (!modifier || e.ctrlKey || e.metaKey)
+            const isAltToggle = !e.shiftKey && sending && !parallel && e.altKey && !e.ctrlKey && !e.metaKey
+            if (isAltToggle) {
               e.preventDefault()
               void sendComposer(dispatchMode, !interruptDefault)
               return
             }
-            if (!e.altKey && (!modifier || e.ctrlKey || e.metaKey)) {
+            if (isSend) {
               e.preventDefault()
               void sendComposer(dispatchMode, sending && !parallel ? interruptDefault : false)
+              return
+            }
+            if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+              const target = e.currentTarget
+              const edit = continueMarkdownList(composerText, target.selectionStart, target.selectionEnd)
+              if (edit) {
+                e.preventDefault()
+                setComposerText(edit.text)
+                requestAnimationFrame(() => {
+                  textareaRef.current?.setSelectionRange(edit.cursor, edit.cursor)
+                })
+              }
             }
           }
         }}

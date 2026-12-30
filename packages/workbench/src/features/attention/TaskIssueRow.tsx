@@ -1,5 +1,5 @@
 import type { CollabTaskRecord, PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
-import { t } from '../../i18n/index.ts'
+import { displayTaskObjective, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { BotInlineChip } from '../../components/markdown/markdown.tsx'
 import { TaskQuestion } from '../tasks/TaskQuestion.tsx'
@@ -19,7 +19,7 @@ export function TaskIssueRow({ item, room, owner, task, onOpen, onSelectBot, ref
     <article className="cete_need_task" data-reason={item.reason}>
       <header>
         <Icon name={item.reason === 'answer' ? 'ask' : 'alert'} size={15} />
-        <strong title={item.objective}>{item.objective}</strong>
+        <strong title={displayTaskObjective(item.objective)}>{displayTaskObjective(item.objective)}</strong>
         <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
       </header>
       <div className="cete_need_team">

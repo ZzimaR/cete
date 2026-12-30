@@ -103,13 +103,14 @@ export function PlanGlass({ source, rows }: { source: QuotaSource; rows: ReturnT
 }
 
 /** Hover detail panel showing every quota window for a plan provider. */
-export function PlanDetailPanel({ source, rows, onEnter, onLeave }: {
+export function PlanDetailPanel({ source, rows, side = 'right', onEnter, onLeave }: {
   source: QuotaSource
   rows: ReturnType<typeof usePlanUsage>
+  side?: 'right' | 'left' | 'inline'
   onEnter: () => void
   onLeave: () => void
 }) {
-  return <div className="cete_plan_detail" onMouseEnter={onEnter} onMouseLeave={onLeave}>
+  return <div className="cete_plan_detail" data-side={side} onMouseEnter={onEnter} onMouseLeave={onLeave}>
     <strong>{planNames[source]}</strong>
     <PlanLimits source={source} rows={rows} />
     {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")}</p>}

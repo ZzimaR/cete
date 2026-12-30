@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { formatRule, readRule } from '@cete/contracts/lesson-rules.ts'
 import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { MemoryDiff } from './MemoryDetails.tsx'
-import { displayBotName, localize, t } from '../../i18n/index.ts'
+import { displayRosterName, localize, t } from '../../i18n/index.ts'
 import { useState } from 'react'
 import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -46,7 +46,7 @@ function SuggestionCard({ item, bots, projects, onResolved }: {
   const owner = bots.find(b => b.id === item.scopeId)
   const targetName = item.scope === 'user'
     ? t("全部智能体")
-    : owner ? displayBotName(owner.id, owner.name) : SCOPE_LABELS[item.scope]
+    : owner ? displayRosterName(owner) : SCOPE_LABELS[item.scope]
 
   const title = action === 'update' || action === 'merge'
     ? t("发现已有记忆需要更新")

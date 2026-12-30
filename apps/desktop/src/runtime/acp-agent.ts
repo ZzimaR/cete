@@ -73,11 +73,17 @@ export function selectPermissionOption(options: readonly AcpPermissionOption[], 
   )
 }
 
-function mapPermissionKind(rawKind?: string): 'create' | 'edit' | 'web' | 'tool' {
+function isWebPermission(rawKind?: string, title?: string): boolean {
+  const text = `${rawKind ?? ''} ${title ?? ''}`.toLowerCase()
+  return ['fetch', 'web', 'http', 'browser', 'search_web', 'web_search', 'google_search'].some(k => text.includes(k))
+}
+
+export function mapPermissionKind(rawKind?: string, title?: string): 'create' | 'edit' | 'web' | 'tool' {
   const kind = (rawKind ?? '').toLowerCase()
+  if (isWebPermission(rawKind, title)) return 'web'
   if (kind.includes('create')) return 'create'
   if (['edit', 'write', 'delete', 'move'].some(k => kind.includes(k))) return 'edit'
-  if (['fetch', 'web', 'http', 'browser'].some(k => kind.includes(k))) return 'web'
+  if (kind === 'search') return 'web'
   return 'tool'
 }
 
@@ -262,12 +268,16 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
           },
           onPermission: async (req: AcpPermissionRequest) => {
             const rawKind = req.toolCall?.kind
+            const toolName = req.toolCall?.title || rawKind || 'acp_tool'
             if (policy === 'danger-full-access') return selectPermissionOption(req.options, true)
             if (policy === 'read-only') {
-              return selectPermissionOption(req.options, isReadOnlyKind(rawKind))
+              return selectPermissionOption(req.options, isReadOnlyKind(rawKind) && !isWebPermission(rawKind, toolName))
             }
-            const kind = mapPermissionKind(rawKind)
-            const toolName = req.toolCall?.title || rawKind || 'acp_tool'
+            // Local read/search inspection never needs an interactive prompt under writable policies.
+            if (isReadOnlyKind(rawKind) && !isWebPermission(rawKind, toolName)) {
+              return selectPermissionOption(req.options, true)
+            }
+            const kind = mapPermissionKind(rawKind, toolName)
             const detail = req.toolCall?.rawInput !== undefined
               ? (typeof req.toolCall.rawInput === 'string' ? req.toolCall.rawInput : JSON.stringify(req.toolCall.rawInput, null, 2))
               : toolName

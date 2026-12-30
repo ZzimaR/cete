@@ -1,4 +1,5 @@
-import { isPreviewPath } from '@cete/contracts/workspacePreview.ts'
+import { linkedFile, type WorkspaceLinks } from './linkedFile.ts'
+export { linkedFile, type WorkspaceLinks }
 import { WebLink, WorkspaceLink } from './WorkspaceLink.tsx'
 import { SourceLines } from './SourceLines.tsx'
 import { Diagram } from '../diagram/Diagram.tsx'
@@ -32,8 +33,6 @@ export async function copyCodeText(text: string): Promise<boolean> {
     return false
   }
 }
-
-export type WorkspaceLinks = { root?: string; room: string; names: Set<string>; pattern: RegExp }
 
 export interface BotMentionCtxValue extends ReturnType<typeof createMentionIndex<PublicBotRecord>> {
   workspace?: WorkspaceLinks
@@ -193,14 +192,6 @@ function renderPlainWithBotMentions(
   }
   out.push(segment.slice(offset))
   return out
-}
-
-export function linkedFile(workspace: WorkspaceLinks | undefined, raw: string) {
-  if (!workspace) return
-  const root = workspace.root?.replaceAll('\\', '/').replace(/\/$/, '')
-  let name = raw.replaceAll('\\', '/').replace(/^\.\//, '')
-  if (root && name.startsWith(root + '/')) name = name.slice(root.length + 1)
-  return workspace.names.has(name) || name.includes('/') && isPreviewPath(name) ? name : undefined
 }
 
 function renderProse(text: string, key: string, mention: BotMentionCtxValue) {

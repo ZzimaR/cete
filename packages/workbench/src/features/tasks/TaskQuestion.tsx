@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { t } from '../../i18n/index.ts'
+import { displayTaskObjective, t } from '../../i18n/index.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 
 export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
@@ -36,7 +36,7 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
     {showMeta && <div className="cete_question_meta">
       <MemberChip id={task.ownerId} name={task.ownerName} />
       <strong>{t("等你答复")}</strong>
-      <span title={task.objective}>{task.objective.split('\n')[0]}</span>
+      <span title={displayTaskObjective(task.objective)}>{displayTaskObjective(task.objective).split('\n')[0]}</span>
     </div>}
     <div className="cete_question_text"><MentionText text={question.question} /></div>
     {!!question.options.length && <div className="cete_question_options">

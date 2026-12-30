@@ -1,4 +1,4 @@
-import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
+import { displayBotName, displayQuotePreview, displayRosterName, t } from '../../i18n/index.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { quotesOf } from '@cete/contracts/quote.ts'
@@ -75,19 +75,22 @@ export function UserMessage({
   const isEditing = editingMsg?.id === msg.id
   return (
     <div data-cete-message={msg.id} className="cete_turn" data-role="user">
-      {!isEditing && quotesOf(msg).map(quote => (
+      {!isEditing && quotesOf(msg).map(quote => {
+        const preview = displayQuotePreview(quote.preview)
+        return (
         <button
           type="button"
           key={quote.messageId + quote.preview}
           className="cete_quote_card"
-          title={`${t("跳转到原消息")} · ${quote.senderName}: ${quote.preview}`}
+          title={`${t("跳转到原消息")} · ${quote.senderName}: ${preview}`}
           onClick={() => onJumpToMessage?.(quote.messageId)}
         >
           <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
           <span className="cete_quote_card_who">{quote.senderName}</span>
-          <span className="cete_quote_card_body">{quote.preview}</span>
+          <span className="cete_quote_card_body">{preview}</span>
         </button>
-      ))}
+        )
+      })}
       <div className="cete_user_bubble">
         {isEditing ? (
           <div className="cete_edit_inline">

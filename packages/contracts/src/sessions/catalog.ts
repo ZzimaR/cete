@@ -11,6 +11,8 @@ export interface SessionProject {
 export interface SessionAccess {
   project?: SessionProject
   permission?: AgentPermissionPreset
+  /** Per-member permission overrides for a room session. Missing entries follow the member's own default. */
+  memberPermissions?: Record<string, AgentPermissionPreset>
 }
 
 /** Explicit session references never resolve through a display name or UI selection. */
@@ -117,10 +119,26 @@ function validEffort(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(value)
 }
 
-function publicSession({ tags, muted, project, permission, reasoningEffort, fast, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function validMemberPermissions(value: unknown): value is Record<string, AgentPermissionPreset> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  for (const [id, preset] of Object.entries(value as Record<string, unknown>)) {
+    if (!id || !isAgentPermissionPreset(preset)) return false
+  }
+  return true
+}
+
+function cleanMemberPermissions(value?: Record<string, AgentPermissionPreset>): Record<string, AgentPermissionPreset> | undefined {
+  if (!value) return undefined
+  const entries = Object.entries(value).filter(([id, preset]) => Boolean(id) && isAgentPermissionPreset(preset))
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
+function publicSession({ tags, muted, project, permission, memberPermissions, reasoningEffort, fast, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+  const members = cleanMemberPermissions(memberPermissions)
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
+    ...(members && { memberPermissions: members }),
     ...(contextMode ? { contextMode } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
     ...(fast !== undefined ? { fast } : {}),
@@ -159,6 +177,7 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
       (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
         item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
+    if (item.memberPermissions !== undefined && !validMemberPermissions(item.memberPermissions)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
     if (!validOrganization(item)) return false
     if (item.fast !== undefined && typeof item.fast !== 'boolean') return false
@@ -242,8 +261,12 @@ export class SessionCatalog {
     if (input.contextMode !== undefined && input.contextMode !== (source.contextMode ?? 'standard')) {
       throw this.options.error('Branches inherit the source context mode.', 'CETE_INVALID_ARGS')
     }
+    const readOnlyMembers = source.memberPermissions
+      ? cleanMemberPermissions(Object.fromEntries(Object.entries(source.memberPermissions).filter(([, preset]) => preset === 'read-only')))
+      : undefined
     return this.insert(data, {
       project: source.project, permission: source.permission === 'read-only' || input.permission === 'read-only' ? 'read-only' : undefined,
+      ...(readOnlyMembers ? { memberPermissions: readOnlyMembers } : {}),
       contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, fast: source.fast, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
     }, {
@@ -270,7 +293,8 @@ export class SessionCatalog {
         if (existing.parentSessionId !== branch?.parentSessionId || existing.parentMessageId !== branch?.parentMessageId) {
           throw this.options.error('Session request already used for a different source.', 'CETE_INVALID_ARGS')
         }
-        if (JSON.stringify(existing.project) !== JSON.stringify(input.project) || existing.permission !== input.permission) {
+        if (JSON.stringify(existing.project) !== JSON.stringify(input.project) || existing.permission !== input.permission
+          || JSON.stringify(cleanMemberPermissions(existing.memberPermissions)) !== JSON.stringify(cleanMemberPermissions(input.memberPermissions))) {
           throw this.options.error('Session request already used with different project settings.', 'CETE_INVALID_ARGS')
         }
         if ((existing.contextMode ?? 'standard') !== (contextMode ?? 'standard')) {
@@ -280,8 +304,10 @@ export class SessionCatalog {
       }
     }
     const now = Date.now()
+    const memberPermissions = cleanMemberPermissions(input.memberPermissions)
     const row: StoredSession = {
       ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
+      ...(memberPermissions && { memberPermissions }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       ...(reasoningEffort ? { reasoningEffort } : {}),
       ...(typeof input.fast === 'boolean' ? { fast: input.fast } : {}),
@@ -314,11 +340,16 @@ export class SessionCatalog {
     return publicSession(row)
   }
 
-  configure(id: string, permission?: AgentPermissionPreset, extraCwds?: string[]): SessionRecord {
+  configure(id: string, permission?: AgentPermissionPreset, extraCwds?: string[], memberPermissions?: Record<string, AgentPermissionPreset>): SessionRecord {
     const data = this.load()
     const row = this.find(data, id)
     if (permission) row.permission = permission
     else delete row.permission
+    if (memberPermissions !== undefined) {
+      const cleaned = cleanMemberPermissions(memberPermissions)
+      if (cleaned) row.memberPermissions = cleaned
+      else delete row.memberPermissions
+    }
     if (row.project && extraCwds) row.project = { ...row.project, extraCwds }
     row.updatedAtMs = Math.max(row.updatedAtMs, Date.now())
     this.options.write(data)

@@ -11,7 +11,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
-import { displayBotDescription, displayRosterName, displayTaskMessage, getLocale, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, displayTaskMessage, displayTaskObjective, getLocale, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teamBrief, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -86,7 +86,7 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
     const task = tasks.filter(item => item.ownerId === bot.id && item.updatedAtMs > (bot.lastMessageAtMs ?? 0))
       .sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0]
     return { bot, live, at: task?.updatedAtMs ?? bot.lastMessageAtMs ?? 0,
-      note: live.label ?? live.note ?? (task?.objective || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('还没有工作记录')) }
+      note: live.label ?? live.note ?? ((task?.objective ? displayTaskObjective(task.objective) : '') || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('还没有工作记录')) }
   }).sort((a, b) => Number(Boolean(b.live.need)) - Number(Boolean(a.live.need)) ||
     Number(b.live.state !== 'idle') - Number(a.live.state !== 'idle') || b.at - a.at)
   return <>

@@ -49,7 +49,7 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
   }, [mainView, agentPage, setMainView, closePanels])
   const setEditorMode = useCallback((next: EditorMode) => {
     if (!next.open || next.target?.kind !== 'bot') return openEditor(next)
-    openAgent(next.target.id, next.memory ? 'memory' : next.permissions || next.workspace ? 'files' : next.openModel ? 'instructions' : 'overview')
+    openAgent(next.target.id, next.memory ? 'memory' : next.permissions || next.workspace ? 'files' : 'overview')
   }, [openAgent])
   // Settings replace the whole workbench. Going back returns to the page they were opened from.
   const beforeSettings = useRef<MainView>('chat')

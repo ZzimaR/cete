@@ -75,9 +75,22 @@ export const modelStyles = `
 .cete_plan_glass path { fill: color-mix(in srgb, var(--water) 28%, transparent); }
 .cete_plan_glass:is([data-level=low], [data-level=out]) path { fill: color-mix(in srgb, var(--water) 44%, transparent); }
 .cete_plan_detail {
-  position: absolute; top: 8px; inset-inline: 56px 8px; z-index: 2; max-height: min(400px, 56dvh); overflow-y: auto; padding: 16px;
+  position: absolute; top: 0; inset-inline-start: calc(100% + 8px); width: 276px; z-index: 3; max-height: min(400px, 56dvh); overflow-y: auto; padding: 16px;
   border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: var(--cete-picker-shadow);
 }
+.cete_plan_detail::before {
+  content: ''; position: absolute; inset-block: 0; inset-inline-start: -10px; width: 10px;
+}
+.cete_plan_detail[data-side=left] {
+  inset-inline-start: auto; inset-inline-end: calc(100% + 8px);
+}
+.cete_plan_detail[data-side=left]::before {
+  inset-inline-start: auto; inset-inline-end: -10px;
+}
+.cete_plan_detail[data-side=inline] {
+  top: auto; bottom: 8px; inset-inline: 56px 8px; width: auto; max-height: min(240px, 42dvh);
+}
+.cete_plan_detail[data-side=inline]::before { display: none; }
 .cete_plan_detail > strong { display: block; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
 .cete_plan_detail > p { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--cete-fg-3); }
 .cete_quota_meter { flex: 1; min-width: 24px; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--cete-fg) 10%, transparent); }

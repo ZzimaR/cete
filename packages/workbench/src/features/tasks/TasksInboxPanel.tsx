@@ -1,7 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { TaskText } from './TaskText.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, displayTaskObjective, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -249,8 +249,8 @@ export function TasksInboxPanel({
               onChange={setNewOwnerId}
               options={selectableBots.map(b => ({
                 value: b.id,
-                label: displayBotName(b.id, b.name),
-                sub: b.description || undefined,
+                label: displayRosterName(b),
+                sub: displayBotDescription(b) || undefined,
                 leading: avatarFor(b, 20),
               }))}
             />
@@ -320,7 +320,7 @@ export function TasksInboxPanel({
                           aria-label={t("删除记录")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id, task.sessionId))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
-                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={task.objective} />{task.objectiveMore && '…'}</div>
+                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("只读复核")} · </strong>}<MentionText text={displayTaskObjective(task.objective)} />{task.objectiveMore && '…'}</div>
                       {task.status === 'paused' && task.pauseReason && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
                           ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("请查看收件箱中的验收反馈，修正后再恢复。")

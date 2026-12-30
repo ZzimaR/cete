@@ -6,6 +6,9 @@
 
 ### 简体中文
 
+- **统一会话与群聊权限。** 打开项目后不再强行锁成只读，私聊可按会话自由切换权限；群聊支持在盾牌菜单和群概览侧栏里直接按当前会话调整每位成员的权限，或一键切换「全群只读」。ACP/Antigravity 智能体在「自动改文件」模式下同样支持免问联网搜索。
+- **修复后台任务渲染与头像。** 后台任务回复保留完整的左侧 30px 头像与对齐列；超长结果截断时保留 Markdown 换行、标题、列表与代码块结构，收件箱与任务中心分页展开的长文本也使用 Markdown 渲染，补齐英文界面的完整结果提示与任务状态翻译，`file:///` 文件链接支持点击预览。
+- **优化输入框、模型选择器与智能体概览。** 「模型和技能」与「头像」卡片移至智能体「概览」页顶部；模型选择器的方案余量面板移至选择器外侧，保留液态动画且不再遮挡模型列表；输入框支持图片附件缩略图与点击预览、Markdown 列表自动续行，并修复浅色模式下输入框光标对比度问题。
 - **Windows x64 测试版安装包。** 从「开始」菜单启动 Cete。已有解压版继续使用同一份用户数据。覆盖安装或卸载保留用户数据与项目文件。
 - **重做模型选择。** 点输入框里的模型名，左侧图标切换服务商，右侧按服务商分组列出模型。每个模型旁边标着推理强度，点开或按住拖动，在波纹滑块上连同强度一起选好。服务商很多时，图标列单独滚动，余量水杯固定在分隔线下面。模型较多时可以点星标收藏。同一服务商里的模型按服务商给出的顺序排列。
 - **ChatGPT 快速模式。** 模型支持时，推理强度面板里会出现「快速模式」开关。打开后当前会话回复更快，也会更快用完方案额度。以前登录过的账号会在启动时自动更新模型列表。
@@ -110,6 +113,9 @@
 
 ### English
 
+- **Unified session and room permissions.** Opening a project no longer locks the session to read-only. Direct chats can switch permissions per session, and group chats let you adjust each member's permission for the current session or toggle **All read-only** directly from the shield menu and room overview drawer. ACP/Antigravity agents under **Auto-edit** also allow web search without prompting.
+- **Fixed background task rendering and avatars.** Background task replies now keep the standard left avatar column and header; truncated long results preserve Markdown line breaks, headings, lists and balanced code fences; paginated long results in Inbox and Tasks render Markdown properly; the full-result footer and task status/handoff labels are localized in English; and `file:///` links open in the file preview.
+- **Improved composer, model picker and agent overview.** Moved **Model and skills** and **Avatar** cards to the top of the agent **Overview** tab; moved the plan usage detail panel outside the model selector while keeping the liquid-fill animation; added image attachment thumbnails with click-to-preview and smart Markdown list continuation in the composer; and fixed light-mode input cursor contrast on Windows.
 - **Windows x64 beta installer.** Open Cete from the Start menu. The installer reuses the unpacked app's user profile. Installing an update or uninstalling preserves user data and project files.
 - **A new model picker.** Select the model name in the message box. Icons on the left switch providers, and models are grouped by provider on the right. Each model shows its reasoning effort, and pressing or dragging it opens a dial with waves that chooses the model and the level together. With many providers, their icons scroll on their own and the plan glasses stay below a line. Star the models you use most when the list is long. Models of one provider keep the order it gives them.
 - **Fast mode for ChatGPT.** When a model offers it, the reasoning panel has a Fast mode switch. Replies in the current session arrive sooner and use your plan faster. Accounts that signed in before get an updated model list at startup.

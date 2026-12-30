@@ -1,30 +1,27 @@
+import { desktopPolicies } from '@cete/contracts/desktop.ts'
+import type { SessionAccess } from '@cete/contracts/sessions/catalog.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import type { RoomView } from './useInspector.ts'
 import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
 import {
-  isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord,
+  type AgentPermissionPreset, type PublicBotRecord,
   type WorkspaceFilesSnapshot, type TaskIssue, type CollabTaskRecord,
 } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { copyText } from '../conversation/chatParts.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { initialWriteCwds, permissionOptions } from '../agents/permissionOptions.ts'
+import { FullAccessWarning } from '../agents/AccessFields.tsx'
+import { effectiveMemberPermission, initialWriteCwds, permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
 import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
 import { RoomTasks } from '../tasks/RoomTasks.tsx'
 import { RoomFlow, RoomResults } from '../tasks/RoomWork.tsx'
 import { WorkspaceFoldersField, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
 import { folderProblem, workspaceDirs } from '../conversation/ConversationPanel.tsx'
 
-function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
-  if (!isAgentPermissionPreset(preset)) return { label: t("默认权限"), tone: 'muted' }
-  const { title, tone } = permissionOptions[preset]
-  return { label: title, tone }
-}
-
 export function ProjectDrawer({
-  focus, onJump, sessionId, bound,
+  focus, onJump, sessionId, bound, session, onConfigureSession,
   taskState,
   room,
   members,
@@ -38,6 +35,8 @@ export function ProjectDrawer({
 }: {
   sessionId?: string
   bound?: boolean
+  session?: SessionAccess
+  onConfigureSession?: (access: SessionAccess) => Promise<void>
   taskState: ConversationTasks
   focus?: Pick<TaskIssue, 'conversationId' | 'taskId'>
   onJump: (task: CollabTaskRecord) => void
@@ -74,6 +73,32 @@ export function ProjectDrawer({
   const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[]; writeCwds: string[] } | null>(null)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
+  const [permBusy, setPermBusy] = useState(false)
+  const [permError, setPermError] = useState('')
+  const [warnMember, setWarnMember] = useState<PublicBotRecord>()
+  const standing = useStandingPolicy()
+  const roomFrozen = session?.permission === 'read-only'
+  const memberOverrides = session?.memberPermissions ?? {}
+  const applySessionPerm = async (permission?: AgentPermissionPreset, memberPermissions?: Record<string, AgentPermissionPreset>) => {
+    if (!onConfigureSession || permBusy) return
+    setPermBusy(true)
+    setPermError('')
+    try {
+      await onConfigureSession({ permission, ...(memberPermissions !== undefined ? { memberPermissions } : {}) })
+      setWarnMember(undefined)
+    } catch (err) {
+      setPermError(err instanceof Error ? err.message : t("设置未保存"))
+    } finally {
+      setPermBusy(false)
+    }
+  }
+  const updateMemberPerm = (member: PublicBotRecord, nextPreset: AgentPermissionPreset) => {
+    const memberDefault = member.permissionPreset ?? standing
+    const next = { ...memberOverrides }
+    if (nextPreset === memberDefault) delete next[member.id]
+    else next[member.id] = nextPreset
+    void applySessionPerm(undefined, next)
+  }
   const extraCwdsKey = (room.extraCwds ?? []).join('\n')
   const writeCwdsKey = initialWriteCwds(room).join('\n')
 
@@ -255,9 +280,16 @@ export function ProjectDrawer({
             <span>{t("群成员")} · {members.length}</span>
             <button type="button" className="cete_btn cete_btn_sm" onClick={onEditRoom}>{t("增减成员")}</button>
           </div>
+          {warnMember && (
+            <FullAccessWarning cancel={() => setWarnMember(undefined)}
+              confirm={() => updateMemberPerm(warnMember, 'danger-full-access')} />
+          )}
+          {permError && <Notice tone="error">{permError}</Notice>}
           <div className="cete_proj_member_list">
             {members.map(m => {
-              const perm = m.mode === 'agent' ? memberPermMeta(m.permissionPreset) : null
+              const effective = m.mode === 'agent' ? effectiveMemberPermission(m, session, standing, true) : null
+              const perm = effective ? permissionOptions[effective] : null
+              const overridden = m.mode === 'agent' && !roomFrozen && memberOverrides[m.id] !== undefined
               const memberName = displayRosterName(m)
               const memberDesc = displayBotDescription(m)
               return (
@@ -273,17 +305,38 @@ export function ProjectDrawer({
                   <div className="cete_roster_pop_info">
                     <div className="cete_roster_pop_name">
                       <span>{memberName}</span>
-                      {perm ? (
-                        <button
-                          type="button"
-                          className="cete_perm_pill"
-                          data-tone={perm.tone}
-                          title={t("点击查看或调整 {name} 的执行权限", { name: memberName })}
-                          onClick={() => onEditMemberPermissions?.(m)}
-                        >
-                          {perm.label}
-                        </button>
+                      {perm && effective ? (
+                        onConfigureSession && !roomFrozen ? (
+                          <select
+                            className="cete_perm_pill"
+                            data-tone={perm.tone}
+                            aria-label={t("{name} 在当前会话的权限", { name: memberName })}
+                            title={overridden ? t("本会话已自定义，点击调整") : t("调整 {name} 在当前会话的权限", { name: memberName })}
+                            value={effective}
+                            disabled={permBusy}
+                            onChange={event => {
+                              const chosen = event.target.value as AgentPermissionPreset
+                              if (permissionOptions[chosen].danger && effective !== chosen) setWarnMember(m)
+                              else updateMemberPerm(m, chosen)
+                            }}
+                          >
+                            {desktopPolicies.map(preset => (
+                              <option key={preset} value={preset}>{permissionOptions[preset].title}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <button
+                            type="button"
+                            className="cete_perm_pill"
+                            data-tone={perm.tone}
+                            title={roomFrozen ? t("本会话已设为全群只读") : t("点击查看或调整 {name} 的执行权限", { name: memberName })}
+                            onClick={() => onEditMemberPermissions?.(m)}
+                          >
+                            {roomFrozen ? t("全群只读") : perm.title}
+                          </button>
+                        )
                       ) : null}
+                      {overridden && <span className="cete_chip">{t("本会话")}</span>}
                     </div>
                     <div className="cete_roster_pop_desc">{memberDesc || t("群成员")}</div>
                   </div>

@@ -17,7 +17,7 @@ import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } fr
 import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
-  type AttachmentRecord, type BotKind, type BotRecord, type BotTeamActivityItem,
+  type AgentPermissionPreset, type AttachmentRecord, type BotKind, type BotRecord, type BotTeamActivityItem,
   type CompactionSummary, type MessageRecord, type HistorySearchHit, type TeamDraft,
   type FailedConversation, type PublicBotRecord, type SkillRecord, type WorkspaceFilesSnapshot,
   type WorkspaceDirStatus, type WorkspaceFileEntry, DEFAULT_ROOM_MODE, isAgentPermissionPreset,
@@ -609,6 +609,21 @@ export class CeteStore {
     return permission
   }
 
+  private checkMemberPermissions(memberPermissions: SessionAccess['memberPermissions']) {
+    if (memberPermissions === undefined) return undefined
+    if (!memberPermissions || typeof memberPermissions !== 'object' || Array.isArray(memberPermissions)) {
+      throw new CeteError('Invalid member permissions.', 'CETE_INVALID_ARGS')
+    }
+    const cleaned: Record<string, AgentPermissionPreset> = {}
+    for (const [id, preset] of Object.entries(memberPermissions)) {
+      if (!id || !isAgentPermissionPreset(preset)) {
+        throw new CeteError('Unknown permission preset.', 'CETE_INVALID_ARGS')
+      }
+      cleaned[id] = preset
+    }
+    return cleaned
+  }
+
   configureSession(targetId: string, id: string, access: SessionAccess) {
     const resolved = this.resolveSessionId(targetId, id, true)
     return this.withIdleConversation(historyTarget(targetId, resolved), () => {
@@ -618,16 +633,22 @@ export class CeteStore {
       if (project && project.cwd !== previous.project?.cwd) {
         throw new CeteError('Open a new session to change project.', 'CETE_INVALID_ARGS')
       }
-      return this.catalog(targetId).configure(id, this.checkPermission(access.permission), project?.extraCwds)
+      return this.catalog(targetId).configure(
+        id,
+        this.checkPermission(access.permission),
+        project?.extraCwds,
+        this.checkMemberPermissions(access.memberPermissions),
+      )
     })
   }
 
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
     const project = input.project === undefined ? undefined : this.checkedProject(input.project)
     const permission = this.checkPermission(input.permission)
+    const memberPermissions = this.checkMemberPermissions(input.memberPermissions)
     return withStoreLock(this.dir, () => {
       if (project?.cwd) this.projects.ensure(project.cwd)
-      return this.catalog(targetId).create({ ...input, project: project && this.projects.resolver()(project), permission })
+      return this.catalog(targetId).create({ ...input, project: project && this.projects.resolver()(project), permission, memberPermissions })
     })
   }
 

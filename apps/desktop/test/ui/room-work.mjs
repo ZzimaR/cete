@@ -339,7 +339,8 @@ try {
   await source.locator('summary').click()
   assert.equal(await receipt.locator('.cete_review_team, .cete_review_heading').count(), 0)
   await checkChips(receipt.locator('.cete_receipt_bar'), [qa.name])
-  await checkChips(turn.locator('.cete_turn_head'), [lead.name])
+  assert.equal(await turn.locator('.cete_turn_head .cete_turn_name').textContent(), lead.name)
+  assert.equal(await turn.locator('.cete_turn_head .cete_profile_trigger').count(), 1)
   await page.mouse.move(2, 2)
   await page.waitForFunction(() => {
     const turn = document.querySelector('.cete_result_focus')

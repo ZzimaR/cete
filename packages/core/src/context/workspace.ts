@@ -3,7 +3,7 @@ import type { SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { inspectPhysicalDirectory } from '../workspace-paths.ts'
 import { CeteError } from '../errors.ts'
 import { realpathSync } from 'node:fs'
-import type { BotRecord } from '@cete/contracts/types.ts'
+import type { AgentPermissionPreset, BotRecord } from '@cete/contracts/types.ts'
 import { type CeteStore, normalizeAndValidateCwd, normalizeExtraCwds } from '../store.ts'
 
 export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, room?: BotRecord, session?: SessionRecord): {
@@ -20,6 +20,28 @@ export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, ro
   return { cwd, extraCwds: normalizeExtraCwds(folder.extraCwds, cwd), isRoomShared: Boolean(room) }
 }
 
+/**
+ * Single source of truth for effective execution permission in a session.
+ * - Plan mode and inspect-only review tasks are always read-only.
+ * - In a room session, `session.permission === 'read-only'` freezes the entire room;
+ *   otherwise each member uses `session.memberPermissions[speaker.id]` or falls back to its own `permissionPreset`.
+ * - In a direct chat session, `session.permission` overrides the agent's default for this session.
+ * Returning `undefined` defers to the desktop standing default policy (`auto` or `workspace-write`).
+ */
+export function resolveEffectivePermission(
+  speaker: Pick<BotRecord, 'id' | 'permissionPreset'>,
+  session?: Pick<SessionRecord, 'permission' | 'memberPermissions' | 'planMode'>,
+  isRoom = false,
+  inspectOnly = false,
+): AgentPermissionPreset | undefined {
+  if (session?.planMode || inspectOnly) return 'read-only'
+  if (isRoom) {
+    if (session?.permission === 'read-only') return 'read-only'
+    return session?.memberPermissions?.[speaker.id] ?? speaker.permissionPreset
+  }
+  return session?.permission ?? speaker.permissionPreset
+}
+
 function permissionSnapshot(record?: BotRecord) {
   return record && JSON.stringify([
     record.id, record.createdAtMs, record.mode, record.permissionPreset, record.deniedTools,
@@ -27,22 +49,24 @@ function permissionSnapshot(record?: BotRecord) {
   ])
 }
 
-/** Room turns use the room's grant set. A role-wide read-only policy always wins. */
+/** Project sessions grant writes to the primary folder whenever the resolved permission is writable. */
 export function folderGrants(store: CeteStore, workspace: ReturnType<typeof resolveWorkingDirectory>,
   speaker: BotRecord, room?: BotRecord, inspectOnly?: boolean, session?: SessionRecord) {
   const owner = room ?? speaker
   const rolePolicy = permissionSnapshot(speaker)
   const roomPolicy = permissionSnapshot(room)
-  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.planMode, row.archivedAtMs])
+  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.memberPermissions, row.planMode, row.archivedAtMs])
+  const effective = resolveEffectivePermission(speaker, session, Boolean(room), inspectOnly)
+  const readOnly = effective === 'read-only'
   const permitted = session?.project
-    ? grantsWrite(session.permission) ? [workspace.cwd] : []
-    : grantsWrite(session?.permission) && !room ? [workspace.cwd]
+    ? readOnly ? [] : [workspace.cwd]
+    : !room && grantsWrite(session?.permission) ? [workspace.cwd]
     : owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
     : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
   return {
     role: speaker.name, roleId: speaker.id, room: room?.name, managed: !(session?.project ?? owner).cwd,
     extraCwds: workspace.extraCwds,
-    writeCwds: session?.planMode || session?.permission === 'read-only' || speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
+    writeCwds: readOnly ? [] : permitted,
     // A message also updates updatedAtMs. Only permission changes invalidate the running turn.
     current: () => permissionSnapshot(store.getBot(speaker.id)) === rolePolicy &&
       (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy) &&

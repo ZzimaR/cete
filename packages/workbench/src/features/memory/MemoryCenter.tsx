@@ -7,7 +7,7 @@ import { canOrganize, ConsolidatedList } from './ConsolidatedList.tsx'
 import type { Consolidation, Finding } from '@cete/contracts/consolidation.ts'
 import { formatRule, readRule, type LessonRule } from '@cete/contracts/lesson-rules.ts'
 import { RuleEditor, ruleError } from './LessonRule.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayError, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useState } from 'react'
 import type { MemoryRecord, MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi, type MemorySavePayload } from '../../api/index.ts'
@@ -212,12 +212,12 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
         setTypeFilter('')
       }
       setNotice({
-        text: t("已保存到「{name}」", { name: memory.scope === 'user' ? t("全局偏好") : displayBotName(target?.id, target?.name ?? '') }),
+        text: t("已保存到「{name}」", { name: memory.scope === 'user' ? t("全局偏好") : displayRosterName(target) }),
         targetId: memory.scope === 'user' ? conversation?.id : memory.scopeId,
       })
       changed()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -241,7 +241,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
       }
       changed()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     }
   }
 
@@ -251,7 +251,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
     if (view === 'archived') return t("没有已归档的记忆。")
     if (view === 'expired') return t("没有已过期的记忆。")
     if (view === 'lessons') return t("这里会显示从纠正、验收退回和返工中学到的做法。")
-    if (placeTarget) return t("「{name}」还没有专属记忆。可以从一条常用约定开始。", { name: displayBotName(placeTarget.id, placeTarget.name) })
+    if (placeTarget) return t("「{name}」还没有专属记忆。可以从一条常用约定开始。", { name: displayRosterName(placeTarget) })
     return t("还没有结构化记忆。点击「新增记忆」，或在任意对话消息下点击「保存为记忆」。")
   }
 
@@ -289,7 +289,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
         <CeteSelect ariaLabel={t("记忆范围")} value={place} onChange={next => show(view, next)} options={[
           { value: '', label: t("全部记忆") },
           { value: 'user', label: t("所有对话都会用到"), leading: <Icon name="users" size={16} /> },
-          ...places.map(bot => ({ value: bot.id, label: displayBotName(bot.id, bot.name), leading: avatarFor(bot, 20) })),
+          ...places.map(bot => ({ value: bot.id, label: displayRosterName(bot), leading: avatarFor(bot, 20) })),
         ]} />
         <MenuButton label={t("筛选")} text={t("筛选")} icon="filter" className="cete_btn cete_memory_filter"
           filtered={view !== 'active' || !!typeFilter}>{() => <>
@@ -368,8 +368,8 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
                     placeholder={editing.scope === 'bot' ? t("选择智能体") : t("选择群聊")}
                     options={(editing.scope === 'bot' ? soloBots : rooms).map(b => ({
                       value: b.id,
-                      label: displayBotName(b.id, b.name),
-                      sub: b.description || undefined,
+                      label: displayRosterName(b),
+                      sub: displayBotDescription(b) || undefined,
                       leading: avatarFor(b, 20),
                     }))}
                   />
@@ -512,13 +512,13 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
           <div>
             {soloBots.filter(b => b.roleMemory?.content?.trim()).map(bot => (
               <button type="button" className="cete_workspace_result" key={bot.id} onClick={() => onEditBot(bot)}>
-                <strong>{t("{name}（智能体说明）", { name: displayBotName(bot.id, bot.name) })}</strong>
+                <strong>{t("{name}（智能体说明）", { name: displayRosterName(bot) })}</strong>
                 <span>{bot.roleMemory?.enabled ? t("已启用") : t("已关闭")} · {t("点击编辑")}</span>
               </button>
             ))}
             {rooms.filter(r => r.channelMemory?.trim()).map(room => (
               <button type="button" className="cete_workspace_result" key={room.id} onClick={() => onEditBot(room)}>
-                <strong>{t("{name}（群备忘）", { name: room.name })}</strong>
+                <strong>{t("{name}（群备忘）", { name: displayRosterName(room) })}</strong>
                 <span>{t("点击编辑")}</span>
               </button>
             ))}
@@ -526,10 +526,12 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
         </details>
       ) : null}
       {guard.prompt}
-      {toDelete && (
+      {toDelete && (() => {
+        const readable = toDelete.content.replace(/^例外「([^「」\r\n]+)」：/gm, (_, when: string) => t("例外：{when} → ", { when }))
+        return (
         <ConfirmDialog
           title={t("永久删除这条记忆？")}
-          message={t("删除后无法恢复。\n{preview}", { preview: toDelete.content.length > 80 ? toDelete.content.slice(0, 80) + '…' : toDelete.content })}
+          message={t("删除后无法恢复。\n{preview}", { preview: readable.length > 80 ? readable.slice(0, 80) + '…' : readable })}
           confirmLabel={t("永久删除")}
           onCancel={() => setToDelete(null)}
           onConfirm={() => {
@@ -537,7 +539,8 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
             void handleAction(toDelete, 'remove')
           }}
         />
-      )}
+        )
+      })()}
     </div>
     </section>
   )
