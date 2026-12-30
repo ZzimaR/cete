@@ -118,8 +118,10 @@ try {
     const portraits = shell.locator('.cete_turn_head > .cete_profile_trigger')
     const inset = await left(shell.locator('.cete_composer textarea'))
     for (const i of [0, 1]) {
-      assert.equal(await left(portraits.nth(i)), inset, 'Both members start at the composer text')
-      assert.equal(await left(turns.nth(i)), await left(shell.locator('.cete_turn_body .cete_md').nth(i)))
+      const portraitRight = await portraits.nth(i).evaluate(el => el.getBoundingClientRect().right)
+      assert.ok(portraitRight <= inset - 8, 'Both portraits sit in the margin')
+      assert.equal(await left(turns.nth(i)), inset, 'Both names align with the composer text')
+      assert.equal(await left(shell.locator('.cete_turn_body .cete_md').nth(i)), inset, 'Both replies align with the composer text')
     }
 
     // "Then" makes the second member wait and read the first result.

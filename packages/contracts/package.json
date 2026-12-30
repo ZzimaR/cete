@@ -28,6 +28,7 @@
     "./sessions/branch.ts": "./src/sessions/branch.ts",
     "./sessions/catalog.ts": "./src/sessions/catalog.ts",
     "./sessions/reply-group.ts": "./src/sessions/reply-group.ts",
+    "./sessions/reply-stages.ts": "./src/sessions/reply-stages.ts",
     "./sessions/telemetry.ts": "./src/sessions/telemetry.ts",
     "./settings.ts": "./src/settings.ts",
     "./speaker-plan.ts": "./src/speaker-plan.ts",

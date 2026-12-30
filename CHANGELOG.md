@@ -6,7 +6,8 @@
 
 ### 简体中文
 
-- 侧栏导航列表末尾的「更多」可直接打开隐藏入口或自定义排序。导航和智能体列表采用统一的左右留白。
+- 对话按阶段显示思考、工具活动和进展文字。新一轮思考出现在已发出的进展文字之后，回复完成后也保留这些阶段。
+- 聊天正文和输入框对齐，输入框宽度最多为 736 像素。头像在宽屏时放在正文左侧，在空间不足时与名字同排。
 
 - **工作台国际化改为英文源键。** `packages/workbench` 界面文案改为以英文作为源键（同名不同义的文案通过 `ctx::` 前缀消歧，英文模式下由 `stripContext()` 去除），简体中文译文移至 `packages/workbench/src/i18n/zh-*.ts`；运行时、后端与持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容，并新增 `test/i18n-coverage.test.ts` 在 CI 中校验中文覆盖率。
 
@@ -20,6 +21,7 @@
 - **重做余量显示和 ChatGPT 连接。** 模型列表左侧用水杯表示余量，用得越多水位越低。悬停后每项额度单独一条，写明剩余比例和多久后重置。连接 ChatGPT 时会显示正在等待授权，可以随时取消。
 - **重做插件页。** 每个插件是一张卡片，写明用途和包含的内容，点开后有单独的详情页。最上面是「连接订阅方案」：连接 ChatGPT 后，模型列表里就有它的模型。在 Windows 上，ChatGPT 和 Antigravity 连接后，余量会自动显示在模型列表、「用量与预算」和托盘的悬浮窗口里，不用再单独打开开关。ChatGPT 的余量读取自本机 Codex 应用。以前打开过 Antigravity 余量的会保持连接。Antigravity 目前只显示余量，不能用来对话。
 - 「用量与预算」分成「订阅额度」和「本机统计」，前者由各家账号统计，后者只算 Cete 发出的调用。
+- 侧栏导航列表末尾的「更多」可直接打开隐藏入口或自定义排序。导航和智能体列表采用统一的左右留白。
 - DeepSeek 官方连接支持按需查询余额。ChatGPT 可前往官网管理用量，切换账号和刷新模型无需重新登录。
 - 从设置新建会话后可直接输入。重建管家后，消息中的默认姓名跟随界面语言。工作室会为复核保留回合，暂停时可从进度中查看此前的成果和未验收草稿。群聊点名后明确禁止命令时，同轮也会禁用异步委派。
 - 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
@@ -116,7 +118,8 @@
 
 ### English
 
-- More appears at the end of sidebar navigation, with hidden items and sidebar customization. Navigation and agent rows share the same side gutters.
+- Conversations group reasoning, tool activity, and progress text into stages. New reasoning follows earlier progress text, and the stages stay visible after the reply finishes.
+- The conversation aligns with the composer, which is capped at 736 pixels. Avatars sit beside the column when there is room and next to the sender name on narrow views.
 
 - **English-key i18n for the workbench.** `packages/workbench` UI copy now uses English source keys (with optional `ctx::` disambiguation prefixes stripped by `stripContext()` in English mode) and Simplified Chinese translations in `packages/workbench/src/i18n/zh-*.ts`. Runtime, backend and persisted Chinese messages remain compatible via `en-host.ts` and `en-contracts.ts`, and `test/i18n-coverage.test.ts` enforces Chinese coverage in CI.
 
@@ -130,6 +133,7 @@
 - **New plan limits and ChatGPT connection.** A glass beside the model list shows what is left, and its water goes down as you use the plan. Pointing at it lists every limit with what is left and when it resets. Connecting ChatGPT shows that it is waiting for your browser and can be canceled at any time.
 - **A new plugin page.** Each plugin is a card that says what it does and contains, with a page of its own. At the top you connect a plan. Connecting ChatGPT adds its models to the model list. On Windows, the limits of ChatGPT and Antigravity then appear by themselves in the model list, under Usage and budgets and in the tray overview, without a separate switch. ChatGPT limits are read from the Codex app on this computer. If you had Antigravity limits on, it stays connected. Antigravity only shows its limits for now and cannot be used for chats.
 - **Usage and budgets** now separates **Plans**, counted by each account, from **On this computer**, which covers only requests made by Cete.
+- More appears at the end of sidebar navigation, with hidden items and sidebar customization. Navigation and agent rows share the same side gutters.
 - Check the official DeepSeek balance on demand. Manage ChatGPT usage on its website, and switch accounts or refresh models without signing in again.
 - Type immediately after starting a session from Settings. Messages from a restored Butler show its default name in the interface language. Studios reserve turns for review and let you open earlier work and unapproved drafts from the paused plan. An explicit instruction against commands after a mention also disables background delegation for that turn.
 - Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.

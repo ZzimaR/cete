@@ -393,6 +393,8 @@ export interface MessageRecord extends QuotedMessage {
   finishedCommand?: { command: string; exitCode?: number }
   text: string
   reasoning?: string
+  /** Ordered visible progress for replies with more than one work stage. */
+  replyStages?: import('./sessions/reply-stages.ts').ReplyStage[]
   /** Agent-mode tool steps performed during this reply. */
   steps?: ToolStep[]
   /** This reply is a plan the user can accept. */

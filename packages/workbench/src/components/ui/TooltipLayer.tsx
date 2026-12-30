@@ -107,7 +107,12 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
       }
       activeEl.current = el
       window.clearTimeout(timer.current)
-      setTip({ text, target: el })
+      // Native popovers can focus a control while their own show operation is still in progress.
+      timer.current = window.setTimeout(() => {
+        if (activeEl.current === el && el.isConnected && el.matches(':focus-visible') && !showsPanel(el)) {
+          setTip({ text, target: el })
+        }
+      }, 0)
     }
 
     const onFocusOut = () => hide()

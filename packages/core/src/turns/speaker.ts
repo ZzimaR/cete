@@ -1,4 +1,6 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
+import { appendReplyStage, rewindReplyStages, type ReplyStage } from '@cete/contracts/sessions/reply-stages.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { isUserCorrection } from '../memory/extraction.ts'
 import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
@@ -241,6 +243,7 @@ export async function executeSpeakerTurn(
   let thinking: ThinkingTime = {}
   let partialText = ''
   let partialReasoning = ''
+  let stages: ReplyStage[] = []
   const partialSteps: ToolStep[] = []
   let partialChanges: TurnOutput['changes']
   let publicTask: CollabTaskRecord | undefined
@@ -254,6 +257,16 @@ export async function executeSpeakerTurn(
   )
   const turnController = turnWatchdog.controller
   const cleanupTurn = turnWatchdog.cleanup
+
+  const visibleStages = (finalText: string) => {
+    const last = stages.at(-1)
+    if (!last || stages.length < 2 || [partialText, partialReasoning, finalText].some(value => redactSecrets(value) !== value)) return
+    const final = finalText.trim()
+    if (stages.map(stage => stage.text).join('').trim() === final) return stages
+    if (!last.text.trim() && stages.findLast(stage => stage.text.trim())?.text.trim() === final) return stages
+    // Agent providers can finalize only their last message. Keep the preceding progress in the transcript.
+    return [...stages.slice(0, -1), { ...last, text: finalText }]
+  }
 
   const replyMetadata = () => ({
     senderId: speaker.id,
@@ -310,6 +323,7 @@ export async function executeSpeakerTurn(
         turnWatchdog.touch()
         thinking = updateThinking(thinking, true)
         partialReasoning += delta
+        stages = appendReplyStage(stages, { reasoning: delta })
         emit({ type: 'reasoning-delta', runId, botId: speaker.id, delta })
       },
       onTextDelta: (delta) => {
@@ -317,6 +331,7 @@ export async function executeSpeakerTurn(
         turnWatchdog.touch()
         thinking = updateThinking(thinking, false)
         partialText += delta
+        stages = appendReplyStage(stages, { text: delta })
         emit({ type: 'text-delta', runId, botId: speaker.id, delta })
       },
       onWaiting: () => { if (!turnController.signal.aborted) turnWatchdog.touch() },
@@ -326,6 +341,7 @@ export async function executeSpeakerTurn(
         thinking = updateThinking(thinking, false)
         partialText = partialText.slice(0, partialText.length - discarded.text)
         partialReasoning = partialReasoning.slice(0, partialReasoning.length - discarded.reasoning)
+        stages = rewindReplyStages(stages, discarded)
         emit({ type: 'model-retry', runId, botId: speaker.id, notice, discarded })
       },
       onToolCall: (step) => {
@@ -333,6 +349,7 @@ export async function executeSpeakerTurn(
         turnWatchdog.touch()
         thinking = updateThinking(thinking, false)
         partialSteps.push({ ...step })
+        stages = appendReplyStage(stages, { callId: step.callId })
         emit({ type: 'tool-call', runId, botId: speaker.id, step })
       },
       onToolResult: (step) => {
@@ -340,7 +357,10 @@ export async function executeSpeakerTurn(
         turnWatchdog.touch()
         const idx = partialSteps.findIndex(s => s.callId === step.callId)
         if (idx >= 0) partialSteps[idx] = { ...step }
-        else partialSteps.push({ ...step })
+        else {
+          partialSteps.push({ ...step })
+          stages = appendReplyStage(stages, { callId: step.callId })
+        }
         emit({ type: 'tool-result', runId, botId: speaker.id, step })
       },
       onToolProgress: step => callbacks.onToolResult?.(step),
@@ -396,6 +416,7 @@ export async function executeSpeakerTurn(
       ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
       changes: output.changes,
       text: output.text,
+      replyStages: output.plan ? undefined : visibleStages(output.text),
       sharedDecisionRefs: services.memory.publicationRefs(collabContext.decisionRefs),
       ...(output.reasoning ? { reasoning: output.reasoning } : {}),
       ...(output.steps ? { steps: output.steps } : {}),
@@ -438,6 +459,7 @@ export async function executeSpeakerTurn(
       },
       changes: partialChanges,
       text: partialText.trim(),
+      replyStages: visibleStages(partialText),
       ...(item.objective ? { handoffObjective: item.objective } : {}),
       ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),
       ...(partialSteps.length > 0 ? { steps: partialSteps } : {}),
