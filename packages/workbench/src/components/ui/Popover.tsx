@@ -61,7 +61,8 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
       panel.style.top = Math.max(8, Math.min(under ? below : above, innerHeight - height - 8)) + 'px'
     }
     place()
-    const current = panel.querySelector<HTMLElement>('[aria-pressed=true], [aria-checked=true], [aria-selected=true]')
+    const current = panel.querySelector<HTMLElement>('[data-scroll-target]') ??
+      panel.querySelector<HTMLElement>('[aria-pressed=true], [aria-checked=true], [aria-selected=true]')
     current?.scrollIntoView({ block: 'nearest' })
     ;(panel.querySelector<HTMLElement>('input[type=range], input[type=search]') ?? current ?? rows(panel)[0])?.focus({ preventScroll: true })
     const observer = new ResizeObserver(place)

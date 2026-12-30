@@ -32,6 +32,12 @@ test('Workbench preference storage accepts the displayed choices and falls back 
     assert.deepEqual(reload({ recentLimit: '5' }), defaults)
     assert.deepEqual(reload({ buttonOrder: ['filters', 'unknown', 'filters'] }).buttonOrder, ['filters', 'locate', 'fold', 'collapse'])
     assert.deepEqual(reload({ hiddenButtons: ['fold', 'bad', 'fold'] }).hiddenButtons, ['fold'])
+    const customized = reload({ navigationOrder: ['memory', 'invalid', 'memory'],
+      hiddenNavigation: ['new', 'fold', 'new', 'search', 'inbox', 'dock'], hiddenButtons: ['fold'] })
+    assert.deepEqual(customized.navigationOrder, ['memory', 'new', 'search', 'inbox', 'dock', 'plugins'])
+    assert.deepEqual(customized.hiddenNavigation, ['new', 'search', 'inbox', 'dock'])
+    assert.deepEqual(customized.hiddenButtons, ['fold'])
+    assert.deepEqual(reload({ hiddenNavigation: defaults.navigationOrder }).hiddenNavigation, defaults.navigationOrder)
     assert.deepEqual(preferenceChoices(sessionScopes).map(([value]) => value), ['tree', 'all', 'target'])
   } finally {
     reload({})

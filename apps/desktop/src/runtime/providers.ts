@@ -4,7 +4,7 @@ export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
 import { claudeWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort } from '@cete/contracts/reasoning.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
-import { responses, type Access } from './responses.ts'
+import { responses, type Access, type ChatGPTSession } from './responses.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
@@ -34,7 +34,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps'> & {
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT'> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -155,6 +155,7 @@ export class ModelClient {
   private settings: () => ModelSettings
   private key: (id: ProviderId) => string
   private access?: Access
+  private chatGPT = new Map<string, ChatGPTSession>()
   private thinking = new ThinkingStore()
   constructor(settings: () => ModelSettings, key: (id: ProviderId) => string, access?: Access) {
     this.access = access
@@ -181,8 +182,9 @@ export class ModelClient {
       : [...(id === settings.provider ? [settings.model] : []), ...(settings.providerModels?.[id] ?? [])])
     return [...new Set(offered)].filter(m => validModel(id, m)).map(model => {
       const known = id === official ? officialModels.find(item => item.id === model) : undefined
+      const label = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model)?.name : known?.name
       const images = supportsImages(id, model)
-      return { id: model, name: known?.name ?? model, provider: id,
+      return { id: model, name: label || model, provider: id,
         inputModalities: known?.inputModalities ?? (images ? ['text', 'image'] : undefined) }
     })
   }
@@ -190,8 +192,9 @@ export class ModelClient {
   private effortFor(id: ProviderId, model: string, wanted?: string): { levels: Effort[]; effort: Effort } {
     const settings = this.settings()
     const levels = supportedEfforts(id, model)
-    const inherited = id === (settings.provider ?? official) ? settings.reasoningEffort : undefined
-    return { levels, effort: nearestEffort(levels, wanted) ?? nearestEffort(levels, inherited) ?? defaultEffort(levels) }
+    const inherit = id === (settings.provider ?? official) && (id !== 'chatgpt' || supportedEfforts(id, settings.model).length > 0)
+    const inherited = inherit ? settings.reasoningEffort : undefined
+    return { levels, effort: nearestEffort(levels, wanted) ?? nearestEffort(levels, inherited) ?? defaultEffort(levels, id, model) }
   }
 
   resolveModelInfo(provider?: string, model = this.settings().model) {
@@ -206,12 +209,35 @@ export class ModelClient {
     }
   }
 
+  resetChatGPT(client: string, action: 'refresh' | 'logout') {
+    const session = this.chatGPT.get(client)
+    if (!session) return
+    if (action === 'logout') {
+      session.controller.abort()
+      this.chatGPT.delete(client)
+    } else {
+      // A late failure from before the refresh must not pause the new session.
+      this.chatGPT.set(client, { controller: session.controller })
+    }
+  }
+
   /** One model step. A temporary failure starts the step over and is announced as a `retry` chunk. */
   stream(input: Input): AsyncIterable<Chunk> {
+    const settings = this.settings()
+    if ((input.provider || settings.provider) === 'chatgpt') {
+      const client = settings.chatGPT?.active ?? ''
+      const session = this.chatGPT.get(client) ?? { controller: new AbortController() }
+      this.chatGPT.set(client, session)
+      const signal = input.signal ? AbortSignal.any([input.signal, session.controller.signal]) : session.controller.signal
+      return retryStream(() => {
+        if ((this.settings().chatGPT?.active ?? '') !== client) throw Error('请重新登录 ChatGPT。')
+        return this.request({ ...input, provider: 'chatgpt', signal }, session)
+      }, signal)
+    }
     return retryStream(() => this.request(input), input.signal)
   }
 
-  private async *request(input: Input): AsyncGenerator<Chunk> {
+  private async *request(input: Input, session?: ChatGPTSession): AsyncGenerator<Chunk> {
     const settings = this.settings()
     const requested = input.provider || settings.provider || official
     const target = isProvider(requested, settings.customProviders) ? resolveProviderInfo(requested, settings.customProviders) : undefined
@@ -223,13 +249,14 @@ export class ModelClient {
     if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
     const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
     if (images && supportsImages(id, model) === false) throw Error('图片消息请选择 DeepSeek Flash。')
+    const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)
     if (id === 'chatgpt') {
-      yield* responses(input, model, this.access, parseStream)
+      if (!session) throw Error('请重新登录 ChatGPT。')
+      yield* responses(input, model, this.access, parseStream, session, levels.length ? effort : undefined)
       return
     }
     const key = this.key(id)
     if (!target.isCustom && !key) throw Error('请在设置中添加 ' + target.name + ' 的 API Key。')
-    const { levels, effort } = this.effortFor(id, model, input.reasoningEffort)
     const headers = { ...providerHeaders(target, key), 'Content-Type': 'application/json' }
     if (target.protocol === 'anthropic') {
       const { body, prefix } = anthropicRequest(input, {

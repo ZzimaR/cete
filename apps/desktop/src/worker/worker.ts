@@ -39,13 +39,16 @@ const config = readCeteConfig()
 let sequence = 0
 const accessRequests = new Map<number, (token?: string) => void>()
 const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.chatGPT?.active ?? '' : keys[id] ?? '',
-  model => new Promise(resolve => {
+  (model, signal) => new Promise(resolve => {
     const client = settings.chatGPT?.active
-    if (!client) return resolve(undefined)
+    if (!client || signal?.aborted) return resolve(undefined)
     const id = ++sequence
-    const timer = setTimeout(() => accessRequests.get(id)?.(), 30000)
+    const cancel = () => accessRequests.get(id)?.()
+    const timer = setTimeout(cancel, 30000)
+    signal?.addEventListener('abort', cancel, { once: true })
     accessRequests.set(id, token => {
       clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
       accessRequests.delete(id)
       resolve(client === settings.chatGPT?.active ? token : undefined)
     })
@@ -177,6 +180,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
     case 'extensions': extensions?.update(data.servers); break
     case 'page': browser.deliver(data.id, data.text); break
     case 'access': return accessRequests.get(data.id)?.(data.token)
+    case 'chatgpt-session': return llm.resetChatGPT(data.client, data.action)
     case 'configure':
       try { configure(data) }
       catch (error) {

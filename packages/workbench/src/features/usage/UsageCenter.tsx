@@ -7,6 +7,7 @@ import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '@cete/contracts/usage.ts'
 import { ceteApi } from '../../api/index.ts'
 import { deepSeekIcon } from '../models/logos.ts'
+import { ProviderUsage } from '../models/ProviderUsage.tsx'
 import { displayBotName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
@@ -49,7 +50,8 @@ function splitModelId(id: string): { provider?: string; name: string } {
 /** Enough rows to answer where most of it went. */
 const SHORT_LIST = 8
 
-export function UsageCenter({ bots, sessions }: {
+export function UsageCenter({ bots, sessions, chatGPT }: {
+  chatGPT?: boolean
   bots: PublicBotRecord[]
   sessions: Map<string, { title: string; open: () => void }>
 }) {
@@ -139,6 +141,9 @@ export function UsageCenter({ bots, sessions }: {
         {busy && !data && <span className="cete_spinner" role="status" aria-label={t("正在加载…")} />}
       </div>
 
+      {chatGPT && <div className="cete_model_group"><header>
+        <strong>{t("ChatGPT 方案")}</strong><ProviderUsage provider="chatgpt" />
+      </header></div>}
       {error && <Notice tone="error">{error}</Notice>}
 
       {data && v && (

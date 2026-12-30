@@ -9,7 +9,35 @@ export type Effort = keyof typeof effortNames
 /** Only expose distinct strengths known to work on the selected endpoint. */
 export function supportedEfforts(provider: ProviderId, model: string): Effort[] {
   if (provider === official) return ['off', 'low', 'high', 'max']
-  if (provider === 'openai' && /^gpt-5\.(2|4)(?:-\d{4}-\d{2}-\d{2})?$/.test(model)) {
+  if (provider === 'chatgpt') {
+    // Only expose controls for documented Responses models returned by the account.
+    // https://developers.openai.com/api/docs/guides/reasoning
+    const levels: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+    switch (model.replace(/-\d{4}-\d{2}-\d{2}$/, '')) {
+      case 'gpt-6.3-astra':
+      case 'gpt-6.2-astra':
+      case 'gpt-6.2-sol':
+      case 'gpt-6.1-sol':
+      case 'gpt-6-astra':
+        return levels
+      case 'gpt-6.1-terra':
+      case 'gpt-6-sol':
+      case 'gpt-6-luna':
+      case 'gpt-5.6':
+      case 'gpt-5.6-sol':
+      case 'gpt-5.6-terra':
+      case 'gpt-5.6-luna':
+        return ['off', ...levels]
+      case 'gpt-5.5':
+      case 'gpt-5.4-mini':
+      case 'gpt-5.4-nano':
+        return ['off', 'low', 'medium', 'high', 'xhigh']
+      case 'gpt-5.3-codex':
+      case 'gpt-5.2-codex':
+        return ['low', 'medium', 'high', 'xhigh']
+    }
+  }
+  if ((provider === 'openai' || provider === 'chatgpt') && /^gpt-5\.(2|4)(?:-\d{4}-\d{2}-\d{2})?$/.test(model)) {
     return ['off', 'low', 'medium', 'high', 'xhigh']
   }
   if (provider === 'anthropic' && claudeThinks(model)) return ['low', 'medium', 'high', 'xhigh', 'max']
@@ -27,7 +55,8 @@ export function claudeWindow(model: string) {
 }
 
 /** What a model uses until the user picks a strength. */
-export function defaultEffort(levels: readonly Effort[]): Effort {
+export function defaultEffort(levels: readonly Effort[], provider?: ProviderId, model = ''): Effort {
+  if (provider === 'chatgpt' && levels.includes('medium') && !/^gpt-5\.[24](?:-|$)/.test(model)) return 'medium'
   return !levels.length || levels.includes('off') ? 'off' : 'medium'
 }
 

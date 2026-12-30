@@ -36,7 +36,19 @@ export function grantsWrite(permission?: AgentPermissionPreset) {
 
 export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
+export type QuotaSource = 'antigravity' | 'codex'
+export interface QuotaWindow {
+  group: string
+  name: string
+  /** Remaining percentage, from 0 to 100. */
+  remaining: number
+  /** Unix time in milliseconds. */
+  resetAt?: number
+}
+
+export const CHATGPT_LIMIT = 'ChatGPT 方案或此应用的用量已达上限'
 export type ChatGPTAction = { kind: 'login'; client?: string } | { kind: 'logout' | 'select'; client: string }
+export type ChatGPTFailure = 'storage' | 'authorization' | 'exchange' | 'identity' | 'models'
 export interface ChatGPTState {
   active?: string
   accounts: { client: string; name: string; signedIn: boolean; direct: boolean }[]
@@ -83,6 +95,12 @@ export interface CustomProviderUpsert {
   /** Empty string clears saved key; undefined preserves existing key when baseUrl is unchanged. */
   apiKey?: string
 }
+
+export type DeepSeekBalance = {
+  status: 'ok'
+  available: boolean
+  balances: { currency: 'CNY' | 'USD'; total: string }[]
+} | { status: 'missing' | 'rejected' | 'failed' }
 
 export interface TestConnectionInput {
   provider?: ProviderId
@@ -193,7 +211,7 @@ export interface DesktopBridge {
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
-  chatGPT(action: ChatGPTAction): Promise<'ok' | 'local' | 'disabled' | 'error'>
+  chatGPT(action: ChatGPTAction): Promise<'ok' | 'local' | 'disabled' | 'error' | ChatGPTFailure>
   extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>
@@ -202,6 +220,8 @@ export interface DesktopBridge {
   saveTranscript(format: 'json' | 'md', content: string): Promise<boolean>
   chooseFolder(): Promise<string | undefined>
   testConnection(input?: TestConnectionInput): Promise<TestConnectionResult>
+  deepSeekBalance(): Promise<DeepSeekBalance>
+  planUsage(source: QuotaSource): Promise<QuotaWindow[] | undefined>
   /** Asked for from the tray, the taskbar or the menu bar. */
   onCommand(callback: (command: WindowCommand) => void): () => void
   terminal: TerminalBridge

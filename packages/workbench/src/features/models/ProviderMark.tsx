@@ -1,5 +1,6 @@
 import { isBuiltInProvider, localProviders, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
 import { logos } from './logos.ts'
+import { Icon } from '../../components/ui/icons.tsx'
 
 const origins = [
   ...(Object.keys(providers) as BuiltInProviderId[]).map(id => ({ id: id as string, url: providers[id].url as string })), ...localProviders,
@@ -14,6 +15,9 @@ function known(id: string, url?: string) {
 /** The provider's logo where its owner allows that, otherwise its first letter on a color of its own. */
 export function ProviderMark({ id, name, url }: { id: string; name: string; url?: string }) {
   const provider = known(id, url)
+  if (provider === 'chatgpt') return <span className="cete_provider_mark" data-chatgpt="" aria-hidden="true">
+    <Icon name="chat" size={18} />
+  </span>
   const logo = provider ? logos[provider] : undefined
   if (logo) return <span className="cete_provider_mark" data-logo="" aria-hidden="true">
     <img src={logo.light} alt="" data-swap={logo.dark ? '' : undefined} />

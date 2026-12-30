@@ -1,11 +1,43 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { ChatGPTAccounts } from '../src/main/chatgpt.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
+
+const hostUrn = /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+test('ChatGPT upgrades a legacy host before sign-in and keeps it across retries and restarts', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cete-host-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, 'fixture')
+  const accounts = [{ client: 'oaiapp_existing', name: 'ChatGPT', subject: 'one' }]
+  writeFileSync(file, JSON.stringify({ host: Buffer.alloc(32).toString('base64url'), accounts }))
+  const attempts: URLSearchParams[] = []
+  const host = {
+    seal: (s: string) => s, decrypt: (s: string) => s,
+    async open(url: string) {
+      const query = new URL(url).searchParams
+      const saved = JSON.parse(readFileSync(file, 'utf8'))
+      assert.deepEqual(saved.accounts, accounts)
+      assert.match(saved.host, hostUrn)
+      assert.equal(query.get('ext_agent_host_id'), saved.host)
+      attempts.push(query)
+      throw Error('browser closed')
+    },
+  }
+  for (let i = 0; i < 2; i++) {
+    const instance = new ChatGPTAccounts(file, host)
+    await assert.rejects(instance.manage({ kind: 'login' }), { message: 'authorization' })
+  }
+  assert.equal(attempts[0]!.get('ext_agent_host_id'), attempts[1]!.get('ext_agent_host_id'))
+  for (const key of ['state', 'nonce', 'code_challenge']) {
+    assert.notEqual(attempts[0]!.get(key), attempts[1]!.get(key))
+  }
+})
 
 test('loopback login binds registration, identity and grants, rotates once, and retains only the account after logout', { timeout: 15000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cete-account-'))
@@ -13,7 +45,9 @@ test('loopback login binds registration, identity and grants, rotates once, and 
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const iss = 'https://auth.openai.com'
   const client = 'oaiapp_fixture'
+  let aud: string | string[] = [client], azp: string | undefined
   let nonce = '', hostId = '', sub = 'one', rotations = 0, revoke = false, consent = true
+  let callbackClient: string | undefined = client
   let pending: ReturnType<typeof Promise.withResolvers<void>> | undefined
   const real = fetch
   const encode = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url')
@@ -36,7 +70,7 @@ test('loopback login binds registration, identity and grants, rotates once, and 
       return Response.json({ access_token: 'fresh', refresh_token: 'second', expires_in: 3600 })
     }
     assert.ok(form.has('code_verifier'))
-    const claims = { iss, sub, aud: client, nonce, exp: Date.now()/1000+300 }
+    const claims = { iss, sub, aud, azp, nonce, exp: Date.now()/1000+300 }
     const body = encode({ alg: 'RS256', kid: 'one' }) + '.' + encode(claims)
     const signature = sign('RSA-SHA256', Buffer.from(body), privateKey).toString('base64url')
     return Response.json({ id_token: body + '.' + signature, access_token: 'fixture', refresh_token: consent ? 'first' : undefined, expires_in: 3600,
@@ -51,10 +85,11 @@ test('loopback login binds registration, identity and grants, rotates once, and 
       nonce = query.get('nonce')!
       if (hostId) assert.equal(query.get('ext_agent_host_id'), hostId)
       hostId = query.get('ext_agent_host_id')!
+      assert.match(hostId, hostUrn)
       const callback = new URL(query.get('redirect_uri')!)
       assert.equal(callback.hostname, '127.0.0.1')
       assert.equal((await real(callback)).status, 400)
-      callback.search = new URLSearchParams({ state: query.get('state')!, code: 'test', client_id: client }).toString()
+      callback.search = new URLSearchParams({ state: query.get('state')!, code: 'test', ...(callbackClient && { client_id: callbackClient }) }).toString()
       await real(callback)
     },
   }
@@ -63,6 +98,24 @@ test('loopback login binds registration, identity and grants, rotates once, and 
   accounts = new ChatGPTAccounts(file, host)
   assert.deepEqual(accounts.status().models, [{ slug: 'alpha', name: 'Alpha' }])
   assert.equal(await accounts.access(client, 'beta'), undefined)
+  callbackClient = 'oaiapp_another_account'
+  await assert.rejects(accounts.manage({ kind: 'login', client }), { message: 'authorization' })
+  assert.equal(accounts.status().active, client)
+  callbackClient = undefined // On reauthorization the callback may omit the client.
+  aud = [client, 'other']
+  azp = client
+  assert.equal(await accounts.manage({ kind: 'login', client }), 'ok')
+  azp = undefined
+  for (const audience of [['other'], [client, 'other'], [], 'other']) {
+    aud = audience
+    await assert.rejects(accounts.manage({ kind: 'login', client }), { message: 'identity' })
+  }
+  aud = [client]
+  azp = 'other'
+  await assert.rejects(accounts.manage({ kind: 'login', client }))
+  azp = undefined
+  aud = client
+  assert.equal(await accounts.manage({ kind: 'login', client }), 'ok')
   sub = 'different'
   await assert.rejects(accounts.manage({ kind: 'login', client }))
   const now = Date.now()
@@ -115,4 +168,155 @@ test('ChatGPT uses stateless Responses with namespaced tools and stops at a plan
   assert.deepEqual(result[2]?.usage, { inputTokens: 30, cacheReadTokens: 20, outputTokens: 4 })
   await assert.rejects(request(), /可重试时间/)
   assert.equal(count, 2)
+})
+
+async function preferenceClass() {
+  // The settings class only calls Electron's vault for API keys. This test uses no keys or real accounts.
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      return specifier === 'electron' ? { url: 'data:text/javascript,export const safeStorage = {}', shortCircuit: true }
+        : next(specifier, context)
+    },
+  })
+  const { Preferences } = await import('../src/main/settings.ts').finally(() => hook.deregister())
+  return Preferences
+}
+
+test('ChatGPT discards legacy Off placeholders but remembers an explicit Off through restarts and model changes', async t => {
+  const Preferences = await preferenceClass()
+  const dir = mkdtempSync(join(tmpdir(), 'cete-legacy-effort-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const model = 'gpt-6.1-terra'
+  const profiles = { chatgpt: { model, reasoningEffort: 'off' }, openai: { model: 'gpt-5.4', reasoningEffort: 'off' } }
+  for (const provider of ['chatgpt', 'openai'] as const) {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ provider, profiles, model: profiles[provider].model, reasoningEffort: 'off' }))
+    const prefs = new Preferences(dir)
+    assert.equal(prefs.publicSettings().reasoningEffort, provider === 'chatgpt' ? 'medium' : 'off')
+    assert.equal(prefs.save({ provider: 'chatgpt' }).reasoningEffort, 'medium')
+    assert.equal(new Preferences(dir).publicSettings().reasoningEffort, 'medium')
+    prefs.save({ reasoningEffort: 'off' })
+    assert.equal(new Preferences(dir).publicSettings().reasoningEffort, 'off')
+    prefs.save({ model: 'fixture-unknown' })
+    assert.equal(new Preferences(dir).save({ model }).reasoningEffort, 'off')
+  }
+})
+
+test('ChatGPT catalog names, saved efforts and per-turn overrides reach Responses without leaking API keys', async t => {
+  const Preferences = await preferenceClass()
+  const dir = mkdtempSync(join(tmpdir(), 'cete-effort-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const models = [
+    { slug: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' }, { slug: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+    { slug: 'fixture-unknown', name: 'Other' }, { slug: 'gpt-5.5', name: 'GPT-5.5' },
+  ]
+  const ids = models.map(m => m.slug)
+  const load = () => {
+    const preferences = new Preferences(dir)
+    preferences.chatGPT = () => ({ accounts: [], active: 'fixture', models })
+    return preferences
+  }
+  let preferences = load()
+  const selected = preferences.save({ updateProvider: { id: 'chatgpt', models: ids, enabled: ids } })
+  assert.equal(selected.provider, 'chatgpt')
+  assert.equal(selected.model, models[0]!.slug)
+  assert.equal(selected.reasoningEffort, 'medium')
+  const client = new ModelClient(() => preferences.publicSettings(), () => assert.fail('No API key'), async () => 'fixture-token')
+  assert.deepEqual(client.listModels('chatgpt').map(({ id, name }) => ({ slug: id, name })), models)
+  const info = (model: string) => client.resolveModelInfo('chatgpt', model).reasoning
+  const levels = ['low', 'medium', 'high', 'xhigh', 'max']
+  assert.deepEqual(info('gpt-6.2-sol')?.efforts.map(item => item.id), levels)
+  assert.deepEqual(info('gpt-6.1-terra')?.efforts.map(item => item.id), ['off', ...levels])
+  assert.equal(info('fixture-unknown'), undefined)
+  const otherProvider = new ModelClient(() => ({ ...selected, provider: 'deepseek-official' }), () => '')
+  assert.equal(otherProvider.resolveModelInfo('chatgpt', 'gpt-5.4-mini').reasoning?.defaultEffort, 'off')
+  assert.equal(otherProvider.resolveModelInfo('chatgpt', 'gpt-6.1-terra').reasoning?.defaultEffort, 'medium')
+  assert.deepEqual(info('gpt-5.6-sol')?.efforts.map(item => item.id), ['off', ...levels])
+  assert.deepEqual(info('gpt-5.3-codex')?.efforts.map(item => item.id), ['low', 'medium', 'high', 'xhigh'])
+  assert.equal(info('gpt-6.2-sol-experimental'), undefined)
+  const bodies: { model: string; reasoning?: { effort: string } }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://api.openai.com/v1/responses')
+    assert.equal(init.redirect, 'error')
+    assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fixture-token')
+    bodies.push(JSON.parse(String(init.body)))
+    return new Response('data: {"type":"response.completed"}\n\n')
+  })
+  const check = async (model: string, expected?: string, reasoningEffort?: string) => {
+    await Array.fromAsync(client.stream({ provider: 'chatgpt', model, messages: [], reasoningEffort }))
+    const body = bodies.pop()!
+    assert.equal(body.model, model)
+    if (expected) assert.deepEqual(body.reasoning, { effort: expected })
+    else assert.ok(!Object.hasOwn(body, 'reasoning'))
+  }
+  await check('gpt-6.2-sol', 'medium')
+  await check('gpt-6.2-sol', 'medium', 'off')
+  preferences.save({ reasoningEffort: 'high' })
+  preferences = load()
+  assert.equal(info('gpt-6.2-sol')?.defaultEffort, 'high')
+  await check('gpt-6.2-sol', 'high')
+  await check('gpt-6.2-sol', 'max', 'max')
+  await check('gpt-5.5', 'xhigh', 'max')
+  await check('fixture-unknown', undefined, 'max')
+  preferences.save({ model: 'gpt-6.1-terra', reasoningEffort: 'off' })
+  preferences = load()
+  await check('gpt-6.1-terra', 'none')
+  await check('gpt-6.1-terra', 'low', 'low')
+  await check('gpt-6.2-sol', 'medium')
+  preferences.save({ model: 'gpt-6.2-sol' })
+  preferences.save({ model: 'fixture-unknown' })
+  await check('gpt-6.1-terra', 'medium')
+  assert.equal(preferences.save({ model: 'gpt-6.1-terra' }).reasoningEffort, 'medium')
+})
+
+test('the loopback page is local, private and distinguishes cancellation before token exchange', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cete-callback-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const loopback = fetch
+  let exchanges = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    exchanges++
+    return Response.json({ error: 'invalid_grant' }, { status: 400 })
+  })
+  for (const [language, error, lang, title] of [
+    ['zh-CN, en;q=0.8', '', 'zh-CN', '请返回 Cete'],
+    ['zh;q=0.5, en-US', '', 'en', 'Return to Cete'],
+    ['zh', 'access_denied', 'zh-CN', '已取消登录'],
+    ['en', 'access_denied', 'en', 'Sign-in canceled'],
+    ['fr', 'private_error', 'en', 'Sign-in incomplete'],
+  ] as const) {
+    const page = Promise.withResolvers<Response>()
+    let state = ''
+    const accounts = new ChatGPTAccounts(join(dir, 'fixture'), {
+      seal: value => value, decrypt: value => value,
+      async open(url) {
+        const query = new URL(url).searchParams
+        state = query.get('state')!
+        const callback = new URL(query.get('redirect_uri')!)
+        assert.equal(callback.hostname, '127.0.0.1')
+        callback.search = new URLSearchParams({ state, client_id: 'oaiapp_private', code: 'private_code',
+          ...(error && { error, error_description: 'private_description<script>' }) }).toString()
+        page.resolve(loopback(callback, { headers: { 'Accept-Language': language }, redirect: 'error' }))
+      },
+    })
+    await assert.rejects(accounts.manage({ kind: 'login' }), { message: error ? 'authorization' : 'exchange' })
+    const response = await page.promise
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8')
+    assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    const html = await response.text()
+    assert.ok(html.includes('<html lang="' + lang + '">'))
+    assert.ok(html.includes('<h1>' + title + '</h1>'))
+    assert.ok(state && !html.includes(state))
+    assert.doesNotMatch(html, /private_|oaiapp_|access_denied|<script|<form|href=|src=|url\(|https?:|登录成功|signed in/i)
+    const css = /<style>([\s\S]+)<\/style>/.exec(html)![1]!
+    assert.match(css, /prefers-color-scheme:dark/)
+    const hash = createHash('sha256').update(css).digest('base64')
+    const policy = response.headers.get('content-security-policy')!
+    for (const rule of ["default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", "base-uri 'none'", "style-src 'sha256-" + hash + "'"]) {
+      assert.ok(policy.includes(rule))
+    }
+    assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/)
+  }
+  assert.equal(exchanges, 2)
 })
