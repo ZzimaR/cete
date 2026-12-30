@@ -1,17 +1,29 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Icon } from '../../components/ui/icons.tsx'
 import type { Selection } from '../../components/markdown/WorkspaceLink.tsx'
 import { t } from '../../i18n/index.ts'
 
+export interface SandboxAppSpec {
+  serverId: string
+  tool: string
+  uri: string
+  title?: string
+  toolInput?: Record<string, unknown>
+  toolResult?: string
+}
+
+export const OpenSandboxApp = createContext<((spec: SandboxAppSpec) => void) | undefined>(undefined)
+
 export type RoomView = 'overview' | 'flow' | 'results'
-/** `preview` shows one file. Everything else is offered in the list of a panel without tabs. */
-export type Section = RoomView | 'activity' | 'files' | 'review' | 'commands' | 'tasks' | 'question' | 'terminal' | 'browser' | 'preview'
+/** `preview` shows one file. `app` hosts a sandboxed MCP App tab. Everything else is offered in the list of a panel without tabs. */
+export type Section = RoomView | 'activity' | 'files' | 'review' | 'commands' | 'tasks' | 'question' | 'terminal' | 'browser' | 'preview' | 'app'
 export type Inspector = ReturnType<typeof useInspector>
 
 export interface PanelTab {
   id: string
   section: Section
   file?: Selection
+  app?: SandboxAppSpec
   /** The page a browser tab shows, so it can be opened again. */
   url?: string
   title?: string
@@ -31,7 +43,7 @@ const roomViews: readonly Section[] = ['overview', 'flow', 'results']
 export const isRoomView = (section?: Section | 'list'): section is RoomView => roomViews.includes(section as Section)
 
 type IconName = React.ComponentProps<typeof Icon>['name']
-export function sectionInfo(room: boolean): { id: Exclude<Section, 'preview'>; icon: IconName; label: string; hint: string }[] {
+export function sectionInfo(room: boolean): { id: Exclude<Section, 'preview' | 'app'>; icon: IconName; label: string; hint: string }[] {
   return [
     ...(room ? [
       { id: 'overview' as const, icon: 'grid' as const, label: t("概览"), hint: t("群备忘、共享工作区和成员") },
@@ -83,13 +95,17 @@ export function useInspector(key: string, room: boolean) {
       setWide: (wide: boolean) => setState(previous => ({ ...previous, wide })),
       activate: (id: string) => setState(previous => ({ ...previous, recent: [...previous.recent.filter(item => item !== id), id] })),
       /** Opens a section, or shows it when it is open already. Another terminal or page is asked for with `more`. */
-      select: (next: Exclude<Section, 'preview'>, more = false) => setState(previous => {
+      select: (next: Exclude<Section, 'preview' | 'app'>, more = false) => setState(previous => {
         const open = previous.tabs.findLast(tab => tab.section === next)
         return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next })
       }),
       openFile: (file: Selection) => setState(previous => {
         const open = previous.tabs.find(tab => tab.file && sameFile(tab.file, file))
         return show(previous, { id: open?.id ?? 'preview-' + crypto.randomUUID(), section: 'preview', file })
+      }),
+      openApp: (app: SandboxAppSpec) => setState(previous => {
+        const open = previous.tabs.find(tab => tab.app && tab.app.serverId === app.serverId && tab.app.uri === app.uri)
+        return show(previous, { id: open?.id ?? 'app-' + crypto.randomUUID(), section: 'app', app, title: app.title || app.tool })
       }),
       update: (id: string, patch: Pick<PanelTab, 'url' | 'title'>) => setState(previous => ({
         ...previous, tabs: previous.tabs.map(tab => tab.id === id ? { ...tab, ...patch } : tab),

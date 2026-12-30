@@ -19,7 +19,7 @@ import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
 import { HarnessEditor } from './HarnessEditor.tsx'
 import { PlanPluginCard, PlanPluginDetail, planPlugins } from './PlanPlugins.tsx'
-import { pluginThemeKey, syncInstalledPlugins } from './pluginContributions.ts'
+import { pluginThemeKey, syncInstalledExtensions } from './pluginContributions.ts'
 
 function endpoint(item: ServiceDraft) {
   return 'url' in item ? item.url : [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
@@ -264,7 +264,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     try {
       const result = await window.ceteDesktop.extensions(input)
       if (result.error) { setProblem(t(result.error)); setDetail(result.detail ?? ''); return }
-      syncInstalledPlugins(result.plugins)
+      syncInstalledExtensions(result.plugins, result.servers)
       setState(result)
       return result
     } catch { setProblem(t("扩展设置暂不可用，请检查配置或稍后再试。")) }
@@ -318,7 +318,8 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
         <button type="button" className="cete_btn cete_btn_primary" onClick={() => setDraft({ id: '', command: '', args: [] })}>
           <Icon name="plus" size={15} />{t("添加服务")}</button>}>
         {state.servers.map(server => <SettingRow key={server.id} label={<><Icon name={'url' in server ? 'globe' : 'terminal'} size={15} />
-          {server.id} <span className="cete_chip">{'url' in server ? 'HTTP' : 'stdio'}</span></>}
+          {server.id} <span className="cete_chip">{'url' in server ? 'HTTP' : 'stdio'}</span>
+          {server.tools.some(tool => tool.uiResourceUri) && <span className="cete_chip">UI App</span>}</>}
           hint={<>{server.enabled ? t("已启用") : t("已停用")} · {t("{count} 个工具", { count: server.selected.length })} ·
             {' '}{t("{count} 个智能体", { count: server.roles.length })}{server.hasKey && ' · ' + t("系统加密")}<br />{endpoint(server)}</>}>
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => change(server)}>{server.enabled ? t("停用") : t("启用")}</button>

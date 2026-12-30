@@ -8,7 +8,8 @@ import { BrowserPane } from './BrowserPane.tsx'
 import { ChangePreview } from './FileChanges.tsx'
 import { FilePreview } from './FilePreview.tsx'
 import { TerminalPane } from './TerminalPane.tsx'
-import { sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
+import { SandboxAppFrame } from '../plugins/SandboxAppFrame.tsx'
+import { OpenSandboxApp, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
 
 const usualWidth = 48
 const WIDTH_KEY = 'cete.sidePanelWidth.v1'
@@ -19,7 +20,7 @@ function readPanelWidth(): number {
   } catch { return usualWidth }
 }
 /** Sections that keep running while another tab is showing. */
-const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'terminal' || tab.section === 'browser'
+const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'terminal' || tab.section === 'browser' || tab.section === 'app'
 
 /** What the panel can show, before anything is open. */
 function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Record<Section, number>> }) {
@@ -69,6 +70,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
   const names = new Map(sectionInfo(panel.room).map(item => [item.id as Section, item]))
   const nameOf = (tab: PanelTab) => {
     if (tab.file) return tab.file.file.split(/[\\/]/).at(-1)!
+    if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("插件应用")
     const alike = tabs.filter(other => other.section === tab.section)
     return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
   }
@@ -92,7 +94,8 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
   }
   const expand = wide ? t("恢复分栏") : t("放大面板")
   const title = panel.room ? t("群聊面板") : t("会话侧栏")
-  return <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
+  return <OpenSandboxApp.Provider value={panel.openApp}>
+    <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
     <div className="cete_inspect" ref={host}>
       {children}
       {section && <aside className={'cete_file_preview' + (panel.roomView && section === panel.roomView ? ' cete_proj_drawer' : '')}
@@ -138,7 +141,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
                       if (next >= 0) { e.preventDefault(); panel.activate(tabs[next]!.id); requestAnimationFrame(focusTab) }
                       if (e.key === 'Delete') closeTab(tab)
                     }}>
-                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={names.get(tab.section)!.icon} size={14} />}
+                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={tab.section === 'app' ? 'grid' : names.get(tab.section)!.icon} size={14} />}
                     <bdi>{name}</bdi>
                     {tab.file?.change && <span className="cete_chip">{t("差异")}</span>}
                   </button>
@@ -164,10 +167,12 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
           {tabs.filter(isPane).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={tab !== current}>
             {tab.section === 'terminal' ? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
               : tab.section === 'browser' ? <BrowserPane url={tab.url} active={tab === current} onPage={page => panel.update(tab.id, page)} />
+              : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
               : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}
           </div>)}
         </div>
       </aside>}
     </div>
   </OpenFile.Provider>
+  </OpenSandboxApp.Provider>
 }

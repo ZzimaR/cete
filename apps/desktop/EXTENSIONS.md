@@ -18,7 +18,7 @@
 - 基础元数据：`schemaVersion: 1`、`id`、`name`、`version`、可选 `description`（最多 200 字符）、`author`、`homepage`（HTTPS）、`platforms`（`win32`/`darwin`/`linux`）、`icon`（`symbol` 内置图标名 + `#rgb`/`#rrggbb` 颜色）
 - `harnesses`：标准 stdio ACP 模型引擎（`id`、`name`、`command`、`args`、可选 `env`、`description`、`installUrl`、`loginHint`）
 - `providers`：云端 OpenAI / Anthropic 兼容服务商预设（`id`、`name`、`baseUrl`、`protocol`、`models` 及上下文上限、可选 `keyUrl`）
-- `services`：MCP 服务（stdio 或远程 Streamable HTTP）
+- `services`：MCP 服务（stdio 或远程 Streamable HTTP）。若工具在 `tools/list` 中通过 `_meta.ui.resourceUri` 声明了 `ui://...` 资源（标准 MCP Apps 协议），Cete 会通过 `resources/read` 读取受大小限制的 HTML，并在严格沙箱 `<iframe sandbox="allow-scripts">`（无 `allow-same-origin`、严格 CSP、仅允许白名单 `postMessage`）中渲染于**对话工具结果卡片**与**右侧 `SidePanel` 标签页**，所有来自界面的 `tools/call` 仍需用户逐次确认。参考[交互示例](examples/mcp-app-demo.mjs)。
 - `skills` / `agents` / `commands`（`/name` 斜杠命令）/ `themes`（纯 JSON 明暗配色令牌）
 
 市场支持多个来源：除项目主分支上的[官方索引](../../market/index.json)外，还可在「插件市场 → 市场源」添加第三方 HTTPS 索引或本机插件目录。每次下载均核对版本与 SHA-256，安装前展示改动项并由用户核对确认。维护官方市场时可运行 `pnpm run market:build` 自动校验所有清单并重新生成 `market/index.json`（`pnpm run market:check` 用于检查同步状态）。安装只保存模板；服务和模型引擎需另行测试并启用，技能和智能体分别创建独立副本，卸载模板不影响这些副本。用「导出清单」分享，不含服务授权和令牌。
@@ -102,7 +102,7 @@ Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected fo
 - Metadata: `schemaVersion: 1`, `id`, `name`, `version`, optional `description` (up to 200 chars), `author`, HTTPS `homepage`, `platforms` (`win32`/`darwin`/`linux`), and safe declarative `icon` (`symbol` + `#rgb`/`#rrggbb` `color`)
 - `harnesses`: standard stdio ACP (Agent Client Protocol) model engines (`id`, `name`, `command`, `args`, optional `env`, `description`, `installUrl`, `loginHint`)
 - `providers`: cloud OpenAI / Anthropic-compatible provider presets (`id`, `name`, `baseUrl`, `protocol`, `models` with optional `contextWindow`, optional `keyUrl`)
-- `services`: MCP services (local stdio or remote Streamable HTTP)
+- `services`: MCP services (local stdio or remote Streamable HTTP). When a tool declares `_meta.ui.resourceUri` (`ui://...`) under the standard MCP Apps protocol, Cete fetches its bounded HTML via `resources/read` and renders it inside a strict `<iframe sandbox="allow-scripts">` (opaque origin, strict CSP, allowlisted `postMessage` bridge) in both the **inline chat tool result card** and the **right `SidePanel` tab**, gating every app-initiated `tools/call` behind explicit user confirmation. See the [interactive demo](examples/mcp-app-demo.mjs).
 - `skills`, `agents`, `commands` (`/name` slash commands), and `themes` (pure-JSON light/dark color token pairs)
 
 The marketplace supports multiple sources: in addition to the [official index](../../market/index.json) on `main`, you can add third-party HTTPS indexes or local plugin folders under Market → Market sources. Downloads are verified by version and SHA-256, and every install or update requires manifest review. Run `pnpm run market:build` to validate all manifests and regenerate `market/index.json` (`pnpm run market:check` verifies it is up to date). Installation stores templates only; services and harnesses require separate testing and approval, and skills/agents create independent copies. Export a manifest to share it without grants or tokens.

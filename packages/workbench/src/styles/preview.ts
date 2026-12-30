@@ -180,4 +180,63 @@ export const previewStyles = `
   .cete_file_source { --gutter: calc(var(--digits) * 1ch + 20px); font-size: 13px; }
   .cete_source_line::before { padding-right: 8px; }
 }
+
+/* ── Sandboxed MCP App Slots (inline chat card & SidePanel tab) ── */
+.cete_sandbox_app {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--cete-line);
+  border-radius: 8px;
+  background: var(--cete-surface-raised);
+  overflow: hidden;
+  box-shadow: var(--cete-shadow-raised);
+}
+.cete_sandbox_app[data-mode=inline] { margin-top: 8px; }
+.cete_sandbox_app[data-mode=panel] { flex: 1; min-height: 0; border: none; border-radius: 0; box-shadow: none; background: var(--cete-canvas); }
+.cete_sandbox_head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--cete-line);
+  background: var(--cete-surface-2);
+  color: var(--cete-fg-2);
+  font-size: 13px;
+}
+.cete_sandbox_title {
+  color: var(--cete-fg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_sandbox_body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.cete_sandbox_body > .cete_hint { padding: 14px; }
+.cete_sandbox_frame {
+  width: 100%;
+  border: none;
+  display: block;
+  background: transparent;
+}
+.cete_sandbox_app[data-mode=panel] .cete_sandbox_frame { flex: 1; height: 100%; min-height: 240px; }
+.cete_sandbox_args {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  max-height: 120px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--cete-surface-2);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 `
