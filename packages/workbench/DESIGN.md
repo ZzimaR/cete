@@ -40,15 +40,19 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 
 | Class | Use | Height |
 | --- | --- | --- |
-| `cete_btn` | An action in a window, form or page | 34 px |
-| `cete_btn cete_btn_primary` | The one action the view is for | 34 px |
-| `cete_btn cete_btn_sm` | An action in a row, card or notice | 27 px |
-| `cete_btn cete_btn_danger` | Deletes or stops something that cannot be brought back | 34 or 27 px |
+| `cete_btn` | An action in a window, form or page | 32 px |
+| `cete_btn cete_btn_primary` | The one action the view is for | 32 px |
+| `cete_btn cete_btn_sm` | An action in a row, card or notice | 26 px |
+| `cete_btn cete_btn_danger` | Deletes or stops something that cannot be brought back | 32 or 26 px |
+| `cete_btn cete_btn_subtle` | A quiet secondary action without an outline | 32 or 26 px |
 | `cete_text_action` | A quiet action in or under text, such as “Show all” | 28 px |
 | `cete_icon_btn` | A familiar action with an icon alone. Needs `title` and `aria-label` | 28 px |
 
 - **A button has an outline.** It has the color of the page and a 1 px line around it, `--cete-outline`. Search fields use the same line. The one primary button is filled.
-- **A chosen row has a plate and no line.** This holds for sessions, navigation, settings sections, providers, models and file tabs. The plate stands out from what lies behind it: `--cete-selected-rail` in the sidebar and the settings navigation, `--cete-selected` on a page, in a window or a menu. `--cete-hover` is weaker and only follows the pointer.
+- **A chosen row has a plate and no line or accent bar.** This holds for sessions, navigation, settings sections, providers, models and file tabs. The plate stands out from what lies behind it: `--cete-selected-rail` in the sidebar and the settings navigation, `--cete-selected` on a page, in a window or a menu. `--cete-hover` is weaker and only follows the pointer.
+- **Settings and the Agent page auto-save.** Edits take effect with a quiet status note in the header rather than a floating Save bar. Only creation modals and room editors require an explicit Save button.
+- **Discoverable actions.** Session rows expose a hover/focus `⋯` menu trigger alongside right-click, and sending while a reply is active offers both queuing and interrupting (`Alt+Enter`).
+- **Compact in-stream AI cards.** Approvals use neutral borders and fold long non-diff details; agent checklists (`TodoList`) live inline inside the conversation turn; composer hints stay in the input placeholder so they disappear when typing.
 - **Short choices are a gray track with a raised thumb.** That is `segment` in `Tabs.tsx`.
 - Place buttons with the class of their container. Do not give one button its own height, corner, color or font size.
 - A button starts with a verb and says what happens. Only links inside text are underlined.
@@ -56,11 +60,11 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 
 ## Scale
 
-- **Type:** 11, 12, 13, 14, 16 and 24 px. Controls and lists are 13, titles of rows and panels 14, notes 12. Message text follows the size the reader picks.
-- **Corners:** 6 px for small controls and rows, 10 px for buttons, fields, cards and menus, 16 px for windows and the message box, 999 px for round ones.
+- **Type:** 11, 12, 13, 14, 16, 20 and 24 px. Controls and lists are 13, titles of rows and panels 14, notes 12. Message text follows the size the reader picks.
+- **Corners:** 4 px for badges, 6 px for controls and rows, 8 px for cards and menus, 10–12 px for windows and the message box, 999 px for round ones.
 - **Space:** 4, 6, 8, 12, 16, 24 and 32 px. Rows that belong together are closer to each other than to the next group.
-- **Color:** only theme variables. Text uses `--cete-fg` to `--cete-fg-4` by importance, surfaces `--cete-canvas`, `--cete-surface` and `--cete-subtle`, the pointer `--cete-hover`. Warning, error and success colors mark a state and never decorate.
-- **Motion:** `--cete-fast` for color and hover, `--cete-slow` for something that opens. Respect reduced motion. Settings do not animate, except the thumb of a switch. Menus fade and never change size as they open.
+- **Color:** only theme variables. Text uses `--cete-fg` to `--cete-fg-4` by importance, surfaces follow the four-level hierarchy (`--cete-surface-sunken`, `--cete-surface-default`, `--cete-surface-raised`, `--cete-surface-overlay`), and the pointer uses `--cete-hover`. Warning, error and success colors mark a state and never decorate.
+- **Motion:** `--cete-fast` for color and hover, `--cete-move` with `--cete-ease` for state transitions and modals, `--cete-slow` for gentle accents. Respect reduced motion. Menus fade and never change size as they open.
 - **Scrolling:** a page has one scrollbar. Give a list inside it its full height, and keep what must stay in view with `position: sticky`. The bar of a full-height page starts below the window buttons.
 
 `test/style-scale.test.ts` and `test/palette.test.ts` check type, corners, motion and color.
@@ -77,7 +81,7 @@ Every control has a hover, a visible keyboard focus and a disabled look. Lists a
 
 - The window can be as narrow as 420 px. Check 420, 640, 900 and 1360 px.
 - A panel that leaves the conversation less than 390 px takes its whole place instead of squeezing it.
-- The top right of the window belongs to the system's own buttons. `data-window-drag` marks what moves the window.
+- The top right of the window belongs to the system's own buttons. `data-window-drag` marks what moves the window; modals and popovers always set `no-drag`, and tall dialogs stay symmetrically clear of the 51 px native title-bar overlay on Windows and Linux.
 - Long names are cut with an ellipsis and stay readable in `title`.
 
 ## Words

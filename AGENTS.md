@@ -23,6 +23,7 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 
 - **Agents reply in the language of the user's request.** The rule is `REPLY_LANGUAGE` and is already part of every turn, so do not restate it in other prompts. A prompt whose output is shown or stored, such as a summary, review plan or memory, says to write it in the language of the conversation or task.
 - **The interface follows the system language** until the user picks one in settings. Use `languageOf` to turn a system tag into a language.
+- Display built-in agent/room names, descriptions and avatar letters through `displayRosterName`, `displayBotDescription`, `displayBotName` and `t()` instead of rendering raw stored fields. Keep raw names only where backend routing expects them (such as `@mention` insertion).
 - When a label or marker in a prompt changes, code that reads it back must still accept the old one, because it is saved in existing chats.
 
 ### Code
@@ -39,6 +40,7 @@ Read [DESIGN.md](packages/workbench/DESIGN.md) before you add or change somethin
 - Leave out any element that does not help the user.
 - Each shared part has one implementation: windows, menus, notices, tabs, buttons and the side panel. Use it, or extend it.
 - Colors, font sizes and corners come from the shared scale. General settings are defined once in `packages/contracts/src/settings.ts`.
+- Desktop modals and popovers must opt out of `-webkit-app-region: drag` and stay clear of native title-bar buttons (`titleBarOverlay` on Windows/Linux).
 - `test/ui-parts.test.ts`, `test/style-scale.test.ts` and `test/palette.test.ts` check this.
 
 ## Safety rules
