@@ -87,6 +87,29 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   assert.ok(existsSync(join(a, 'src/demo.ts')))
 })
 
+test('Recent projects are scoped to the agent or room and hiding one does not remove a shared folder', async t => {
+  const { store, bot, a, b, sid, request } = fixture(t, () => 'ok')
+  const peer = store.saveBot({ name: 'Peer', mode: 'agent' })
+  const room = store.saveBot({ name: 'Team', kind: 'room', roomMode: 'once', memberIds: [bot.id, peer.id] })
+  const alpha = store.getSession(bot.id, sid).project.id
+  const listed = async targetId => (await (await request('projects?targetId=' + targetId)).json()).projects
+  const recent = async id => (await listed(id)).filter(project => project.openedAtMs !== undefined).map(project => project.cwd)
+  store.openProject(a)
+  assert.deepEqual(await recent(bot.id), [a])
+  assert.deepEqual(await listed(peer.id), [])
+  assert.deepEqual(await listed(room.id), [])
+  assert.equal((await request('projects', { action: 'hide', id: alpha, targetId: peer.id })).status, 404)
+  const peerSession = store.createSession(peer.id, { title: 'Also alpha', project: { cwd: a, extraCwds: [b] } })
+  assert.deepEqual(await recent(peer.id), [a])
+  assert.deepEqual((await listed(peer.id)).map(project => project.cwd), [a])
+  assert.equal((await request('projects', { action: 'hide', id: alpha, targetId: bot.id })).status, 200)
+  assert.deepEqual(await recent(bot.id), [])
+  assert.deepEqual(await recent(peer.id), [a])
+  assert.equal(store.getSession(peer.id, peerSession.id).project.id, alpha)
+  assert.equal((await request('projects', { action: 'open', cwd: a, targetId: bot.id })).status, 200)
+  assert.deepEqual(await recent(bot.id), [a])
+})
+
 test('An aliased data parent preserves managed file listing and exact versions without allowing workspace links', async t => {
   const temp = realpathSync.native(testTempDir(t, 'cete-alias-'))
   const alias = join(temp, 'alias')

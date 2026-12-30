@@ -91,7 +91,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const chooseMoved = () => run(async () => {
     const dir = await window.ceteDesktop.chooseFolder()
     if (!dir || !current) return
-    setProjects(await ceteApi.listProjects({ action: 'move', id: current.id, cwd: dir }))
+    setProjects(await ceteApi.listProjects({ action: 'move', id: current.id, cwd: dir }, bot.id))
     onMoved()
     close()
   })
@@ -117,7 +117,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   return <>
     <button type="button" className="cete_project_access cete_folder_switch" popoverTarget={id}
       title={cwd || projectName()} aria-label={t("Switch project") + ' · ' + projectName(cwd)}
-      onClick={() => { back(); void ceteApi.listProjects().then(setProjects).catch(() => setProjects([])) }}>
+      onClick={() => { back(); void ceteApi.listProjects(undefined, bot.id).then(setProjects).catch(() => setProjects([])) }}>
       <Icon name="folder" size={15} /><span>{projectName(cwd, known)}</span><Icon name="chevronDown" size={11} />
     </button>
     <PickerMenu id={id} label={panel === 'notes' ? t("Project conventions") : panel === 'extra' ? t("Extra") : t("Switch project")}
@@ -131,7 +131,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
               {!!project && path === cwd && <Icon name="check" size={14} />}
             </button>
             {path !== cwd && projectAt(recent, path) && <button type="button" className="cete_menu_row" aria-label={t("Remove from recent projects") + ' · ' + path}
-              onClick={() => void run(async () => setProjects(await ceteApi.listProjects({ action: 'hide', id: projectAt(recent, path)!.id })))}>
+              onClick={() => void run(async () => setProjects(await ceteApi.listProjects({ action: 'hide', id: projectAt(recent, path)!.id, targetId: bot.id })))}>
               <Icon name="close" size={13} /></button>}
           </div>)}
           {current && row?.contextMode !== 'clean' && <button type="button" className="cete_menu_row" onClick={notes} disabled={busy}>
