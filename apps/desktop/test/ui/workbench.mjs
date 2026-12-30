@@ -259,7 +259,9 @@ try {
   await page.evaluate(botId => window.emitCete({ type: 'text-delta', botId, delta: 'intermediate output' }), dm.id)
   await thinking.waitFor({ state: 'detached' })
   await page.evaluate(botId => window.emitCete({ type: 'reasoning-delta', botId, delta: 'second thought' }), dm.id)
-  await thinking.getByText(/second thought/).waitFor()
+  await shell.locator('.cete_process[open]:not([data-live]) .cete_think_body').getByText('first thought', { exact: true }).waitFor()
+  await shell.locator('.cete_process[data-live] > summary').getByText('second thought', { exact: true }).waitFor()
+  await expandThought()
   // Remount the chat as Windows Desktop, where native wheel scrolling can
   // return to an old offset after jumping to the end of a long thread.
   await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', {

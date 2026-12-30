@@ -1,5 +1,6 @@
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { CeteStreamEvent, ToolStep } from '@cete/contracts/types.ts'
+import { appendReplyStage, rewindReplyStages, type ReplyStage } from '@cete/contracts/sessions/reply-stages.ts'
 
 /** The model request failed temporarily and is sent again at `retryAt`. */
 export interface Reconnect {
@@ -13,6 +14,7 @@ export interface ReplyProgress extends ThinkingTime {
   reasoning: string
   text: string
   steps: ToolStep[]
+  replyStages?: ReplyStage[]
   startedAt: number
   /** When the last words arrived. Cleared once something else follows them. */
   textAt?: number
@@ -21,25 +23,32 @@ export interface ReplyProgress extends ThinkingTime {
 
 /** What one stream event changes in a reply that is being written. */
 export function advanceReply(reply: ReplyProgress, event: CeteStreamEvent, now = Date.now()): Partial<ReplyProgress> {
+  const stages = reply.replyStages ?? []
   switch (event.type) {
     case 'reasoning-delta':
-      return { reasoning: reply.reasoning + event.delta, reconnect: undefined, textAt: undefined, ...updateThinking(reply, true, now) }
+      return { reasoning: reply.reasoning + event.delta, replyStages: appendReplyStage(stages, { reasoning: event.delta }),
+        reconnect: undefined, textAt: undefined, ...updateThinking(reply, true, now) }
     case 'text-delta':
-      return { text: reply.text + event.delta, reconnect: undefined, textAt: now, ...updateThinking(reply, false, now) }
+      return { text: reply.text + event.delta, replyStages: appendReplyStage(stages, { text: event.delta }),
+        reconnect: undefined, textAt: now, ...updateThinking(reply, false, now) }
     case 'model-retry': {
       const { notice: { attempt, maxAttempts, delayMs }, discarded } = event
       return {
         ...updateThinking(reply, false, now),
         text: reply.text.slice(0, reply.text.length - discarded.text),
         reasoning: reply.reasoning.slice(0, reply.reasoning.length - discarded.reasoning),
+        replyStages: rewindReplyStages(stages, discarded),
         textAt: undefined,
         reconnect: { attempt, maxAttempts, retryAt: now + delayMs },
       }
     }
     case 'tool-call':
-      return { ...updateThinking(reply, false, now), reconnect: undefined, textAt: undefined, steps: [...reply.steps, event.step] }
+      return { ...updateThinking(reply, false, now), reconnect: undefined, textAt: undefined, steps: [...reply.steps, event.step],
+        replyStages: appendReplyStage(stages, { callId: event.step.callId }) }
     case 'tool-result':
-      return { steps: reply.steps.map(step => step.callId === event.step.callId ? event.step : step) }
+      return reply.steps.some(step => step.callId === event.step.callId)
+        ? { steps: reply.steps.map(step => step.callId === event.step.callId ? event.step : step) }
+        : { steps: [...reply.steps, event.step], replyStages: appendReplyStage(stages, { callId: event.step.callId }) }
     default:
       return {}
   }
