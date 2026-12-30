@@ -1,4 +1,6 @@
 import { ChatGPTAccounts, chatGPTNote, ChatGPTWelcome } from './ChatGPTAccounts.tsx'
+import { AntigravityConnect, antigravityFailureNote } from '../plugins/PlanPlugins.tsx'
+import { updatePreferences } from '../../preferences/workbenchPreferences.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -163,7 +165,8 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
   const target = view.kind === 'choose' ? undefined : view.id
   useEffect(() => {
     if (target === 'chatgpt' && settings.chatGPT?.models.length) onDone('chatgpt')
-  }, [target, settings.chatGPT, onDone])
+    if (target === 'antigravity' && settings.antigravity?.connected && settings.antigravity.models.length) onDone('antigravity')
+  }, [target, settings.chatGPT, settings.antigravity, onDone])
   const name = view.kind === 'choose' ? t("添加服务商")
     : target ? providerName(target, settings.customProviders)
     : view.kind === 'custom' && view.name || t("自定义接口")
@@ -176,7 +179,8 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
     <div className="cete_modal_body" key={view.kind + (target ?? '')}>
       {view.kind === 'choose' && <ChooseProvider settings={settings} connected={connected} setView={setView} onPick={onDone} />}
       {target === 'chatgpt' && <ChatGPTAccounts state={settings.chatGPT} />}
-      {view.kind === 'key' && target !== 'chatgpt' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => onDone(view.id, fresh)} />}
+      {target === 'antigravity' && <AntigravityConnect onConnected={() => onDone('antigravity')} />}
+      {view.kind === 'key' && target !== 'chatgpt' && target !== 'antigravity' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => onDone(view.id, fresh)} />}
       {view.kind === 'custom' && <CustomForm view={view} settings={settings} onDone={onDone} />}
     </div>
   </Dialog>
@@ -196,12 +200,16 @@ function ChooseProvider({ settings, connected, setView, onPick }: {
   return <>
     <section className="cete_provider_group">
       <h4>{t("使用账号")}</h4>
-      <div>{tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("管理账号") : t("在浏览器登录，使用方案额度"),
-        connected.includes('chatgpt'), () => settings.chatGPT?.accounts.length ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}</div>
+      <div>
+        {tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("管理账号") : t("在浏览器登录，使用方案额度"),
+          connected.includes('chatgpt'), () => settings.chatGPT?.accounts.length ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}
+        {tile('antigravity', 'Antigravity', settings.antigravity?.connected ? t("使用本机 Antigravity") : t("使用本机 Antigravity CLI 登录账号"),
+          connected.includes('antigravity'), () => connected.includes('antigravity') ? onPick('antigravity') : setView({ kind: 'key', id: 'antigravity' }))}
+      </div>
     </section>
     <section className="cete_provider_group">
       <h4>{t("用 API 密钥连接")}</h4>
-      <div>{builtInIds.filter(id => id !== 'chatgpt').map(id => tile(id, providerName(id), '', connected.includes(id),
+      <div>{builtInIds.filter(id => id !== 'chatgpt' && id !== 'antigravity').map(id => tile(id, providerName(id), '', connected.includes(id),
         () => connected.includes(id) ? onPick(id) : setView({ kind: 'key', id })))}</div>
     </section>
     <section className="cete_provider_group">
@@ -369,22 +377,32 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     setBusy(true)
     try {
       await queue.current
-      await bridge.saveSettings({
-        ...(isCustomProviderId(id) ? { deleteCustomProvider: id } : { updateProvider: { id, apiKey: '' } }),
-        ...(heir && heirModel ? { provider: heir, model: heirModel } : {}),
-      })
+      if (id === 'antigravity') {
+        await bridge.antigravity({ kind: 'disconnect' })
+        updatePreferences({ antigravity: false })
+        if (heir && heirModel) await bridge.saveSettings({ provider: heir, model: heirModel })
+      } else {
+        await bridge.saveSettings({
+          ...(isCustomProviderId(id) ? { deleteCustomProvider: id } : { updateProvider: { id, apiKey: '' } }),
+          ...(heir && heirModel ? { provider: heir, model: heirModel } : {}),
+        })
+      }
     } catch { setProblem(t("未能保存，请重试。")) }
     setBusy(false)
     setLeaving(false)
   }
   const account = id === 'chatgpt'
+  const ag = id === 'antigravity'
   return <section className="cete_provider_panel" aria-label={name}>
     <header>
       <ProviderMark id={id} name={name} url={custom?.baseUrl} />
       <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("使用 ChatGPT 方案额度") : t("管理账号")
+        : ag ? t("使用本机 Antigravity CLI")
         : custom ? custom.baseUrl : storage === 'environment' ? t("当前使用环境变量中的密钥。")
         : storage === 'session' ? t("密钥仅保留到退出应用。") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
-      {account ? settings.chatGPT?.active && <ManageUsage /> : <MenuButton label={t("管理连接")}>{() => <>
+      {account ? settings.chatGPT?.active && <ManageUsage /> : ag ? <MenuButton label={t("管理连接")}>{() => <>
+        <MenuItem icon="trash" onClick={() => setLeaving(true)}>{t("断开连接")}</MenuItem>
+      </>}</MenuButton> : <MenuButton label={t("管理连接")}>{() => <>
         <MenuItem icon="key" onClick={() => setView(custom ? { kind: 'custom', id: custom.id } : { kind: 'key', id: id as BuiltInProviderId, replace: true })}>
           {custom ? t("编辑连接") : t("更换密钥")}</MenuItem>
         {storage !== 'environment' && <MenuItem icon="trash" onClick={() => setLeaving(true)}>{custom ? t("删除") : t("断开连接")}</MenuItem>}
@@ -392,12 +410,13 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     </header>
     {problem && <Notice tone="error">{problem}</Notice>}
     {account && <ChatGPTAccounts state={settings.chatGPT} onManage={onManage} />}
-    {(!account || settings.chatGPT?.active && settings.chatGPT.models.length > 0) &&
-      <ProviderModels key={settings.chatGPT?.active} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
+    {ag && !settings.antigravity?.connected && <AntigravityConnect />}
+    {(!account || settings.chatGPT?.active && settings.chatGPT.models.length > 0) && (!ag || settings.antigravity?.connected && settings.antigravity.models.length > 0) &&
+      <ProviderModels key={account ? settings.chatGPT?.active : ag ? 'ag' : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
     {leaving && <ConfirmDialog busy={busy} title={custom ? t("删除「{name}」？", { name }) : t("断开「{name}」？", { name })}
       message={(heir && heirModel
         ? t("正在使用它的智能体需要重新选择模型。默认模型会改为 {name} 的 {model}。", { name: providerName(heir, settings.customProviders), model: labelOf(settings, heir, heirModel) })
-        : t("正在使用它的智能体需要重新选择模型。")) + (custom ? '' : ' ' + t("保存的密钥会一并删除。"))}
+        : t("正在使用它的智能体需要重新选择模型。")) + (custom || ag ? '' : ' ' + t("保存的密钥会一并删除。"))}
       confirmLabel={custom ? t("删除") : t("断开")} onConfirm={() => void leave()} onCancel={() => setLeaving(false)} />}
   </section>
 }
@@ -417,21 +436,22 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const [first] = useState(ticked)
   /** The account decides which models exist and in which order. */
   const account = id === 'chatgpt' ? settings.chatGPT : undefined
-  useEffect(() => { if (account) setTicked(settings.enabledModels[id] ?? []) }, [account && listed.join('\n')])
+  const managedCatalog = Boolean(account || id === 'antigravity')
+  useEffect(() => { if (managedCatalog) setTicked(settings.enabledModels[id] ?? []) }, [managedCatalog && listed.join('\n')])
 
   // Ticked models start on top. The order then stays put while ticking.
   const all = useMemo(() => {
-    if (account) return listed
+    if (managedCatalog) return listed
     const known = [...new Set([...first, ...(id === official ? officialModels.map(item => item.id) : listed), ...ticked])]
     const rank = (model: string) => first.includes(model) ? 0 : isChatModel(model) ? 1 : 2
     return known.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-  }, [first, listed.join('\n'), ticked.join('\n')])
+  }, [first, listed.join('\n'), ticked.join('\n'), managedCatalog])
   const needle = query.trim().toLowerCase()
   const label = (model: string) => labelOf(settings, id, model)
   const matches = all.filter(model => (model + ' ' + label(model)).toLowerCase().includes(needle))
   const typed = query.trim()
   /** Models that are not listed can be typed in. */
-  const takesIds = id !== official && !account
+  const takesIds = id !== official && !managedCatalog
   const canAdd = typed && takesIds && !all.includes(typed) && validModel(id, typed)
 
   const store = (enabled: string[], models?: string[]) => {
@@ -461,6 +481,12 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
       setBusy(false)
       return setNotice(result === 'ok' ? t("模型列表已更新。") : chatGPTNote(result))
     }
+    if (id === 'antigravity') {
+      const result = await bridge.antigravity({ kind: 'refresh' }).catch(() => ({ status: 'failed' as const }))
+      if (!alive.current) return
+      setBusy(false)
+      return setNotice(result.status === 'ok' ? t("模型列表已更新。") : antigravityFailureNote(result.status))
+    }
     const result: TestConnectionResult = await bridge.testConnection({ provider: id }).catch(() => ({ status: 'failed' }))
     if (!alive.current) return
     setBusy(false)
@@ -470,7 +496,7 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   }
   const shown = matches.slice(0, SHOWN)
   // Services that resell many makers name their models "maker/model".
-  const maker = (model: string) => account || first.includes(model) ? '' : model.split('/').length > 1 ? model.split('/')[0]! : t("其他模型")
+  const maker = (model: string) => managedCatalog || first.includes(model) ? '' : model.split('/').length > 1 ? model.split('/')[0]! : t("其他模型")
   const groups = [...new Set(shown.map(maker))]
 
   return <div className="cete_provider_models">

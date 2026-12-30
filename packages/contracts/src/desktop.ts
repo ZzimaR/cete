@@ -62,8 +62,31 @@ export interface ChatGPTState {
   models: { slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number }[]
 }
 
+export interface AntigravityModel {
+  slug: string
+  name: string
+  /** Underlying ACP model IDs keyed by effort, when variants are grouped. */
+  variants?: Partial<Record<Effort, string>>
+  efforts?: Effort[]
+  defaultEffort?: Effort
+  contextWindow?: number
+}
+
+export interface AntigravityState {
+  connected: boolean
+  models: AntigravityModel[]
+}
+
+export type AntigravityAction = { kind: 'connect' | 'refresh' | 'disconnect' }
+export type AntigravityStatus = 'ok' | 'missing' | 'unauthenticated' | 'unsupported' | 'failed'
+export interface AntigravityResult {
+  status: AntigravityStatus
+  state: AntigravityState
+}
+
 export interface DesktopSettings {
   chatGPT?: ChatGPTState
+  antigravity?: AntigravityState
   provider: ProviderId
   model: string
   reasoningEffort: Effort
@@ -123,6 +146,8 @@ export interface TestConnectionInput {
 export interface TestConnectionResult {
   status: 'listed' | 'unlisted' | 'unsupported' | 'rejected' | 'failed'
   models?: string[]
+  /** Optional provider-reported context windows keyed by model ID. */
+  contextWindows?: Record<string, number>
   error?: string
 }
 
@@ -224,6 +249,7 @@ export interface DesktopBridge {
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
   chatGPT(action: ChatGPTAction): Promise<'ok' | 'local' | 'disabled' | 'error' | ChatGPTFailure>
+  antigravity(action: AntigravityAction): Promise<AntigravityResult>
   extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>

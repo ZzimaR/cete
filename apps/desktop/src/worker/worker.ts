@@ -10,6 +10,9 @@ import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import type { Language } from '@cete/contracts/language.ts'
 import { builtInTools, commandNotice, desktopTool, localAgents } from '../runtime/agent.ts'
 import { ModelClient } from '../runtime/providers.ts'
+import type { AcpHarnessSpec } from '../runtime/acp.ts'
+import { acquireSignedCli } from '../main/local-cli.ts'
+import { resolveAntigravityModelId } from '../main/antigravity.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
 import { snapshotProfile } from '../storage/snapshots.ts'
@@ -38,7 +41,21 @@ let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
 let sequence = 0
 const accessRequests = new Map<number, (token?: string) => void>()
-const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.chatGPT?.active ?? '' : keys[id] ?? '',
+const acpHarnesses: Record<string, AcpHarnessSpec> = {
+  antigravity: {
+    id: 'antigravity',
+    async resolve() {
+      const cli = await acquireSignedCli('antigravity', 0)
+      if (cli.status !== 'ok') return
+      return { command: cli.file, args: ['acp'], env: cli.env, cwd: cli.cwd, release: cli.release }
+    },
+  },
+}
+const reportContextWindow = (provider: string, model: string, size: number) => {
+  if (provider === 'antigravity') send({ kind: 'context-window', provider: 'antigravity', model, size })
+}
+
+const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.chatGPT?.active ?? '' : id === 'antigravity' ? (settings.antigravity?.connected ? 'connected' : '') : keys[id] ?? '',
   (model, signal) => new Promise(resolve => {
     const client = settings.chatGPT?.active
     if (!client || signal?.aborted) return resolve(undefined)
@@ -53,7 +70,8 @@ const llm = new ModelClient(() => settings, id => id === 'chatgpt' ? settings.ch
       resolve(client === settings.chatGPT?.active ? token : undefined)
     })
     send({ kind: 'access', id, client, model })
-  }))
+  }),
+  { harnesses: acpHarnesses, onContextWindow: reportContextWindow })
 const sharedTools: Tool[] = []
 const shell = findShell()
 const commands = new Commands()
@@ -88,7 +106,15 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   const catalog = extensions = extensionCatalog(profile, approve, browser.read, () => send({ kind: 'extensions-invalid' }))
   services.agents = localAgents(llm, approve, () => settings.maxToolSteps,
     { defaultPolicy: () => settings.defaultPermission, maxSubagents: () => settings.maxSubagents, subagentChanges,
-      tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true, terminal: { shell, commands,
+      tools: sharedTools, ripgrep, profile: () => profile, ...catalog, web: true,
+      acp: {
+        harnesses: acpHarnesses,
+        resolveModelId: (provider, model, effort) =>
+          provider === 'antigravity' ? resolveAntigravityModelId(settings.antigravity, model, effort) : model,
+        onContextWindow: reportContextWindow,
+        version: manifest.version,
+      },
+      terminal: { shell, commands,
       onFinished(run) {
         const { owner, command } = run.input
         if (owner.resumable) void runtime?.resumeAfterCommand(owner, commandNotice(run), { command, exitCode: run.exitCode })

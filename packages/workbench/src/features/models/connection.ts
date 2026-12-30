@@ -38,6 +38,7 @@ export const keyPages: Record<BuiltInProviderId, string> = {
   siliconflow: 'https://cloud.siliconflow.cn/account/ak',
   anthropic: 'https://platform.claude.com/settings/keys',
   chatgpt: 'https://chatgpt.com/settings/usage',
+  antigravity: 'https://antigravity.google/download',
   openai: 'https://platform.openai.com/api-keys',
   gemini: 'https://aistudio.google.com/apikey',
   groq: 'https://console.groq.com/keys',

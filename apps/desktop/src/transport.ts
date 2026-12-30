@@ -38,6 +38,7 @@ export type TerminalReply = { id: string } & (
 export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
   | { kind: 'access'; id: number; client: string; model: string }
+  | { kind: 'context-window'; provider: 'antigravity'; model: string; size: number }
   | { kind: 'startup-failure'; reason: Failure }
   | { kind: 'snapshot-failed' }
   | { kind: 'browse'; id: number; url: string }

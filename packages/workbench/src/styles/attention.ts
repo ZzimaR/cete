@@ -41,16 +41,34 @@ export const attentionStyles = `
 .cete_approval > footer > small { margin-right: auto; color: var(--cete-fg-3); font-size: 12px; }
 
 .cete_ending {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px;
-  width: 100%; box-sizing: border-box; padding: 8px 8px 8px 12px;
-  border-radius: 10px; font-size: 13px; line-height: 1.5;
-  color: var(--cete-fg-2); background: var(--cete-subtle);
+  --cete-tone: var(--cete-fg-3);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px 10px;
+  width: 100%; box-sizing: border-box; padding: 10px 12px;
+  border: 1px solid var(--cete-line); border-radius: 10px;
+  font-size: 13px; line-height: 1.5;
+  color: var(--cete-fg-2); background: var(--cete-surface-raised);
+  box-shadow: var(--cete-shadow-raised);
 }
-.cete_ending[data-tone=error] { color: var(--cete-err); background: color-mix(in srgb, var(--cete-err) 8%, transparent); }
-.cete_ending > div { min-width: 0; overflow-wrap: anywhere; }
+.cete_ending[data-tone=error] {
+  --cete-tone: var(--cete-err);
+  border-color: color-mix(in srgb, var(--cete-err) 22%, var(--cete-line));
+  background: color-mix(in srgb, var(--cete-err) 4%, var(--cete-surface-raised));
+}
+.cete_ending_icon {
+  display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 6px;
+  color: var(--cete-tone); background: color-mix(in srgb, var(--cete-tone) 12%, transparent);
+}
+.cete_ending_body { min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.cete_ending_text { display: block; color: var(--cete-fg); font-weight: 500; }
+.cete_ending details { margin-top: 4px; }
 .cete_ending summary { width: fit-content; cursor: pointer; font-size: 12px; color: var(--cete-fg-3); }
-.cete_ending code { display: block; padding: 4px 0; font-size: 12px; color: var(--cete-fg-2); white-space: pre-wrap; }
-.cete_ending_actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.cete_ending summary:hover { color: var(--cete-fg-2); }
+.cete_ending code {
+  display: block; margin-top: 6px; padding: 6px 8px; border: 1px solid var(--cete-line); border-radius: 6px;
+  background: var(--cete-surface-sunken); font: 12px/1.5 var(--cete-mono, ui-monospace, monospace);
+  color: var(--cete-fg-2); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.cete_ending_actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
 
 
 .cete_needs { flex: 0 1 auto; max-height: 60%; overflow-y: auto; padding: 12px 16px 4px; }

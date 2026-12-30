@@ -18,6 +18,7 @@ const bridge: DesktopBridge = {
   backupQueue: token => ipcRenderer.invoke('backup:queue', token),
   backupCancel: () => ipcRenderer.invoke('backup:cancel'),
   chatGPT: action => ipcRenderer.invoke('settings:chatgpt', action),
+  antigravity: action => ipcRenderer.invoke('settings:antigravity', action),
   extensions: input => ipcRenderer.invoke('extensions:manage', input),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: patch => ipcRenderer.invoke('settings:save', patch),

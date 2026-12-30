@@ -16,6 +16,8 @@ import { exploreTools, subagentPrompt, subagentTool, type SubagentKind } from '.
 import { desktopApproval, permissionHint } from './policy.ts'
 import { todoTool } from './todo.ts'
 import { webTools } from './web.ts'
+import type { AcpHarnessSpec } from './acp.ts'
+import { createAcpTurnRunner } from './acp-agent.ts'
 
 /** Only explicitly enabled host tools are exposed to local agent turns. */
 export function desktopTool(tool: Tool, approve: Approve): Tool | undefined {
@@ -65,6 +67,13 @@ interface LocalAgentOptions {
   defaultPolicy?: () => DesktopPolicy
   maxSubagents?: () => number
   subagentChanges?: EventTarget
+  /** Protocol-first ACP harnesses keyed by provider ID (built-in Antigravity now, plugin harnesses next). */
+  acp?: {
+    harnesses: Record<string, AcpHarnessSpec>
+    resolveModelId: (provider: string, model: string, effort?: string) => string
+    onContextWindow?: (provider: string, model: string, size: number) => void
+    version?: string
+  }
 }
 
 const KEEP_ALIVE_MS = 20_000
@@ -228,12 +237,32 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     }
 
     let turn: ReturnType<typeof createTurnRunner>
+    const acpProvider = agentOptions.provider
+    const acpHarness = acpProvider ? options.acp?.harnesses[acpProvider] : undefined
     try {
-      turn = openTurn({
-        registry: tools, signal: active, emit, systemPrompt: () => prompts.join('\n\n'),
-        frame: frame => events.emit('agent/assistant-stream', { frame }),
-        undelivered: run => terminal?.onFinished(run),
-      })
+      if (acpHarness && acpProvider) {
+        const modelId = options.acp!.resolveModelId(acpProvider, agentOptions.model, agentOptions.reasoningEffort)
+        turn = createAcpTurnRunner({
+          harness: acpHarness,
+          modelId,
+          cwd: scope.folders[0]!,
+          sessionId,
+          policy: session.policy,
+          signal: active,
+          systemPrompt: () => prompts.join('\n\n'),
+          approve: authorize,
+          frame: frame => events.emit('agent/assistant-stream', { frame }),
+          emit,
+          onContextWindow: size => options.acp?.onContextWindow?.(acpProvider, agentOptions.model, size),
+          version: options.acp?.version,
+        })
+      } else {
+        turn = openTurn({
+          registry: tools, signal: active, emit, systemPrompt: () => prompts.join('\n\n'),
+          frame: frame => events.emit('agent/assistant-stream', { frame }),
+          undelivered: run => terminal?.onFinished(run),
+        })
+      }
       for (const tool of options.tools ?? []) tools.register(tool)
       prompts.push(...background())
       await setup(ctx)

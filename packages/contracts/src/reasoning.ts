@@ -9,8 +9,8 @@ export type Effort = keyof typeof effortNames
 /** The strongest level an endpoint accepts, as told by the user. `none` sends no strength at all. */
 export type LevelRange = 'none' | 'high' | 'xhigh' | 'max'
 
-/** Only DeepSeek and the ChatGPT plan have a complete list of levels. Elsewhere the user may know more than Cete. */
-export const levelsEditable = (provider: ProviderId) => provider !== official && provider !== 'chatgpt'
+/** Only DeepSeek, ChatGPT and Antigravity have a complete list of levels. Elsewhere the user may know more than Cete. */
+export const levelsEditable = (provider: ProviderId) => provider !== official && provider !== 'chatgpt' && provider !== 'antigravity'
 
 /** Only expose distinct strengths known to work on the selected endpoint. */
 export function supportedEfforts(provider: ProviderId, model: string, own?: LevelRange): Effort[] {
@@ -71,6 +71,24 @@ export function contextWindow(provider: ProviderId, model: string): number | und
   if (provider === official) return 1_000_000
   if (provider === 'anthropic') return claudeWindow(model)
   if (provider === 'minimax' && /^MiniMax-M(?:3|3\.1-Flash|4|4-Highspeed)$/.test(model)) return 1_000_000
+  if (provider === 'antigravity') {
+    if (/^claude-/i.test(model)) return claudeWindow(model)
+    if (/^gemini-/i.test(model)) return 1_048_576
+    return 1_048_576
+  }
+  if (provider === 'gemini') {
+    if (/^gemini-/i.test(model)) return 1_048_576
+    return undefined
+  }
+  if (provider === 'chatgpt' || provider === 'openai') {
+    const base = model.replace(/-\d{4}-\d{2}-\d{2}$/, '')
+    if (/^gpt-6(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(base)) return 272_000
+    if (/^gpt-5\.(?:[23456])(?:-[a-z0-9-]+)?$/i.test(base)) return provider === 'chatgpt' ? 272_000 : 400_000
+    if (/^gpt-5(?:-[a-z0-9-]+)?$/i.test(base)) return provider === 'chatgpt' ? 272_000 : 400_000
+    if (/^gpt-4\.1(?:-[a-z0-9-]+)?$/i.test(base)) return 1_047_576
+    if (/^gpt-4o(?:-[a-z0-9-]+)?$/i.test(base)) return 128_000
+    if (/^o(?:3|4-mini)(?:-[a-z0-9-]+)?$/i.test(base)) return 200_000
+  }
 }
 
 /** What a model uses until the user picks a strength. */

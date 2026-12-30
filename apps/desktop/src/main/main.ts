@@ -18,6 +18,7 @@ import { Terminals } from './terminals.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
 import { ChatGPTAccounts, ChatGPTError } from './chatgpt.ts'
+import { AntigravityAccounts, defaultAntigravityProbe, type AntigravityProbe } from './antigravity.ts'
 import { queryDeepSeekBalance } from './deepseek.ts'
 import { connectedPlans } from '@cete/contracts/plan-limits.ts'
 import { planUsage } from './plan-usage.ts'
@@ -71,6 +72,7 @@ let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: def
 let panels: ReturnType<typeof attachTray> | undefined
 let preferences: Preferences
 let accounts: ChatGPTAccounts
+let antigravity: AntigravityAccounts
 let integrations: ExtensionRegistry
 let worker: UtilityProcess | undefined
 let reader: ReturnType<typeof createReader> | undefined
@@ -190,7 +192,26 @@ function followChatGPT(listed: boolean) {
   }
 }
 
+/** Bring the saved choices in line with the models the local Antigravity CLI offers now. */
+function followAntigravity(listed: boolean) {
+  const current = preferences.publicSettings()
+  const models = current.enabledModels.antigravity ?? []
+  if (models.length && listed) {
+    preferences.save({ updateProvider: { id: 'antigravity', models, enabled: models } })
+  } else if (!models.length && current.provider === 'antigravity') {
+    const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
+    preferences.save({ provider: next as typeof current.provider || official })
+  }
+}
+
 function receive(message: Reply) {
+  if (message.kind === 'context-window') {
+    if (message.provider === 'antigravity' && antigravity.recordContextWindow(message.model, message.size)) {
+      configure()
+      window?.webContents.send('settings:changed', preferences.publicSettings())
+    }
+    return
+  }
   if (message.kind === 'access') {
     const child = worker
     void accounts.access(message.client, message.model).catch(() => undefined).then(token => {
@@ -303,7 +324,7 @@ const terminals = new Terminals(process.platform === 'darwin' ? join(__dirname, 
 }, (channel, id, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, id, value) })
 
 const plans = () => connectedPlans({
-  chatGPT: !!accounts.status().active, antigravity: appearance.antigravity, windows: process.platform === 'win32',
+  chatGPT: !!accounts.status().active, antigravity: antigravity.status().connected || appearance.antigravity, windows: process.platform === 'win32',
 })
 
 function setTray(enabled: boolean) {
@@ -420,6 +441,21 @@ function registerSettings(backups: BackupManager) {
     update: servers => post({ kind: 'extensions', servers }),
   })
   ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
+  ipcMain.handle('settings:antigravity', async (event, action) => {
+    trusted(event)
+    try {
+      const result = await antigravity.manage(action)
+      if (result.status === 'ok') {
+        followAntigravity(result.state.connected && result.state.models.length > 0)
+      }
+      return result
+    } catch {
+      return { status: 'failed', state: antigravity.status() }
+    } finally {
+      configure()
+      window?.webContents.send('settings:changed', preferences.publicSettings())
+    }
+  })
   ipcMain.handle('settings:chatgpt', async (event, action) => {
     trusted(event)
     try {
@@ -491,7 +527,7 @@ function registerSettings(backups: BackupManager) {
       if (input && typeof input === 'object') {
         const isTestingNewCustom = input.provider === undefined && typeof input.baseUrl === 'string'
         const targetId = input.provider ?? current.provider
-        if (!isTestingNewCustom && targetId === 'chatgpt') return { status: 'failed' }
+        if (!isTestingNewCustom && (targetId === 'chatgpt' || targetId === 'antigravity')) return { status: 'failed' }
         if (!isTestingNewCustom && isBuiltInProvider(targetId)) {
           // Built-in providers always use fixed origins; never accept a caller-supplied baseUrl.
           const key = typeof input.apiKey === 'string' && input.apiKey.trim()
@@ -662,8 +698,13 @@ async function start() {
     seal: value => encryptKey(value).encryptedKey,
     decrypt: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
     open: url => shell.openExternal(url),
-  })
+  }, developmentProfile ? 'Cete Dev' : 'Cete')
+  antigravity = new AntigravityAccounts(
+    join(app.getPath('userData'), 'antigravity.json'),
+    developmentProfile ? () => (globalThis as { antigravityProbe?: AntigravityProbe }).antigravityProbe?.() ?? defaultAntigravityProbe() : undefined,
+  )
   preferences.chatGPT = () => accounts.status()
+  preferences.antigravity = () => antigravity.status()
   protocol.handle('cete', handle)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   const backups = new BackupManager(app.getPath('userData'))
@@ -732,6 +773,15 @@ async function start() {
     else if (quiet) { if (process.platform === 'linux') window?.minimize() }
     else show()
   })
+  window.on('focus', () => {
+    if (quitting || unseen) return
+    void accounts.verifyActive().then(result => {
+      if (result !== 'revoked' || quitting) return
+      followChatGPT(false)
+      configure()
+      window?.webContents.send('settings:changed', preferences.publicSettings())
+    }).catch(() => undefined)
+  })
   window.on('close', event => {
     if (!worker || quitting) return
     event.preventDefault()
@@ -745,6 +795,12 @@ async function start() {
   void accounts.refreshModels().then(changed => {
     if (!changed || quitting) return
     followChatGPT(true)
+    configure()
+    window?.webContents.send('settings:changed', preferences.publicSettings())
+  }).catch(() => undefined)
+  void antigravity.refreshModels().then(changed => {
+    if (!changed || quitting) return
+    followAntigravity(true)
     configure()
     window?.webContents.send('settings:changed', preferences.publicSettings())
   }).catch(() => undefined)

@@ -75,6 +75,7 @@ ${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border
 .cete_plan_intro > small { font-size: 12px; color: var(--cete-fg-3); }
 .cete_plan_intro > :is(.cete_btn, .cete_plan_waiting) { margin-block: 12px 4px; }
 .cete_plan_intro > .cete_notice { justify-self: stretch; margin-top: 8px; text-align: start; }
+.cete_plan_intro > .cete_usage_link { margin-inline-start: 0; }
 .cete_modal_body.cete_plan_intro { padding-block: 32px 24px; }
 .cete_provider_panel > .cete_plan_intro { padding-block: 32px; }
 [data-oai-siwc-button] { --cete-accent: var(--cete-fg); --cete-on-accent: var(--cete-surface); }

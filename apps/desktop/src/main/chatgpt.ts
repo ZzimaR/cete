@@ -70,7 +70,7 @@ async function identity(token: string, client: string, nonce: string) {
   return { subject: sub, name: typeof email === 'string' ? email : 'ChatGPT' }
 }
 
-async function authorize(host: Host, hostId: string, signal: AbortSignal, account?: Account) {
+async function authorize(host: Host, hostId: string, signal: AbortSignal, account?: Account, agentName = 'Cete') {
   signal.throwIfAborted()
   const state = opaque(), nonce = opaque(), verifier = opaque()
   let redirect_uri = ''
@@ -100,7 +100,7 @@ async function authorize(host: Host, hostId: string, signal: AbortSignal, accoun
         response_type: 'code', redirect_uri, state, nonce, resource, ext_agent_host_id: hostId,
         scope: 'openid profile email offline_access resource.invoke ' + permission,
         client_id: account?.client ?? 'dynamic_agent_client',
-        ...(!account && { agent_name_hint: 'Cete' }),
+        ...(!account && { agent_name_hint: agentName }),
         ...(account?.tokens && !account.tokens.direct && { prompt: 'consent' }),
         code_challenge_method: 'S256', code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       })
@@ -145,16 +145,24 @@ async function revoke(client_id: string, token: string) {
   return false
 }
 
+function positiveWindow(value: unknown): number | undefined {
+  return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : undefined
+}
+
 /** The models an account offers, in its own order. Everything but the ID is optional. */
 export function listedModels(catalog: unknown): ChatGPTState['models'] {
   const { models } = catalog as { models: { slug: string; display_name?: unknown; description?: unknown; visibility: string
-    service_tiers?: unknown; context_window?: unknown }[] }
-  return models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug)).map(m => ({
-    slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug,
-    ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 160) } : {}),
-    ...(Array.isArray(m.service_tiers) && m.service_tiers.some(tier => tier?.id === FAST_TIER) ? { fast: true } : {}),
-    ...(Number.isSafeInteger(m.context_window) && Number(m.context_window) > 0 ? { contextWindow: Number(m.context_window) } : {}),
-  }))
+    service_tiers?: unknown; context_window?: unknown; max_context_window?: unknown; effective_context_window?: unknown; input_token_limit?: unknown }[] }
+  return models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug)).map(m => {
+    const window = positiveWindow(m.context_window) ?? positiveWindow(m.max_context_window)
+      ?? positiveWindow(m.effective_context_window) ?? positiveWindow(m.input_token_limit)
+    return {
+      slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug,
+      ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 160) } : {}),
+      ...(Array.isArray(m.service_tiers) && m.service_tiers.some(tier => tier?.id === FAST_TIER) ? { fast: true } : {}),
+      ...(window ? { contextWindow: window } : {}),
+    }
+  })
 }
 
 async function offeredModels(access: string) {
@@ -175,10 +183,13 @@ export class ChatGPTAccounts {
   private host: Host
   private locked = false
   private pending?: AbortController
+  private agentName: string
+  private verifiedAt = 0
 
-  constructor(file: string, host: Host) {
+  constructor(file: string, host: Host, agentName = 'Cete') {
     this.file = file
     this.host = host
+    this.agentName = agentName
     if (existsSync(file)) {
       try {
         this.data = JSON.parse(host.decrypt(readFileSync(file, 'utf8')))
@@ -231,6 +242,51 @@ export class ChatGPTAccounts {
     })
   }
 
+  /**
+   * Quietly verify the active ChatGPT session when the user returns to Cete (throttled),
+   * so an authorization revoked in the browser is reflected before the next prompt fails.
+   */
+  async verifyActive(minIntervalMs = 30_000): Promise<'ok' | 'revoked' | 'skipped'> {
+    const current = () => this.data.accounts.find(a => a.client === this.data.active)
+    const account = current()
+    if (!account?.tokens?.direct || Date.now() - this.verifiedAt < minIntervalMs) return 'skipped'
+    this.verifiedAt = Date.now()
+    let access: string | undefined
+    try {
+      access = await this.enqueue(() => this.renew(account))
+    } catch {
+      return 'skipped'
+    }
+    if (!access) {
+      return await this.enqueue(async () => {
+        if (current() !== account) return 'skipped' as const
+        delete account.tokens
+        delete account.models
+        delete account.listedAt
+        if (this.data.active === account.client) delete this.data.active
+        this.save()
+        return 'revoked' as const
+      })
+    }
+    try {
+      const response = await request(resource + '/models', undefined, access)
+      if (response.status === 401 || response.status === 403) {
+        return await this.enqueue(async () => {
+          if (current() !== account) return 'skipped' as const
+          delete account.tokens
+          delete account.models
+          delete account.listedAt
+          if (this.data.active === account.client) delete this.data.active
+          this.save()
+          return 'revoked' as const
+        })
+      }
+      return response.ok ? 'ok' : 'skipped'
+    } catch {
+      return 'skipped'
+    }
+  }
+
   /** Update an old or incomplete model list without asking anything. Resolves to whether the account changed. */
   async refreshModels() {
     const current = () => this.data.accounts.find(a => a.client === this.data.active)
@@ -261,7 +317,7 @@ export class ChatGPTAccounts {
         this.save()
         return account
       })
-      const login = await authorize(this.host, this.data.host, pending.signal, selected)
+      const login = await authorize(this.host, this.data.host, pending.signal, selected, this.agentName)
       pending.signal.throwIfAborted()
       return login
     } finally {
@@ -292,8 +348,13 @@ export class ChatGPTAccounts {
         const info = await atStep('identity', () => identity(id, client, nonce))
         const existing = this.data.accounts.find(a => a.client === client)
         if (existing && existing.subject !== info.subject) throw new ChatGPTError('identity')
+        // Deduplicate if the same OpenAI subject was re-registered under a new dynamic client.
+        const duplicates = this.data.accounts.filter(a => a.client !== client && a.subject === info.subject)
+        for (const dup of duplicates) {
+          if (dup.tokens?.refresh) void revoke(dup.client, dup.tokens.refresh).catch(() => {})
+        }
         account = { client, ...info, tokens: grant.tokens }
-        this.data.accounts = [...this.data.accounts.filter(a => a !== existing), account]
+        this.data.accounts = [...this.data.accounts.filter(a => a !== existing && a.subject !== info.subject), account]
         if (this.data.active === client) delete this.data.active
         this.save()
         if (!grant.tokens.direct) return 'disabled'

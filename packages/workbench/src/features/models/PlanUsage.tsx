@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
 import { connectedPlans, currentLimit, limitAmount, limitLevel, planNames, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import { t } from '../../i18n/index.ts'
@@ -9,11 +9,22 @@ import { formatTime, timeLeft } from '../../components/ui/time.ts'
 
 export const readsPlans = navigator.userAgent.includes('Windows')
 
+/** Map a model provider ID to its local subscription quota source, if any. */
+export function planSourceOf(providerId: string): QuotaSource | undefined {
+  if (providerId === 'chatgpt') return 'codex'
+  if (providerId === 'antigravity') return 'antigravity'
+  return undefined
+}
+
 /** The plans the user has connected. Their limits show up everywhere without another switch. */
 export function usePlans() {
   const { antigravity } = useWorkbenchPreferences()
   const { settings } = useDesktopSettings()
-  return connectedPlans({ chatGPT: !!settings?.chatGPT?.active, antigravity, windows: readsPlans })
+  return connectedPlans({
+    chatGPT: !!settings?.chatGPT?.active,
+    antigravity: Boolean(settings?.antigravity?.connected || antigravity),
+    windows: readsPlans,
+  })
 }
 
 const planLogos: Record<QuotaSource, { light: string; dark?: string }> = { codex: logos.chatgpt!, antigravity: antigravityOutline }
@@ -36,9 +47,13 @@ function Meter({ value }: { value: number }) {
 }
 
 /** Undefined while the first answer is on its way, null when the local client gives none. */
-export function usePlanUsage(source: QuotaSource) {
+export function usePlanUsage(source: QuotaSource | undefined) {
   const [rows, setRows] = useState<QuotaWindow[] | null>()
   useEffect(() => {
+    if (!source) {
+      setRows(undefined)
+      return
+    }
     let active = true
     const refresh = async () => {
       if (document.hidden) return
@@ -87,41 +102,16 @@ export function PlanGlass({ source, rows }: { source: QuotaSource; rows: ReturnT
   </span>
 }
 
-function PlanGauge({ source, open, show }: { source: QuotaSource; open: boolean; show: (source?: QuotaSource, now?: boolean) => void }) {
-  const rows = usePlanUsage(source)
-  const id = useId()
-  const left = tightestLimit(rows)?.remaining
-  const summary = left !== undefined ? limitAmount(left) : rows === undefined ? '…' : '—'
-  return <div onMouseEnter={() => show(source)} onMouseLeave={() => show()}>
-    <button type="button" className="cete_plan_gauge" data-aside="" aria-expanded={open} aria-controls={id}
-      aria-label={planNames[source] + ' · ' + t("最低剩余 {amount}", { amount: summary })}
-      onFocus={() => show(source, true)} onBlur={() => show(undefined, true)} onKeyDown={event => {
-        if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); show(undefined, true) }
-      }}>
-      <PlanGlass source={source} rows={rows} /><small>{summary}</small>
-    </button>
-    <div id={id} className="cete_plan_detail" hidden={!open}>
-      <strong>{planNames[source]}</strong>
-      <PlanLimits source={source} rows={rows} />
-      {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")}</p>}
-    </div>
-  </div>
-}
-
-/** One glass for every connected plan, in the column of providers. Pointing at one shows all of its limits. */
-export function PlanGauges() {
-  const sources = usePlans()
-  const [open, setOpen] = useState<QuotaSource>()
-  const timer = useRef(0)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  // A pointer on its way to the list or to the details must not make them flash.
-  const show = (source?: QuotaSource, now?: boolean) => {
-    clearTimeout(timer.current)
-    if (now) setOpen(source)
-    else timer.current = window.setTimeout(() => setOpen(source), 120)
-  }
-  if (!sources.length) return null
-  return <div className="cete_plan_gauges" role="region" aria-label={t("订阅余量")}>
-    {sources.map(source => <PlanGauge key={source} source={source} open={open === source} show={show} />)}
+/** Hover detail panel showing every quota window for a plan provider. */
+export function PlanDetailPanel({ source, rows, onEnter, onLeave }: {
+  source: QuotaSource
+  rows: ReturnType<typeof usePlanUsage>
+  onEnter: () => void
+  onLeave: () => void
+}) {
+  return <div className="cete_plan_detail" onMouseEnter={onEnter} onMouseLeave={onLeave}>
+    <strong>{planNames[source]}</strong>
+    <PlanLimits source={source} rows={rows} />
+    {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")}</p>}
   </div>
 }
