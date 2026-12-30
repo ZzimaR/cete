@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { IconName } from '../components/ui/icons.tsx'
 import { t } from '../i18n/index.ts'
-import { defaultTheme, isThemeName, type ThemeName } from '../themes/index.ts'
+import { defaultTheme, isPaletteId, type PaletteId } from '../themes/index.ts'
 
 export const sidebarLayouts = [
   ['sections', '分区列表'], ['rail', '群聊分栏'],
@@ -58,7 +58,7 @@ export interface WorkbenchPreferences {
   hiddenNavigation: NavigationButton[]
   theme: 'system' | 'light' | 'dark'
   /** The chosen theme. `theme` above is its light or dark version. */
-  palette: ThemeName
+  palette: PaletteId
   fontSize: 'small' | 'default' | 'large'
   compact: boolean
   sidebarLayout: typeof sidebarLayouts[number][0]
@@ -112,7 +112,7 @@ function read(): WorkbenchPreferences {
     values.navigationOrder = orderedButtons(stored.navigationOrder, defaults.navigationOrder)
     values.hiddenNavigation = knownButtons(stored.hiddenNavigation, defaults.navigationOrder)
     if (Number.isFinite(stored.soundVolume)) values.soundVolume = Math.min(100, Math.max(0, stored.soundVolume))
-    if (isThemeName(stored.palette)) values.palette = stored.palette
+    if (isPaletteId(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     values.sidebarLayout = storedChoice(sidebarLayouts, stored.sidebarLayout) ?? defaults.sidebarLayout
     values.recentLimit = storedChoice(recentSessionLimits, stored.recentLimit) ?? defaults.recentLimit

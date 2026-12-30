@@ -11,6 +11,7 @@ import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { usePluginCommands, type InstalledPluginCommand } from '../plugins/pluginContributions.ts'
 import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.tsx'
 import { SessionTelemetry } from '../sessions/SessionTelemetry.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
@@ -151,17 +152,32 @@ export function MessageComposer({
     textareaRef.current?.focus()
   }
 
+  const pluginCommands = usePluginCommands()
   const slashMatch = !mentionOptions.length ? /(?:^|\s)\/([^\s]*)$/.exec(composerText) : null
-  const slashOptions = slashMatch
-    ? skills.filter(s =>
+  const slashQuery = (slashMatch?.[1] ?? '').toLowerCase()
+  const slashOptions: Array<
+    | { kind: 'skill'; key: string; skill: SkillRecord }
+    | { kind: 'command'; key: string; entry: InstalledPluginCommand }
+  > = slashMatch ? [
+    ...pluginCommands
+      .filter(entry =>
+        entry.command.name.toLowerCase().includes(slashQuery)
+        || entry.command.description.toLowerCase().includes(slashQuery))
+      .map(entry => ({ kind: 'command' as const, key: 'cmd:' + entry.key, entry })),
+    ...skills
+      .filter(s =>
         !selectedSkillIds.includes(s.id)
-        && (s.name.toLowerCase().includes((slashMatch[1] ?? '').toLowerCase())
-          || (s.tags ?? []).some(t => t.toLowerCase().includes((slashMatch[1] ?? '').toLowerCase()))),
-      )
-    : []
-  const applySlashSkill = (skill: SkillRecord) => {
-    setSelectedSkillIds(prev => prev.includes(skill.id) ? prev : [...prev, skill.id])
-    setComposerText(prev => prev.replace(/(?:^|\s)\/([^\s]*)$/, '').trimStart())
+        && (s.name.toLowerCase().includes(slashQuery)
+          || (s.tags ?? []).some(tag => tag.toLowerCase().includes(slashQuery))))
+      .map(skill => ({ kind: 'skill' as const, key: 'skill:' + skill.id, skill })),
+  ] : []
+  const applySlashOption = (option: (typeof slashOptions)[number]) => {
+    if (option.kind === 'skill') {
+      setSelectedSkillIds(prev => prev.includes(option.skill.id) ? prev : [...prev, option.skill.id])
+      setComposerText(prev => prev.replace(/(?:^|\s)\/([^\s]*)$/, '').trimStart())
+    } else {
+      setComposerText(prev => prev.replace(/(^|\s)\/([^\s]*)$/, (_, lead: string) => lead + option.entry.command.prompt))
+    }
     setMentionIdx(0)
     textareaRef.current?.focus()
   }
@@ -271,23 +287,23 @@ export function MessageComposer({
           })}
         </div>
       ) : showSlash ? (
-        <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
-          {slashOptions.map((sk, i) => {
+        <div className="cete_mention_pop" role="listbox" aria-label={t("斜杠命令与技能")}>
+          {slashOptions.map((opt, i) => {
             const active = i === mentionIdx % slashOptions.length
             return (
               <button
-                key={sk.id}
+                key={opt.key}
                 type="button"
                 role="option"
                 aria-selected={active}
                 className="cete_mention_opt"
                 data-active={active}
                 onMouseEnter={() => setMentionIdx(i)}
-                onMouseDown={(e) => { e.preventDefault(); applySlashSkill(sk) }}
+                onMouseDown={(e) => { e.preventDefault(); applySlashOption(opt) }}
               >
-                <Icon name="sparkle" size={14} />
-                <span>/{sk.name}</span>
-                <span className="cete_mention_desc">{sk.description}</span>
+                <Icon name={opt.kind === 'command' ? 'terminal' : 'sparkle'} size={14} />
+                <span>/{opt.kind === 'command' ? opt.entry.command.name : opt.skill.name}</span>
+                <span className="cete_mention_desc">{opt.kind === 'command' ? opt.entry.command.description : opt.skill.description}</span>
               </button>
             )
           })}
@@ -444,7 +460,7 @@ export function MessageComposer({
             if (e.key === 'Enter' || e.key === 'Tab') {
               e.preventDefault()
               const pick = slashOptions[mentionIdx % slashOptions.length]
-              if (pick) applySlashSkill(pick)
+              if (pick) applySlashOption(pick)
               return
             }
           }

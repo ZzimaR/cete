@@ -11,7 +11,7 @@ import { Empty } from '../../components/ui/ui.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
 import { t } from '../../i18n/index.ts'
-import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { SettingGroup, SettingRow } from '../settings/rows.tsx'
 import { SkillCenter, type SkillCenterProps } from '../skills/SkillCenter.tsx'
@@ -19,6 +19,7 @@ import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
 import { HarnessEditor } from './HarnessEditor.tsx'
 import { PlanPluginCard, PlanPluginDetail, planPlugins } from './PlanPlugins.tsx'
+import { pluginThemeKey, syncInstalledPlugins } from './pluginContributions.ts'
 
 function endpoint(item: ServiceDraft) {
   return 'url' in item ? item.url : [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
@@ -134,6 +135,7 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
   const [message, setMessage] = useState('')
   const [problem, setProblem] = useState('')
   const [preset, setPreset] = useState<ProviderPreset>()
+  const prefs = useWorkbenchPreferences()
   async function create(work: () => Promise<unknown>) {
     setProblem('')
     try { await work(); setMessage(t("已创建独立副本。")); added() }
@@ -199,13 +201,22 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
       row(item.id, item.id, endpoint(item), mark('services', item), t("配置服务"), () => connect(item)))}</SettingGroup>}
     {commands.length > 0 && <SettingGroup title={t("斜杠命令")}>{commands.map(cmd =>
       row(cmd.name, '/' + cmd.name, cmd.description, mark('commands', cmd)))}</SettingGroup>}
-    {themes.length > 0 && <SettingGroup title={t("主题方案")}>{themes.map(theme =>
-      <SettingRow key={theme.id} label={<>{theme.name}{mark('themes', theme)}</>} hint={t("包含 {count} 项配色令牌", { count: Object.keys(theme.colors).length })}>
-        <span style={{ display: 'inline-flex', gap: 4 }}>
-          {Object.values(theme.colors).slice(0, 4).map(([light], i) =>
-            <span key={i} style={{ width: 14, height: 14, borderRadius: 4, background: light, border: '1px solid var(--cete-line)' }} />)}
+    {themes.length > 0 && <SettingGroup title={t("主题方案")}>{themes.map(theme => {
+      const paletteKey = pluginThemeKey(plugin.id, theme.id)
+      const active = prefs.palette === paletteKey
+      return <SettingRow key={theme.id} label={<>{theme.name}{mark('themes', theme)}</>} hint={t("包含 {count} 项配色令牌", { count: Object.keys(theme.colors).length })}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ display: 'inline-flex', gap: 4 }}>
+            {Object.values(theme.colors).slice(0, 4).map(([light], i) =>
+              <span key={i} style={{ width: 14, height: 14, borderRadius: 4, background: light, border: '1px solid var(--cete-line)' }} />)}
+          </span>
+          {!approve && <button type="button" className="cete_btn cete_btn_sm" disabled={active}
+            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("已切换到主题「{name}」。", { name: theme.name })) }}>
+            {active ? t("当前使用中") : t("使用主题")}
+          </button>}
         </span>
-      </SettingRow>)}</SettingGroup>}
+      </SettingRow>
+    })}</SettingGroup>}
     {approve && <Notice tone="warning" title={t("安装前请核对以上内容")} actions={<>
       <button type="button" className="cete_btn cete_btn_sm" onClick={back}>{t("取消")}</button>
       <button type="button" className="cete_btn cete_btn_sm" onClick={approve}>{t("确认安装")}</button>
@@ -253,6 +264,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     try {
       const result = await window.ceteDesktop.extensions(input)
       if (result.error) { setProblem(t(result.error)); setDetail(result.detail ?? ''); return }
+      syncInstalledPlugins(result.plugins)
       setState(result)
       return result
     } catch { setProblem(t("扩展设置暂不可用，请检查配置或稍后再试。")) }

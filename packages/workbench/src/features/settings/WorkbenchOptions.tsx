@@ -1,5 +1,6 @@
 import { useContext, useState, useSyncExternalStore } from 'react'
-import { themeNames, themes } from '../../themes/index.ts'
+import { themeNames, themes, type PaletteId } from '../../themes/index.ts'
+import { usePluginThemes } from '../plugins/pluginContributions.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
@@ -97,8 +98,13 @@ export function GeneralOptions() {
 
 export function AppearanceOptions() {
   const prefs = useWorkbenchPreferences()
+  const pluginThemes = usePluginThemes()
   const report = useContext(SaveReport)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
+  const themeOptions: ReadonlyArray<readonly [PaletteId, string]> = [
+    ...themeNames.map(name => [name, themes[name].name[getLocale()]] as const),
+    ...pluginThemes.map(item => [item.key, `${item.theme.name} · ${item.pluginName}`] as const),
+  ]
   return <>
     <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
       <div className="cete_look_preview">
@@ -106,7 +112,7 @@ export function AppearanceOptions() {
         <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
       </div>
       <Choice<WorkbenchPreferences['palette']> label={t("主题")} hint={t("每个主题都有浅色和深色。")} value={prefs.palette} menu swatches
-        options={themeNames.map(name => [name, themes[name].name[getLocale()]] as const)} onChange={palette => set({ palette })} />
+        options={themeOptions} onChange={palette => set({ palette })} />
       <Choice<WorkbenchPreferences['theme']> label={t("显示模式")} value={prefs.theme}
         options={[['system', t("跟随系统")], ['light', t("浅色")], ['dark', t("深色")]]}
         onChange={theme => set({ theme })} />

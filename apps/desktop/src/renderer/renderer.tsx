@@ -11,6 +11,7 @@ import {
 } from '@cete/workbench'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { isCustomProviderId } from '@cete/contracts/providers.ts'
+import { resolveBuiltInTheme } from '@cete/workbench/themes'
 
 const host = window.ceteDesktop
 installLocaleBridge({ getLocale: () => navigator.language, subscribe: () => () => {} })
@@ -26,7 +27,7 @@ function App({ initial }: { initial: DesktopSettings }) {
   useEffect(() => {
     document.documentElement.lang = language
     document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme
-    void host.setAppearance({ language, theme, palette, antigravity })
+    void host.setAppearance({ language, theme, palette: resolveBuiltInTheme(palette), antigravity })
   }, [language, theme, palette, antigravity])
   const [settings, update] = useState(initial)
   useEffect(() => host.onSettings(update), [])
