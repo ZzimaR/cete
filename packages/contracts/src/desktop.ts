@@ -3,7 +3,9 @@ import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
 import type { Effort } from './reasoning.ts'
 import type { ModelOptions } from './model-options.ts'
-import type { HarnessDraft, HarnessModel, PluginHarnessState } from './plugins.ts'
+import type {
+  HarnessDraft, HarnessModel, MarketSource, PluginCommand, PluginHarnessState, PluginIcon, PluginPlatform, PluginTheme, ProviderPreset,
+} from './plugins.ts'
 import type { CustomProvider, CustomProviderId, Protocol, ProviderId } from './providers.ts'
 
 export const importPath = CETE_API_PREFIX + 'local-history'
@@ -283,20 +285,39 @@ export type ServiceSummary = ServiceDraft & {
   hasKey: boolean
 }
 export interface PluginBundle {
+  schemaVersion?: 1
   id: string
   name: string
   version: string
   /** One or two sentences about what it is for. */
   description?: string
+  author?: string
+  homepage?: string
+  platforms?: PluginPlatform[]
+  icon?: PluginIcon
   services: ServiceDraft[]
-  /** Declarative ACP model engines (optional in older manifests). */
+  /** Declarative ACP model engines. */
   harnesses?: HarnessDraft[]
+  /** Declarative OpenAI/Anthropic-compatible API provider presets. */
+  providers?: ProviderPreset[]
   skills: { name: string; instructions: string }[]
   agents: { name: string; systemPrompt: string }[]
+  /** Declarative `/name` slash commands. */
+  commands?: PluginCommand[]
+  /** Declarative pure-JSON color themes. */
+  themes?: PluginTheme[]
 }
-export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version' | 'description'> & { sha256: string; url: string }
+export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version' | 'description' | 'author' | 'platforms' | 'icon'> & {
+  sha256: string
+  url: string
+  sourceId?: string
+  sourceName?: string
+  local?: boolean
+}
 export type ExtensionAction =
-  | { action: 'list' | 'market' | 'folder' | 'program' }
+  | { action: 'list' | 'market' | 'folder' | 'program' | 'folder-source' }
+  | { action: 'add-source'; name: string; url: string }
+  | { action: 'remove-source'; id: string }
   | { action: 'test'; draft: ServiceDraft; key?: string; values?: Record<string, string> }
   | { action: 'save'; ticket: string; roles: string[]; selected: string[] }
   | { action: 'set'; id: string; enabled: boolean; roles: string[]; selected: string[] }
@@ -304,12 +325,13 @@ export type ExtensionAction =
   | { action: 'save-harness'; ticket: string }
   | { action: 'set-harness'; id: string; enabled: boolean }
   | { action: 'refresh-harness' | 'delete-harness'; id: string }
-  | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string }
+  | { action: 'delete' | 'uninstall' | 'download' | 'export'; id: string; sourceId?: string }
   | { action: 'install'; ticket: string }
 export interface ExtensionDashboard {
   servers: ServiceSummary[]
   harnesses?: PluginHarnessState[]
   plugins: PluginBundle[]
+  sources?: MarketSource[]
   market?: MarketItem[]
   program?: string
   ticket?: string
