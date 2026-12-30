@@ -25,7 +25,7 @@ Use the links at the top of this page to switch the documentation language. The 
 <details>
 <summary>Install from a GitHub release or a local build</summary>
 
-If Cete is missing from search, enter `dsh-cete` directly or paste the [latest release package](https://github.com/ZzimaR/cete/releases/latest/download/dsh-cete.tgz) URL into the package field. To build from source, run these commands in Bash.
+If Cete is missing from search, enter `dsh-cete` directly in the package field. Published plugin versions are listed on [npm](https://www.npmjs.com/package/dsh-cete?activeTab=versions). To build from source, run these commands in Bash.
 
 ```bash
 git clone https://github.com/ZzimaR/cete.git

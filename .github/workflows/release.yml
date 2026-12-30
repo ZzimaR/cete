@@ -110,7 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes)
+          args=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --latest=false)
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             args+=(--prerelease)
           fi

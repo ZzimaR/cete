@@ -4,13 +4,12 @@
 
 ### Cete 是一个以 Agent 为核心的开源桌面运行框架。
 
-[![Release](https://img.shields.io/github/v/release/ZzimaR/cete?style=flat-square&color=3973ed)](https://github.com/ZzimaR/cete/releases)
 [![npm](https://img.shields.io/npm/v/dsh-cete?style=flat-square&color=3973ed)](https://www.npmjs.com/package/dsh-cete)
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
 [English](README.md) · 简体中文
 
-[启动桌面版](#启动桌面版) · [安装 DSH 插件](#安装-dsh-插件) · [使用手册](docs/guide.md) · [参与贡献](CONTRIBUTING.md)
+[桌面版下载](https://github.com/ZzimaR/cete/releases?q=desktop-v) · [安装 DSH 插件](#安装-dsh-插件) · [使用手册](docs/guide.md) · [参与贡献](CONTRIBUTING.md)
 
 </div>
 

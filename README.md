@@ -4,13 +4,12 @@
 
 ### Cete is an open-source, agent-first desktop harness.
 
-[![Release](https://img.shields.io/github/v/release/ZzimaR/cete?style=flat-square&color=3973ed)](https://github.com/ZzimaR/cete/releases)
 [![npm](https://img.shields.io/npm/v/dsh-cete?style=flat-square&color=3973ed)](https://www.npmjs.com/package/dsh-cete)
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
 English · [简体中文](README.zh-CN.md)
 
-[Run Desktop](#run-desktop) · [Install the DSH plugin](#install-the-dsh-plugin) · [User guide](docs/guide.en.md) · [Contribute](CONTRIBUTING.en.md)
+[Desktop downloads](https://github.com/ZzimaR/cete/releases?q=desktop-v) · [Install the DSH plugin](#install-the-dsh-plugin) · [User guide](docs/guide.en.md) · [Contribute](CONTRIBUTING.en.md)
 
 </div>
 
