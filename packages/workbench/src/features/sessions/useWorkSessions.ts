@@ -101,14 +101,23 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     }
   }, [])
   useEffect(() => {
-    const reload = () => {
-      void refresh(targetId)
-      void refreshAll()
-    }
+    const reload = () => { void refresh(targetId) }
     reload()
     window.addEventListener('focus', reload)
     return () => window.removeEventListener('focus', reload)
-  }, [targetId, refresh, refreshAll, browser])
+  }, [targetId, refresh])
+
+  useEffect(() => {
+    const reload = () => { void refreshAll() }
+    reload()
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [refreshAll])
+
+  // Agent switches refresh their own catalog. The full browser explicitly refreshes every agent.
+  useEffect(() => {
+    if (browser) void refreshAll()
+  }, [browser, refreshAll])
 
   // Never persist a provisional ID separately from its recoverable text.
   useEffect(() => {
@@ -204,7 +213,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     const rows = await ceteApi.listSessions(targetId)
     const existing = rows.find(row => row.archivedAtMs === undefined && row.project && folderKey(row.project.cwd) === folderKey(cwd))
     const chosen = existing ?? await createProject(targetId, cwd, title, permission)
-    if (chosen.project?.cwd) await ceteApi.listProjects({ action: 'open', cwd: chosen.project.cwd }).catch(() => undefined)
+      if (chosen.project?.cwd) await ceteApi.listProjects({ action: 'open', cwd: chosen.project.cwd, targetId }).catch(() => undefined)
     await refresh(targetId)
     choose(targetId, chosen.id)
   }

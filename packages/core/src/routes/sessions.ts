@@ -24,15 +24,16 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
   }
   return [
     defineRoute(cetePaths.projects, { methods: ['GET', 'POST'] }, async req => {
-      if (req.method === 'GET') return jsonResponse({ projects: store.listProjects() })
+      const target = new URL(req.url).searchParams.get('targetId') ?? undefined
+      if (req.method === 'GET') return jsonResponse({ projects: store.listProjects(target) })
       const body = await readJson<ProjectPayload>(req)
       if (body?.action === 'open' || body?.action === 'move') {
         if (typeof body.cwd !== 'string') throw new CeteError('Invalid directory.', 'CETE_INVALID_ARGS')
         assertOutsideData(body.cwd)
-        if (body.action === 'open') store.openProject(body.cwd)
+        if (body.action === 'open') store.openProject(body.cwd, body.targetId)
         else store.moveProject(body.id, body.cwd)
       } else if (body?.action === 'hide') {
-        store.hideProject(body.id)
+        store.hideProject(body.id, body.targetId)
       } else if (body?.action === 'notes') {
         if (body.notes === undefined) return jsonResponse(store.projectNotes(body.id, body.targetId))
         if (typeof body.notes !== 'string' || body.notes.length > 2400 ||
@@ -41,7 +42,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
         }
         return jsonResponse(store.projectNotes(body.id, body.targetId, { notes: body.notes, expected: body.expected }))
       } else throw new CeteError('Invalid project action.', 'CETE_INVALID_ARGS')
-      return jsonResponse({ projects: store.listProjects() })
+      return jsonResponse({ projects: store.listProjects(body.action === 'open' || body.action === 'hide' ? body.targetId ?? target : target) })
     }),
     defineRoute(cetePaths.sessions, { methods: ['GET', 'POST'] }, async req => {
       if (req.method === 'GET') {

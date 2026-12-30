@@ -19,8 +19,9 @@ export const sessionsApi = {
     return (await fetchJson<{ sessions: SessionListItem[] }>(`${cetePaths.sessions}?scope=all`)).sessions
   },
 
-  async listProjects(change?: Exclude<ProjectPayload, { action: 'notes' }>): Promise<ProjectRecord[]> {
-    return (await fetchJson<{ projects: ProjectRecord[] }>(cetePaths.projects,
+  async listProjects(change?: Exclude<ProjectPayload, { action: 'notes' }>, targetId?: string): Promise<ProjectRecord[]> {
+    const path = targetId === undefined ? cetePaths.projects : `${cetePaths.projects}?targetId=${encodeURIComponent(targetId)}`
+    return (await fetchJson<{ projects: ProjectRecord[] }>(path,
       change ? { method: 'POST', body: JSON.stringify(change) } : {})).projects
   },
 

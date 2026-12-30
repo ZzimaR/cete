@@ -24,8 +24,8 @@ export interface ProjectNotesCopy {
 }
 
 export type ProjectPayload =
-  | { action: 'open'; cwd: string }
-  | { action: 'hide'; id: string }
+  | { action: 'open'; cwd: string; targetId?: string }
+  | { action: 'hide'; id: string; targetId?: string }
   | { action: 'move'; id: string; cwd: string }
   | ({ action: 'notes' } & ProjectNotesPayload)
 

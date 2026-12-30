@@ -541,8 +541,16 @@ export class CeteStore {
     return session.legacy ? undefined : session.id
   }
 
-  listProjects(): ProjectRecord[] {
-    return this.projects.list()
+  listProjects(targetId?: string): ProjectRecord[] {
+    if (targetId === undefined) return this.projects.list()
+    const target = this.requireSessionTarget(targetId)
+    const projects = new Map<string, number>()
+    for (const row of this.catalog(targetId).list()) {
+      const id = row.project?.id
+      if (!id || row.archivedAtMs !== undefined) continue
+      projects.set(id, Math.max(projects.get(id) ?? 0, row.updatedAtMs))
+    }
+    return this.projects.list({ targetId, cwd: target.cwd, projects })
   }
 
   requireProject(id: string): ProjectRecord {
@@ -555,14 +563,18 @@ export class CeteStore {
     return this.projects.at((session.project ?? this.requireSessionTarget(targetId)).cwd)
   }
 
-  openProject(cwd: string) {
+  openProject(cwd: string, targetId?: string) {
+    if (targetId !== undefined) this.requireSessionTarget(targetId)
     const project = this.checkedProject({ cwd })
     if (!project.cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
-    withStoreLock(this.dir, () => this.projects.open(project.cwd))
+    withStoreLock(this.dir, () => this.projects.open(project.cwd, targetId))
   }
 
-  hideProject(id: string) {
-    withStoreLock(this.dir, () => this.projects.hide(id))
+  hideProject(id: string, targetId?: string) {
+    if (targetId !== undefined && !this.listProjects(targetId).some(project => project.id === id)) {
+      throw new CeteError('Project not found.', 'CETE_NOT_FOUND')
+    }
+    withStoreLock(this.dir, () => this.projects.hide(id, targetId))
   }
 
   /** The folder is somewhere else now. Roles that name the old path follow, and sessions read it from the project. */

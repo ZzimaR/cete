@@ -6,6 +6,9 @@
 
 ### 简体中文
 
+- 项目切换菜单按智能体和群聊显示各自的项目。在一个菜单里移除最近项目不会影响其他菜单。
+- 切换智能体或群聊时复用已加载的会话目录，只刷新当前目标的会话。
+
 - 对话按阶段显示思考、工具活动和进展文字。新一轮思考出现在已发出的进展文字之后，回复完成后也保留这些阶段。
 - 聊天正文和输入框对齐，输入框宽度最多为 736 像素。头像在宽屏时放在正文左侧，在空间不足时与名字同排。
 
@@ -117,6 +120,9 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Each agent and room has its own project switcher history. Removing a recent project from one switcher leaves the others intact.
+- Switching agents or rooms reuses the loaded session catalog and refreshes only the current target.
 
 - Conversations group reasoning, tool activity, and progress text into stages. New reasoning follows earlier progress text, and the stages stay visible after the reply finishes.
 - The conversation aligns with the composer, which is capped at 736 pixels. Avatars sit beside the column when there is room and next to the sender name on narrow views.
