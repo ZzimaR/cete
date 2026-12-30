@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { connectedPlans, limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
-import { antigravityWindows, quotaReader } from '../src/main/plan-usage.ts'
+import { antigravityWindows, quotaReader } from '../src/plugins/index.ts'
 
 test('Antigravity retains only quota windows, including zero and missing reset dates', () => {
   const reset = '2030-01-01T00:00:00Z'

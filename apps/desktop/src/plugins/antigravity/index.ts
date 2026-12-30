@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { promisify } from 'node:util'
-import type { AntigravityAction, AntigravityModel, AntigravityResult, AntigravityState } from '@cete/contracts/desktop.ts'
+import type { AntigravityAction, AntigravityModel, AntigravityResult, AntigravityState, QuotaWindow } from '@cete/contracts/desktop.ts'
 import { validModel } from '@cete/contracts/providers.ts'
 import { contextWindow, effortNames, type Effort } from '@cete/contracts/reasoning.ts'
-import { withSignedCli } from './local-cli.ts'
+import type { AcpHarnessSpec } from '../../runtime/acp.ts'
+import { acquireSignedCli, withSignedCli } from '../local-cli.ts'
+import { quotaLabel, type QuotaProvider } from '../quota.ts'
 
 const run = promisify(execFile)
 const effortOrder = Object.keys(effortNames) as Effort[]
@@ -14,6 +16,56 @@ const labelEffortPattern = /\s*\((Low|Medium|High|XHigh|Max)\)\s*$/i
 const authFailurePattern = /not\s+(?:signed|logged)\s+in|unauthenticated|login\s+required|sign\s+in|unauthorized|no\s+active\s+account|credentials/i
 
 const listLifetime = 6 * 60 * 60 * 1000
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Parse `agy usage --json` output into normalized quota windows. */
+export function antigravityWindows(response: unknown): QuotaWindow[] | undefined {
+  if (!record(response) || !record(response.command) || response.command.name !== 'usage' || !record(response.command.data)) return
+  const groups = response.command.data.groups
+  if (!Array.isArray(groups)) return
+  const windows: QuotaWindow[] = []
+  for (const group of groups) {
+    if (!record(group) || !Array.isArray(group.buckets)) continue
+    const label = quotaLabel(group.name)
+    if (!label) continue
+    for (const bucket of group.buckets) {
+      if (!record(bucket)) continue
+      const { remaining_fraction: fraction, reset_time: reset } = bucket
+      const name = quotaLabel(bucket.name)
+      if (!name || typeof fraction !== 'number' || !(fraction >= 0 && fraction <= 1)) continue
+      const resetAt = typeof reset === 'string' ? Date.parse(reset) : NaN
+      windows.push({ group: label, name, remaining: fraction * 100,
+        ...(Number.isFinite(resetAt) && { resetAt }) })
+    }
+  }
+  return windows.length ? windows : undefined
+}
+
+/** QuotaProvider implementation for the Antigravity built-in plugin. */
+export const antigravityQuotaProvider: QuotaProvider = {
+  source: 'antigravity',
+  async read() {
+    if (process.platform !== 'win32') return
+    const result = await withSignedCli('antigravity', async ({ file, env, cwd }) => {
+      const { stdout } = await run(file, ['usage', '--json'], { env, cwd, timeout: 12_000, maxBuffer: 256 * 1024, windowsHide: true })
+      return antigravityWindows(JSON.parse(stdout.trim()))
+    })
+    return result.status === 'ok' ? result.value : undefined
+  },
+}
+
+/** ACP harness descriptor for the Antigravity built-in plugin. */
+export const antigravityHarness: AcpHarnessSpec = {
+  id: 'antigravity',
+  async resolve() {
+    const cli = await acquireSignedCli('antigravity', 0)
+    if (cli.status !== 'ok') return
+    return { command: cli.file, args: ['acp'], env: cli.env, cwd: cli.cwd, release: cli.release }
+  },
+}
 
 /**
  * Parse `agy models` tab-separated output and group effort variants (e.g. `gemini-4-neon-high`)

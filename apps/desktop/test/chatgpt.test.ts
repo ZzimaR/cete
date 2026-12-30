@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ChatGPTAccounts, listedModels } from '../src/main/chatgpt.ts'
+import { ChatGPTAccounts, listedModels } from '../src/plugins/chatgpt/index.ts'
 import { preferenceClass } from './preferences-fixture.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
 

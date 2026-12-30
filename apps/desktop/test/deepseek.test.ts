@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { queryDeepSeekBalance } from '../src/main/deepseek.ts'
+import { queryDeepSeekBalance } from '../src/plugins/deepseek.ts'
 
 const key = 'sk-fixture-official'
 const preferences = { credential: (id?: string) => id === 'deepseek-official' ? key : 'other-provider-key' }

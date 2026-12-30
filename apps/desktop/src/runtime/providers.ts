@@ -9,7 +9,7 @@ import { responses, type Access, type ChatGPTSession } from './responses.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 import type { AcpHarnessSpec } from './acp.ts'
 import { acpModelStream } from './acp-agent.ts'
-import { resolveAntigravityModelId } from '../main/antigravity.ts'
+import { resolveAntigravityModelId } from '../plugins/antigravity/index.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
 import {
