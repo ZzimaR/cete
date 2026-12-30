@@ -14,7 +14,7 @@ interface Props extends TaskTextTarget {
 
 export function TaskText({ outdated, ...props }: Props) {
   return <>
-    {outdated && <div className="cete_hint">{t("这份结果依据的群决定已变更或待确认。后续任务不会自动沿用这份结果。")}</div>}
+    {outdated && <div className="cete_hint">{t("The decision behind this result changed or needs confirmation. Later tasks won't reuse the result automatically.")}</div>}
     <TextBody {...props} />
   </>
 }
@@ -42,16 +42,16 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
   if (!more) return <SafeMarkdown text={format(text)} />
   const next = page?.nextOffset
   return <div className="cete_task_text">
-    {field === 'objective' && <strong>{t('任务原文')}</strong>}
+    {field === 'objective' && <strong>{t('Task instructions')}</strong>}
     <div className="cete_inbox_card_actions">
       <button type="button" className="cete_text_action" disabled={offsets.length === 1}
-        onClick={() => setOffsets(offsets.slice(0, -1))}>{t('上一段')}</button>
-      <span>{t('第 {page} 段', { page: offsets.length })}</span>
+        onClick={() => setOffsets(offsets.slice(0, -1))}>{t('Previous section')}</button>
+      <span>{t('Section {page}', { page: offsets.length })}</span>
       <button type="button" className="cete_text_action" disabled={next === undefined}
-        onClick={() => next !== undefined && setOffsets([...offsets, next])}>{t('下一段')}</button>
-      <a className="cete_text_action" href={ceteApi.taskTextDownloadUrl({ id, field, conversationId })} download={id + '-' + field + '.txt'}>{t('下载完整文本')}</a>
+        onClick={() => next !== undefined && setOffsets([...offsets, next])}>{t('Next section')}</button>
+      <a className="cete_text_action" href={ceteApi.taskTextDownloadUrl({ id, field, conversationId })} download={id + '-' + field + '.txt'}>{t('Download full text')}</a>
     </div>
-    {error ? <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => setRetry(retry + 1)}>{t('重试')}</button>}>{error}</Notice>
-      : <div className="cete_task_text_body" key={offset}>{page ? <SafeMarkdown text={format(page.text)} /> : <span className="cete_hint">{t('正在读取…')}</span>}</div>}
+    {error ? <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => setRetry(retry + 1)}>{t('Retry')}</button>}>{error}</Notice>
+      : <div className="cete_task_text_body" key={offset}>{page ? <SafeMarkdown text={format(page.text)} /> : <span className="cete_hint">{t('Reading…')}</span>}</div>}
   </div>
 }

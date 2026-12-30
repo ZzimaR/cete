@@ -62,30 +62,30 @@ export function Diagram({ code, source }: { code: string; source: (action?: Reac
     )
     return () => { current = false }
   }, [code, dark, palette])
-  if (failed) return <>{source()}<div className="cete_diagram_note">{t("这张图没能画出来，先显示源码。")}</div></>
-  if (showSource) return source(<button type="button" className="cete_icon_btn" aria-label={t("查看图表")} title={t("查看图表")}
+  if (failed) return <>{source()}<div className="cete_diagram_note">{t("This diagram could not be drawn, so here is its source.")}</div></>
+  if (showSource) return source(<button type="button" className="cete_icon_btn" aria-label={t("Show diagram")} title={t("Show diagram")}
     onClick={() => setShowSource(false)}><Icon name="image" size={14} /></button>)
   return <>
     <div ref={frame} className="cete_diagram">
       <div className="cete_diagram_tools">
-        {image && <button type="button" className="cete_icon_btn" aria-label={t("放大")} title={t("放大")} onClick={() => setLarge(true)}>
+        {image && <button type="button" className="cete_icon_btn" aria-label={t("Enlarge")} title={t("Enlarge")} onClick={() => setLarge(true)}>
           <Icon name="maximize" size={14} /></button>}
-        <button type="button" className="cete_icon_btn" aria-label={t("查看源码")} title={t("查看源码")}
+        <button type="button" className="cete_icon_btn" aria-label={t("Show source")} title={t("Show source")}
           onClick={() => setShowSource(true)}><Icon name="code" size={14} /></button>
       </div>
       {image
-        ? <button type="button" className="cete_diagram_image" aria-label={t("放大")} onClick={() => setLarge(true)}>
-          <img src={image.url} width={Math.ceil(image.width)} height={Math.ceil(image.height)} alt={t("图表")}
+        ? <button type="button" className="cete_diagram_image" aria-label={t("Enlarge")} onClick={() => setLarge(true)}>
+          <img src={image.url} width={Math.ceil(image.width)} height={Math.ceil(image.height)} alt={t("Diagram")}
             style={{ minWidth: Math.round(image.width * .6) }} /></button>
-        : <div className="cete_diagram_wait" role="status">{t("正在画图…")}</div>}
+        : <div className="cete_diagram_wait" role="status">{t("Drawing…")}</div>}
     </div>
     {large && image && <LargeDiagram image={image} onClose={() => setLarge(false)} />}
   </>
 }
 
 function LargeDiagram({ image, onClose }: { image: DiagramImage; onClose: () => void }) {
-  return <Dialog className="cete_diagram_large" label={t("图表")} onClose={onClose}>
-    <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
-    <div><img src={image.url} alt={t("图表")} style={{ minWidth: Math.min(image.width, 1600) }} /></div>
+  return <Dialog className="cete_diagram_large" label={t("Diagram")} onClose={onClose}>
+    <button type="button" className="cete_icon_btn" aria-label={t("Close")} onClick={onClose}><Icon name="close" /></button>
+    <div><img src={image.url} alt={t("Diagram")} style={{ minWidth: Math.min(image.width, 1600) }} /></div>
   </Dialog>
 }

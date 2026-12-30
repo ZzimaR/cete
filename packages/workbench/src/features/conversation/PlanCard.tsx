@@ -16,12 +16,12 @@ export function PlanCard({ text, workspace, onStart, caret }: {
   if (!plan) return <><SafeMarkdown workspace={workspace} text={text} />{caret}</>
   return <>
     {plan.intro && <SafeMarkdown workspace={workspace} text={plan.intro} />}
-    <section className="cete_plan" aria-label={t("计划")}>
-      <header><Icon name="plan" size={16} /><strong>{plan.title}</strong><span>{t("计划")}</span></header>
+    <section className="cete_plan" aria-label={t("Plan")}>
+      <header><Icon name="plan" size={16} /><strong>{plan.title}</strong><span>{t("Plan")}</span></header>
       <div className="cete_plan_body"><SafeMarkdown workspace={workspace} text={plan.body} />{caret}</div>
       {onStart && <footer>
-        <button type="button" className="cete_btn cete_btn_primary" onClick={onStart}>{t("按计划开始")}</button>
-        <span>{t("想调整计划就直接回复。")}</span>
+        <button type="button" className="cete_btn cete_btn_primary" onClick={onStart}>{t("Start on the plan")}</button>
+        <span>{t("Reply to change the plan.")}</span>
       </footer>}
     </section>
   </>

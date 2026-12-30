@@ -20,10 +20,10 @@ import type { Conversation } from './useRunStream.ts'
 import { continueMarkdownList } from './listFormat.ts'
 
 const DISPATCH_OPTIONS = localize([
-  { mode: 'parallel', icon: 'layers', label: '后台并行', hint: '@ 多位成员，同时开工' },
-  { mode: 'sequence', icon: 'arrowRight', label: '后台接力', hint: '开头依次 @ 成员，前一位成功后交接' },
-  { mode: 'review', icon: 'check', label: '交付验收', hint: '先 @ 执行人，再 @ 复核人' },
-  { mode: 'coordinator', icon: 'sparkle', label: '本次由总管带队', hint: '首位群成员分工并在群里汇总' },
+  { mode: 'parallel', icon: 'layers', label: 'Parallel', hint: '@ several members to start at once' },
+  { mode: 'sequence', icon: 'arrowRight', label: 'Sequence', hint: '@ members in order, and hand off after each success' },
+  { mode: 'review', icon: 'check', label: 'Review delivery', hint: 'Mention the assignee first, then the reviewer' },
+  { mode: 'coordinator', icon: 'sparkle', label: 'Coordinator for this message', hint: 'The first member assigns the work and summarizes it in the room' },
 ] as const)
 
 export interface Arrangement {
@@ -60,12 +60,12 @@ function ReviewPartner({ roomId, sessionId, members, onSelect }: {
   const partner = members.find(m => m.id === chosen) ?? members.reduce((a, b) => count(b) < count(a) ? b : a)
   return <div className="cete_review_roles">
     <button type="button" className="cete_text_action" onClick={() => onSelect(partner)}>
-      <Icon name="check" size={13} />{t("加入验收")}
+      <Icon name="check" size={13} />{t("Add reviewer")}
     </button>
     {members.length === 1 ? <MemberChip id={partner.id} name={partner.name} /> :
-      <select className="cete_input cete_review_partner" aria-label={t("选择复核人")} value={partner.id}
+      <select className="cete_input cete_review_partner" aria-label={t("Select reviewer")} value={partner.id}
         onChange={e => setChosen(e.target.value)}>
-        {members.map(m => <option key={m.id} value={m.id}>{displayRosterName(m)}{load && ' · ' + t("本群 {count} 项待办", { count: count(m) })}</option>)}
+        {members.map(m => <option key={m.id} value={m.id}>{displayRosterName(m)}{load && ' · ' + t("Open in this room ({count})", { count: count(m) })}</option>)}
       </select>}
   </div>
 }
@@ -188,8 +188,8 @@ export function MessageComposer({
   const suggestion = selectedBot.kind === 'room' && dispatchMode === 'chat' && composerText.trimStart().startsWith('@')
     ? suggestReview(composerText, roomMembers) : undefined
   const dispatchOption = DISPATCH_OPTIONS.find(option => option.mode === dispatchMode)
-  const arrangements = selectedBot?.kind === 'room' && <div role="group" aria-label={t("本条安排")}>
-    <span className="cete_menu_title">{t("仅本条消息 · 发送后恢复群聊默认")}</span>
+  const arrangements = selectedBot?.kind === 'room' && <div role="group" aria-label={t("This message")}>
+    <span className="cete_menu_title">{t("This message only · Room default after sending")}</span>
     {DISPATCH_OPTIONS.map(option => <MenuItem key={option.mode} icon={option.icon} checked={dispatchMode === option.mode} hint={option.hint}
       onClick={() => { setArrangement({ mode: option.mode }); textareaRef.current?.focus() }}>{option.label}</MenuItem>)}
   </div>
@@ -277,7 +277,7 @@ export function MessageComposer({
       }}
     >
       {showMention ? (
-        <div className="cete_mention_pop" role="listbox" aria-label={t("点名成员")}>
+        <div className="cete_mention_pop" role="listbox" aria-label={t("Mention member")}>
           {mentionOptions.map((m, i) => {
             const active = i === mentionIdx % mentionOptions.length
             return (
@@ -299,7 +299,7 @@ export function MessageComposer({
           })}
         </div>
       ) : showSlash ? (
-        <div className="cete_mention_pop" role="listbox" aria-label={t("快捷技能")}>
+        <div className="cete_mention_pop" role="listbox" aria-label={t("Quick skills")}>
           {slashOptions.map((opt, i) => {
             const active = i === mentionIdx % slashOptions.length
             return (
@@ -323,7 +323,7 @@ export function MessageComposer({
       ) : null}
 
       {quotes.length > 0 && (
-        <div className="cete_quote_row" role="group" aria-label={t("引用的内容")}>
+        <div className="cete_quote_row" role="group" aria-label={t("Quoted passages")}>
           {quotes.map(quote => {
             const preview = displayQuotePreview(quote.preview)
             return (
@@ -334,8 +334,8 @@ export function MessageComposer({
               <button
                 type="button"
                 className="cete_reply_bar_close"
-                title={t("取消引用")}
-                aria-label={t("取消引用") + ' · ' + quote.senderName + ' · ' + preview.slice(0, 40)}
+                title={t("Clear quote")}
+                aria-label={t("Clear quote") + ' · ' + quote.senderName + ' · ' + preview.slice(0, 40)}
                 onClick={() => {
                   setQuotes(previous => previous.filter(item => item !== quote))
                   textareaRef.current?.focus()
@@ -377,7 +377,7 @@ export function MessageComposer({
                   <button
                     type="button"
                     className="cete_att_thumb_open"
-                    aria-label={t("预览图片") + ' · ' + att.fileName}
+                    aria-label={t("Preview image") + ' · ' + att.fileName}
                     onClick={() => setPreviewImg({ url: att.url, fileName: att.fileName })}
                   >
                     <img
@@ -390,7 +390,7 @@ export function MessageComposer({
                   <button
                     type="button"
                     className="cete_att_thumb_remove"
-                    aria-label={t("移除附件") + ' · ' + att.fileName}
+                    aria-label={t("Remove attachment") + ' · ' + att.fileName}
                     onClick={() => setPendingAtts(prev => prev.filter(x => x.id !== att.id))}
                   >
                     <Icon name="close" size={11} />
@@ -417,9 +417,9 @@ export function MessageComposer({
       {suggestion && <div className="cete_review_roles">
         <button type="button" className="cete_text_action" onClick={() => {
           selectReview(suggestion.text, suggestion.limit)
-        }}>{t("改用交付验收")}</button>
+        }}>{t("Use delivery review")}</button>
         <MemberChip id={suggestion.reviewer.id} name={suggestion.reviewer.name} />
-        <span>{t("只读复核")} · {t("返工 ≤ {count} 次", { count: suggestion.limit })}</span>
+        <span>{t("Read-only review")} · {t("Retries ≤ {count}", { count: suggestion.limit })}</span>
       </div>}
       {dispatchMode === 'chat' && selectedBot.kind === 'room' && (
         <ReplyOrderLine text={composerText} members={roomMembers} roomMode={selectedBot.roomMode ?? DEFAULT_ROOM_MODE}
@@ -429,44 +429,44 @@ export function MessageComposer({
         <div className="cete_review_roles" aria-live="polite">
           {direct && mentions.length === 2 ? <>
             <div className="cete_review_pair">
-              <span>{t("执行")} <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} /></span>
+              <span>{t("Worker")} <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} /></span>
               <Icon name="arrowRight" size={14} />
-              <span title={t("复核人只检查结果，不能修改文件或执行命令。")}>{t("复核")} <MemberChip id={mentions[1]!.id} name={mentions[1]!.name} /></span>
+              <span title={t("The reviewer can inspect results but cannot change files or run commands.")}>{t("Review")} <MemberChip id={mentions[1]!.id} name={mentions[1]!.name} /></span>
             </div>
-            <button type="button" className="cete_check_action" aria-label={t("添加验收项")}
-              onClick={() => addCheck(t("验收项："))}><Icon name="plus" size={14} />{t("验收项")}</button>
+            <button type="button" className="cete_check_action" aria-label={t("Add review item")}
+              onClick={() => addCheck(t("Review item: "))}><Icon name="plus" size={14} />{t("Criterion")}</button>
             {canTest && !hasTest &&
-              <button type="button" className="cete_check_action" aria-label={t("添加测试命令")}
-                onClick={() => addCheck(t("验收命令："))} title={t("执行人运行命令，验收人只读复核")}>
-                <Icon name="terminal" size={14} />{t("测试命令")}
+              <button type="button" className="cete_check_action" aria-label={t("Add test command")}
+                onClick={() => addCheck(t("Check command: "))} title={t("The assignee runs the command. The reviewer has read-only access.")}>
+                <Icon name="terminal" size={14} />{t("Test command")}
               </button>}
             {canTest && (hasTest || hasProject) && !hasFile &&
-              <button type="button" className="cete_check_action" aria-label={t("添加交付文件")}
-                onClick={() => addCheck(t("交付文件："))} title={t("填入相对路径，核对测试后文件是否变化。")}>
-                <Icon name="file" size={14} />{t("交付文件")}
+              <button type="button" className="cete_check_action" aria-label={t("Add a deliverable file")}
+                onClick={() => addCheck(t("Deliverable file: "))} title={t("Add the relative path to check for changes after testing.")}>
+                <Icon name="file" size={14} />{t("Deliverables")}
               </button>}
             {hasFile && hasTest && !hasProject &&
-              <button type="button" className="cete_check_action" aria-label={t("添加回归测试")}
-                onClick={() => addCheck(t("工程验收："))} title={t("加跑项目原有测试，检查其他功能。")}>
-                <Icon name="plus" size={14} />{t("回归测试")}
+              <button type="button" className="cete_check_action" aria-label={t("Add a regression check")}
+                onClick={() => addCheck(t("Project check: "))} title={t("Run the project's existing tests too, to check other features.")}>
+                <Icon name="plus" size={14} />{t("Regression check")}
               </button>}
-          </> : !first || !second ? t("再邀请一位成员，就能互相验收了。")
+          </> : !first || !second ? t("Invite one more member to review each other’s work.")
             : direct && mentions.length === 1 ? <>
               <MemberChip id={mentions[0]!.id} name={mentions[0]!.name} />
-              {t("来执行，再 @ 另一位成员检查。")}
+              {t("will do the work. Mention another member to review it.")}
             </> : <>
-              {composerText.trim() ? t("先 @ 执行人，再 @ 复核人") : t("一位成员执行，另一位验收。")}
+              {composerText.trim() ? t("Mention the assignee first, then the reviewer") : t("One member does the work, another reviews it.")}
               {!composerText.trim() && <button type="button" className="cete_text_action" onClick={() => {
-                setComposerText('@' + first.name + ' @' + second.name + ' ' + t("写一份周报，列出进展、风险和下周计划。") + '\n' +
-                  t("验收项：每项进展附上数据来源") + '\n' + t("验收项：下周计划写明负责人和日期"))
+                setComposerText('@' + first.name + ' @' + second.name + ' ' + t("Write a weekly update with progress, risks and plans for next week.") + '\n' +
+                  t("Review item: Cite the data source for each update") + '\n' + t("Review item: Name the owner and date for next week's plans"))
                 textareaRef.current?.focus()
-              }}>{t("试填一个例子")}</button>}
+              }}>{t("composer::Try an example")}</button>}
             </>}
           <details className="cete_check_help">
-            <summary>{t("如何验收")}</summary>
-            <p>{t("复核人只检查结果，不能修改文件或执行命令。")}</p>
-            <p>{t("需要跑测试时，选能执行命令的成员来动手。每个交付文件写一行相对路径。")}</p>
-            <p>{t("返工会重新验证。验收中断时可保留原稿，补充要求会交回执行人。")}</p>
+            <summary>{t("How reviews work")}</summary>
+            <p>{t("The reviewer can inspect results but cannot change files or run commands.")}</p>
+            <p>{t("For tests, choose a worker who can run commands. List one relative deliverable path per line.")}</p>
+            <p>{t("Revisions are checked again. An interrupted review can keep the draft. New instructions go back to the worker.")}</p>
           </details>
         </div>
       )}
@@ -540,16 +540,16 @@ export function MessageComposer({
             }
           }
         }}
-        placeholder={dispatchMode === 'review' ? t("@执行人 @验收人 写明任务和验收要求…") : sending
-          ? selectedBot.kind === 'room' ? t("开头 @ 成员可并行派发，普通消息将排队…")
-            : interruptDefault ? t("输入消息，发送时将打断当前回复…") : t("输入下一条消息，本轮结束后发送…")
+        placeholder={dispatchMode === 'review' ? t("@Worker @Reviewer Describe the task and acceptance criteria…") : sending
+          ? selectedBot.kind === 'room' ? t("Start with @ to assign in parallel, or queue a message…")
+            : interruptDefault ? t("Type a message to interrupt the current reply…") : t("Queue a message for after this run…")
           : selectedBot.kind === 'room' && (selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === 'relay' && dispatchMode === 'chat'
-          ? t("直接说目标，自动选人。也可 @ 指定成员…")
+          ? t("Describe your goal or @ a member…")
           : selectedName.length > 14
-          ? t("发送消息…")
+          ? t("Send a message…")
           : selectedBot.kind === 'room'
-          ? t("给「{name}」发消息…", { name: selectedName })
-          : t("给 {name} 发消息…", { name: selectedName })}
+          ? t("room::Message {name}…", { name: selectedName })
+          : t("Message {name}…", { name: selectedName })}
       />
 
       <div className="cete_composer_foot">
@@ -564,40 +564,40 @@ export function MessageComposer({
               e.target.value = ''
             }}
           />
-          <MenuButton label={t("消息工具")} className="cete_icon_btn cete_tools_toggle" side="above" align="start"
+          <MenuButton label={t("Message tools")} className="cete_icon_btn cete_tools_toggle" side="above" align="start"
             face={uploading ? <span className="cete_spinner" /> : <Icon name="plus" size={17} />}>{() => <>
             <div role="group">
-              <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("窗口截图")}</MenuItem>
-              <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("添加附件")}</MenuItem>
-              {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("点名成员 @")}</MenuItem>}
-              {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("调用技能 /")}</MenuItem>}
-              {canPlan && <MenuItem icon="plan" checked={planning} hint={t("先查资料、列计划，不改文件也不运行命令")}
-                onClick={() => setPlanning(!planning)}>{t("计划模式")}</MenuItem>}
+              <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("Window screenshot")}</MenuItem>
+              <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("Add attachment")}</MenuItem>
+              {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("Mention a member @")}</MenuItem>}
+              {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("Use a skill /")}</MenuItem>}
+              {canPlan && <MenuItem icon="plan" checked={planning} hint={t("Research and plan first, without changing files or running commands")}
+                onClick={() => setPlanning(!planning)}>{t("Plan mode")}</MenuItem>}
             </div>
             {arrangements}
           </>}</MenuButton>
           {selectedBot.kind === 'room' && (
-            <button type="button" className="cete_shortcut cete_quick_tool" title={t("点名")} aria-label={t("点名")} onClick={() => insertShortcut('@')}>
+            <button type="button" className="cete_shortcut cete_quick_tool" title={t("Mention")} aria-label={t("Mention")} onClick={() => insertShortcut('@')}>
               <Icon name="atSign" size={15} />
             </button>
           )}
           {skills.length > 0 && (
-            <button type="button" className="cete_shortcut cete_quick_tool" title={t("调用技能")} aria-label={t("调用技能")} onClick={() => insertShortcut('/')}>
+            <button type="button" className="cete_shortcut cete_quick_tool" title={t("composer::Skills")} aria-label={t("composer::Skills")} onClick={() => insertShortcut('/')}>
               <Icon name="book" size={16} />
             </button>
           )}
-          {selectedBot.kind === 'room' && !dispatchOption && <MenuButton label={t("本条安排")} text={t("本条安排")} className="cete_shortcut"
-            side="above" align="start" face={<><Icon name="layers" size={14} />{t("本条安排")}<Icon name="chevronDown" size={12} /></>}>
+          {selectedBot.kind === 'room' && !dispatchOption && <MenuButton label={t("This message")} text={t("This message")} className="cete_shortcut"
+            side="above" align="start" face={<><Icon name="layers" size={14} />{t("This message")}<Icon name="chevronDown" size={12} /></>}>
             {() => arrangements}
           </MenuButton>}
           <ProjectPicker bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
           {planning && (
-            <button type="button" className="cete_dispatch_tag" title={t("退出计划模式")} onClick={() => setPlanning(false)}>
-              <Icon name="plan" size={13} />{t("计划模式")}<Icon name="close" size={12} />
+            <button type="button" className="cete_dispatch_tag" title={t("Leave plan mode")} onClick={() => setPlanning(false)}>
+              <Icon name="plan" size={13} />{t("Plan mode")}<Icon name="close" size={12} />
             </button>
           )}
           {selectedBot.kind === 'room' && dispatchOption ? (
-            <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => {
+            <button type="button" className="cete_dispatch_tag" title={t("Cancel this and restore the room default")} onClick={() => {
               const original = arrangement.original
               if (original && composerText === original.after) setComposerText(original.before)
               setArrangement({ mode: 'chat' })
@@ -606,9 +606,9 @@ export function MessageComposer({
             </button>
           ) : null}
           {dispatchMode === 'review' && (
-            <button type="button" className="cete_dispatch_tag" title={t("点击切换自动返工上限（0–3 次）")}
+            <button type="button" className="cete_dispatch_tag" title={t("Cycle through automatic retry limits (0–3)")}
               onClick={() => setArrangement({ ...arrangement, limit: (reviewReworks + 1) % 4 })}>
-              {reviewReworks ? t("返工 ≤ {count} 次", { count: reviewReworks }) : t("不自动返工")}
+              {reviewReworks ? t("Retries ≤ {count}", { count: reviewReworks }) : t("No retries")}
             </button>
           )}
         </div>
@@ -618,21 +618,21 @@ export function MessageComposer({
         <div className="cete_composer_right">
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}
-              title={t("让点名成员在后台处理，不打断当前回复")}
+              title={t("Assign to mentioned members in the background without interrupting the current reply")}
               onClick={() => void sendComposer('parallel')}>
-              {t("并行派发")}
+              {t("Run in parallel")}
             </button>
           )}
           {sending && !parallel && (composerText.trim() || pendingAtts.length > 0) && (
             <button type="button" className="cete_btn" disabled={uploading}
-              title={interruptDefault ? t("加入发送队列，本轮结束后发送（Alt+Enter）") : t("打断当前回复并立即发送（Alt+Enter）")}
+              title={interruptDefault ? t("Add to queue after this turn (Alt+Enter)") : t("Interrupt current reply and send now (Alt+Enter)")}
               onClick={() => void sendComposer(dispatchMode, !interruptDefault)}>
-              {interruptDefault ? t("排队发送") : t("打断发送")}
+              {interruptDefault ? t("Queue message") : t("Send now")}
             </button>
           )}
           {inlineStop && (
-            <button type="button" className="cete_send cete_stop_run" title={t("停止")}
-              aria-label={conversation.stopping ? t("正在停止…") : t("停止本轮")}
+            <button type="button" className="cete_send cete_stop_run" title={t("Stop")}
+              aria-label={conversation.stopping ? t("Stopping…") : t("Stop run")}
               disabled={conversation.stopping} onClick={conversation.handleStop}>
               <Icon name="stop" size={16} />
             </button>
@@ -643,9 +643,9 @@ export function MessageComposer({
             data-queue={sending}
             disabled={uploading || (!composerText.trim() && pendingAtts.length === 0)}
             onClick={() => void sendComposer(dispatchMode, sending && !parallel ? interruptDefault : false)}
-            title={parallel ? t("并行派发") : sending ? (interruptDefault ? t("打断当前回复并立即发送") : t("加入发送队列")) : t("发送")}
+            title={parallel ? t("Run in parallel") : sending ? (interruptDefault ? t("Interrupt current reply and send now") : t("Add to queue")) : t("Send")}
           >
-            {parallel ? t("并行派发") : sending ? (interruptDefault ? t("打断发送") : t("排队发送")) : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
+            {parallel ? t("Run in parallel") : sending ? (interruptDefault ? t("Send now") : t("Queue message")) : <Icon name="arrowUp" size={17} strokeWidth={2.2} />}
           </button>}
         </div>
       </div>

@@ -97,7 +97,7 @@ export function useRunStream(
     setDraftsForId(sessionKey, NO_DRAFTS)
     setRelayQueueForId(sessionKey, null)
     setAtBottom(true)
-    setRunForId(sessionKey, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? t("断点续跑中…") : t("准备中…") })
+    setRunForId(sessionKey, { targetId, speakerId: targetId, phase: 'thinking', label: resumeFromMessageId ? t("Resuming…") : t("Preparing…") })
 
     const request: { controller: AbortController; runId?: string; watchId?: string } = {
       controller: new AbortController(), watchId,
@@ -141,7 +141,7 @@ export function useRunStream(
             setMessages(prev => appendUniqueMessage(prev, ev.userMessage))
           } else if (ev.type === 'agent-waiting') {
             setRunForId(sessionKey, prev => withSpeaker(prev, targetId, ev.botId,
-              { phase: 'thinking', waiting: true, label: t("@{name} 正在忙，已排队，空闲后继续", { name: ev.botName }) }))
+              { phase: 'thinking', waiting: true, label: t("@{name} is busy. Queued until they're free.", { name: ev.botName }) }))
           } else if (ev.type === 'queue-update') {
             setRelayQueueForId(sessionKey, {
               currentBotId: ev.currentBotId,
@@ -166,16 +166,16 @@ export function useRunStream(
               steps: [],
               startedAt: Date.now(),
             }])
-            updateSpeaker(ev.botId, { phase: 'thinking', label: ev.replyToBotName ? t("回应 @{name}…", { name: ev.replyToBotName }) : t("正在思考") })
+            updateSpeaker(ev.botId, { phase: 'thinking', label: ev.replyToBotName ? t("Replying to @{name}…", { name: ev.replyToBotName }) : t("Thinking") })
           } else if (ev.type === 'reasoning-delta') {
             updateDraft(ev.botId, draft => advanceReply(draft, ev))
-            updateSpeaker(ev.botId, { phase: 'thinking', label: t("正在思考") })
+            updateSpeaker(ev.botId, { phase: 'thinking', label: t("Thinking") })
           } else if (ev.type === 'text-delta') {
             updateDraft(ev.botId, draft => advanceReply(draft, ev))
-            updateSpeaker(ev.botId, { phase: 'working', label: t("正在回复…") })
+            updateSpeaker(ev.botId, { phase: 'working', label: t("Replying…") })
           } else if (ev.type === 'model-retry') {
             updateDraft(ev.botId, draft => advanceReply(draft, ev))
-            updateSpeaker(ev.botId, { phase: 'thinking', label: t("正在重新连接…") })
+            updateSpeaker(ev.botId, { phase: 'thinking', label: t("Reconnecting…") })
           } else if (ev.type === 'dm-activity') {
             setRunForId(sessionKey, prev => {
               if (!prev) return prev
@@ -195,13 +195,13 @@ export function useRunStream(
             if (ev.step.status === 'running' && !ev.step.queued) pending?.set(ev.step.callId, speakerToolLabel(ev.step.name))
             else pending?.delete(ev.step.callId)
             const next = pending?.values().next().value
-            updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("整理结果…") })
+            updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("Wrapping up…") })
           } else if (ev.type === 'bot-pass') {
             if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
             finishSpeaker(ev.botId)
             // Others may still be writing. Only the last one leaves a note until the next turn.
             setRunForId(sessionKey, prev => prev && !prev.speakers?.size
-              ? { ...prev, phase: 'thinking', label: t("{name} 无补充，跳过…", { name: ev.botName }) } : prev)
+              ? { ...prev, phase: 'thinking', label: t("{name} has nothing to add and passes…", { name: ev.botName }) } : prev)
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
             finishSpeaker(ev.botId)
             const message = ev.message
@@ -264,12 +264,12 @@ export function useRunStream(
       } else if (next.active?.recoveryRemainingMs !== undefined) {
         const seconds = Math.ceil(next.active.recoveryRemainingMs / 1000)
         const label = seconds > 0
-          ? t("正在核对执行状态，{seconds} 秒后重新检查。", { seconds })
-          : t("正在核对任务状态，待发消息将按顺序继续。")
+          ? t("Checking run status. Next check in {seconds} s.", { seconds })
+          : t("Checking the task. Queued messages will continue in order.")
         setRunForId(id, { targetId: target.id, speakerId: target.id, phase: 'waiting', waiting: true, recovering: true, label })
         setSendingForId(id, true)
       } else if (next.active) {
-        const label = next.active.waitingFor ? t("@{name} 正在忙，已排队，空闲后继续", { name: next.active.waitingFor }) : t("正在处理…")
+        const label = next.active.waitingFor ? t("@{name} is busy. Queued until they're free.", { name: next.active.waitingFor }) : t("stream::Working…")
         setRunForId(id, { targetId: target.id, speakerId: target.id, phase: 'thinking', waiting: Boolean(next.active.waitingFor), label })
         setSendingForId(id, true)
       } else if (previous?.active || submitted || (previous && previous.revision !== next.revision)) {

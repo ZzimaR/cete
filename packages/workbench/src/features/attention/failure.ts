@@ -16,13 +16,13 @@ export function failureCause(error = ''): FailureCause {
 
 export function failureText(error = ''): string {
   switch (failureCause(error)) {
-    case 'key': return t("模型服务的密钥缺失或无效，请检查模型设置。")
-    case 'balance': return t("模型服务余额不足。充值后可重试。")
-    case 'limit': return t("请求太频繁，模型服务暂时限流。稍等片刻再重试。")
-    case 'connection': return t("与模型服务的连接中断，回复不完整。")
-    case 'service': return t("模型服务暂时不可用。稍后可重试。")
-    case 'empty': return t("模型没有返回内容。可重试或换一个模型。")
-    case 'timeout': return t("太久没有进展，已自动停止。")
-    default: return error ? t(error) : t("执行失败")
+    case 'key': return t("The model key is missing or not valid. Check the model settings.")
+    case 'balance': return t("The provider account is out of credit. Top it up, then retry.")
+    case 'limit': return t("Too many requests. Wait a moment, then retry.")
+    case 'connection': return t("The connection to the model dropped. This reply is incomplete.")
+    case 'service': return t("The model provider is unavailable. Retry in a while.")
+    case 'empty': return t("The model returned nothing. Retry or switch models.")
+    case 'timeout': return t("Stopped after too long without progress.")
+    default: return error ? t(error) : t("Run failed")
   }
 }

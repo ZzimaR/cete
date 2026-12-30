@@ -25,8 +25,8 @@ export function UsageCalendar({ data, selected, choose }: {
   const offset = (dates[0]!.getUTCDay() + 6) % 7
   return <section className="cete_usage_box">
     <header className="cete_usage_head">
-      <strong>{t("过去一年")}</strong>
-      <span className="cete_year_legend" aria-hidden="true">{t("少")}{[0, 1, 2, 3, 4].map(step => <i key={step} data-level={step} />)}{t("多")}</span>
+      <strong>{t("Past year")}</strong>
+      <span className="cete_year_legend" aria-hidden="true">{t("Less")}{[0, 1, 2, 3, 4].map(step => <i key={step} data-level={step} />)}{t("calendar::More")}</span>
     </header>
     <div className="cete_year_scroll" ref={container}>
       <div className="cete_year">
@@ -52,6 +52,6 @@ export function UsageCalendar({ data, selected, choose }: {
           <span key={i} aria-hidden style={{ gridColumn: Math.floor((i + offset) / 7) + 2, gridRow: 1 }}>{name(date, { month: 'short' })}</span>)}
       </div>
     </div>
-    {data.legacyDates && <small>{t("旧记录保留 UTC 日期，新记录和预算使用本地日期。")}</small>}
+    {data.legacyDates && <small>{t("Older entries retain UTC dates. New entries and budgets use local dates.")}</small>}
   </section>
 }

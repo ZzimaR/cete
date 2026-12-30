@@ -41,7 +41,7 @@ export function SidebarResize({ split }: { split: boolean }) {
     try { localStorage.setItem(key, String(next)) } catch { /* Keep the in-memory width. */ }
   }
   return <div ref={grip} role="separator" aria-orientation="vertical" tabIndex={0}
-    className="cete_sidebar_resize" aria-label={t("调整侧栏宽度")} title={t("拖动调整宽度，双击恢复默认")}
+    className="cete_sidebar_resize" aria-label={t("Resize sidebar")} title={t("Drag to resize. Double-click to reset.")}
     aria-valuemin={minimum} aria-valuemax={limit} aria-valuenow={width}
     onPointerDown={event => {
       if (!event.isPrimary || event.button !== 0) return

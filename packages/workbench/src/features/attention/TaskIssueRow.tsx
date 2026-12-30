@@ -20,13 +20,13 @@ export function TaskIssueRow({ item, room, owner, task, onOpen, onSelectBot, ref
       <header>
         <Icon name={item.reason === 'answer' ? 'ask' : 'alert'} size={15} />
         <strong title={displayTaskObjective(item.objective)}>{displayTaskObjective(item.objective)}</strong>
-        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("查看任务")}</button>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("View task")}</button>
       </header>
       <div className="cete_need_team">
         <em>{issueText(item)}</em>
         <BotInlineChip bot={room} compact onSelect={onSelectBot} />
         {owner?.kind === 'bot' ? <BotInlineChip bot={owner} compact onSelect={onSelectBot} /> : <span title={item.ownerName}>{item.ownerName}</span>}
-        {item.blocked > 0 && <span>{t("影响 {count} 项后续任务", { count: item.blocked })}</span>}
+        {item.blocked > 0 && <span>{t("Blocked tasks · {count}", { count: item.blocked })}</span>}
       </div>
       {item.reason === 'answer' && task?.question && <TaskQuestion task={task} refresh={refresh} showMeta={false} />}
     </article>

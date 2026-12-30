@@ -53,22 +53,22 @@ export function ReviewReceipt({ id, conversationId, sessionId, reviewer, reviewe
     <div className="cete_receipt_bar">
       {reviewer && revisions && <span>
         {identity ? <MemberChip id={identity} name={reviewer.replace(/^@/, '')} /> : <MentionText text={reviewer} />}
-        {' '}{revisions === '0' ? t("已复核") : t("已复核 · 修订 {count} 次", { count: revisions })}
+        {' '}{revisions === '0' ? t("Reviewed") : t("Reviewed · Revisions: {count}", { count: revisions })}
       </span>}
       <button className="cete_text_action" type="button" aria-expanded={open}
         onClick={() => { setRecord(undefined); setFailed(false); setOpen(!open) }}>
-        {open ? t("收起验收记录") : t("查看验收记录")}<Icon name="chevronDown" size={14} />
+        {open ? t("Hide review history") : t("View review history")}<Icon name="chevronDown" size={14} />
       </button>
     </div>
     {open && (task ? <>
       {task.acceptance?.requestMessageId && (record?.requestText
         ? <details className="cete_review_request">
-            <summary>{t("原始委托")}</summary>
+            <summary>{t("Original request")}</summary>
             <div>{record.requestText}</div>
           </details>
-        : <div className="cete_task_note">{t("原始委托消息已不可用。")}</div>)}
+        : <div className="cete_task_note">{t("The original request is no longer available.")}</div>)}
       <TaskTimeline compact={!!reviewer && revisions === '0'} task={task} tasks={new Map()} />
     </> :
-      <div role="status">{failed ? t("无法读取验收记录，请确认任务仍存在。") : t("加载中…")}</div>)}
+      <div role="status">{failed ? t("Review history unavailable. Check that the task still exists.") : t("Loading…")}</div>)}
   </div>
 }

@@ -87,7 +87,7 @@ export function ProjectDrawer({
       await onConfigureSession({ permission, ...(memberPermissions !== undefined ? { memberPermissions } : {}) })
       setWarnMember(undefined)
     } catch (err) {
-      setPermError(err instanceof Error ? err.message : t("设置未保存"))
+      setPermError(err instanceof Error ? err.message : t("Settings not saved"))
     } finally {
       setPermBusy(false)
     }
@@ -137,7 +137,7 @@ export function ProjectDrawer({
         channelMemory: memory,
       })
       onSaved(updated)
-      setSaveNotice(t("已保存，本群所有成员可见"))
+      setSaveNotice(t("Saved. Every member of this room can see it."))
       setTimeout(() => setSaveNotice(''), 2500)
     } catch (err) {
       setSaveNotice(err instanceof Error ? err.message : String(err))
@@ -180,17 +180,17 @@ export function ProjectDrawer({
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
             <span className="cete_proj_memo_title">
-              <span>{t("群备忘")}</span>
+              <span>{t("Room notes")}</span>
               {dirty ? (
-                <span className="cete_chip" data-tone="warn">{t("未保存")}</span>
+                <span className="cete_chip" data-tone="warn">{t("Unsaved")}</span>
               ) : null}
             </span>
-            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditMemory}>{t("群聊记忆")}</button>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditMemory}>{t("Room memory")}</button>
           </div>
-          <p className="cete_hint">{t("记录群聊目标、约定或已确认结论，本群每位成员回复时都会自动参考。")}</p>
+          <p className="cete_hint">{t("Record the room goal, agreements, or decisions already made. Every member in this room uses them when replying.")}</p>
           <textarea
             className="cete_textarea"
-            aria-label={t("群备忘")}
+            aria-label={t("Room notes")}
             aria-keyshortcuts="Control+s Meta+s"
             readOnly={saving}
             style={{ minHeight: 96 }}
@@ -202,7 +202,7 @@ export function ProjectDrawer({
                 void handleSaveMemory()
               }
             }}
-            placeholder={t("例如：目标、背景资料、技术栈、输出规范或已拍板的决策…")}
+            placeholder={t("For example: goals, background, tech stack, output rules, or decisions already made…")}
             maxLength={8000}
           />
           <div className="cete_proj_drawer_row">
@@ -213,14 +213,14 @@ export function ProjectDrawer({
               disabled={saving || !dirty}
               onClick={() => void handleSaveMemory()}
             >
-              {saving ? t("保存中…") : t("保存备忘")}
+              {saving ? t("short::Saving…") : t("Save notes")}
             </button>
           </div>
         </section>
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>{t("共享工作区")}</span>
+            <span>{t("Shared workspace")}</span>
             <div className="cete_proj_drawer_sec_acts">
               {!folders && <button
                 type="button"
@@ -232,7 +232,7 @@ export function ProjectDrawer({
                   setFolders({ cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
                 }}
               >
-                {bound ? t("会话项目") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
+                {bound ? t("Session project") : (workspace?.isCustomCwd ? t("Change directory") : t("Link directory"))}
               </button>}
             </div>
           </div>
@@ -245,40 +245,40 @@ export function ProjectDrawer({
               />
               {cwdError ? <Notice tone="error">{cwdError}</Notice> : null}
               <div className="cete_proj_drawer_row">
-                <span className="cete_hint">{t("群聊中的智能体共用这个工作区。")}</span>
+                <span className="cete_hint">{t("Agents in this room share this workspace.")}</span>
                 <div className="cete_workspace_actions">
                   <button type="button" className="cete_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
-                    {t("取消")}
+                    {t("Cancel")}
                   </button>
                   <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
-                    {savingCwd ? t("保存中…") : t("保存目录")}
+                    {savingCwd ? t("short::Saving…") : t("Save directory")}
                   </button>
                 </div>
               </div>
             </form>
           ) : dirs.length ? dirs.map(dir => {
             const problem = folderProblem(dir)
-            const copied = copyNotice?.path === dir.workspaceDir ? copyNotice.ok ? t("已复制") : t("复制失败") : t("复制路径")
+            const copied = copyNotice?.path === dir.workspaceDir ? copyNotice.ok ? t("Copied") : t("Copy failed") : t("Copy path")
             return <React.Fragment key={dir.workspaceDir}>
               <div className="cete_proj_drawer_path">
-                <span className="cete_chip">{dir.isPrimary ? dir.isCustomCwd ? t("主目录") : t("托管目录") : t("附加目录")}</span>
+                <span className="cete_chip">{dir.isPrimary ? dir.isCustomCwd ? t("Primary") : t("Managed directory") : t("Extra")}</span>
                 <code>{dir.workspaceDir}</code>
                 <button type="button" className="cete_icon_btn" title={copied} aria-label={copied}
                   onClick={() => void copyText(dir.workspaceDir).then(ok => setCopyNotice({ path: dir.workspaceDir, ok }))}>
-                  <Icon name={copied === t("已复制") ? 'check' : 'copy'} size={14} />
+                  <Icon name={copied === t("Copied") ? 'check' : 'copy'} size={14} />
                 </button>
               </div>
               {problem && <div className="cete_hint">{problem}</div>}
             </React.Fragment>
           }) : (
-            <div className="cete_hint">{workspace === undefined ? t("正在读取目录…") : t("未能读取工作区目录。")}</div>
+            <div className="cete_hint">{workspace === undefined ? t("Reading directory…") : t("Couldn't read the workspace directory.")}</div>
           )}
         </section>
 
         <section className="cete_proj_drawer_sec">
           <div className="cete_proj_drawer_sec_head">
-            <span>{t("群成员")} · {members.length}</span>
-            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditRoom}>{t("增减成员")}</button>
+            <span>{t("Members")} · {members.length}</span>
+            <button type="button" className="cete_btn cete_btn_sm" onClick={onEditRoom}>{t("Edit members")}</button>
           </div>
           {warnMember && (
             <FullAccessWarning cancel={() => setWarnMember(undefined)}
@@ -310,8 +310,8 @@ export function ProjectDrawer({
                           <select
                             className="cete_perm_pill"
                             data-tone={perm.tone}
-                            aria-label={t("{name} 在当前会话的权限", { name: memberName })}
-                            title={overridden ? t("本会话已自定义，点击调整") : t("调整 {name} 在当前会话的权限", { name: memberName })}
+                            aria-label={t("Permissions for {name} in this session", { name: memberName })}
+                            title={overridden ? t("Customized for this session; click to change") : t("Change permissions for {name} in this session", { name: memberName })}
                             value={effective}
                             disabled={permBusy}
                             onChange={event => {
@@ -329,21 +329,21 @@ export function ProjectDrawer({
                             type="button"
                             className="cete_perm_pill"
                             data-tone={perm.tone}
-                            title={roomFrozen ? t("本会话已设为全群只读") : t("点击查看或调整 {name} 的执行权限", { name: memberName })}
+                            title={roomFrozen ? t("This session is set to read-only for all members") : t("View or adjust execution permissions for {name}", { name: memberName })}
                             onClick={() => onEditMemberPermissions?.(m)}
                           >
-                            {roomFrozen ? t("全群只读") : perm.title}
+                            {roomFrozen ? t("All read-only") : perm.title}
                           </button>
                         )
                       ) : null}
-                      {overridden && <span className="cete_chip">{t("本会话")}</span>}
+                      {overridden && <span className="cete_chip">{t("This session")}</span>}
                     </div>
-                    <div className="cete_roster_pop_desc">{memberDesc || t("群成员")}</div>
+                    <div className="cete_roster_pop_desc">{memberDesc || t("Members")}</div>
                   </div>
                   <div className="cete_roster_pop_acts">
-                    <button type="button" className="cete_icon_btn" title={t("点击在输入框 @{name}", { name: memberName })}
-                      aria-label={t("点击在输入框 @{name}", { name: memberName })} onClick={() => onMention(m.name)}>@</button>
-                    <button type="button" className="cete_icon_btn" title={t("私信 {name}", { name: memberName })} onClick={() => onOpenBot(m.id)}>
+                    <button type="button" className="cete_icon_btn" title={t("Mention @{name}", { name: memberName })}
+                      aria-label={t("Mention @{name}", { name: memberName })} onClick={() => onMention(m.name)}>@</button>
+                    <button type="button" className="cete_icon_btn" title={t("Message {name}", { name: memberName })} onClick={() => onOpenBot(m.id)}>
                       <Icon name="mail" size={15} />
                     </button>
                   </div>

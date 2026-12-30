@@ -56,9 +56,9 @@ interface SettingsContext {
 type SettingsGroupId = 'preferences' | 'agents' | 'system'
 
 const settingsGroups: Record<SettingsGroupId, string> = {
-  preferences: '偏好设置',
-  agents: '智能体与能力',
-  system: '系统与数据',
+  preferences: 'Preferences',
+  agents: 'AI & Agents',
+  system: 'settings::System',
 }
 
 interface SectionDefinition {
@@ -86,32 +86,32 @@ const builtInProviderTerms = [
 const settingsSections = {
   general: {
     group: 'preferences',
-    label: '通用', icon: 'settings', desktopLoading: true,
+    label: 'General', icon: 'settings', desktopLoading: true,
     keywords: '通用 语言 简体中文 English 启动 恢复上次会话 新建会话 开机自启 托盘 窗口 general language startup launch login tray window',
     render: ({ desktop }) => <><GeneralOptions /><DesktopStartup desktop={desktop} /></>,
   },
   appearance: {
     group: 'preferences',
-    label: '外观', icon: 'sun',
+    label: 'Appearance', icon: 'sun',
     keywords: () => themeNames.map(name => Object.values(themes[name].name).join(' ')).join(' ') +
       ' 外观 导航 字号 主题 配色 颜色 显示模式 深色 浅色 侧栏 布局 紧凑 动效 未读 appearance theme mode color colour palette dark light font text size sidebar layout compact animation motion unread',
     render: () => <AppearanceOptions />,
   },
   input: {
     group: 'preferences',
-    label: '对话与输入', icon: 'edit',
+    label: 'Chat & input', icon: 'edit',
     keywords: '输入 发送 快捷键 Enter 草稿 标题 起始提示 上下文 展开 执行过程 用量 chat input send shortcuts enter draft starters context expanded process',
     render: () => <InputOptions />,
   },
   notifications: {
     group: 'preferences',
-    label: '通知与声音', icon: 'bell', desktopLoading: true,
+    label: 'Notifications & sound', icon: 'bell', desktopLoading: true,
     keywords: '通知 提示音 声音 音量 免打扰 系统通知 notifications sound volume chime alerts',
     render: ({ desktop }) => <NotificationOptions desktop={desktop} />,
   },
   models: {
     group: 'agents',
-    label: '模型与服务商', icon: 'cpu', desktopLoading: true,
+    label: 'Models & providers', icon: 'cpu', desktopLoading: true,
     keywords: ({ desktop, status }) => [
       '模型 连接 密钥 服务商 推理 本地 阿里云 百炼 千问 订阅 ChatGPT Antigravity model provider api key reasoning effort plan',
       ...builtInProviderTerms.flatMap(term => [term, t(term)]),
@@ -122,26 +122,26 @@ const settingsSections = {
   },
   agents: {
     group: 'agents',
-    label: '智能体默认值', icon: 'users', desktopLoading: true,
+    label: 'Agent defaults', icon: 'users', desktopLoading: true,
     keywords: '智能体 默认 权限 审批 询问 工具 步数 子智能体 工作目录 超时 上下文 附件 执行 agents defaults permissions approval tools steps subagents workspace folder timeout context attachments',
     render: ({ desktop, form }) => <AgentOptions form={form} desktop={desktop} />,
   },
   memory: {
     group: 'agents',
-    label: '记忆', icon: 'brain', desktopLoading: true,
+    label: 'Memory', icon: 'brain', desktopLoading: true,
     keywords: '记忆 记住 保存 语义 召回 原话 atlas 提醒 后台 学习 模型 memory remember recall quote reminders background model',
     render: ({ form, desktop }) => <MemoryOptions form={form} desktop={desktop} />,
   },
   plugins: {
     group: 'agents',
-    label: '插件与服务', icon: 'wrench',
+    label: 'Plugins & MCP', icon: 'wrench',
     keywords: '工具 技能 已安装 MCP 服务 插件市场 授权 订阅 Antigravity tools plugins skills installed marketplace extensions stdio HTTP',
     confirms: true,
     render: ({ workbench }) => <PluginCenter {...workbench.plugins} />,
   },
   usage: {
     group: 'system',
-    label: '用量与预算', icon: 'chart',
+    label: 'Usage and budgets', icon: 'chart',
     keywords: '用量 费用 花费 预算 价格 上限 统计 缓存 订阅额度 usage tokens cost budget price limit',
     confirms: true,
     render: ({ workbench, desktop }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions}
@@ -149,7 +149,7 @@ const settingsSections = {
   },
   data: {
     group: 'system',
-    label: '数据与备份', icon: 'archive',
+    label: 'Data & backup', icon: 'archive',
     keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 对话 恢复 Codex Claude data storage history diagnostics cleanup backup migration restore import export',
     confirms: true,
     render: ({ status, statusError, onStorageChanged, workbench }) =>
@@ -157,7 +157,7 @@ const settingsSections = {
   },
   about: {
     group: 'system',
-    label: '关于', icon: 'info',
+    label: 'About', icon: 'info',
     keywords: '关于 版本 更新 反馈 问题 许可 开源 about version update release feedback issue license open source',
     confirms: true,
     render: () => <AboutOptions />,
@@ -168,38 +168,38 @@ export type SettingsSection = keyof typeof settingsSections
 const settingsSectionOrder = Object.keys(settingsSections) as SettingsSection[]
 
 const settingRowIndex: ReadonlyArray<RowSearchEntry> = [
-  { section: 'general', label: '界面语言', terms: 'language 简体中文 English 跟随系统' },
-  { section: 'general', label: '打开工作台时', terms: 'startup 恢复上次会话 新建会话' },
-  { section: 'general', label: '开机时启动 Cete', terms: 'login autostart boot 开机自启' },
-  { section: 'general', label: '关闭窗口时最小化到托盘', terms: 'tray window 托盘 窗口' },
-  { section: 'appearance', label: '主题', terms: 'palette theme color colour 配色 主题' },
-  { section: 'appearance', label: '显示模式', terms: 'dark light system 深色 浅色' },
-  { section: 'appearance', label: '消息字号', terms: 'font size text 字体 大小' },
-  { section: 'appearance', label: '减少动效', terms: 'motion animation 动画' },
-  { section: 'appearance', label: '侧栏布局', terms: 'sidebar rail layout 导航' },
-  { section: 'appearance', label: '紧凑列表', terms: 'compact 密度' },
-  { section: 'input', label: '发送快捷键', terms: 'enter modifier shortcut 换行' },
-  { section: 'input', label: '回复中发送消息', terms: 'queue interrupt steer 排队 打断 立即发送' },
-  { section: 'input', label: '默认展开执行过程和用量', terms: 'expanded replies thinking tools tokens' },
-  { section: 'input', label: '起始提示', terms: 'starters prompts 空白会话' },
-  { section: 'input', label: '新会话默认上下文', terms: 'clean standard context 全新上下文' },
-  { section: 'notifications', label: '提示音', terms: 'sound chime audio 声音' },
-  { section: 'notifications', label: '音量', terms: 'volume 大小' },
-  { section: 'notifications', label: '系统通知', terms: 'notifications alerts 提醒' },
-  { section: 'models', label: '默认模型', terms: 'default provider model 推理强度' },
-  { section: 'models', label: '服务商', terms: 'api key openai deepseek anthropic gemini ollama lm studio chatgpt' },
-  { section: 'agents', label: '默认权限', terms: 'permission read-only workspace-write auto 审批' },
-  { section: 'agents', label: '默认工作目录', terms: 'workspace folder cwd 路径' },
-  { section: 'agents', label: '每轮最大工具步数', terms: 'maxToolSteps steps 步数' },
-  { section: 'agents', label: '无进展超时', terms: 'timeout 秒' },
-  { section: 'memory', label: '怎么记住你说的话', terms: 'memoryWritePolicy manual suggest learn auto atlas' },
-  { section: 'memory', label: '后台学习使用模型', terms: 'backgroundModel semanticRecall 语义召回 后台学习模型' },
-  { section: 'plugins', label: 'MCP 服务', terms: 'stdio http tools extensions 插件' },
-  { section: 'usage', label: '预算', terms: 'budget limit 费用预算 上限 提醒' },
-  { section: 'usage', label: '价格', terms: 'price cost 模型价格 USD tokens' },
-  { section: 'data', label: '导入历史对话', terms: 'import codex claude 迁移' },
-  { section: 'data', label: '导出与恢复备份', terms: 'backup export restore 备份' },
-  { section: 'data', label: '存储清理', terms: 'cleanup attachments history 附件 清理' },
+  { section: 'general', label: 'Language', terms: 'language 简体中文 English 跟随系统' },
+  { section: 'general', label: 'On opening the workbench', terms: 'startup 恢复上次会话 新建会话' },
+  { section: 'general', label: 'Launch Cete on login', terms: 'login autostart boot 开机自启' },
+  { section: 'general', label: 'Minimize to tray on close', terms: 'tray window 托盘 窗口' },
+  { section: 'appearance', label: 'Theme', terms: 'palette theme color colour 配色 主题' },
+  { section: 'appearance', label: 'Mode', terms: 'dark light system 深色 浅色' },
+  { section: 'appearance', label: 'Message size', terms: 'font size text 字体 大小' },
+  { section: 'appearance', label: 'Reduce motion', terms: 'motion animation 动画' },
+  { section: 'appearance', label: 'Sidebar layout', terms: 'sidebar rail layout 导航' },
+  { section: 'appearance', label: 'Compact lists', terms: 'compact 密度' },
+  { section: 'input', label: 'Send shortcut', terms: 'enter modifier shortcut 换行' },
+  { section: 'input', label: 'Sending while replying', terms: 'queue interrupt steer 排队 打断 立即发送' },
+  { section: 'input', label: 'Expand execution details and usage by default', terms: 'expanded replies thinking tools tokens' },
+  { section: 'input', label: 'Starter prompts', terms: 'starters prompts 空白会话' },
+  { section: 'input', label: 'Default session context', terms: 'clean standard context 全新上下文' },
+  { section: 'notifications', label: 'Sound', terms: 'sound chime audio 声音' },
+  { section: 'notifications', label: 'Volume', terms: 'volume 大小' },
+  { section: 'notifications', label: 'System notifications', terms: 'notifications alerts 提醒' },
+  { section: 'models', label: 'Default model', terms: 'default provider model 推理强度' },
+  { section: 'models', label: 'Providers', terms: 'api key openai deepseek anthropic gemini ollama lm studio chatgpt' },
+  { section: 'agents', label: 'Default access', terms: 'permission read-only workspace-write auto 审批' },
+  { section: 'agents', label: 'Default working directory', terms: 'workspace folder cwd 路径' },
+  { section: 'agents', label: 'Max tool steps per turn', terms: 'maxToolSteps steps 步数' },
+  { section: 'agents', label: 'No progress timeout', terms: 'timeout 秒' },
+  { section: 'memory', label: 'How to remember what you say', terms: 'memoryWritePolicy manual suggest learn auto atlas' },
+  { section: 'memory', label: 'Model for background learning', terms: 'backgroundModel semanticRecall 语义召回 后台学习模型' },
+  { section: 'plugins', label: 'MCP services', terms: 'stdio http tools extensions 插件' },
+  { section: 'usage', label: 'Budgets', terms: 'budget limit 费用预算 上限 提醒' },
+  { section: 'usage', label: 'Price', terms: 'price cost 模型价格 USD tokens' },
+  { section: 'data', label: 'Import conversation history', terms: 'import codex claude 迁移' },
+  { section: 'data', label: 'Export and restore backups', terms: 'backup export restore 备份' },
+  { section: 'data', label: 'Storage cleanup', terms: 'cleanup attachments history 附件 清理' },
 ]
 
 export function ConfigPage({ section = 'general', form, onBack, workbench }: ConfigPageProps) {
@@ -301,17 +301,17 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
   let lastGroup: SettingsGroupId | undefined
 
   return (
-    <section className="cete_page cete_cfg_shell" aria-label={t("设置")} {...prefs.attributes}>
+    <section className="cete_page cete_cfg_shell" aria-label={t("Settings")} {...prefs.attributes}>
       <div className="cete_set_layout">
         <aside className="cete_set_nav">
           <div className="cete_set_top" data-window-drag="">
             <button type="button" className="cete_set_back" data-window-drag-controls="" onClick={onBack}>
-              <Icon name="arrowLeft" size={16} /><span>{t("返回")}</span>
+              <Icon name="arrowLeft" size={16} /><span>{t("Back")}</span>
             </button>
           </div>
           <label className="cete_set_search">
             <Icon name="search" size={16} />
-            <input type="search" value={query} aria-label={t("搜索设置")} placeholder={t("搜索设置")}
+            <input type="search" value={query} aria-label={t("Search settings")} placeholder={t("Search settings")}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing) return
@@ -330,7 +330,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
               }} />
           </label>
           {matchedRows.length > 0 && (
-            <div className="cete_set_hits" aria-label={t("匹配的设置项")}>
+            <div className="cete_set_hits" aria-label={t("Matching settings")}>
               {matchedRows.map(hit => (
                 <button key={hit.section + ':' + hit.label} type="button" className="cete_set_hit"
                   onClick={() => { setTab(hit.section); setJumpTarget(hit.label) }}>
@@ -340,8 +340,8 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
               ))}
             </div>
           )}
-          {!filtered.length && !matchedRows.length && <span className="cete_hint" role="status">{t("没有匹配的设置")}</span>}
-          <div ref={tabList} className="cete_set_tabs" role="tablist" aria-label={t("设置分区")}
+          {!filtered.length && !matchedRows.length && <span className="cete_hint" role="status">{t("No matching settings")}</span>}
+          <div ref={tabList} className="cete_set_tabs" role="tablist" aria-label={t("Settings sections")}
             onKeyDown={event => {
               const tabs = Array.from(event.currentTarget.querySelectorAll('button'))
               const index = tabs.indexOf(event.target as HTMLButtonElement)
@@ -376,7 +376,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
                 {!currentSection.confirms && <SaveStatus state={saved} />}
               </div>
               {!desktop.settings && currentSection.desktopLoading &&
-                <div className="cete_hint" role="status">{desktop.error ? t("无法读取桌面设置。") : t("正在读取…")}</div>}
+                <div className="cete_hint" role="status">{desktop.error ? t("Could not load desktop settings.") : t("Reading…")}</div>}
               {currentSection.render(context)}
             </div>
           </SaveReport>

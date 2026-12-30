@@ -2,7 +2,8 @@ import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION }
 import { languageOf, type Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
 import { useSyncExternalStore } from 'react'
-import { en } from './en-strings.ts'
+import { zh } from './zh-strings.ts'
+import { enContracts } from './en-contracts.ts'
 import { enHost } from './en-host.ts'
 
 /** A chosen language, or `system` to follow the computer. */
@@ -43,6 +44,7 @@ export function displayRosterName(bot?: { id: string; name: string; canManageBot
 
 export function displayBotDescription(bot?: { id: string; description?: string; canManageBots?: boolean }) {
   if (!bot?.description) return ''
+  if (locale !== 'en') return bot.description
   const id = profileId(bot)
   return starters.some(item => item.id === id && item.description === bot.description) ||
     Object.hasOwn(starterDescriptions, id) && starterDescriptions[id]!.includes(bot.description)
@@ -51,6 +53,7 @@ export function displayBotDescription(bot?: { id: string; description?: string; 
 
 // Keep the name saved with a message. Only use the matching profile to identify built-in labels.
 export function displayBotName(id: string | undefined, name: string, profile?: { id: string; canManageBots?: boolean }) {
+  if (locale !== 'en') return name
   const key = profile && profile.id === id ? profileId(profile) : id
   if (starters.some(item => item.id === key && item.name === name)) return t(name)
   return key === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
@@ -63,19 +66,19 @@ export function displayTaskMessage(text: string): string {
   if (exact) return exact
   return text
     .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。\s*$/, (_, id, question) =>
-      '**[' + t("等你答复") + ' · ' + id + ']** ' + question + '\n' + t("请在后台任务或收件箱中回答，答复后自动继续。"))
+      '**[' + t("Needs your reply") + ' · ' + id + ']** ' + question + '\n' + t("Answer in Tasks or Inbox. The task continues once you reply."))
     .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
       `${bold ?? ''}[${t(status)} · task-`)
     .replace(/^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]/, (_, mode) =>
-      '**[' + t("已后台派发") + ' · ' + t(mode) + ']')
+      '**[' + t("Dispatched in background") + ' · ' + t(mode) + ']')
     .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
-      '**[' + t("交付验收") + ']** ' + worker + ' ' + t("执行，{reviewer} 只读验收，最多返工 {count} 次。任务", { reviewer, count }) + ' ')
+      '**[' + t("Review delivery") + ']** ' + worker + ' ' + t("does the work. {reviewer} reviews in read-only mode. Up to {count} revisions. Task", { reviewer, count }) + ' ')
     .replace(/(@[^\r\n]+?) 已只读验收 · (\d+) 次返工/g, (_, reviewer, count) =>
-      reviewer + ' ' + t("已只读验收 · {count} 次返工", { count }))
+      reviewer + ' ' + t("completed a read-only review · Revisions: {count}", { count }))
     .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, status, id, body: string) => {
       const translated = body.replace(
         /下游继续等待。发送 (`@.+?`) 可从现有工作区继续。/,
-        (__, command: string) => t("下游继续等待。发送 {command} 可从现有工作区继续。", { command }),
+        (__, command: string) => t("Downstream tasks keep waiting. Send {command} to continue from the current workspace.", { command }),
       )
       return '**[' + t(status) + ' · ' + id + ']** ' + (translated === body ? t(body) : translated)
     })
@@ -99,7 +102,7 @@ export function displayTaskMessage(text: string): string {
     .replace(/^任务尚未开始，可在任务面板取消。$/, 'The task has not started yet. You can cancel it in the Tasks panel.')
     .replace(/后台任务无进展超时（连续 (\d+) 秒无新进展）。如有临时启动的测试服务，请检查并确认已退出。/g,
       'Background task timed out after $1s without progress. If a temporary test server was started, check that it has stopped.')
-    .replace(/\n\n完整结果可在任务中心或收件箱查看。\s*$/, '\n\n' + t("完整结果可在任务中心或收件箱查看。"))
+    .replace(/\n\n完整结果可在任务中心或收件箱查看。\s*$/, '\n\n' + t("Full result available in Tasks or Inbox."))
     .replace(/\[代码\]/g, '[Code]')
 }
 
@@ -199,8 +202,16 @@ function hostMessage(zh: string): string | undefined {
   }
 }
 
-export function t(zh: string, params?: Record<string, string | number>): string {
-  const template = locale !== 'en' ? zh : Object.hasOwn(en, zh) ? en[zh]! : hostMessage(zh) ?? zh
+const CONTEXT_PREFIX = /^[a-z][a-z0-9_-]*::/
+
+export function stripContext(key: string): string {
+  return key.replace(CONTEXT_PREFIX, '')
+}
+
+export function t(key: string, params?: Record<string, string | number>): string {
+  const template = locale === 'zh'
+    ? (Object.hasOwn(zh, key) ? zh[key]! : stripContext(key))
+    : (Object.hasOwn(enContracts, key) ? enContracts[key]! : hostMessage(key) ?? stripContext(key))
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name]

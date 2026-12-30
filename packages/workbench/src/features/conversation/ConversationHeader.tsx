@@ -67,9 +67,9 @@ export function ConversationHeader({
   }
 
   const active = sessions?.active
-  const title = sessions?.unavailable ? t("会话不可用")
+  const title = sessions?.unavailable ? t("Session unavailable")
     : active?.legacy && !active.title ? '' : sessionTitle
-  const activityLabel = panelOpen ? t("收起会话侧栏") : t("会话侧栏")
+  const activityLabel = panelOpen ? t("Close session panel") : t("Session panel")
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   React.useEffect(() => setEditing(false), [active?.id, selectedBot?.id])
@@ -83,23 +83,23 @@ export function ConversationHeader({
     <header className="cete_header" data-window-drag="">
       <div className="cete_header_left" data-window-drag-controls="">
         {!sidebarOpen && (
-          <button type="button" className="cete_icon_btn" title={t("展开侧栏")} aria-label={t("展开侧栏")} onClick={() => setSidebarOpen(true)}>
+          <button type="button" className="cete_icon_btn" title={t("Expand sidebar")} aria-label={t("Expand sidebar")} onClick={() => setSidebarOpen(true)}>
             <Icon name="sidebar" size={16} />
-            {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
+            {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("Unread messages")} />}
           </button>
         )}
         {selectedBot ? (
           <>
             {editing ? (
               <form className="cete_title_form" onSubmit={e => { e.preventDefault(); rename() }}>
-                <input aria-label={t("重命名会话")} autoFocus value={name} maxLength={160}
+                <input aria-label={t("Rename session")} autoFocus value={name} maxLength={160}
                   onChange={e => setName(e.target.value)} onFocus={e => e.target.select()}
                   onBlur={() => setEditing(false)} onKeyDown={e => { if (e.key === 'Escape') setEditing(false) }} />
-                <button type="submit" className="cete_icon_btn" title={t("保存")} onMouseDown={e => e.preventDefault()}><Icon name="check" size={15} /></button>
+                <button type="submit" className="cete_icon_btn" title={t("Save")} onMouseDown={e => e.preventDefault()}><Icon name="check" size={15} /></button>
               </form>
             ) : (
               <button type="button" className="cete_session_select" data-named={!!title}
-                title={sessions ? t("查看 {name} 的全部会话", { name: selectedName }) : selectedName}
+                title={sessions ? t("View all sessions for {name}", { name: selectedName }) : selectedName}
                 disabled={!sessions} onClick={() => sessions?.openBrowser(selectedBot.id)}>
                 {avatarFor(selectedBot, 24, botStateFor(selectedBot.id).state === 'failed' ? 'failed' : 'idle')}
                 <span className="cete_header_title" title={selectedName}>{selectedName}</span>
@@ -108,8 +108,8 @@ export function ConversationHeader({
               </button>
             )}
             {active?.contextMode === 'clean' &&
-              <span className="cete_session_clean" title={t("长期记忆读写已关闭，工作目录仍然共用。")}>
-                <Icon name="sparkle" size={14} /><span>{t("全新上下文")}</span>
+              <span className="cete_session_clean" title={t("Long-term memory is off. The working directory is still shared.")}>
+                <Icon name="sparkle" size={14} /><span>{t("Clean context")}</span>
               </span>}
             <div className="cete_header_meta">
               {(() => {
@@ -137,7 +137,7 @@ export function ConversationHeader({
                 return (
                   <>
                   {cwdPill}
-                  <MenuButton label={t("切换协作模式")} className="cete_mode_pill" align="start" disabled={sending}
+                  <MenuButton label={t("Switch collaboration mode")} className="cete_mode_pill" align="start" disabled={sending}
                     face={<><Icon name={meta.icon} size={12} /><span>{meta.short}</span><Icon name="chevronDown" size={11} /></>}>
                     {() => ROOM_MODE_ORDER.map(mode =>
                       <MenuItem key={mode} icon={ROOM_MODE_META[mode].icon} checked={mode === activeMode} hint={ROOM_MODE_META[mode].desc}
@@ -153,10 +153,10 @@ export function ConversationHeader({
       {selectedBot ? (
         <div className="cete_header_actions cete_session_strip" data-window-drag-controls="">
           {sessions && <>
-            {messages.length > 0 && <button type="button" className="cete_icon_btn" title={t("带交接内容新建")} onClick={onHandoff}>
+            {messages.length > 0 && <button type="button" className="cete_icon_btn" title={t("New session with handoff")} onClick={onHandoff}>
               <Icon name="relay" size={16} />
             </button>}
-            <button type="button" className="cete_icon_btn cete_quick_new" title={withKeys(t("新会话"), 'new')} aria-label={t("新会话")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
+            <button type="button" className="cete_icon_btn cete_quick_new" title={withKeys(t("New session"), 'new')} aria-label={t("New session")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
           </>}
           {sessions && selectedBot.kind === 'bot' && (
             <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}
@@ -168,10 +168,10 @@ export function ConversationHeader({
           {selectedBot.kind === 'room' ? (
             <button
               type="button"
-              className="cete_proj_drawer_toggle" aria-label={t("群聊面板")}
+              className="cete_proj_drawer_toggle" aria-label={t("Room panel")}
               aria-expanded={panelOpen}
               data-active={panelOpen}
-              title={t("群聊面板（备忘、共享目录与成员）")}
+              title={t("Room panel (notes, shared directory, and members)")}
               onClick={onToggleActivity}
             >
               <span className="cete_member_stack" aria-hidden="true">
@@ -180,23 +180,23 @@ export function ConversationHeader({
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
-              <span className="cete_panel_name">{t("群聊面板")}</span><span className="cete_panel_glyph"><Icon name="sidebar" size={16} /></span>
+              <span className="cete_panel_name">{t("Room panel")}</span><span className="cete_panel_glyph"><Icon name="sidebar" size={16} /></span>
             </button>
           ) : null}
           {selectedBot.kind === 'room' && <button type="button" className="cete_icon_btn"
-            title={t("项目设置")} aria-label={t("项目设置")}
+            title={t("Project settings")} aria-label={t("Project settings")}
             onClick={() => { setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
             <Icon name="settings" size={16} />
           </button>}
-          <MenuButton key={selectedBot.id} label={t("更多会话操作")} className="cete_icon_btn cete_header_more">{() => <>
+          <MenuButton key={selectedBot.id} label={t("More session actions")} className="cete_icon_btn cete_header_more">{() => <>
             {sessions && active && <SessionActions row={active} sessions={sessions} busy={sending}
               rename={() => { setName(sessionTitle); setEditing(true) }} />}
             <div role="group">
-              <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("编辑")}</MenuItem>
+              <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("Edit")}</MenuItem>
               <MenuItem icon="layers" disabled={!onCompact} onClick={() => onCompact?.()}>
-                {compacting ? t("正在整理…") : t("整理较早的内容")}</MenuItem>
+                {compacting ? t("Summarizing…") : t("Summarize earlier messages")}</MenuItem>
               <MenuItem icon="trash" disabled={archived || sending || loadingEarlier || messages.length === 0}
-                onClick={() => void handleClearMessages()}>{t("清空记录")}</MenuItem>
+                onClick={() => void handleClearMessages()}>{t("chat::Clear history")}</MenuItem>
             </div>
           </>}</MenuButton>
         </div>

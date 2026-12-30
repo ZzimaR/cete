@@ -17,7 +17,7 @@ export interface Portrait {
 export const PORTRAITS: readonly Portrait[] = [
   {
     id: 'diver',
-    name: '潜水员',
+    name: 'Diver',
     background: '#cfe6ef',
     palette: { K: OUTLINE, B: '#e0a04a', D: '#b06f2c', H: '#ffd58f', G: '#bfeaf2', W: '#ecfbff', E: OUTLINE, P: '#ff9fb0' },
     sprite: [
@@ -41,7 +41,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'captain',
-    name: '船长',
+    name: 'Captain',
     background: '#c9d8f0',
     palette: { K: OUTLINE, B: '#f7f9fc', D: '#c6d2e2', N: '#2c4a8c', G: '#f2bf4b', W: '#ffffff', E: OUTLINE, P: '#ffb3c4' },
     sprite: [
@@ -65,7 +65,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'otter',
-    name: '海獭',
+    name: 'Sea otter',
     background: '#f3dfc6',
     palette: { K: OUTLINE, B: '#b97d50', D: '#8a5633', L: '#fdebcf', E: OUTLINE, P: '#f59c8c', S: '#ff9d8a', H: '#ffd3c7' },
     sprite: [
@@ -89,7 +89,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'penguin',
-    name: '企鹅',
+    name: 'Penguin',
     background: '#d3ddf6',
     palette: { K: OUTLINE, B: '#33456f', W: '#ffffff', O: '#f7a531', E: OUTLINE, P: '#ffb3c4' },
     sprite: [
@@ -113,7 +113,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'seal',
-    name: '海豹',
+    name: 'Seal',
     background: '#cfe9e6',
     palette: { K: OUTLINE, B: '#eaf0f6', D: '#aebccc', L: '#ffffff', E: OUTLINE, P: '#ffb0c2' },
     sprite: [
@@ -137,7 +137,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'turtle',
-    name: '海龟',
+    name: 'Turtle',
     background: '#dcecc6',
     palette: { K: OUTLINE, B: '#74bb62', D: '#4d9446', L: '#eef3bd', S: '#b5793f', T: '#875630', E: OUTLINE, P: '#ff9f97' },
     sprite: [
@@ -161,7 +161,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'crab',
-    name: '螃蟹',
+    name: 'Crab',
     background: '#fbdcd0',
     palette: { K: OUTLINE, B: '#ee6045', D: '#c2412c', W: '#ffffff', E: OUTLINE, P: '#ffb09c' },
     sprite: [
@@ -185,7 +185,7 @@ export const PORTRAITS: readonly Portrait[] = [
   },
   {
     id: 'gull',
-    name: '海鸥',
+    name: 'Gull',
     background: '#cbe3f7',
     palette: { K: OUTLINE, B: '#ffffff', D: '#a9b9cc', O: '#f8b133', R: '#ec5c3d', E: OUTLINE, P: '#ffb3c4' },
     sprite: [

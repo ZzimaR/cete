@@ -55,8 +55,8 @@ export function useSideQuestion(key: string, refresh: (id: string) => Promise<vo
       let id = known?.id
       if (!id) {
         const created = await ceteApi.changeSession({ action: 'branch', botId: bot.id, sessionId: row.id,
-          messageId: latest.id, permission: 'read-only', title: t("追问 · {text}", { text: question.replace(/\s+/g, ' ').slice(0, 100) }) })
-        if (created.permission !== 'read-only') throw Error(t("无法建立只读分支"))
+          messageId: latest.id, permission: 'read-only', title: t("Follow-up · {text}", { text: question.replace(/\s+/g, ' ').slice(0, 100) }) })
+        if (created.permission !== 'read-only') throw Error(t("Could not create a read-only branch"))
         id = created.id
         const branch = { id, from: latest.id }
         setThreadFor(key, prev => ({ ...prev, branch }))

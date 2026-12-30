@@ -28,10 +28,10 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
     'aria-current': mainView === view ? 'page' as const : undefined,
     onClick: () => setMainView(mainView === view ? 'chat' : view),
   })
-  const inbox = needCount > 0 ? t("任务与收件箱（{count} 项需要你处理）", { count: needCount })
-    : unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount })
-    : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")
-  return <nav className="cete_workspace_nav" aria-label={t("Cete 工作台")}>
+  const inbox = needCount > 0 ? t("Tasks and Inbox ({count} need you)", { count: needCount })
+    : unreadInboxCount > 0 ? t("Tasks and Inbox ({count} unread)", { count: unreadInboxCount })
+    : activeTasksCount > 0 ? t("Tasks and Inbox ({count} active)", { count: activeTasksCount }) : t("Tasks and Inbox")
+  return <nav className="cete_workspace_nav" aria-label={t("Cete workbench")}>
     {visible.map((id, idx) => {
       const label = t(navigationButtons[id])
       const prev = visible[idx - 1]
@@ -43,10 +43,10 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
       if (id === 'search') return <button key={id} type="button" className="cete_nav_search" {...breakAttr} disabled={!canStart} onClick={onFind}
-        aria-label={label} title={withKeys(t("查找智能体、会话和历史消息"), 'find')}>
+        aria-label={label} title={withKeys(t("Find agents, sessions and messages"), 'find')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
-      if (id === 'inbox') return <button key={id} {...page('tasks')} {...breakAttr} className="cete_nav_inbox_btn" aria-label={t("任务与收件箱")} title={inbox}>
+      if (id === 'inbox') return <button key={id} {...page('tasks')} {...breakAttr} className="cete_nav_inbox_btn" aria-label={t("Tasks and Inbox")} title={inbox}>
         <Icon name={buttonIcons[id]} size={16} />{label}
         {(needCount > 0 || unreadInboxCount > 0 || activeTasksCount > 0) && <span className="cete_nav_badges">
           {activeTasksCount > 0 && <span className="cete_nav_live_dot" aria-hidden="true" />}
@@ -56,7 +56,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, mainView, se
         </span>}
       </button>
       if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" {...breakAttr} aria-haspopup="dialog" onClick={onMarket}>
-        <Icon name={buttonIcons[id]} size={18} />{label}<small>{t("智能体与招募")}</small>
+        <Icon name={buttonIcons[id]} size={18} />{label}<small>{t("Crew and hiring")}</small>
       </button>
       return <button key={id} {...page(id)} {...breakAttr} data-page={id}><Icon name={buttonIcons[id]} size={16} />{label}</button>
     })}

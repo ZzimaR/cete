@@ -20,15 +20,15 @@ function dateLabel(ms: number) {
 
 export function SupportLabel({ item }: { item: MemoryRecord }) {
   if (!item.supportCount || !item.lastSupportedAtMs) return null
-  return <span className="cete_support" title={t("最近佐证于 {date}。仅统计当前版本最近 32 次有具体依据的一次通过。", { date: new Date(item.lastSupportedAtMs).toLocaleString(getLocale()) })}>
-    <Icon name="check" size={14} />{t("验收佐证 {count} 次", { count: item.supportCount })}
+  return <span className="cete_support" title={t("Last supported {date}. Counts up to 32 first-pass reviews with matching evidence for this version.", { date: new Date(item.lastSupportedAtMs).toLocaleString(getLocale()) })}>
+    <Icon name="check" size={14} />{t("Supporting reviews: {count}", { count: item.supportCount })}
   </span>
 }
 
 export function MemoryDiff({ item, content = item.content }: { item: MemoryRecord; content?: string }) {
   return <div className="cete_mem_suggest_diff">
-    <div className="cete_mem_diff_old"><span>{t("原内容")}</span><div>{item.lessonKind ? <RuleText content={item.previousContent ?? ''} /> : item.previousContent}</div></div>
-    {item.suggestedAction !== 'archive' && <div className="cete_mem_diff_new"><span>{t("建议内容")}</span><div>{item.lessonKind ? <RuleText content={content} /> : content}</div></div>}
+    <div className="cete_mem_diff_old"><span>{t("Original")}</span><div>{item.lessonKind ? <RuleText content={item.previousContent ?? ''} /> : item.previousContent}</div></div>
+    {item.suggestedAction !== 'archive' && <div className="cete_mem_diff_new"><span>{t("Proposed")}</span><div>{item.lessonKind ? <RuleText content={content} /> : content}</div></div>}
   </div>
 }
 
@@ -44,13 +44,13 @@ function RevisionHistory({ item, onEdit }: Props) {
     }).catch(() => { if (current) setVersions(null) })
     return () => { current = false }
   }, [item.id, item.updatedAtMs])
-  if (!versions) return <div className="cete_hint" role="status">{versions === null ? t("无法读取修订记录。") : t("加载中…")}</div>
+  if (!versions) return <div className="cete_hint" role="status">{versions === null ? t("Could not load revisions.") : t("Loading…")}</div>
   return <ol className="cete_version_list">
     {versions.map((version, index) => <li className="cete_version_row" key={index}>
       <div className="cete_version_head">
-        <time title={new Date(version.replacedAtMs).toLocaleString(getLocale())}>{t("{date} 前的版本", { date: dateLabel(version.replacedAtMs) })}</time>
+        <time title={new Date(version.replacedAtMs).toLocaleString(getLocale())}>{t("Before {date}", { date: dateLabel(version.replacedAtMs) })}</time>
         {item.status === 'active' && <button type="button" className="cete_memory_link" onClick={() => onEdit(version.content)}>
-          <Icon name="history" size={14} />{t("用此版编辑")}
+          <Icon name="history" size={14} />{t("Edit from this version")}
         </button>}
       </div>
       <div>{item.lessonKind ? <RuleText content={version.content} /> : version.content}</div>
@@ -70,7 +70,7 @@ export function MemoryDetails({ item, onEdit, reload, onSource, rooms, panel, se
   const lesson = item.lessonTaskId && item.sourceConversationId && item.scopeId
   const active = item.status === 'active' && (item.expiresAtMs ?? Infinity) > Date.now()
   const toggle = (next: DetailsPanel) => setPanel(panel === next ? 'details' : next)
-  const close = <button type="button" className="cete_memory_link cete_memory_close" onClick={() => setPanel()}>{t("收起")}</button>
+  const close = <button type="button" className="cete_memory_link cete_memory_close" onClick={() => setPanel()}>{t("Collapse")}</button>
   if (panel === 'publish') {
     return <div className="cete_memory_panel">
       <ShareDecision key={item.updatedAtMs} item={item} rooms={rooms} changed={() => { setPanel(); reload() }} />
@@ -82,27 +82,27 @@ export function MemoryDetails({ item, onEdit, reload, onSource, rooms, panel, se
       {active && !item.recallPaused && <MemoryUseHint advice={defaultUse(item)} brief />}
       <SupportLabel item={item} />
       {!item.lessonKind && <span>{TYPE_LABELS[item.type]}</span>}
-      {!item.lessonKind && <span>{t("重要度 {score}/5", { score: item.importance })}</span>}
+      {!item.lessonKind && <span>{t("Importance {score}/5", { score: item.importance })}</span>}
       {!item.lessonKind && (item.tags ?? []).map(tag => <span key={tag}>#{tag}</span>)}
-      <time title={new Date(item.updatedAtMs).toLocaleString(getLocale())}>{t("更新于 {date}", { date: dateLabel(item.updatedAtMs) })}</time>
+      <time title={new Date(item.updatedAtMs).toLocaleString(getLocale())}>{t("Updated {date}", { date: dateLabel(item.updatedAtMs) })}</time>
       {item.lastUsedAtMs && <time title={new Date(item.lastUsedAtMs).toLocaleString(getLocale())}>
-        {t("最近加载于 {date}", { date: dateLabel(item.lastUsedAtMs) })}
+        {t("Last loaded {date}", { date: dateLabel(item.lastUsedAtMs) })}
       </time>}
     </div>
-    {item.published && <span className="cete_hint">{t("共享内容由用户单独填写，原文不会带入。来源变更后需重新共享。")}</span>}
+    {item.published && <span className="cete_hint">{t("Only the summary you wrote was shared. Share a new one if the source changes.")}</span>}
     <div className="cete_memory_links">
-      {onSource && item.sourceSession && <button type="button" className="cete_memory_link cete_memory_source" title={t("查看原消息")} onClick={onSource}>
-        {t("来自「{name}」", { name: item.sourceSession.title || (item.sourceSession.legacy ? t("原有会话") : t("新会话")) })}
+      {onSource && item.sourceSession && <button type="button" className="cete_memory_link cete_memory_source" title={t("View original message")} onClick={onSource}>
+        {t("From “{name}”", { name: item.sourceSession.title || (item.sourceSession.legacy ? t("Original session") : t("New session")) })}
       </button>}
       {lesson && <button type="button" className="cete_memory_link" title={item.lessonTaskId}
         aria-expanded={panel === 'source'} onClick={() => toggle('source')}>
-        {panel === 'source' ? t("收起来源") : t("查看来源")}<Icon name="chevronDown" size={14} />
+        {panel === 'source' ? t("Hide source") : t("View source")}<Icon name="chevronDown" size={14} />
       </button>}
       {item.hasHistory && <button type="button" className="cete_memory_link"
-        title={t("仅保留最近 5 个旧版本。旧版本不参与自动召回。")}
-        aria-label={panel === 'history' ? t("收起修订记录") : t("修订记录")}
+        title={t("The last five previous versions are kept out of automatic recall.")}
+        aria-label={panel === 'history' ? t("Hide revisions") : t("Revision history")}
         aria-expanded={panel === 'history'} onClick={() => toggle('history')}>
-        {t("修订记录")}<Icon name="chevronDown" size={14} />
+        {t("Revision history")}<Icon name="chevronDown" size={14} />
       </button>}
       {close}
     </div>

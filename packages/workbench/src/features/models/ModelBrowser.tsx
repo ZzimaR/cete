@@ -86,8 +86,8 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const title = (id: string) => <><ProviderMark id={id} name={providers.get(id)!} /><strong title={providers.get(id)}>{providers.get(id)}</strong></>
 
   const railItems = [
-    { id: '', label: t("全部"), title: t("全部模型"), lead: <Icon name="grid" size={17} />, quota: undefined as QuotaSource | undefined },
-    ...(canStar ? [{ id: STARRED, label: t("已收藏"), title: t("已收藏"), lead: <Icon name="star" size={17} />, quota: undefined as QuotaSource | undefined }] : []),
+    { id: '', label: t("All"), title: t("All models"), lead: <Icon name="grid" size={17} />, quota: undefined as QuotaSource | undefined },
+    ...(canStar ? [{ id: STARRED, label: t("Starred"), title: t("Starred"), lead: <Icon name="star" size={17} />, quota: undefined as QuotaSource | undefined }] : []),
     ...Array.from(providers, ([id, name]) => {
       const quota = readsPlans ? planSourceOf(id) : undefined
       const hasQuota = quota && plans.includes(quota)
@@ -109,7 +109,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   return <>
     <div className="cete_model_columns" ref={columns}>
       <div className="cete_model_rail">
-        <div className="cete_rail_tabs" role="radiogroup" aria-orientation="vertical" aria-label={t("服务商")}
+        <div className="cete_rail_tabs" role="radiogroup" aria-orientation="vertical" aria-label={t("Providers")}
           onKeyDown={event => {
             if (event.key === 'Escape' && hoveredPlan) {
               event.preventDefault()
@@ -150,7 +150,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
       <div className="cete_model_main">
         <label className="cete_model_search">
           <Icon name="search" size={15} />
-          <input type="search" value={query} aria-label={t("搜索模型")} placeholder={t("搜索模型")} spellCheck={false}
+          <input type="search" value={query} aria-label={t("Search models")} placeholder={t("Search models")} spellCheck={false}
             onChange={event => setQuery(event.target.value)}
             onKeyDown={event => {
               if (event.nativeEvent.isComposing || choice.busy) return
@@ -164,10 +164,10 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
         </label>
         <div className="cete_model_list" data-glide="" ref={list}>
           {!source && !needle && fallback && <div className="cete_menu_row cete_model_row" data-on={followsDefault || undefined}>
-            <button type="button" className="cete_model_option" aria-pressed={followsDefault} aria-label={t("跟随默认")}
+            <button type="button" className="cete_model_option" aria-pressed={followsDefault} aria-label={t("Use the default")}
               disabled={choice.busy} onClick={() => void choice.choose()}>
               <i>{followsDefault && <Icon name="check" size={15} strokeWidth={2.2} />}</i>
-              <span>{t("跟随默认")}</span><small>{modelName(fallback)}</small>
+              <span>{t("Use the default")}</span><small>{modelName(fallback)}</small>
             </button>
           </div>}
           {Array.from(Map.groupBy(shown, item => item.provider), ([id, items]) =>
@@ -177,13 +177,13 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
                 fast={fast && item === current && Boolean(item.fast)} choice={choice} used={item === current} standard={item === fallback}
                 starred={canStar ? starredModels.includes(keyOf(item)) : undefined} star={() => star(item)} />)}
             </div>)}
-          {!shown.length && <Empty fill>{source === STARRED && !needle ? t("点模型右侧的星标，常用的模型就会出现在这里。") : t("没有匹配的模型")}</Empty>}
+          {!shown.length && <Empty fill>{source === STARRED && !needle ? t("Star a model on its right to keep it here.") : t("No matching models")}</Empty>}
         </div>
       </div>
       {hoveredPlan && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)} side={planSide}
         onEnter={() => showPlan(hoveredPlan, true)} onLeave={() => showPlan()} />}
     </div>
-    {failed && <Notice tone="error">{t("设置未保存")}</Notice>}
+    {failed && <Notice tone="error">{t("Settings not saved")}</Notice>}
   </>
 }
 
@@ -200,11 +200,11 @@ function ModelRow({ item, on, used, standard, fast, starred, star, choice }: {
       <i>{on && <Icon name="check" size={15} strokeWidth={2.2} />}</i>
       <span>{name}</span>
       {fast && <Icon name="bolt" size={14} className="cete_fast_mark" />}
-      {standard && <small>{t("默认")}</small>}
-      {!item.available && <small>{t("未配置凭据")}</small>}
+      {standard && <small>{t("Default")}</small>}
+      {!item.available && <small>{t("No credentials")}</small>}
     </button>
     {starred !== undefined && <button type="button" className="cete_model_star" data-aside="" aria-pressed={starred} onClick={star}
-      aria-label={t("收藏 {name}", { name })} title={starred ? t("取消收藏") : t("收藏")}><Icon name="star" size={15} /></button>}
+      aria-label={t("Star {name}", { name })} title={starred ? t("Remove star") : t("Star")}><Icon name="star" size={15} /></button>}
     {item.available && <ModelLevel item={item} name={name} used={used} choice={choice} />}
   </div>
 }
@@ -226,7 +226,7 @@ function ModelLevel({ item, name, used, choice }: { item: AvailableModelInfo; na
   const end = () => { drag.current = undefined; setPreview(undefined) }
   return <>
     <button type="button" className="cete_model_level" data-aside="" data-on={used || undefined} disabled={choice.busy}
-      popoverTarget={id} aria-haspopup="dialog" title={t("调整推理强度")} aria-label={t("{name} 的推理强度：{level}", { name, level: level.name })}
+      popoverTarget={id} aria-haspopup="dialog" title={t("Change the reasoning effort")} aria-label={t("Reasoning effort of {name}: {level}", { name, level: level.name })}
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return
         document.getElementById(id)?.togglePopover()
@@ -259,7 +259,7 @@ function ModelLevel({ item, name, used, choice }: { item: AvailableModelInfo; na
       <ReasoningWaves level={level.id} levels={levels.map(option => option.id)} />
       <span>{level.name}</span>
     </button>
-    <Popover id={id} align="end" className="cete_model_menu cete_effort_menu" label={t("{name} 的推理强度：{level}", { name, level: level.name })}
+    <Popover id={id} align="end" className="cete_model_menu cete_effort_menu" label={t("Reasoning effort of {name}: {level}", { name, level: level.name })}
       onChange={open => { if (!open) end() }}>
       {() => <EffortDial busy={choice.busy} held={drag.current?.moved} preview={preview} setPreview={setPreview} close={() => closePopover(id)}
         config={{ options: levels, selected: levels[saved]!.id, inherited: !used, select }} />}

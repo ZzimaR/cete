@@ -20,9 +20,9 @@ export function PageHeader({ icon, lead, title, subtitle, bottomBar, children }:
     <header className="cete_header cete_page_head" data-window-drag="">
       <div className="cete_header_left" data-window-drag-controls="">
         {chrome && !chrome.sidebarOpen && (
-          <button type="button" className="cete_icon_btn" title={t("展开侧栏")} aria-label={t("展开侧栏")} onClick={chrome.openSidebar}>
+          <button type="button" className="cete_icon_btn" title={t("Expand sidebar")} aria-label={t("Expand sidebar")} onClick={chrome.openSidebar}>
             <Icon name="sidebar" size={16} />
-            {chrome.hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
+            {chrome.hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("Unread messages")} />}
           </button>
         )}
         {lead}

@@ -9,11 +9,11 @@ import { t } from '../../i18n/index.ts'
 type Action = 'pause' | 'resume' | 'cancel' | 'download'
 
 function progress(goal: GoalRecord) {
-  if (goal.status === 'completed') return t("已完成")
-  if (goal.status === 'cancelled') return t("已取消")
+  if (goal.status === 'completed') return t("Completed")
+  if (goal.status === 'cancelled') return t("Canceled")
   const step = { current: goal.index + 1, total: goal.steps.length }
-  if (goal.status === 'paused') return t("已暂停 · 第 {current}/{total} 步", step)
-  return goal.phase === 'review' ? t("复核中 · 第 {current}/{total} 步", step) : t("执行中 · 第 {current}/{total} 步", step)
+  if (goal.status === 'paused') return t("Paused · Step {current}/{total}", step)
+  return goal.phase === 'review' ? t("Reviewing · Step {current}/{total}", step) : t("Working · Step {current}/{total}", step)
 }
 
 async function download(goal: GoalRecord) {
@@ -64,7 +64,7 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
   useEffect(() => () => onGoal(undefined), [onGoal])
   if (failed) return <div className="cete_notices">
     <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm"
-      onClick={() => setRevision(n => n + 1)}>{t("重试")}</button>}>{t("暂时无法读取工作室进度。")}</Notice>
+      onClick={() => setRevision(n => n + 1)}>{t("Retry")}</button>}>{t("Studio progress is temporarily unavailable.")}</Notice>
   </div>
   if (!goal) return null
   const active = goal.status === 'running' || goal.status === 'paused'
@@ -93,7 +93,7 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
   return <>
     <div className="cete_studio_progress" data-status={goal.status}>
       <div className="cete_studio_subject">
-        {goals.length > 1 ? <select className="cete_input" aria-label={t("工作室目标")} disabled={!!busy}
+        {goals.length > 1 ? <select className="cete_input" aria-label={t("Studio objective")} disabled={!!busy}
           value={goal.id} onChange={e => { setSelected(e.target.value); setError('') }}>
           {goals.map(row => <option key={row.id} value={row.id}>{row.objective}</option>)}
         </select> : <strong title={goal.objective}>{goal.objective}</strong>}
@@ -101,28 +101,28 @@ export function StudioProgress({ conversationId, sessionId, archived, onGoal }: 
       </div>
       {active && !archived && <>
         {goal.status === 'running' ? <button type="button" className="cete_btn cete_btn_sm" data-action="pause"
-          disabled={!!busy} onClick={() => void act('pause')}>{t("暂停")}</button>
+          disabled={!!busy} onClick={() => void act('pause')}>{t("Pause")}</button>
           : !exhausted && <button type="button" className="cete_btn cete_btn_sm" data-action="resume"
-            disabled={!!busy} onClick={() => void act('resume')}>{t("恢复")}</button>}
+            disabled={!!busy} onClick={() => void act('resume')}>{t("Resume")}</button>}
         <button type="button" className="cete_btn cete_btn_sm" data-action="cancel"
-          disabled={!!busy} onClick={() => setConfirm(goal.id)}>{t("取消")}</button>
+          disabled={!!busy} onClick={() => setConfirm(goal.id)}>{t("Cancel")}</button>
       </>}
       {goal.status === 'completed' && <button type="button" className="cete_btn cete_btn_sm" data-action="download"
-        disabled={!!busy} onClick={() => void act('download')}><Icon name="arrowDown" size={14} />{t("下载 ZIP")}</button>}
+        disabled={!!busy} onClick={() => void act('download')}><Icon name="arrowDown" size={14} />{t("Download ZIP")}</button>}
     </div>
     {goal.status === 'paused' && (exhausted || (goal.pauseReason !== 'user' && goal.detail)) &&
       <div className="cete_notices"><Notice tone="warning" title={exhausted && goal.feedback ? t(goal.feedback) : undefined}>{exhausted
-        ? t("剩余 {count} 回合，完成并复核至少还需 {needed} 回合。可在进度中查看已有记录。", { count: remaining, needed })
+        ? t("Turns left: {count}. Finishing and reviewing the work requires at least {needed}. Open previous work below.", { count: remaining, needed })
         : t(goal.detail!)}</Notice></div>}
     {goal.status === 'paused' && !exhausted && !archived && <label className="cete_studio_guidance">
-      {t("补充要求（可选） · 剩余 {count} 回合", { count: remaining })}
+      {t("Additional instructions (optional) · Turns left: {count}", { count: remaining })}
       <textarea className="cete_textarea" rows={2} maxLength={1200} disabled={!!busy} value={guidance}
-        placeholder={t("恢复时发送给模型，适用于后续步骤")}
+        placeholder={t("Sent to the model for the remaining steps when you resume")}
         onChange={e => setRevisionNote({ id: goal.id, text: e.target.value })} />
     </label>}
     {error && <div className="cete_notices"><Notice tone="error" onClose={() => setError('')}>{error}</Notice></div>}
-    {confirm === goal.id && active && <ConfirmDialog title={t("取消工作室任务？")} message={t("取消后无法继续此任务。")}
-      confirmLabel={t("确认取消")} cancelLabel={t("返回")} busy={!!busy}
+    {confirm === goal.id && active && <ConfirmDialog title={t("Cancel the studio task?")} message={t("You cannot resume this task after canceling it.")}
+      confirmLabel={t("Confirm cancellation")} cancelLabel={t("Back")} busy={!!busy}
       onCancel={() => setConfirm(undefined)} onConfirm={() => void act('cancel')} />}
   </>
 }

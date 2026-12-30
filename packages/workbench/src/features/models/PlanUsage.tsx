@@ -30,13 +30,13 @@ export function usePlans() {
 const planLogos: Record<QuotaSource, { light: string; dark?: string }> = { codex: logos.chatgpt!, antigravity: antigravityOutline }
 
 function windowName(name: string) {
-  if (name === '10080' || /^weekly\b/i.test(name)) return t("每周额度")
-  if (name === 'primary') return t("主要限额")
-  if (name === 'secondary') return t("次要限额")
-  if (/^(5|five)[- ]hour/i.test(name)) return t("{count} 小时额度", { count: 5 })
+  if (name === '10080' || /^weekly\b/i.test(name)) return t("Weekly limit")
+  if (name === 'primary') return t("quota::Primary")
+  if (name === 'secondary') return t("Secondary")
+  if (/^(5|five)[- ]hour/i.test(name)) return t("{count}-hour limit", { count: 5 })
   if (!/^\d+$/.test(name)) return name
   const minutes = Number(name)
-  return minutes % 60 ? t("{count} 分钟额度", { count: minutes }) : t("{count} 小时额度", { count: minutes / 60 })
+  return minutes % 60 ? t("{count}-minute limit", { count: minutes }) : t("{count}-hour limit", { count: minutes / 60 })
 }
 
 /** What is left, so the bar gets shorter as the plan is used. */
@@ -74,16 +74,16 @@ export function usePlanUsage(source: QuotaSource | undefined) {
 
 /** Every limit with what is left of it and when it starts over. */
 export function PlanLimits({ source, rows }: { source: QuotaSource; rows: ReturnType<typeof usePlanUsage> }) {
-  if (!rows) return <p className="cete_quota_empty">{rows !== null ? t("查询中…")
-    : source === 'codex' ? t("还没有读到余量。安装 Codex 应用并登录同一个账号后，这里会显示。") : t("没有读到余量。请确认本机客户端已安装并登录。")}</p>
+  if (!rows) return <p className="cete_quota_empty">{rows !== null ? t("quota::Checking…")
+    : source === 'codex' ? t("Nothing to show yet. Install the Codex app and sign in to the same account to see your limits here.") : t("No limits were found. Check that the local app is installed and signed in.")}</p>
   return <div className="cete_quota_groups">{Array.from(Map.groupBy(rows, row => row.group), ([name, list]) => <section key={name}>
     {name.toLowerCase() !== source && <h5>{name}</h5>}
     {list.map((row, index) => <div key={index} className="cete_quota_window">
       <span>{windowName(row.name)}</span>
-      {currentLimit(row) ? <b>{t("剩余 {amount}", { amount: limitAmount(row.remaining) })}</b> : <b>—</b>}
+      {currentLimit(row) ? <b>{t("{amount} left", { amount: limitAmount(row.remaining) })}</b> : <b>—</b>}
       <Meter value={currentLimit(row) ? row.remaining : 0} />
-      <small title={row.resetAt ? formatTime(row.resetAt) : undefined}>{!currentLimit(row) ? t("等待额度更新")
-        : row.resetAt ? t("{time}后重置", { time: timeLeft(row.resetAt) }) : t("暂无重置时间")}</small>
+      <small title={row.resetAt ? formatTime(row.resetAt) : undefined}>{!currentLimit(row) ? t("Awaiting quota update")
+        : row.resetAt ? t("Resets in {time}", { time: timeLeft(row.resetAt) }) : t("No reset time")}</small>
     </div>)}
   </section>)}</div>
 }
@@ -113,6 +113,6 @@ export function PlanDetailPanel({ source, rows, side = 'right', onEnter, onLeave
   return <div className="cete_plan_detail" data-side={side} onMouseEnter={onEnter} onMouseLeave={onLeave}>
     <strong>{planNames[source]}</strong>
     <PlanLimits source={source} rows={rows} />
-    {source === 'codex' && <p>{t("数据读取自本机 Codex 应用。")}</p>}
+    {source === 'codex' && <p>{t("Read from the Codex app on this computer.")}</p>}
   </div>
 }

@@ -31,13 +31,13 @@ export function StorageOptions({ status, statusError, onChanged }: {
       })
       setCleanupConfirm(null)
       onChanged()
-      if (cleanupConfirm === 'history') setCleanupNotice(t("已清理 {count} 条对话记录", { count: res.historyCleared }))
-      else if (cleanupConfirm === 'attachments') setCleanupNotice(t("已清理 {count} 个附件缓存", { count: res.attachmentsCleared }))
-      else setCleanupNotice(t("已清理 {count} 个托管工作目录", { count: res.workspacesCleared }))
+      if (cleanupConfirm === 'history') setCleanupNotice(t("Conversation messages cleared: {count}", { count: res.historyCleared }))
+      else if (cleanupConfirm === 'attachments') setCleanupNotice(t("Cached attachments cleared: {count}", { count: res.attachmentsCleared }))
+      else setCleanupNotice(t("Managed folders cleared: {count}", { count: res.workspacesCleared }))
       setTimeout(() => setCleanupNotice(''), 3500)
     } catch (err) {
       setCleanupConfirm(null)
-      setCleanupNotice(t("清理失败：{error}", { error: err instanceof Error ? err.message : String(err) }))
+      setCleanupNotice(t("Cleanup failed: {error}", { error: err instanceof Error ? err.message : String(err) }))
     } finally {
       setCleaningUp(false)
     }
@@ -48,55 +48,55 @@ export function StorageOptions({ status, statusError, onChanged }: {
     setCleanupConfirm('workspaces')
     void ceteApi.measureWorkspaces().then(setWorkspaceUse, () => setWorkspaceUse('unknown'))
   }
-  const workspaceMessage = workspaceUse === undefined ? t("正在统计文件…")
-    : workspaceUse === 'unknown' ? t("无法统计文件数量。继续将永久删除智能体在托管目录中创建的全部文件。")
-    : !workspaceUse.files ? t("托管目录里没有文件。")
-    : t("将永久删除智能体创建的 {count} 个文件（{size}），你自己指定的项目目录不受影响。需要保留的内容请先从这里复制：{path}", {
+  const workspaceMessage = workspaceUse === undefined ? t("Counting files…")
+    : workspaceUse === 'unknown' ? t("The files could not be counted. Continuing permanently deletes everything your agents created in managed folders.")
+    : !workspaceUse.files ? t("There are no files in the managed folders.")
+    : t("This permanently deletes {count} files your agents created ({size}). Your own project folders are not affected. Copy anything you want to keep first, from: {path}", {
       count: workspaceUse.files + (workspaceUse.partial ? '+' : ''), size: fileSize(workspaceUse.bytes), path: workspaceUse.path,
     })
 
   const CLEANUP_META: Record<CleanupTarget, { title: string; message: string; confirmLabel: string }> = {
     history: {
-      title: t("清理全部对话历史"),
-      message: t("将清空所有智能体与群聊的历史对话记录（不会删除智能体本身）。此操作无法撤销。"),
-      confirmLabel: t("确认清理历史"),
+      title: t("Clear all session history"),
+      message: t("This clears the history of every agent and room. The agents themselves are kept. This cannot be undone."),
+      confirmLabel: t("confirm::Clear history"),
     },
     attachments: {
-      title: t("清理附件缓存"),
-      message: t("将删除所有已上传的图片与文件附件缓存。历史消息中的附件将无法再预览。"),
-      confirmLabel: t("确认清理附件"),
+      title: t("Clear attachment cache"),
+      message: t("This deletes every cached image and file. Attachments in past messages can no longer be previewed."),
+      confirmLabel: t("confirm::Clear attachments"),
     },
     workspaces: {
-      title: t("清理全部托管工作目录"),
+      title: t("Clear all managed working directories"),
       message: workspaceMessage,
-      confirmLabel: t("确认清理工作区"),
+      confirmLabel: t("confirm::Clear workspace"),
     },
   }
 
-  const reading = statusError || t("正在读取…")
+  const reading = statusError || t("Reading…")
   return <>
-    <SettingGroup title={t("清理")} note={t("仅清理 Cete 托管目录，不会影响外部自定义路径")}>
+    <SettingGroup title={t("Clean up")} note={t("Only Cete-managed directories are cleared. Custom external paths are left alone.")}>
       {cleanupNotice && <div className="cete_set_block"><Notice>{cleanupNotice}</Notice></div>}
-      <SettingRow label={t("对话历史")} hint={t("清空全部智能体与群聊的历史消息")}>
-        <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>{t("清理历史")}</button>
+      <SettingRow label={t("Session history")} hint={t("Clear the history of all agents and rooms")}>
+        <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('history')}>{t("Clear history")}</button>
       </SettingRow>
-      <SettingRow label={t("附件缓存")} hint={t("删除已上传的图片与文件附件缓存")}>
-        <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('attachments')}>{t("清理附件")}</button>
+      <SettingRow label={t("Attachment cache")} hint={t("Delete cached images and files")}>
+        <button type="button" className="cete_btn cete_btn_danger" onClick={() => setCleanupConfirm('attachments')}>{t("Clear attachments")}</button>
       </SettingRow>
-      <SettingRow label={t("托管工作区")} hint={t("清空智能体在 Cete 托管目录中创建的文件")}>
-        <button type="button" className="cete_btn cete_btn_danger" onClick={askWorkspaceCleanup}>{t("清理工作区")}</button>
+      <SettingRow label={t("Managed workspace")} hint={t("Delete files your agents created in Cete-managed folders")}>
+        <button type="button" className="cete_btn cete_btn_danger" onClick={askWorkspaceCleanup}>{t("Clear workspace")}</button>
       </SettingRow>
     </SettingGroup>
-    <SettingGroup title={t("运行状态")}>
-      <SettingRow label={t("内容")}><span className="cete_set_value">{status
-        ? t("{bots} 个智能体 · {rooms} 个群聊 · {skills} 个技能 · {models} 个模型", {
+    <SettingGroup title={t("Run status")}>
+      <SettingRow label={t("Contents")}><span className="cete_set_value">{status
+        ? t("{bots} agents · {rooms} rooms · {skills} skills · {models} models", {
           bots: status.botsCount, rooms: status.roomsCount, skills: status.skillsCount, models: status.models.length,
         }) : reading}</span></SettingRow>
       {status && <>
-        <SettingRow label={t("默认模型")}><span className="cete_set_value">{status.defaultSelection ? modelLabel(status.defaultSelection.model) : t("未设置")}</span></SettingRow>
-        <SettingRow label={t("数据目录")} hint={<code>{status.dataDir}</code>}>
+        <SettingRow label={t("Default model")}><span className="cete_set_value">{status.defaultSelection ? modelLabel(status.defaultSelection.model) : t("Not set")}</span></SettingRow>
+        <SettingRow label={t("Data directory")} hint={<code>{status.dataDir}</code>}>
           <button type="button" className="cete_btn" onClick={() => void window.ceteDesktop.openDataFolder().then(() => setFolderError(false), () => setFolderError(true))}>
-            {folderError ? t("打不开，请重试") : t("打开文件夹")}</button></SettingRow>
+            {folderError ? t("Could not open, try again") : t("Open folder")}</button></SettingRow>
       </>}
     </SettingGroup>
     {cleanupConfirm && <ConfirmDialog

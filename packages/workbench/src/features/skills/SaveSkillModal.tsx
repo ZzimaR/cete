@@ -47,7 +47,7 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
       })
       .catch(err => {
         if (ac.signal.aborted) return
-        setError(t("自动提炼草稿失败（可手动编辑）：{error}", { error: err instanceof Error ? err.message : String(err) }))
+        setError(t("Could not draft automatically (you can still edit manually): {error}", { error: err instanceof Error ? err.message : String(err) }))
         setInstructions(fallbackText.slice(0, 4000))
       })
       .finally(() => {
@@ -93,76 +93,76 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
   }
 
   return (
-    <Dialog className="cete_workspace_modal" label={t("从对话创建技能")} busy={saving} onClose={onClose}>
+    <Dialog className="cete_workspace_modal" label={t("Create skill from session")} busy={saving} onClose={onClose}>
       <form onSubmit={handleSubmit}>
-        <DialogHead title={t("从对话创建技能")} busy={saving} onClose={onClose} />
+        <DialogHead title={t("Create skill from session")} busy={saving} onClose={onClose} />
         <div className="cete_modal_body">
           <div className="cete_field">
-            <span className="cete_label">{t("提取范围")}</span>
-            <Tabs kind="choice" label={t("提取范围")} value={scope} onChange={setScope} disabled={loading}
-              items={[{ id: 'turn', label: t("当前任务（推荐）") }, { id: 'recent3', label: t("最近 3 轮对话") }]} />
+            <span className="cete_label">{t("Extract from")}</span>
+            <Tabs kind="choice" label={t("Extract from")} value={scope} onChange={setScope} disabled={loading}
+              items={[{ id: 'turn', label: t("Current task (recommended)") }, { id: 'recent3', label: t("Last 3 turns") }]} />
           </div>
           {loading ? (
-            <p className="cete_hint" role="status">{t("已本地脱敏潜在密钥，正在结合选定对话提炼可复用技能草稿…")}</p>
+            <p className="cete_hint" role="status">{t("Possible secrets were redacted locally. Drafting a reusable skill from the selected session…")}</p>
           ) : null}
           {error ? <Notice tone="error">{error}</Notice> : null}
           <fieldset className="cete_extensions" disabled={loading || saving}>
           <div className="cete_field_grid">
             <label className="cete_field">
-              {t("技能名称")}
-              <input className="cete_input" required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder={t("例如：竞品分析报告")} />
+              {t("Skill name")}
+              <input className="cete_input" required maxLength={80} value={name} onChange={e => setName(e.target.value)} placeholder={t("For example: competitor analysis report")} />
             </label>
             <label className="cete_field">
-              {t("适用场景")}
-              <input className="cete_input" maxLength={200} value={description} onChange={e => setDescription(e.target.value)} placeholder={t("何时使用该技能")} />
+              {t("When to use")}
+              <input className="cete_input" maxLength={200} value={description} onChange={e => setDescription(e.target.value)} placeholder={t("When to use this skill")} />
             </label>
           </div>
           <div className="cete_field_grid">
             <div className="cete_field">
-              <span className="cete_label">{t("触发关键词")}</span>
+              <span className="cete_label">{t("Trigger keywords")}</span>
               <TagChipsInput
-                ariaLabel={t("触发关键词")}
+                ariaLabel={t("Trigger keywords")}
                 values={triggers}
                 onChange={setTriggers}
-                placeholder={t("例如：竞品、市场调研（回车添加）")}
+                placeholder={t("e.g. competitors, market research (Enter to add)")}
               />
             </div>
             <div className="cete_field">
-              <span className="cete_label">{t("标签")}</span>
+              <span className="cete_label">{t("Tags")}</span>
               <TagChipsInput
-                ariaLabel={t("标签")}
+                ariaLabel={t("Tags")}
                 values={tags}
                 onChange={setTags}
-                placeholder={t("例如：产品、分析（回车添加）")}
+                placeholder={t("e.g. product, analysis (Enter to add)")}
               />
             </div>
           </div>
           <label className="cete_field">
-            {t("执行步骤与方法")}
+            {t("Steps and methods")}
             <textarea className="cete_textarea" required rows={6} maxLength={24000} value={instructions} onChange={e => setInstructions(e.target.value)} />
           </label>
           <div className="cete_field_grid">
             <label className="cete_field">
-              {t("输出格式（可选）")}
+              {t("Output format (optional)")}
               <textarea className="cete_textarea" rows={2} value={outputFormat} onChange={e => setOutputFormat(e.target.value)} />
             </label>
             <label className="cete_field">
-              {t("验证要求（每行一条，可选）")}
+              {t("Checks (optional, one per line)")}
               <textarea className="cete_textarea" rows={2} value={validationText} onChange={e => setValidationText(e.target.value)} />
             </label>
           </div>
           {conversation.kind === 'bot' ? (
             <label className="cete_member_row">
               <input type="checkbox" checked={bindToCurrentBot} onChange={e => setBindToCurrentBot(e.target.checked)} />
-              {t("同时为「{name}」启用（默认智能匹配）", { name: conversation.name })}
+              {t("Also enable for {name} with automatic matching", { name: conversation.name })}
             </label>
           ) : null}
           </fieldset>
         </div>
         <div className="cete_modal_foot">
-          <button type="button" className="cete_btn cete_btn_subtle" disabled={saving} onClick={onClose}>{t("取消")}</button>
+          <button type="button" className="cete_btn cete_btn_subtle" disabled={saving} onClick={onClose}>{t("Cancel")}</button>
           <button type="submit" className="cete_btn cete_btn_primary" disabled={saving || loading || !name.trim() || !instructions.trim()}>
-            {saving ? t("保存中...") : t("保存技能")}
+            {saving ? t("Saving...") : t("Save skill")}
           </button>
         </div>
       </form>

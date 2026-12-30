@@ -27,7 +27,7 @@ export function PluginDetail({ mark, name, summary, facts, back, actions, childr
   back: () => void; actions?: ReactNode; children?: ReactNode
 }) {
   return <section className="cete_plugin_detail" aria-label={name}>
-    <button type="button" className="cete_text_action" onClick={back}><Icon name="arrowLeft" size={14} />{t("返回插件列表")}</button>
+    <button type="button" className="cete_text_action" onClick={back}><Icon name="arrowLeft" size={14} />{t("All plugins")}</button>
     <header>
       {mark}
       <div><h3>{name}</h3><p>{summary}</p></div>

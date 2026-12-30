@@ -21,7 +21,7 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
       <FileLabel path={file} />
     </button> : <span key={file}>{file}</span>)
   return <div className="cete_delivery_files">
-    {files.length > 3 ? <details><summary><Icon name="chevronRight" size={14} />{t("{count} 个文件", { count: files.length })}</summary>{list}</details> : list}
+    {files.length > 3 ? <details><summary><Icon name="chevronRight" size={14} />{t("{count} files", { count: files.length })}</summary>{list}</details> : list}
   </div>
 }
 
@@ -58,24 +58,24 @@ export function FilePreview({ selection }: { selection: Selection }) {
     setCopied(ok)
     timer.current = setTimeout(() => setCopied(undefined), 1800)
   }
-  const copyLabel = copied === undefined ? t("复制原文") : copied ? t("已复制") : t("复制失败")
+  const copyLabel = copied === undefined ? t("Copy source") : copied ? t("Copied") : t("Copy failed")
   const count = text ? text.split('\n').length : 0
   return <>
     {image && text ? <div className="cete_file_doc"><img className="cete_raster" alt={file} src={text} /></div>
       : text == null || !text.length ? <div className="cete_file_notice" role="status">
-      {text === undefined ? t("加载中…") : text === '' ? t("文件为空")
-        : imageName.test(file) ? t("无法预览图片，请确认版本一致且不超过 4 MiB。")
-        : delivery ? t("无法预览。请确认文件与验收时一致，且为不超过 256 KiB 的 UTF-8 文本。")
-        : t("无法预览。请确认文件仍在工作目录中，且为不超过 256 KiB 的 UTF-8 文本。")}
-      {text !== undefined && <button type="button" className="cete_icon_btn" onClick={reload} title={t("刷新")}><Icon name="refresh" /></button>}
+      {text === undefined ? t("Loading…") : text === '' ? t("Empty file")
+        : imageName.test(file) ? t("Image unavailable. Check the version and the 4 MiB size limit.")
+        : delivery ? t("Preview unavailable. The file must match the reviewed version and be UTF-8 text up to 256 KiB.")
+        : t("Preview unavailable. Check that the file is still in the working folder and is UTF-8 text up to 256 KiB.")}
+      {text !== undefined && <button type="button" className="cete_icon_btn" onClick={reload} title={t("Refresh")}><Icon name="refresh" /></button>}
     </div> : <>
       <div className="cete_file_tools">
         {markdown || csv ? <div className="cete_file_modes">
-          <button type="button" aria-pressed={rendered} onClick={() => setSource(false)}>{t("预览")}</button>
-          <button type="button" aria-pressed={source} onClick={() => setSource(true)}>{t("源码")}</button>
+          <button type="button" aria-pressed={rendered} onClick={() => setSource(false)}>{t("Preview")}</button>
+          <button type="button" aria-pressed={source} onClick={() => setSource(true)}>{t("code::Source")}</button>
         </div> : <span>{name}</span>}
-        {!rendered && <button type="button" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(!wrap)}><Icon name="wrap" size={15} /></button>}
-        <button type="button" onClick={reload} aria-label={t("刷新")} title={t("刷新")}><Icon name="refresh" size={14} /></button>
+        {!rendered && <button type="button" aria-pressed={wrap} aria-label={t("Wrap lines")} title={t("Wrap lines")} onClick={() => setWrap(!wrap)}><Icon name="wrap" size={15} /></button>}
+        <button type="button" onClick={reload} aria-label={t("Refresh")} title={t("Refresh")}><Icon name="refresh" size={14} /></button>
         <button type="button" onClick={copy} aria-label={copyLabel} title={copyLabel}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
       </div>
       {rendered && csv ? <CsvTable text={text} /> : rendered ? <div className="cete_file_doc" tabIndex={0}>
@@ -85,8 +85,8 @@ export function FilePreview({ selection }: { selection: Selection }) {
         <SourceLines text={text} lang={lang} numbered />
       </pre>}
       <footer>
-        <span>{delivery ? t("只读 · 文件与验收时一致") : t("只读 · 当前工作区版本")}</span>
-        <span>{t("{count} 行", { count })}</span><span>UTF-8</span>
+        <span>{delivery ? t("Read only · Matches the reviewed file") : t("Read only · Current workspace version")}</span>
+        <span>{t("Lines: {count}", { count })}</span><span>UTF-8</span>
       </footer>
     </>}
   </>

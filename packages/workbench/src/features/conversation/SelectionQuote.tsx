@@ -66,5 +66,5 @@ export function SelectionQuote({ onQuote }: { onQuote: (messageId: string, text:
       onQuote(picked.messageId, picked.text)
       document.getSelection()?.removeAllRanges()
       setPicked(undefined)
-    }}><Icon name="quote" size={14} />{t("引用追问")}</button>
+    }}><Icon name="quote" size={14} />{t("Quote and ask")}</button>
 }

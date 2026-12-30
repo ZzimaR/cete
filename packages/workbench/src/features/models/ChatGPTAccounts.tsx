@@ -17,13 +17,13 @@ export function ChatGPTWelcome() {
     localStorage.setItem(welcomeKey, '1')
     setSeen(true)
   }
-  const title = t("正在使用你的 ChatGPT 方案")
+  const title = t("You're using your ChatGPT plan")
   return <Dialog className="cete_provider_dialog cete_account_welcome" label={title} onClose={close}>
     <div className="cete_modal_body cete_plan_intro">
       <ProviderMark id="chatgpt" name="ChatGPT" />
       <strong>{title}</strong>
-      <p>{t("选用 ChatGPT 模型时，符合条件的请求会使用方案里的额度或积分。你可以在 ChatGPT 设置中管理用量。")}</p>
-      <button type="button" className="cete_btn cete_btn_primary" data-autofocus onClick={close}>{t("知道了")}</button>
+      <p>{t("With a ChatGPT model, eligible requests use the usage or credits in your plan. You can manage usage in ChatGPT settings.")}</p>
+      <button type="button" className="cete_btn cete_btn_primary" data-autofocus onClick={close}>{t("Got it")}</button>
     </div>
   </Dialog>
 }
@@ -32,14 +32,14 @@ type Problem = ChatGPTFailure | 'local' | 'disabled' | 'error'
 
 export function chatGPTNote(problem: Problem) {
   return {
-    local: t("已在本机退出。远端撤销未确认，可在 ChatGPT 设置中断开连接。"),
-    disabled: t("已登录，尚未允许使用 ChatGPT 方案。可重新授权或使用其他服务商。"),
-    storage: t("无法读取或保存 ChatGPT 登录信息。请检查系统密钥存储和文件权限。"),
-    authorization: t("未收到有效的浏览器授权。请重新登录并在浏览器中完成授权。"),
-    exchange: t("无法获取 ChatGPT 访问令牌。请检查网络后重新登录。"),
-    identity: t("无法验证 ChatGPT 账号。请检查系统时间，并用同一账号重新登录。"),
-    models: t("已登录，但未能加载可用模型。请检查方案权限后重试。"),
-    error: t("操作未完成，请重试。"),
+    local: t("Signed out locally. Remote revocation was not confirmed. Disconnect in ChatGPT settings."),
+    disabled: t("Signed in without plan access. Reauthorize or choose a different provider."),
+    storage: t("Could not read or save your ChatGPT sign-in. Check secure storage and file permissions."),
+    authorization: t("Browser authorization did not complete. Sign in again and finish in your browser."),
+    exchange: t("Could not get a ChatGPT access token. Check your connection and sign in again."),
+    identity: t("Could not verify your ChatGPT account. Check your system clock and sign in again with the same account."),
+    models: t("Signed in, but no models could be loaded. Check your plan access and try again."),
+    error: t("Could not finish. Please try again."),
   }[problem]
 }
 
@@ -67,17 +67,17 @@ export function ChatGPTAccounts({ state, onManage }: { state?: ChatGPTState; onM
   }
   const problem = notice && <Notice tone={notice === 'local' || notice === 'disabled' ? 'warning' : 'error'}>{chatGPTNote(notice)}</Notice>
   const waiting = pending?.kind === 'login' && <div className="cete_plan_waiting" role="status">
-    <span className="cete_spinner" /><span>{t("请在浏览器中完成授权…")}</span>
-    <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("取消")}</button>
+    <span className="cete_spinner" /><span>{t("Finish signing in in your browser…")}</span>
+    <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("Cancel")}</button>
   </div>
   if (!accounts.length) return <div className="cete_plan_intro">
     <ProviderMark id="chatgpt" name="ChatGPT" />
-    <strong>{t("使用你的 ChatGPT 方案")}</strong>
-    <p>{t("在 Cete 中使用方案包含的额度或积分，不需要 API 密钥。")}</p>
+    <strong>{t("Use your ChatGPT plan")}</strong>
+    <p>{t("Use the usage or credits in your plan with Cete. No API key needed.")}</p>
     {problem}
     {waiting || <button type="button" className="cete_btn cete_btn_primary" data-oai-siwc-button="" onClick={() => void run({ kind: 'login' })}>
       <img src={logos.chatgpt!.dark} alt="" data-swap="" /><img src={logos.chatgpt!.light} alt="" data-dark="" />Continue with ChatGPT</button>}
-    <small>{t("登录信息由系统加密，只保存在这台电脑上。")}</small>
+    <small>{t("Your sign-in is encrypted by the system and stays on this computer.")}</small>
   </div>
   const active = state?.active
   return <div className="cete_accounts">
@@ -86,22 +86,22 @@ export function ChatGPTAccounts({ state, onManage }: { state?: ChatGPTState; onM
       const label = name === 'ChatGPT' || accounts.some(other => other.client !== client && other.name === name)
         ? name + ' · ' + client.slice(-6) : name
       const login = () => void run({ kind: 'login', client })
-      const [title, act] = signedIn && direct ? [t("切换"), () => void run({ kind: 'select', client })] as const
-        : [signedIn ? t("重新授权") : t("登录"), login] as const
+      const [title, act] = signedIn && direct ? [t("Switch"), () => void run({ kind: 'select', client })] as const
+        : [signedIn ? t("Reauthorize") : t("Sign in"), login] as const
       return <li className="cete_account" key={client} role="group" aria-label={label} data-on={on || undefined}>
         <i aria-hidden="true">{[...label][0]?.toUpperCase()}</i>
         <span><strong title={label}>{label}</strong>
-          <small>{on ? t("正在使用") : !signedIn ? t("已退出") : direct ? t("已登录") : t("未授权使用方案额度")}</small>
+          <small>{on ? t("Active") : !signedIn ? t("Signed out") : direct ? t("Signed in") : t("Plan access not granted")}</small>
         </span>
         {!on && <button className="cete_btn cete_btn_sm" disabled={!!pending} type="button" onClick={act}>{title}</button>}
-        {signedIn && <MenuButton label={t("管理账号")} disabled={!!pending}>{() => <>
-          {direct && <MenuItem icon="refresh" onClick={login}>{t("重新授权")}</MenuItem>}
-          <MenuItem icon="close" onClick={() => void run({ kind: 'logout', client })}>{t("退出登录")}</MenuItem>
+        {signedIn && <MenuButton label={t("Manage account")} disabled={!!pending}>{() => <>
+          {direct && <MenuItem icon="refresh" onClick={login}>{t("Reauthorize")}</MenuItem>}
+          <MenuItem icon="close" onClick={() => void run({ kind: 'logout', client })}>{t("Sign out")}</MenuItem>
         </>}</MenuButton>}
       </li>
     })}</ul>
     {waiting || <button type="button" className="cete_text_action" disabled={!!pending} onClick={() => void run({ kind: 'login' })}>
-      <Icon name="plus" size={14} />{t("添加其他账号")}</button>}
+      <Icon name="plus" size={14} />{t("Add another account")}</button>}
     {problem}
   </div>
 }

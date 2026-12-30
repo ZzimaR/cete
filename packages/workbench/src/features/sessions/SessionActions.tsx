@@ -11,7 +11,7 @@ import { manuallyUnread, toggleUnread } from './useReadReceipts.ts'
 import { transcript } from './transcript.ts'
 
 const colors = ['err', 'peach', 'lamp', 'ok', 'sky', 'code-keyword', 'code-number']
-export const colorNames = ['红色', '橙色', '黄色', '绿色', '蓝色', '紫色', '粉色']
+export const colorNames = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink']
 
 function Dot({ color, title }: { color: number; title: string }) {
   return <i className="cete_label_dot" style={{ background: 'var(--cete-' + colors[color] + ')' }}
@@ -21,7 +21,7 @@ function Dot({ color, title }: { color: number; title: string }) {
 export function SessionMarks({ row }: { row: WorkSession }) {
   return <>{row.tags?.length ? <span className="cete_session_dots">{row.tags.map(tag =>
     <Dot key={tag.color} color={tag.color} title={tag.name || t(colorNames[tag.color]!)} />)}</span> : null}
-    {row.muted && <span title={t("免打扰")}><Icon name="moon" size={12} /></span>}</>
+    {row.muted && <span title={t("Mute notifications")}><Icon name="moon" size={12} /></span>}</>
 }
 
 export function SessionActions({ row, sessions, rename, busy }: {
@@ -31,24 +31,24 @@ export function SessionActions({ row, sessions, rename, busy }: {
   const request = (kind: NonNullable<WorkSessions['operation']>['kind']) => () => sessions.setOperation({ row, kind })
   return <div role="group">
     {!row.draft && <MenuItem icon="pin" onClick={() => sessions.pin(row.id)}>
-      {sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")}</MenuItem>}
-    <MenuItem icon="edit" disabled={row.id === sessions.key && sessions.pending} onClick={rename ?? request('rename')}>{t("重命名会话")}</MenuItem>
+      {sessions.pins.has(row.id) ? t("Unpin") : t("Pin")}</MenuItem>}
+    <MenuItem icon="edit" disabled={row.id === sessions.key && sessions.pending} onClick={rename ?? request('rename')}>{t("Rename session")}</MenuItem>
     {!row.draft && <>
-      <MenuItem icon="grid" onClick={request('tags')}>{t("颜色标签")}</MenuItem>
+      <MenuItem icon="grid" onClick={request('tags')}>{t("Color tags")}</MenuItem>
       {!!row.messageCount && !row.archivedAtMs && <MenuItem icon="mail" onClick={() => toggleUnread(id)}>
-        {manuallyUnread(id) ? t("标为已读") : t("标为未读")}</MenuItem>}
-      <MenuItem icon="moon" onClick={request('mute')}>{row.muted ? t("关闭免打扰") : t("免打扰")}</MenuItem>
-      <MenuItem icon="copy" disabled={busy} onClick={request('copy')}>{t("复制会话")}</MenuItem>
-      <MenuItem icon="arrowDown" onClick={request('export')}>{t("导出会话")}</MenuItem>
+        {manuallyUnread(id) ? t("Mark read") : t("Mark as unread")}</MenuItem>}
+      <MenuItem icon="moon" onClick={request('mute')}>{row.muted ? t("Unmute") : t("Mute notifications")}</MenuItem>
+      <MenuItem icon="copy" disabled={busy} onClick={request('copy')}>{t("Duplicate session")}</MenuItem>
+      <MenuItem icon="arrowDown" onClick={request('export')}>{t("Export session")}</MenuItem>
     </>}
     {!row.legacy && !row.draft && <MenuItem icon="archive" disabled={busy} onClick={request('archive')}>
-      {row.archivedAtMs ? t("恢复会话") : t("归档会话")}</MenuItem>}
+      {row.archivedAtMs ? t("Restore session") : t("Archive session")}</MenuItem>}
   </div>
 }
 
 async function duplicate(row: WorkSession) {
   const { targetId: botId, id: sessionId } = row
-  const title = t("{name} 副本", { name: sessionTitle(row).slice(0, 148) })
+  const title = t("{name} copy", { name: sessionTitle(row).slice(0, 148) })
   const last = (await ceteApi.getMessages(botId, 1, undefined, undefined, undefined, sessionId)).messages.at(-1)
   return last ? ceteApi.changeSession({ action: 'branch', botId, sessionId, title, messageId: last.id })
     : ceteApi.changeSession({ action: 'create', botId, title, contextMode: row.contextMode, project: row.project,
@@ -61,9 +61,9 @@ async function exportSession(row: WorkSession, format: 'md' | 'json', reasoning:
   const pages = [result.messages]
   while (result.hasMore) {
     const before = result.messages[0]?.seq
-    if (!before) throw Error(t("会话已改变，请重试。"))
+    if (!before) throw Error(t("The session changed. Try again."))
     result = await page(before)
-    if (!result.messages.length || result.messages.at(-1)!.seq >= before) throw Error(t("会话已改变，请重试。"))
+    if (!result.messages.length || result.messages.at(-1)!.seq >= before) throw Error(t("The session changed. Try again."))
     pages.push(result.messages)
   }
   return window.ceteDesktop.saveTranscript(format, transcript(sessionTitle(row), pages.reverse().flat(), { format, reasoning, tools }))
@@ -82,7 +82,7 @@ export function SessionOperation({ sessions, open, error }: {
   const [reasoning, setReasoning] = useState(false)
   const [tools, setTools] = useState(false)
   const once = useRef(false)
-  const title = kind === 'rename' ? t("重命名会话") : kind === 'tags' ? t("颜色标签") : t("导出会话")
+  const title = kind === 'rename' ? t("Rename session") : kind === 'tags' ? t("Color tags") : t("Export session")
   const immediate = kind === 'mute' || kind === 'copy' || kind === 'archive'
   async function run() {
     setBusy(true)
@@ -102,7 +102,7 @@ export function SessionOperation({ sessions, open, error }: {
       if (kind === 'export' && !await exportSession(row, format, reasoning, tools)) return
       close()
     } catch (err) {
-      const text = kind === 'export' ? t("导出失败，请检查文件权限后重试。") : String(err)
+      const text = kind === 'export' ? t("Export failed. Check file permissions and try again.") : String(err)
       if (immediate) { error(text); close() }
       else setProblem(text)
     } finally { setBusy(false) }
@@ -124,22 +124,22 @@ export function SessionOperation({ sessions, open, error }: {
             else next.delete(index)
             setTags(next)
           }} /><span aria-hidden="true"><Dot color={index} title={t(color)} /></span>{t(color)}</label>
-          <input className="cete_input" aria-label={t("{color}标签名称", { color: t(color) })} maxLength={32}
-            placeholder={t("自定义名称")} value={tags.get(index) ?? ''}
+          <input className="cete_input" aria-label={t("{color} tag name", { color: t(color) })} maxLength={32}
+            placeholder={t("Custom name")} value={tags.get(index) ?? ''}
             onChange={e => setTags(new Map(tags).set(index, e.target.value))} />
         </div>)}
         {kind === 'export' && <>
-          <Tabs<'md' | 'json'> label={t("导出格式")} value={format} onChange={setFormat} kind="choice" fill
+          <Tabs<'md' | 'json'> label={t("Export format")} value={format} onChange={setFormat} kind="choice" fill
             items={[{ id: 'md', label: 'Markdown' }, { id: 'json', label: 'JSON' }]} />
-          <label><input type="checkbox" checked={reasoning} onChange={e => setReasoning(e.target.checked)} /> {t("包含思考过程")}</label>
-          <label><input type="checkbox" checked={tools} onChange={e => setTools(e.target.checked)} /> {t("包含工具结果摘要")}</label>
-          <small>{t("自动隐藏可识别的密钥。分享前请检查正文和工具结果。")}</small>
+          <label><input type="checkbox" checked={reasoning} onChange={e => setReasoning(e.target.checked)} /> {t("Include reasoning")}</label>
+          <label><input type="checkbox" checked={tools} onChange={e => setTools(e.target.checked)} /> {t("Include tool result previews")}</label>
+          <small>{t("Recognized secrets are hidden. Check the text and tool output before sharing.")}</small>
         </>}
         {problem && <Notice tone="error">{problem}</Notice>}
       </div>
       <div className="cete_modal_foot">
-        <button type="button" className="cete_btn" disabled={busy} onClick={close}>{t("取消")}</button>
-        <button className="cete_btn cete_btn_primary" disabled={busy || (kind === 'rename' && !name.trim())}>{kind === 'export' ? t("另存为") : t("保存")}</button>
+        <button type="button" className="cete_btn" disabled={busy} onClick={close}>{t("Cancel")}</button>
+        <button className="cete_btn cete_btn_primary" disabled={busy || (kind === 'rename' && !name.trim())}>{kind === 'export' ? t("Save as") : t("Save")}</button>
       </div>
     </form>
   </Dialog>

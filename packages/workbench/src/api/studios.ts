@@ -35,7 +35,7 @@ export const studiosApi = {
     const params = scope(conversationId, sessionId)
     params.set('id', id)
     const { goal } = await fetchJson<{ goal: GoalRecord & { result?: string } }>(cetePaths.goals + '?' + params, { signal })
-    if (goal.status !== 'completed' || !goal.result) throw Error(t("暂时无法读取工作室报告。"))
+    if (goal.status !== 'completed' || !goal.result) throw Error(t("The studio report is temporarily unavailable."))
     return goal.result
   },
 
@@ -44,7 +44,7 @@ export const studiosApi = {
     params.set('id', id)
     const response = await fetch(cetePaths.studios + '?' + params, { credentials: 'same-origin' })
     if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/zip') {
-      throw Error(t("无法下载工作室成果，请检查交付记录后重试。"))
+      throw Error(t("Could not download the archive. Check the delivery record and try again."))
     }
     return response.blob()
   },

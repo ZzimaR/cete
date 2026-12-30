@@ -34,7 +34,7 @@ function Audience({ item, bots, onOpen }: { item: MemoryRecord; bots: PublicBotR
       const bot = bots.find(b => b.id === id)
       return bot ? <MemoryEntity key={id} bot={bot} onOpen={onOpen} /> : <span key={id}>{id}</span>
     })}
-    {item.dmOnly && <span className="cete_hint">{t("仅单聊")}</span>}
+    {item.dmOnly && <span className="cete_hint">{t("DMs only")}</span>}
   </span>
 }
 
@@ -98,10 +98,10 @@ function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records
   }
   return <section className="cete_cfg_card cete_consolidation">
     <div className="cete_memory_card_head">
-      <strong>{t("归纳记忆")} · {ids.length}/{MAX_SOURCES}</strong>
-      <button className="cete_memory_link" type="button" disabled={busy} onClick={onClose}>{t("取消")}</button>
+      <strong>{t("Consolidate memories")} · {ids.length}/{MAX_SOURCES}</strong>
+      <button className="cete_memory_link" type="button" disabled={busy} onClick={onClose}>{t("Cancel")}</button>
     </div>
-    <span className="cete_hint">{t("选取同一范围的 2–6 条原文。确认后共同召回，原文和例外都会保留。")}</span>
+    <span className="cete_hint">{t("Choose 2–6 memories with the same audience. Confirm to recall them together and preserve the originals and exceptions.")}</span>
     <div className="cete_source_choices">
       {available.filter(m => !scope || consolidationScope(m) === scope).map(m => {
         const checked = ids.includes(m.id)
@@ -113,17 +113,17 @@ function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records
       })}
     </div>
     <label className="cete_field">
-      <span className="cete_label">{t("共同做法")}</span>
+      <span className="cete_label">{t("Common practice")}</span>
       <textarea rows={2} className="cete_textarea" value={summary} maxLength={MAX_SUMMARY} disabled={busy}
-        placeholder={t("手动填写，或用后台模型起草后核对")} onChange={e => setSummary(e.target.value)} />
+        placeholder={t("Write a summary or review a draft by the background model")} onChange={e => setSummary(e.target.value)} />
     </label>
-    {/[\r\n]/.test(summary.trim()) && <Notice tone="error">{t("请将共同做法写在一行内。")}</Notice>}
-    {exceptions?.length ? <span className="cete_hint">{t("将自动附上 {n} 条原文例外。", { n: exceptions.length })}</span> : null}
-    {(!exceptions || error) && <Notice tone="error">{!exceptions ? t("相同条件只能保留一种做法。") : error}</Notice>}
+    {/[\r\n]/.test(summary.trim()) && <Notice tone="error">{t("Keep the shared rule on one line.")}</Notice>}
+    {exceptions?.length ? <span className="cete_hint">{t("Original exceptions included automatically ({n}).", { n: exceptions.length })}</span> : null}
+    {(!exceptions || error) && <Notice tone="error">{!exceptions ? t("Keep only one action for each condition.") : error}</Notice>}
     <div className="cete_memory_actions">
-      <button type="button" className="cete_btn" disabled={!ready} onClick={() => void submit('draft')}>{busy ? t("处理中…") : t("生成草稿")}</button>
+      <button type="button" className="cete_btn" disabled={!ready} onClick={() => void submit('draft')}>{busy ? t("Working…") : t("Generate draft")}</button>
       <button type="button" className="cete_btn cete_btn_primary" disabled={!ready || !summary.trim() || /[\r\n]/.test(summary.trim())}
-        onClick={() => void submit('save')}>{t("确认归纳")}</button>
+        onClick={() => void submit('save')}>{t("Confirm summary")}</button>
     </div>
   </section>
 }
@@ -152,15 +152,15 @@ export function ConsolidatedList({ records, groups, findings, bots, projects, on
     return <section key={group.id} className="cete_cfg_card cete_consolidation">
       <div className="cete_memory_card_head">
         <div className="cete_memory_badges">
-          <span className="cete_lesson_source"><Icon name="book" size={15} />{t("知识归纳")}</span>
+          <span className="cete_lesson_source"><Icon name="book" size={15} />{t("Shared rule")}</span>
         </div>
-        <button type="button" className="cete_memory_link" onClick={() => void release(group.id)}>{t("解除归纳")}</button>
+        <button type="button" className="cete_memory_link" onClick={() => void release(group.id)}>{t("Ungroup")}</button>
       </div>
       <div className="cete_memory_content"><RuleText content={content} /></div>
       <GroupChecks checks={group.checks} roomId={m.scope === 'room' ? m.scopeId : m.sourceConversationId} />
       <details>
-        <summary>{t("查看 {n} 条原文", { n: members.length })}</summary>
-        <span className="cete_hint">{t("编辑、置顶或归档原文会解除归纳。")}</span>
+        <summary>{t("View originals ({n})", { n: members.length })}</summary>
+        <span className="cete_hint">{t("Editing, pinning or archiving an original ungroups these memories.")}</span>
         {members.map(children)}
       </details>
     </section>

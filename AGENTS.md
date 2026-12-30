@@ -16,7 +16,7 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 | --- | --- |
 | Code, comments, commit messages | English |
 | Everything only the model reads: system prompts, tool names and descriptions, tool results, context labels | English |
-| Interface text and errors a person sees | Simplified Chinese in the source, with English in `packages/workbench/src/i18n/en-*.ts` |
+| Interface text and errors a person sees | English source keys (`t("...")`, optional `ctx::` prefix for homonyms) with Simplified Chinese in `packages/workbench/src/i18n/zh-*.ts` (checked by `test/i18n-coverage.test.ts`); runtime/backend/persisted Chinese messages stay compatible via `en-host.ts` and `en-contracts.ts` |
 | Rules that recognize what a user typed | Every language they support. Keep the Chinese patterns |
 | Built-in agents, team templates and starter messages | Chinese and English side by side in `packages/contracts/src`. The interface language picks one |
 | Changelog, guides, PR titles and summaries | Chinese and English with the same coverage |

@@ -108,7 +108,7 @@ export function EffortDial<T extends string>({ config, busy, held = false, stayO
   const typing = !busy && preview !== undefined && !dragged
   return <>
     <div className="cete_effort_head">
-      <span>{typing ? t("按 Enter 确认，Esc 取消") : t("推理强度")}</span>
+      <span>{typing ? t("Enter to apply, Esc to cancel") : t("Reasoning effort")}</span>
       <strong title={current.name}><ReasoningWaves level={current.id} levels={levels} />{current.name}</strong>
     </div>
     <div className="cete_effort_track" data-drag={dragged}>
@@ -117,7 +117,7 @@ export function EffortDial<T extends string>({ config, busy, held = false, stayO
         {levels.map((level, i) => <i key={level} style={{ left: percent(i) }} data-filled={i < position} />)}
         <span style={{ left: percent(position) }} />
       </div>
-      <input type="range" aria-label={t("推理强度")} aria-valuetext={current.name}
+      <input type="range" aria-label={t("Reasoning effort")} aria-valuetext={current.name}
         min={0} max={last} step={1} value={index} disabled={busy || !last}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0 || busy || !last) return
@@ -148,13 +148,13 @@ export function EffortDial<T extends string>({ config, busy, held = false, stayO
         title={option.name} aria-pressed={i === index} disabled={busy} onClick={() => commit(i)}>{option.name}</button>)}
     </div>
     {reset && <button type="button" className="cete_menu_row cete_effort_reset" aria-pressed={inherited} disabled={busy} onClick={reset}>
-      <span>{t("跟随默认")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
+      <span>{t("Use the default")}{standard && <small>{standard}</small>}</span>{inherited && <Icon name="check" size={15} />}
     </button>}
   </>
 }
 
 export function ProjectAccess({ bot, menu, label }: { bot: PublicBotRecord; menu: string; label: string }) {
-  const title = [bot.name, t("项目目录与权限"), label].join(' · ')
+  const title = [bot.name, t("Project folders and permissions"), label].join(' · ')
   return <button type="button" className="cete_project_access" popoverTarget={menu} title={title} aria-label={title}
     aria-haspopup="dialog">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
@@ -184,9 +184,9 @@ export function ModelControl<T extends string>({ model, provider, reasoning, spe
   const saved = reasoning?.options.find(e => e.id === reasoning.selected)
   const effort = (preview !== undefined ? reasoning?.options[Math.round(preview)] : undefined) ?? saved
   const title = [model, scope].join(' · ')
-  const effortTitle = [effort && t("推理强度"), effort?.name, speed?.fast && t("快速模式"), t("只用于当前会话")].filter(Boolean).join(' · ')
+  const effortTitle = [effort && t("Reasoning effort"), effort?.name, speed?.fast && t("Fast mode"), t("Only this session")].filter(Boolean).join(' · ')
   return <>
-    <div className="cete_model_picker" data-popover-anchor="" role="group" aria-label={t("模型与推理")}>
+    <div className="cete_model_picker" data-popover-anchor="" role="group" aria-label={t("Model and reasoning")}>
       <button type="button" className="cete_model_edit" title={title} aria-label={title}
         popoverTarget={modelTarget} onClick={onEdit} aria-haspopup="dialog">
         <ProviderLogo id={provider} fallback={<Icon name="layers" size={15} />} />
@@ -198,18 +198,18 @@ export function ModelControl<T extends string>({ model, provider, reasoning, spe
         aria-label={effortTitle} popoverTarget={effortId}>
         {speed?.fast && <Icon name="bolt" size={14} className="cete_fast_mark" />}
         {effort && !speed?.fast && <ReasoningWaves level={effort.id} levels={reasoning!.options.map(e => e.id)} />}
-        <span>{effort?.name ?? (speed?.fast ? t("快速") : t("标准"))}</span>
+        <span>{effort?.name ?? (speed?.fast ? t("Fast") : t("Standard"))}</span>
       </button>}
     </div>
-    {(effort || speed) && <Popover id={effortId} label={t("当前会话的推理强度")} side="above" align="center" className="cete_model_menu cete_effort_menu"
+    {(effort || speed) && <Popover id={effortId} label={t("Effort for this session")} side="above" align="center" className="cete_model_menu cete_effort_menu"
       onChange={open => { if (!open) setPreview(undefined) }}>
       {reasoning && <EffortDial stayOpen close={() => closePopover(effortId)} config={reasoning} busy={busy} preview={preview} setPreview={setPreview} />}
       {speed && <label className="cete_effort_speed">
         <Icon name="bolt" size={16} />
-        <span>{t("快速模式")}<small>{t("回复更快，会更快用完方案额度")}</small></span>
-        <Switch label={t("快速模式")} value={speed.fast} disabled={busy} onChange={speed.set} />
+        <span>{t("Fast mode")}<small>{t("Quicker replies that use your plan faster")}</small></span>
+        <Switch label={t("Fast mode")} value={speed.fast} disabled={busy} onChange={speed.set} />
       </label>}
-      {failed && <Notice tone="error">{t("设置未保存")}</Notice>}
+      {failed && <Notice tone="error">{t("Settings not saved")}</Notice>}
     </Popover>}
   </>
 }

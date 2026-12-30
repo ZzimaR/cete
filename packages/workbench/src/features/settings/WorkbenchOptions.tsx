@@ -40,7 +40,7 @@ function ButtonRows<T extends SidebarButton | NavigationButton>({ names, order, 
     const off = hidden.includes(id)
     return <div className="cete_order_row" key={id} data-off={off || undefined} data-drag={drag?.index === index || undefined}
       style={{ '--shift': shift(index) + 'px' } as React.CSSProperties}>
-      <button type="button" className="cete_icon_btn" aria-label={t("移动 {name}", { name: label })} title={t("拖动排序，或按上下方向键")}
+      <button type="button" className="cete_icon_btn" aria-label={t("Move {name}", { name: label })} title={t("Drag to reorder, or press the up and down arrow keys")}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return
           event.currentTarget.setPointerCapture(event.pointerId)
@@ -67,12 +67,12 @@ export function SidebarButtonOptions() {
   const report = useContext(SaveReport)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
-    <SettingGroup title={t("侧栏导航")} note={t("关闭开关可隐藏入口，快捷键仍可使用。")}
-      action={<Reset label={t("恢复默认")} keys={['navigationOrder', 'hiddenNavigation']} />}>
+    <SettingGroup title={t("Sidebar navigation")} note={t("Turn off an item to hide it. Keyboard shortcuts still work.")}
+      action={<Reset label={t("Restore defaults")} keys={['navigationOrder', 'hiddenNavigation']} />}>
       <ButtonRows names={navigationButtons} order={prefs.navigationOrder} hidden={prefs.hiddenNavigation}
         reorder={navigationOrder => set({ navigationOrder })} hide={hiddenNavigation => set({ hiddenNavigation })} />
     </SettingGroup>
-    <SettingGroup title={t("左上角按钮")} action={<Reset label={t("恢复默认")} keys={['buttonOrder', 'hiddenButtons']} />}>
+    <SettingGroup title={t("Top-left buttons")} action={<Reset label={t("Restore defaults")} keys={['buttonOrder', 'hiddenButtons']} />}>
       <ButtonRows names={sidebarButtons} order={prefs.buttonOrder} hidden={prefs.hiddenButtons}
         reorder={buttonOrder => set({ buttonOrder })} hide={hiddenButtons => set({ hiddenButtons })} />
     </SettingGroup>
@@ -85,13 +85,13 @@ export function GeneralOptions() {
   const language = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
-    <SettingGroup title={t("语言与地区")}>
-      <Choice<LanguageChoice> label={t("界面语言")} value={language}
-        options={[['system', t("跟随系统")], ['zh', '简体中文'], ['en', 'English']]} onChange={choice => report(setDesktopLanguage(choice))} />
+    <SettingGroup title={t("Language & region")}>
+      <Choice<LanguageChoice> label={t("Language")} value={language}
+        options={[['system', t("Match system")], ['zh', '简体中文'], ['en', 'English']]} onChange={choice => report(setDesktopLanguage(choice))} />
     </SettingGroup>
-    <SettingGroup title={t("启动")}>
-      <Choice label={t("打开工作台时")} value={Number(prefs.startNewSession)}
-        options={[[0, t("恢复上次会话")], [1, t("新建会话")]]} onChange={value => set({ startNewSession: Boolean(value) })} />
+    <SettingGroup title={t("Startup")}>
+      <Choice label={t("On opening the workbench")} value={Number(prefs.startNewSession)}
+        options={[[0, t("Resume last session")], [1, t("action::New session")]]} onChange={value => set({ startNewSession: Boolean(value) })} />
     </SettingGroup>
   </>
 }
@@ -106,30 +106,30 @@ export function AppearanceOptions() {
     ...pluginThemes.map(item => [item.key, `${item.theme.name} · ${item.pluginName}`] as const),
   ]
   return <>
-    <SettingGroup title={t("显示")} action={<Reset label={t("恢复默认")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
+    <SettingGroup title={t("Display")} action={<Reset label={t("Restore defaults")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>
       <div className="cete_look_preview">
         <BotAvatar preset="sperm-whale" seed="bot-architect" letter="M" size={42} />
-        <div><strong>Moby</strong><div>{t("我会在这里汇报评审结果。")}</div></div>
+        <div><strong>Moby</strong><div>{t("I’ll post my review here.")}</div></div>
       </div>
-      <Choice<WorkbenchPreferences['palette']> label={t("主题")} hint={t("每个主题都有浅色和深色。")} value={prefs.palette} menu swatches
+      <Choice<WorkbenchPreferences['palette']> label={t("Theme")} hint={t("Each theme has a light and a dark version.")} value={prefs.palette} menu swatches
         options={themeOptions} onChange={palette => set({ palette })} />
-      <Choice<WorkbenchPreferences['theme']> label={t("显示模式")} value={prefs.theme}
-        options={[['system', t("跟随系统")], ['light', t("浅色")], ['dark', t("深色")]]}
+      <Choice<WorkbenchPreferences['theme']> label={t("Mode")} value={prefs.theme}
+        options={[['system', t("Match system")], ['light', t("Light")], ['dark', t("Dark")]]}
         onChange={theme => set({ theme })} />
-      <Choice<WorkbenchPreferences['fontSize']> label={t("消息字号")} value={prefs.fontSize}
-        options={[['small', t("较小")], ['default', t("默认")], ['large', t("较大")]]} onChange={fontSize => set({ fontSize })} />
-      <Toggle label={t("减少动效")} hint={t("系统已开启减少动效时，头像和界面将保持静止。")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />
+      <Choice<WorkbenchPreferences['fontSize']> label={t("Message size")} value={prefs.fontSize}
+        options={[['small', t("Small")], ['default', t("Default")], ['large', t("Large")]]} onChange={fontSize => set({ fontSize })} />
+      <Toggle label={t("Reduce motion")} hint={t("System reduced motion also disables avatar and interface animations.")} value={prefs.reduceMotion} onChange={reduceMotion => set({ reduceMotion })} />
     </SettingGroup>
-    <SettingGroup title={t("侧栏")} action={<Reset label={t("恢复默认")}
+    <SettingGroup title={t("Sidebar")} action={<Reset label={t("Restore defaults")}
       keys={['sidebarLayout', 'sessionScope', 'recentLimit', 'compact', 'showUnread']} />}>
-      <Choice<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
+      <Choice<WorkbenchPreferences['sidebarLayout']> label={t("Sidebar layout")} value={prefs.sidebarLayout}
         options={preferenceChoices(sidebarLayouts)} onChange={sidebarLayout => set({ sidebarLayout })} />
-      <Choice<WorkbenchPreferences['sessionScope']> label={t("会话视图")} hint={t("会话放在各智能体下方，或集中在侧栏顶部。")} value={prefs.sessionScope} menu
+      <Choice<WorkbenchPreferences['sessionScope']> label={t("Session view")} hint={t("Keep sessions under each agent, or gather them at the top.")} value={prefs.sessionScope} menu
         options={preferenceChoices(sessionScopes)} onChange={sessionScope => set({ sessionScope })} />
-      <Choice label={t("最近会话数量")} value={prefs.recentLimit} options={recentSessionLimits}
+      <Choice label={t("Recent sessions shown")} value={prefs.recentLimit} options={recentSessionLimits}
         onChange={recentLimit => set({ recentLimit })} />
-      <Toggle label={t("紧凑列表")} value={prefs.compact} onChange={compact => set({ compact })} />
-      <Toggle label={t("显示未读提示")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />
+      <Toggle label={t("Compact lists")} value={prefs.compact} onChange={compact => set({ compact })} />
+      <Toggle label={t("Show unread indicators")} value={prefs.showUnread} onChange={showUnread => set({ showUnread })} />
     </SettingGroup>
     <SidebarButtonOptions />
   </>
@@ -141,26 +141,26 @@ export function InputOptions() {
   const expanded = useExpandedReplies()
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   return <>
-    <SettingGroup title={t("输入与发送")}>
-      <Choice<WorkbenchPreferences['sendShortcut']> label={t("发送快捷键")} value={prefs.sendShortcut}
-        hint={prefs.sendShortcut === 'enter' ? t("使用 Shift+Enter 换行。") : t("直接按 Enter 换行。")}
+    <SettingGroup title={t("Typing and sending")}>
+      <Choice<WorkbenchPreferences['sendShortcut']> label={t("Send shortcut")} value={prefs.sendShortcut}
+        hint={prefs.sendShortcut === 'enter' ? t("Press Shift+Enter for a new line.") : t("Press Enter for a new line.")}
         options={[['enter', 'Enter'], ['modifier', 'Ctrl / ⌘ + Enter']]} onChange={sendShortcut => set({ sendShortcut })} />
-      <Choice<WorkbenchPreferences['busySendBehavior']> label={t("回复中发送消息")} value={prefs.busySendBehavior}
-        hint={prefs.busySendBehavior === 'queue' ? t("按快捷键将消息加入队列，等待本轮结束后发送。可用 Alt+Enter 立即打断发送。") : t("按快捷键立即打断当前回复并发送新消息。可用 Alt+Enter 加入队列。")}
-        options={[['queue', t("排队发送")], ['interrupt', t("打断并发送")]]} onChange={busySendBehavior => set({ busySendBehavior })} />
-      <Toggle label={t("输入时预览草稿标题")} hint={t("用正在输入的第一行作为新会话的标题。")} value={prefs.previewDraftTitle}
+      <Choice<WorkbenchPreferences['busySendBehavior']> label={t("Sending while replying")} value={prefs.busySendBehavior}
+        hint={prefs.busySendBehavior === 'queue' ? t("The shortcut queues your message until this turn finishes. Use Alt+Enter to interrupt and send immediately.") : t("The shortcut interrupts the current reply and sends immediately. Use Alt+Enter to queue instead.")}
+        options={[['queue', t("Queue message")], ['interrupt', t("Interrupt and send")]]} onChange={busySendBehavior => set({ busySendBehavior })} />
+      <Toggle label={t("Preview draft titles while typing")} hint={t("Use the first line you type as the title of a new session.")} value={prefs.previewDraftTitle}
         onChange={previewDraftTitle => set({ previewDraftTitle })} />
     </SettingGroup>
-    <SettingGroup title={t("消息显示")}>
-      <Toggle label={t("默认展开执行过程和用量")} hint={t("在正文上方显示思考和工具记录，下方显示模型、耗时与 Token 用量。单条消息仍可独立切换。")}
+    <SettingGroup title={t("Message display")}>
+      <Toggle label={t("Expand execution details and usage by default")} hint={t("Show thinking and tool records above each reply, and model, time and token use below. Single messages can still be toggled.")}
         value={expanded} onChange={value => report(setExpandedReplies(value))} />
     </SettingGroup>
-    <SettingGroup title={t("新会话")}>
-      <Toggle label={t("起始提示")} hint={t("空白会话里列出几条可以直接试的任务。")} value={prefs.showStarters}
+    <SettingGroup title={t("New session")}>
+      <Toggle label={t("Starter prompts")} hint={t("List a few tasks to try in an empty session.")} value={prefs.showStarters}
         onChange={showStarters => set({ showStarters })} />
-      <Choice<WorkbenchPreferences['defaultContextMode']> label={t("新会话默认上下文")} value={prefs.defaultContextMode}
-        hint={t("新会话不会继承旧消息。全新上下文还会关闭长期记忆读写，共用的工作目录仍然相同。")}
-        options={[['standard', t("标准")], ['clean', t("全新上下文")]]} onChange={defaultContextMode => set({ defaultContextMode })} />
+      <Choice<WorkbenchPreferences['defaultContextMode']> label={t("Default session context")} value={prefs.defaultContextMode}
+        hint={t("New sessions start without previous messages. Fresh context also disables long-term memory reads and writes. Shared folders stay shared.")}
+        options={[['standard', t("Standard")], ['clean', t("Clean context")]]} onChange={defaultContextMode => set({ defaultContextMode })} />
     </SettingGroup>
   </>
 }

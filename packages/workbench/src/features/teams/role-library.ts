@@ -8,21 +8,21 @@ export { categories, teams, type CategoryId, type RoleId, type TeamPreset } from
 export type Role = TeamDraft['roles'][number]
 
 export const specialties = {
-  coordinator: { category: 'engineering', avatar: 'blue-whale', output: '分工表与交付清单', keywords: '项目管理 任务分配 进度' },
-  developer: { category: 'engineering', avatar: 'octopus', output: '实现改动与自测记录', keywords: '代码 编程 修复 bug' },
-  tester: { category: 'engineering', avatar: 'pufferfish', output: '复现步骤与回归用例', keywords: '测试 回归 复现 QA' },
-  reviewer: { category: 'engineering', avatar: 'orca', output: '独立复核报告', keywords: '代码审查 审核 验收' },
-  researcher: { category: 'research', avatar: 'narwhal', output: '来源与证据清单', keywords: '文献 资料 事实核查' },
-  analyst: { category: 'research', avatar: 'dolphin', output: '计算步骤与结果表', keywords: '数据分析 统计 数据处理 指标' },
-  editor: { category: 'writing', avatar: 'jellyfish', output: '校订稿与待核实项', keywords: '写作 校对 改稿 润色' },
-  product: { category: 'product', avatar: 'humpback', output: '需求稿与验收样例', keywords: '产品经理 用户需求 PRD' },
-  ux: { category: 'product', avatar: 'beluga', output: '界面状态表与交互流程', keywords: '界面 原型 交互 UI UX' },
-  docs: { category: 'writing', avatar: 'sperm-whale', output: '分步指南与版本说明', keywords: '说明书 教程 文档 README' },
-  'video-editor': { category: 'video', avatar: 'octopus', output: '逐字稿剪辑单与转场建议', keywords: '视频剪辑 剪片 剪辑脚本 逐字稿 字幕 时间码' },
-  'video-script': { category: 'video', avatar: 'jellyfish', output: '分镜脚本与补拍清单', keywords: '视频脚本 视频文案 分镜 短视频 拍摄 口播' },
-  'data-quality': { category: 'research', avatar: 'pufferfish', output: '异常行与核查规则', keywords: '数据清洗 表格 查重 去重 Excel CSV' },
-  'daily-qa': { category: 'daily', avatar: 'beluga', output: '简短解释与操作步骤', keywords: '日常问题 百科 怎么做 对比选择' },
-  'daily-planner': { category: 'daily', avatar: 'dolphin', output: '日程表与备选方案', keywords: '日程 时间管理 行程 旅行 待办 家务' },
+  coordinator: { category: 'engineering', avatar: 'blue-whale', output: 'Work plan and delivery checklist', keywords: 'project management delegation progress' },
+  developer: { category: 'engineering', avatar: 'octopus', output: 'Implementation and verification notes', keywords: 'code programming debugging fixes' },
+  tester: { category: 'engineering', avatar: 'pufferfish', output: 'Reproduction steps and regression tests', keywords: 'testing regression reproduction QA' },
+  reviewer: { category: 'engineering', avatar: 'orca', output: 'Independent review findings', keywords: 'code review audit acceptance' },
+  researcher: { category: 'research', avatar: 'narwhal', output: 'Sources and supporting evidence', keywords: 'literature references fact checking' },
+  analyst: { category: 'research', avatar: 'dolphin', output: 'Calculations and result tables', keywords: 'data analysis statistics processing metrics' },
+  editor: { category: 'writing', avatar: 'jellyfish', output: 'Edited copy and facts to check', keywords: 'writing editing proofreading revision' },
+  product: { category: 'product', avatar: 'humpback', output: 'Product brief and acceptance examples', keywords: 'product management requirements PRD' },
+  ux: { category: 'product', avatar: 'beluga', output: 'State table and interaction flows', keywords: 'interface prototype interaction UI UX' },
+  docs: { category: 'writing', avatar: 'sperm-whale', output: 'Step-by-step guide and release notes', keywords: 'manual tutorial documentation README' },
+  'video-editor': { category: 'video', avatar: 'octopus', output: 'Transcript cut list and transitions', keywords: 'video editing cut plan transcript subtitles timecodes' },
+  'video-script': { category: 'video', avatar: 'jellyfish', output: 'Shot script and pickup list', keywords: 'video script storyboarding shorts filming narration' },
+  'data-quality': { category: 'research', avatar: 'pufferfish', output: 'Flagged rows and validation rules', keywords: 'data cleaning spreadsheet deduplication Excel CSV' },
+  'daily-qa': { category: 'daily', avatar: 'beluga', output: 'Short answer and practical steps', keywords: 'everyday questions how to explain compare options' },
+  'daily-planner': { category: 'daily', avatar: 'dolphin', output: 'Day plan and fallbacks', keywords: 'daily schedule time management itinerary travel errands chores' },
 } as const satisfies Record<RoleId, {
   category: CategoryId
   avatar: keyof typeof SEA_CREATURE_PRESETS

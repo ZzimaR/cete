@@ -24,9 +24,9 @@ export function DeliveryQueue({
   if (!queuedMessages.length) return null
 
   return (
-    <div className="cete_queue_bar" aria-label={t("排队待发消息")}>
-      {held.length > 0 && <Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => void resumeQueue(held[0]!.id)}>{t("继续发送")}</button>}>
-        {t("已暂停 {count} 条待发消息", { count: held.length })}
+    <div className="cete_queue_bar" aria-label={t("Queued messages")}>
+      {held.length > 0 && <Notice tone="warning" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => void resumeQueue(held[0]!.id)}>{t("Resume sending")}</button>}>
+        {t("Queued messages paused: {count}", { count: held.length })}
       </Notice>}
       {queuedMessages.map((item) => {
         const isEditing = editingQueue?.id === item.id
@@ -47,7 +47,7 @@ export function DeliveryQueue({
               <input
                 type="text"
                 className="cete_queue_input"
-                aria-label={t("编辑排队消息")}
+                aria-label={t("Edit queued message")}
                 value={editingQueue.text}
                 autoFocus
                 onChange={(e) => setEditingQueue({ id: item.id, text: e.target.value })}
@@ -64,7 +64,7 @@ export function DeliveryQueue({
             ) : (
               <span className="cete_queue_text" title={[...quotesOf(item).map(quote => `${quote.senderName}: ${quote.preview}`), item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
                 {item.error ? `${t(item.error)} · ` : ''}
-                {item.replyTo ? <span className="cete_queue_quote">↩ {[...new Set(quotesOf(item).map(quote => quote.senderName))].join(t("、"))} · </span> : null}
+                {item.replyTo ? <span className="cete_queue_quote">↩ {[...new Set(quotesOf(item).map(quote => quote.senderName))].join(t(", "))} · </span> : null}
                 {item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
               </span>
             )}
@@ -74,8 +74,8 @@ export function DeliveryQueue({
                   <button
                     type="button"
                     className="cete_icon_btn"
-                    title={t("保存")}
-                    aria-label={t("保存排队消息")}
+                    title={t("Save")}
+                    aria-label={t("Save queued message")}
                     disabled={!editingQueue.text.trim() && item.attachmentIds.length === 0}
                     onClick={saveEdit}
                   >
@@ -84,8 +84,8 @@ export function DeliveryQueue({
                   <button
                     type="button"
                     className="cete_icon_btn"
-                    title={t("取消")}
-                    aria-label={t("取消编辑")}
+                    title={t("Cancel")}
+                    aria-label={t("Cancel editing")}
                     onClick={() => setEditingQueue(null)}
                   >
                     <Icon name="close" size={14} />
@@ -96,8 +96,8 @@ export function DeliveryQueue({
                   <button
                     type="button"
                     className="cete_icon_btn"
-                    title={t("编辑")}
-                    aria-label={t("编辑排队消息")}
+                    title={t("Edit")}
+                    aria-label={t("Edit queued message")}
                     onClick={() => setEditingQueue({ id: item.id, text: item.text })}
                   >
                     <Icon name="edit" size={14} />
@@ -105,8 +105,8 @@ export function DeliveryQueue({
                   <button
                     type="button"
                     className="cete_icon_btn"
-                    title={t("删除")}
-                    aria-label={t("删除排队消息")}
+                    title={t("Delete")}
+                    aria-label={t("Delete queued message")}
                     onClick={() => removeQueuedMessage(item.id)}
                   >
                     <Icon name="trash" size={14} />
@@ -114,8 +114,8 @@ export function DeliveryQueue({
                   <button
                     type="button"
                     className="cete_icon_btn"
-                    title={item.error ? t("重新发送") : t("优先发送")}
-                    aria-label={item.error ? t("重新发送") : t("优先发送")}
+                    title={item.error ? t("Resend") : t("Send first")}
+                    aria-label={item.error ? t("Resend") : t("Send first")}
                     onClick={() => sendQueuedNow(item.id)}
                   >
                     <Icon name="arrowUp" size={14} />
@@ -124,8 +124,8 @@ export function DeliveryQueue({
                     <button
                       type="button"
                       className="cete_icon_btn"
-                      title={t("打断当前回复并立即发送")}
-                      aria-label={t("打断并立即发送")}
+                      title={t("Interrupt current reply and send now")}
+                      aria-label={t("Interrupt and send now")}
                       onClick={() => interruptQueuedNow(item.id)}
                     >
                       <Icon name="bolt" size={14} />

@@ -23,9 +23,9 @@ export function UsageBars({ data, range, choose, describe }: {
   const used = [...data.topModels, ''].filter((_, at) => days.some(day => parts(day)[at]! > 0))
   const series = (model: string) => model ? data.topModels.indexOf(model) + 1 : 'other'
   return <section className="cete_usage_box">
-    <header className="cete_usage_head"><strong>{range === 'all' ? t("近 30 天") : t("每天的用量")}</strong>
+    <header className="cete_usage_head"><strong>{range === 'all' ? t("Last 30 days") : t("Daily use")}</strong>
       {used.length > 1 && <span className="cete_usage_legend">{used.map(model => <span key={model} title={model || undefined}>
-        <i data-series={series(model)} />{model.split('/').at(-1) || t("其他")}</span>)}</span>}
+        <i data-series={series(model)} />{model.split('/').at(-1) || t("Other")}</span>)}</span>}
     </header>
     {/* The days below are reached with the keyboard in the calendar, which lists the same dates. */}
     <div className="cete_usage_chart">

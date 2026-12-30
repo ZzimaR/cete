@@ -15,7 +15,7 @@ type Props = {
 
 export function RelayRibbon({ queue, run, bots, stopping, waitingHere }: Props) {
   const active = queue ? (queue.activeBotIds ?? [queue.currentBotId]).map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot) : []
-  const stateOf = (id: string) => waitingHere(id) ? { phase: 'waiting' as const, label: t("等你批准") } : run.speakers?.get(id) ?? run
+  const stateOf = (id: string) => waitingHere(id) ? { phase: 'waiting' as const, label: t("Needs your approval") } : run.speakers?.get(id) ?? run
   const waiting = (queue?.queuedBotIds ?? []).map(id => bots.get(id)).filter((bot): bot is PublicBotRecord => !!bot)
   return (
     <div className="cete_relay_ribbon" data-waiting={run.waiting || stopping}>
@@ -35,7 +35,7 @@ export function RelayRibbon({ queue, run, bots, stopping, waitingHere }: Props) 
           <>
             <Icon name="arrowRight" size={12} className="cete_relay_sep" />
             <span className="cete_relay_queue">
-              <span className="cete_relay_next_label">{t("待接力")}</span>
+              <span className="cete_relay_next_label">{t("Up next")}</span>
               {waiting.slice(0, 4).map(bot => (
                 <span className="cete_relay_queued_chip" key={bot.id}>
                   <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji ? t(bot.avatarEmoji) : bot.avatarEmoji} size={18} state="idle" />
@@ -48,8 +48,8 @@ export function RelayRibbon({ queue, run, bots, stopping, waitingHere }: Props) 
         ) : null}
       </div>
       <div className="cete_relay_meta">
-        {queue && <span className="cete_relay_counter">{t("第 {current} 次发言 · 上限 {total}", { current: queue.turnIndex, total: queue.maxTurns })}</span>}
-        {stopping && <span role="status">{t("正在停止…")}</span>}
+        {queue && <span className="cete_relay_counter">{t("Turn {current} · Limit {total}", { current: queue.turnIndex, total: queue.maxTurns })}</span>}
+        {stopping && <span role="status">{t("Stopping…")}</span>}
       </div>
     </div>
   )

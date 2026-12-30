@@ -79,28 +79,28 @@ export function ModelFields({ draft, picker }: { draft: ReturnType<typeof useMod
   return (
     <>
       <div className="cete_field">
-        <span className="cete_label">{t("模型")}</span>
+        <span className="cete_label">{t("Model")}</span>
         {picker}
       </div>
 
       {effortOptions.length > 0 ? (
         <div className="cete_field">
           <span className="cete_label cete_label_icon">
-            <Icon name="brain" size={12} /> {t("默认推理强度")}
+            <Icon name="brain" size={12} /> {t("Default reasoning effort")}
           </span>
-          <Tabs kind="choice" label={t("默认推理强度")} value={reasoningEffort} onChange={setReasoningEffort} items={[
-            { id: '', label: t("默认") },
+          <Tabs kind="choice" label={t("Default reasoning effort")} value={reasoningEffort} onChange={setReasoningEffort} items={[
+            { id: '', label: t("Default") },
             ...effortOptions.map(option => ({ id: option.id, label: option.name, title: option.description,
               lead: <ReasoningWaves level={option.id} levels={effortLevels} /> })),
           ]} />
           <span className="cete_hint">
             {effortOptions.find(option => option.id === reasoningEffort)?.description
-              ?? (standard ? t("留空跟随模型默认（当前默认：{name}）。", { name: effortOptions.find(option => option.id === standard)?.name ?? standard })
-                : t("控制模型的推理思考深度；更高程度通常更准确但耗时更长。"))}
+              ?? (standard ? t("Leave blank to use the model default ({name}).", { name: effortOptions.find(option => option.id === standard)?.name ?? standard })
+                : t("Controls how deeply the model reasons. Higher effort is usually more accurate and slower."))}
           </span>
         </div>
       ) : hasModels ? (
-        <div className="cete_hint">{t("当前所选模型没有可调节的推理强度。")}</div>
+        <div className="cete_hint">{t("The selected model has no adjustable reasoning effort.")}</div>
       ) : null}
     </>
   )

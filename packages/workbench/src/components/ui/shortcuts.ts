@@ -2,7 +2,7 @@
 export type Shortcut = 'find' | 'new' | 'settings' | number
 
 export const shortcutDescriptions = [
-  ['find', '查找智能体、会话和历史消息'], ['new', '新会话'], [1, '打开侧栏中的第 1 到 9 项'], ['settings', '设置'],
+  ['find', 'Find agents, sessions and messages'], ['new', 'New session'], [1, 'Open item 1 to 9 in the sidebar'], ['settings', 'Settings'],
 ] as const satisfies readonly (readonly [Shortcut, string])[]
 
 type KeyInput = Pick<KeyboardEvent, 'altKey' | 'code' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>

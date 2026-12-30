@@ -112,7 +112,7 @@ export function FlowGraph({ tasks, selected, onSelect }: {
         }))}
       </div>
     </div>
-    {parentLinks && <span className="cete_hint">{t("实线表示前置依赖，虚线表示父任务委派。")}</span>}
-    {(missing || cycle) && <span className="cete_hint">{cycle ? t("检测到循环关联，部分连线已隐藏。") : t("部分关联任务不在当前列表，详见任务记录。")}</span>}
+    {parentLinks && <span className="cete_hint">{t("Solid lines show prerequisites. Dashed lines show delegation.")}</span>}
+    {(missing || cycle) && <span className="cete_hint">{cycle ? t("Some links are hidden because of a cycle.") : t("Some related tasks are outside this list. See task history.")}</span>}
   </>
 }

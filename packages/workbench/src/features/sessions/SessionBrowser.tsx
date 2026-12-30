@@ -81,7 +81,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
       setBusy(false)
     }
   }
-  return <Dialog className="cete_sessions_browser cete_session_search" label={t("查找会话")}
+  return <Dialog className="cete_sessions_browser cete_session_search" label={t("Find sessions")}
       onClose={() => { if (editing) setEditing(undefined); else close() }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return
@@ -92,28 +92,28 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
         stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(e.target) + step))]?.focus()
       }}>
       <div className="cete_modal_head">
-        <Tabs label={t("搜索方式")} value={history ? 'history' : 'sessions'} onChange={view => { resetSearch(); setHistory(view === 'history') }}
-          items={[{ id: 'sessions', label: t("查找会话") }, { id: 'history', label: t("历史搜索") }]} />
-        <select className="cete_input cete_session_scope" aria-label={t("搜索范围")} value={scope}
+        <Tabs label={t("Search in")} value={history ? 'history' : 'sessions'} onChange={view => { resetSearch(); setHistory(view === 'history') }}
+          items={[{ id: 'sessions', label: t("Find sessions") }, { id: 'history', label: t("Search history") }]} />
+        <select className="cete_input cete_session_scope" aria-label={t("Search scope")} value={scope}
           onChange={event => { resetSearch(); setScope(event.target.value) }}>
-          <option value="">{t("全部智能体与群聊")}</option>
-          {scope && !targets.has(scope) && <option value={scope} disabled>{t("智能体或群聊已移除")}</option>}
-          {!!direct.length && <optgroup label={t("私聊")}>
+          <option value="">{t("All agents and rooms")}</option>
+          {scope && !targets.has(scope) && <option value={scope} disabled>{t("Agent or room removed")}</option>}
+          {!!direct.length && <optgroup label={t("Direct messages")}>
             {direct.map(bot => <option key={bot.id} value={bot.id}>@ {targets.get(bot.id)}</option>)}
           </optgroup>}
-          {channels.map(([group, rooms]) => <optgroup key={group} label={group || t("我的群聊")}>
+          {channels.map(([group, rooms]) => <optgroup key={group} label={group || t("Rooms")}>
             {rooms.map(room => <option key={room.id} value={room.id}># {targets.get(room.id)}</option>)}
           </optgroup>)}
         </select>
-        <button className="cete_icon_btn" type="button" aria-label={t("关闭")} onClick={close}><Icon name="close" /></button>
+        <button className="cete_icon_btn" type="button" aria-label={t("Close")} onClick={close}><Icon name="close" /></button>
       </div>
       {history ? <div className="cete_modal_body">
         <HistorySearch key={scope} bots={scope ? bots.filter(bot => bot.id === scope) : bots}
           initialQuery={query} onQueryChange={setQuery} onSelect={onHistorySelect} />
       </div> : <>
       <div className="cete_session_filters">
-        <input type="search" data-autofocus className="cete_input" value={query} maxLength={200} aria-label={t("搜索智能体、群聊或会话")}
-          placeholder={t("搜索智能体、群聊或会话")} onChange={e => { resetSearch(); setQuery(e.target.value) }}
+        <input type="search" data-autofocus className="cete_input" value={query} maxLength={200} aria-label={t("Search agents, rooms or sessions")}
+          placeholder={t("Search agents, rooms or sessions")} onChange={e => { resetSearch(); setQuery(e.target.value) }}
           onKeyDown={e => {
             if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
             e.preventDefault()
@@ -121,27 +121,27 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
             else if (filtered[0]) choose(filtered[0])
           }} />
         <button className="cete_btn cete_btn_sm" data-active={archived} aria-pressed={archived}
-          onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("返回活跃会话") : t("已归档")}</button>
+          onClick={() => { resetSearch(); setArchived(!archived) }}><Icon name="archive" size={14} />{archived ? t("Back to active sessions") : t("Archived")}</button>
       </div>
       <div className="cete_modal_body">
         {error && <Notice tone="error">{error}</Notice>}
-        {people.length > 0 && <section className="cete_switch" aria-label={t("智能体与群聊")}>
-          <h3>{t("智能体与群聊")}</h3>
+        {people.length > 0 && <section className="cete_switch" aria-label={t("Agents and rooms")}>
+          <h3>{t("Agents and rooms")}</h3>
           {people.map(bot => <button key={bot.id} type="button" className="cete_session_hit" onClick={() => open(bot.id)}>
             {avatarFor(bot, 28, 'idle', false)}
             <strong>{targets.get(bot.id)}</strong>
-            <small>{displayBotDescription(bot) || (bot.kind === 'room' ? t("{count} 位成员", { count: bot.memberIds.length }) : t("智能体"))}</small>
+            <small>{displayBotDescription(bot) || (bot.kind === 'room' ? t("{count} members", { count: bot.memberIds.length }) : t("Agent"))}</small>
             {rank(bot) < 9 && rank(bot) < numbered.length && <kbd>{shortcutKeys(rank(bot) + 1)}</kbd>}
           </button>)}
-          {filtered.length > 0 && <h3>{t("会话")}</h3>}
+          {filtered.length > 0 && <h3>{t("Sessions")}</h3>}
         </section>}
-        {filtered.length === 0 && !people.length && <p className="cete_hint">{busy || loading ? t("加载中…") : t("没有匹配项")}</p>}
+        {filtered.length === 0 && !people.length && <p className="cete_hint">{busy || loading ? t("Loading…") : t("No matches")}</p>}
         {(() => {
           const now = new Date()
           const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
           const startOfYesterday = startOfToday - 86_400_000
           const startOfWeek = startOfToday - 6 * 86_400_000
-          const bucket = (ms: number) => ms >= startOfToday ? t("今天") : ms >= startOfYesterday ? t("昨天") : ms >= startOfWeek ? t("最近 7 天") : t("更早")
+          const bucket = (ms: number) => ms >= startOfToday ? t("Today") : ms >= startOfYesterday ? t("Yesterday") : ms >= startOfWeek ? t("Last 7 days") : t("Earlier")
           let lastBucket = ''
           return filtered.map(row => {
             const group = bucket(row.lastAtMs ?? row.updatedAtMs)
@@ -151,20 +151,20 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
               {showGroup && <div className="cete_session_date_group">{group}</div>}
               <div className="cete_session_result" data-current={row.id === sessions.key}>
           {editing?.id === row.id ? <form onSubmit={e => { e.preventDefault(); void save(row, 'rename') }}>
-            <input autoFocus className="cete_input" value={title} maxLength={160} aria-label={t("会话标题")} onChange={e => setTitle(e.target.value)} />
-            <button className="cete_btn cete_btn_primary" disabled={busy || !title.trim()}>{t("保存")}</button>
-            <button type="button" className="cete_btn cete_btn_subtle" onClick={() => setEditing(undefined)}>{t("取消")}</button>
+            <input autoFocus className="cete_input" value={title} maxLength={160} aria-label={t("Session title")} onChange={e => setTitle(e.target.value)} />
+            <button className="cete_btn cete_btn_primary" disabled={busy || !title.trim()}>{t("Save")}</button>
+            <button type="button" className="cete_btn cete_btn_subtle" onClick={() => setEditing(undefined)}>{t("Cancel")}</button>
           </form> : <>
             <button type="button" className="cete_session_hit" onClick={() => choose(row)}>
               {avatarFor(roster.get(row.targetId)!, 28, 'idle', false)}
               <strong>{titleFor(row)}</strong>
               <small title={new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString(getLocale())}>
-                {targets.get(row.targetId)}{row.project && ' · ' + (row.project.cwd || t("托管工作区"))} · {row.draft || row.hasDraft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
+                {targets.get(row.targetId)}{row.project && ' · ' + (row.project.cwd || t("Managed workspace"))} · {row.draft || row.hasDraft ? t("Draft") : t("{count} messages", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
               </small>
             </button>
-            {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}
-            <button className="cete_icon_btn" disabled={busy} title={t("重命名会话")} onClick={() => { setEditing(row); setTitle(titleFor(row)) }}><Icon name="edit" size={15} /></button>
-            {!row.legacy && !row.draft && <button className="cete_icon_btn" disabled={busy} title={archived ? t("恢复会话") : t("归档会话")}
+            {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("Unpin") : t("Pin")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}
+            <button className="cete_icon_btn" disabled={busy} title={t("Rename session")} onClick={() => { setEditing(row); setTitle(titleFor(row)) }}><Icon name="edit" size={15} /></button>
+            {!row.legacy && !row.draft && <button className="cete_icon_btn" disabled={busy} title={archived ? t("Restore session") : t("Archive session")}
               onClick={() => void save(row, archived ? 'restore' : 'archive')}><Icon name={archived ? 'refresh' : 'archive'} size={15} /></button>}
           </>}
         </div></div>
@@ -199,7 +199,7 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
     try {
       const next = await ceteApi.changeSession({
         action: 'branch', sessionId: sessions.key, botId: targetId, messageId: selected, clientRequestId,
-        title: t("分支 · {title}", { title: sessionTitle(sessions.active).slice(0, 140) }),
+        title: t("Branch · {title}", { title: sessionTitle(sessions.active).slice(0, 140) }),
       })
       await sessions.refresh(targetId)
       sessions.choose(targetId, next.id)
@@ -210,37 +210,37 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
     }
   }
   const destination = bots.find(bot => bot.id === target)
-  return <Dialog className="cete_sessions_browser" label={t("带交接内容新建")} onClose={close}>
-      <DialogHead title={t("带交接内容新建")} onClose={close} />
+  return <Dialog className="cete_sessions_browser" label={t("New session with handoff")} onClose={close}>
+      <DialogHead title={t("New session with handoff")} onClose={close} />
       <div className="cete_modal_body">
-        <Tabs label={t("新建方式")} value={branch ? 'branch' : 'draft'} disabled={busy} onChange={view => setBranch(view === 'branch')}
-          items={[{ id: 'draft', label: t("交接草稿") }, { id: 'branch', label: t("从消息分支") }]} />
+        <Tabs label={t("Start from")} value={branch ? 'branch' : 'draft'} disabled={busy} onChange={view => setBranch(view === 'branch')}
+          items={[{ id: 'draft', label: t("Handoff draft") }, { id: 'branch', label: t("Branch from a message") }]} />
         {branch ? <>
-          <p className="cete_hint">{t("在同一智能体或群聊下新建会话，只保留截至所选消息的可用对话文字。")}</p>
-          {eligible.size ? <div className="cete_session_excerpt" aria-label={t("选择分支起点")}>
+          <p className="cete_hint">{t("Start a session with the same agent or room. Only eligible text up to the selected message is included.")}</p>
+          {eligible.size ? <div className="cete_session_excerpt" aria-label={t("Choose a branch point")}>
             {messages.map(m => eligible.has(m.id) && <button type="button" key={m.id} aria-pressed={selected === m.id}
               disabled={busy} title={m.text} onClick={() => setSelected(m.id)}>
               <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} />
-              <small className="cete_excerpt_sender">{m.senderName ? displayBotName(m.senderId, m.senderName, bots.find(b => b.id === m.senderId)) : (m.role === 'user' ? t("用户") : '')}</small>
+              <small className="cete_excerpt_sender">{m.senderName ? displayBotName(m.senderId, m.senderName, bots.find(b => b.id === m.senderId)) : (m.role === 'user' ? t("User") : '')}</small>
               <span>{m.text}</span>
             </button>)}
-          </div> : <p className="cete_hint">{t("此处没有可分支的完整消息。")}</p>}
+          </div> : <p className="cete_hint">{t("No complete messages are available to branch from here.")}</p>}
           {error && <Notice tone="error">{error}</Notice>}
-          <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("新建会话")}</button>
+          <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("action::New session")}</button>
         </> : <>
-        <label>{t("交接给")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
+        <label>{t("Hand off to")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
           {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.kind === 'room' ? '# ' : '@ '}{displayRosterName(bot)}</option>)}
         </select></label>
-        {destination?.kind === 'room' && <p className="cete_hint">{destination.memberIds.map(id => { const b = bots.find(item => item.id === id); return b ? displayRosterName(b) : '' }).filter(Boolean).join(t("、"))}</p>}
-        <p className="cete_hint">{t("点选要交接的文字，可在下方修改。不会自动发送或复制附件。")}</p>
+        {destination?.kind === 'room' && <p className="cete_hint">{destination.memberIds.map(id => { const b = bots.find(item => item.id === id); return b ? displayRosterName(b) : '' }).filter(Boolean).join(t(", "))}</p>}
+        <p className="cete_hint">{t("Select text to hand off, then edit it below. Nothing is sent automatically. Attachments stay here.")}</p>
         <div className="cete_session_excerpt">{messages.map(m => eligible.has(m.id) && (
           <button key={m.id} type="button" title={m.text} onClick={() => setText(value => [value, m.text].filter(Boolean).join('\n\n'))}>
             <Icon name="plus" size={13} /><span>{m.text}</span>
           </button>
         ))}</div>
-        <textarea className="cete_input" rows={6} value={text} onChange={e => setText(e.target.value)} aria-label={t("交接草稿")} />
+        <textarea className="cete_input" rows={6} value={text} onChange={e => setText(e.target.value)} aria-label={t("Handoff draft")} />
         <button className="cete_btn cete_btn_primary" disabled={!text.trim() || !destination} onClick={() => start(target, text)}>
-          {t("创建交接草稿")}
+          {t("Create handoff draft")}
         </button>
         </>}
       </div>

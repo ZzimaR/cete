@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { languageOf } from '@cete/contracts/language.ts'
-import { enAuthorization } from '@cete/workbench/i18n/authorization'
+import { zhAuthorization } from '@cete/workbench/i18n/authorization'
 import { defaultTheme, themes } from '@cete/workbench/themes'
 
 const { canvas, surface, fg, 'fg-2': secondary, 'fg-3': subtle, line, accent, ok, err } = themes[defaultTheme].colors
@@ -39,9 +39,9 @@ function preferredLanguage(header = '') {
 // Identity and plan access have not been verified yet. Never echo callback details.
 export function authorizationPage(res: ServerResponse, language: string | undefined, result: 'received' | 'cancelled' | 'failed') {
   const locale = preferredLanguage(language)
-  const t = (key: keyof typeof enAuthorization) => locale === 'en' ? enAuthorization[key] : key
-  const title = result === 'received' ? t('请返回 Cete') : result === 'cancelled' ? t('已取消登录') : t('登录未完成')
-  const note = result === 'received' ? t('可关闭此页，在应用内查看登录结果。') : t('可以关闭此标签页。如需重新登录，请返回 Cete。')
+  const t = (key: keyof typeof zhAuthorization) => locale === 'zh' ? zhAuthorization[key] : key
+  const title = result === 'received' ? t('Return to Cete') : result === 'cancelled' ? t('Sign-in canceled') : t('Sign-in incomplete')
+  const note = result === 'received' ? t('Check the sign-in result in Cete. You can close this tab.') : t('You can close this tab. To sign in again, return to Cete.')
   const tone = result === 'received' ? 'ok' : result === 'cancelled' ? 'muted' : 'err'
   res.writeHead(200, {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',

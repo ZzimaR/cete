@@ -63,26 +63,26 @@ export function BrowserPane({ url, active, onPage }: { url?: string; active: boo
   }
   return <>
     <form className="cete_page_bar" onSubmit={event => { event.preventDefault(); go() }}>
-      <button type="button" className="cete_icon_btn" disabled={!page.back} title={t("后退")} aria-label={t("后退")} onClick={() => view.current?.goBack()}><Icon name="arrowLeft" size={15} /></button>
-      <button type="button" className="cete_icon_btn" disabled={!page.forward} title={t("前进")} aria-label={t("前进")} onClick={() => view.current?.goForward()}><Icon name="arrowRight" size={15} /></button>
-      {page.loading ? <button type="button" className="cete_icon_btn" title={t("停止")} aria-label={t("停止")} onClick={() => view.current?.stop()}><Icon name="close" size={15} /></button>
-        : <button type="button" className="cete_icon_btn" disabled={!first} title={t("刷新")} aria-label={t("刷新")} onClick={() => view.current?.reload()}><Icon name="refresh" size={15} /></button>}
+      <button type="button" className="cete_icon_btn" disabled={!page.back} title={t("browser::Back")} aria-label={t("browser::Back")} onClick={() => view.current?.goBack()}><Icon name="arrowLeft" size={15} /></button>
+      <button type="button" className="cete_icon_btn" disabled={!page.forward} title={t("Forward")} aria-label={t("Forward")} onClick={() => view.current?.goForward()}><Icon name="arrowRight" size={15} /></button>
+      {page.loading ? <button type="button" className="cete_icon_btn" title={t("Stop")} aria-label={t("Stop")} onClick={() => view.current?.stop()}><Icon name="close" size={15} /></button>
+        : <button type="button" className="cete_icon_btn" disabled={!first} title={t("Refresh")} aria-label={t("Refresh")} onClick={() => view.current?.reload()}><Icon name="refresh" size={15} /></button>}
       <span className="cete_hint" style={{ display: 'inline-flex', alignItems: 'center', flex: 'none' }}
-        title={address.startsWith('https://') ? 'HTTPS' : /^http:\/\/(?:localhost|127\.|\[::1\])/.test(address) ? t("本机预览") : 'HTTP'}>
+        title={address.startsWith('https://') ? 'HTTPS' : /^http:\/\/(?:localhost|127\.|\[::1\])/.test(address) ? t("Local preview") : 'HTTP'}>
         <Icon name={address.startsWith('https://') ? 'shield' : 'globe'} size={14} />
       </span>
-      <input ref={input} className="cete_input" aria-label={t("网址")} placeholder={t("输入网址，例如 localhost:3000")} value={address} spellCheck={false}
+      <input ref={input} className="cete_input" aria-label={t("Address")} placeholder={t("Enter an address, e.g. localhost:3000")} value={address} spellCheck={false}
         onChange={event => { setAddress(event.target.value); setRefused(false) }} onFocus={event => event.target.select()} />
-      <button type="button" className="cete_icon_btn" disabled={!first} title={t("在系统浏览器中打开")} aria-label={t("在系统浏览器中打开")}
+      <button type="button" className="cete_icon_btn" disabled={!first} title={t("Open in system browser")} aria-label={t("Open in system browser")}
         onClick={() => window.open(view.current?.getURL() || first)}><Icon name="external" size={15} /></button>
     </form>
-    {refused && <Notice tone="warning">{t("这里只能打开网页。本机文件请在「文件」里查看。")}</Notice>}
+    {refused && <Notice tone="warning">{t("Only web pages open here. Use Files for files on this computer.")}</Notice>}
     <div className="cete_page" data-own-keys="">
       {first ? <webview ref={view as never} src={first} partition={browserPartition} allowpopups={'true' as never} />
-        : <Empty fill lead={<Icon name="globe" size={20} />}>{t("输入网址打开网页，也可以预览本机正在运行的项目。")}</Empty>}
+        : <Empty fill lead={<Icon name="globe" size={20} />}>{t("Enter an address to open a page, or preview a project running on this computer.")}</Empty>}
       {page.failed && !page.loading && <div className="cete_page_failed">
-        <Empty lead={<Icon name="alert" size={20} />}>{t("打不开 {url}", { url: page.failed })}</Empty>
-        <button type="button" className="cete_btn cete_btn_sm" onClick={() => view.current?.reload()}>{t("重试")}</button>
+        <Empty lead={<Icon name="alert" size={20} />}>{t("Can't open {url}", { url: page.failed })}</Empty>
+        <button type="button" className="cete_btn cete_btn_sm" onClick={() => view.current?.reload()}>{t("Retry")}</button>
       </div>}
     </div>
   </>

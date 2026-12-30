@@ -17,8 +17,8 @@ export function formatTime(ts: number): string {
 export function timeLeft(ts: number): string {
   const minutes = Math.max(1, Math.ceil((ts - Date.now()) / 60_000))
   const [days, hours] = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24]
-  const parts = days ? [t("{count} 天", { count: days }), hours && t("{count} 小时", { count: hours })]
-    : [hours && t("{count} 小时", { count: hours }), minutes % 60 && t("{count} 分钟", { count: minutes % 60 })]
+  const parts = days ? [t("{count}d", { count: days }), hours && t("{count}h", { count: hours })]
+    : [hours && t("{count}h", { count: hours }), minutes % 60 && t("{count}m", { count: minutes % 60 })]
   return parts.filter(Boolean).join(' ')
 }
 
@@ -26,12 +26,12 @@ export function timeLeft(ts: number): string {
 export function relativeTime(ts?: number, short = false): string {
   if (!ts) return ''
   const minutes = Math.floor((Date.now() - ts) / 60_000)
-  if (minutes < 1) return t("刚刚")
-  if (minutes < 60) return short ? t("{count} 分钟", { count: minutes }) : t("{count} 分钟前", { count: minutes })
+  if (minutes < 1) return t("Just now")
+  if (minutes < 60) return short ? t("{count}m", { count: minutes }) : t("{count} min ago", { count: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return short ? t("{count} 小时", { count: hours }) : t("{count} 小时前", { count: hours })
+  if (hours < 24) return short ? t("{count}h", { count: hours }) : t("{count} hr ago", { count: hours })
   const days = Math.floor(hours / 24)
-  if (days < 7) return short ? t("{count} 天", { count: days }) : t("{count} 天前", { count: days })
+  if (days < 7) return short ? t("{count}d", { count: days }) : t("{count} days ago", { count: days })
   const date = new Date(ts)
   return getLocale() === 'en' ? `${date.getMonth() + 1}/${date.getDate()}` : `${date.getMonth() + 1}月${date.getDate()}日`
 }

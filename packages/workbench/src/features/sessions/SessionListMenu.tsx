@@ -31,7 +31,7 @@ export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFil
   const prefs = useWorkbenchPreferences()
   const id = useId()
   const [open, setOpen] = useState(false)
-  const title = t("排序与显示")
+  const title = t("Sort and display")
   return <>
     <button type="button" title={title} aria-label={title} className="cete_icon_btn cete_list_trigger"
       popoverTarget={id} aria-expanded={open} aria-haspopup="dialog" data-filtered={inbox ? unreadOnly : tag >= 0 || filter !== 'active'}>
@@ -50,44 +50,44 @@ export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFil
         // Some embedded hosts only permit the built-in trigger to open the picker.
         try { field.showPicker() } catch { /* Keep keyboard focus on the select. */ }
       }}>
-      <Tabs fill label={t("侧栏内容")} value={inbox ? 'inbox' : 'sessions'} onChange={view => switchList(view === 'inbox')}
-        items={[{ id: 'sessions', icon: 'chat', label: t("会话列表") }, { id: 'inbox', icon: 'mail', label: t("收件箱") }]} />
+      <Tabs fill label={t("Sidebar shows")} value={inbox ? 'inbox' : 'sessions'} onChange={view => switchList(view === 'inbox')}
+        items={[{ id: 'sessions', icon: 'chat', label: t("Session list") }, { id: 'inbox', icon: 'mail', label: t("Inbox") }]} />
       <hr />
       {inbox ? <div><Icon name="mail" size={15} />
-        <Options label={t("通知状态")} value={Number(unreadOnly)} options={[[0, t("全部")], [1, t("未读")]]}
+        <Options label={t("Notifications")} value={Number(unreadOnly)} options={[[0, t("All")], [1, t("Unread")]]}
           onChange={value => setUnreadOnly(Boolean(value))} />
       </div> : <>
         <div><Icon name="users" size={15} />
-          <Options<WorkbenchPreferences['sessionScope']> label={t("会话视图")} value={prefs.sessionScope}
+          <Options<WorkbenchPreferences['sessionScope']> label={t("Session view")} value={prefs.sessionScope}
             options={preferenceChoices(sessionScopes)}
             onChange={sessionScope => updatePreferences({ sessionScope })} />
         </div>
         <div><Icon name="arrowDown" size={15} />
-          <Options<WorkbenchPreferences['sessionSort']> label={t("排序方式")} value={prefs.sessionSort}
+          <Options<WorkbenchPreferences['sessionSort']> label={t("Sort by")} value={prefs.sessionSort}
             options={preferenceChoices(sessionSorts)}
             onChange={sessionSort => updatePreferences({ sessionSort })} />
         </div>
         <div><Icon name="grid" size={15} />
-          <Options label={t("颜色标签")} value={tag} onChange={setTag}
-            options={[[-1, t("全部")], ...colorNames.map((name, index) => [index, t(name)] as const)]} />
+          <Options label={t("Color tags")} value={tag} onChange={setTag}
+            options={[[-1, t("All")], ...colorNames.map((name, index) => [index, t(name)] as const)]} />
         </div>
         <div><Icon name="archive" size={15} />
-          <Options<SessionFilter> label={t("会话状态")} value={filter} onChange={setFilter}
-            options={[['active', t("未归档")], ['archived', t("已归档")], ['all', t("全部")], ['pinned', t("仅置顶")], ['drafts', t("仅草稿")]]} />
+          <Options<SessionFilter> label={t("Session status")} value={filter} onChange={setFilter}
+            options={[['active', t("sessions::Active")], ['archived', t("Archived")], ['all', t("All")], ['pinned', t("filter::Pinned")], ['drafts', t("Drafts")]]} />
         </div>
       </>}
       <hr />
       <div><Icon name="sidebar" size={15} />
-        <Options<WorkbenchPreferences['sidebarLayout']> label={t("侧栏布局")} value={prefs.sidebarLayout}
+        <Options<WorkbenchPreferences['sidebarLayout']> label={t("Sidebar layout")} value={prefs.sidebarLayout}
           options={preferenceChoices(sidebarLayouts)}
           onChange={sidebarLayout => updatePreferences({ sidebarLayout })} />
       </div>
       <div><Icon name="layers" size={15} />
-        <Options label={t("显示方式")} value={Number(prefs.sessionPreview)} options={[[0, t("仅标题")], [1, t("带摘要")]]}
+        <Options label={t("sessions::Display")} value={Number(prefs.sessionPreview)} options={[[0, t("Title only")], [1, t("With preview")]]}
           onChange={value => updatePreferences({ sessionPreview: Boolean(value) })} />
       </div>
       <div><Icon name="grid" size={15} />
-        <Options label={t("显示数量")} value={prefs.recentLimit} options={recentSessionLimits}
+        <Options label={t("List size")} value={prefs.recentLimit} options={recentSessionLimits}
           onChange={recentLimit => updatePreferences({ recentLimit })} />
       </div>
     </Popover>

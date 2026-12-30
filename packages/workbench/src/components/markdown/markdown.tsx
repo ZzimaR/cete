@@ -80,11 +80,11 @@ export function BotInlineChip({
   compact?: boolean
   avatarSize?: number
 }) {
-  const kindLabel = bot.kind === 'room' ? t("群聊") : bot.mode === 'agent' ? 'Agent' : 'Chat'
+  const kindLabel = bot.kind === 'room' ? t("Room") : bot.mode === 'agent' ? 'Agent' : 'Chat'
   const botDesc = displayBotDescription(bot)
   const desc = botDesc ? ` · ${botDesc}` : ''
   const name = displayRosterName(bot)
-  const title = `${name} (${kindLabel}${desc})${onSelect ? t(" — 点击前往对话") : ''}`
+  const title = `${name} (${kindLabel}${desc})${onSelect ? t(" — Open session") : ''}`
   const content = (
     <>
       <BotAvatar
@@ -104,7 +104,7 @@ export function BotInlineChip({
       <button
         type="button"
         className={`cete_md_bot_chip cete_md_bot_chip_btn${compact ? ' cete_md_bot_chip_compact' : ''}`}
-        aria-label={t("打开 {name} 的对话", { name })}
+        aria-label={t("Open session with {name}", { name })}
         title={title}
         onClick={(e) => {
           e.stopPropagation()
@@ -140,10 +140,10 @@ function CodeBlock({ lang, code, action }: { lang: string; code: string; action?
       <div className="cete_code_head">
         <span>{lang || 'text'}</span>
         {action}
-        <button type="button" className="cete_icon_btn" aria-pressed={wrap} aria-label={t("自动换行")} title={t("自动换行")} onClick={() => setWrap(!wrap)}>
+        <button type="button" className="cete_icon_btn" aria-pressed={wrap} aria-label={t("Wrap lines")} title={t("Wrap lines")} onClick={() => setWrap(!wrap)}>
           <Icon name="wrap" size={14} />
         </button>
-        <button type="button" className="cete_icon_btn" aria-label={copied ? t("已复制") : t("复制")} title={copied ? t("已复制") : t("复制")} onClick={onCopy}>
+        <button type="button" className="cete_icon_btn" aria-label={copied ? t("Copied") : t("Copy")} title={copied ? t("Copied") : t("Copy")} onClick={onCopy}>
           <Icon name={copied ? 'check' : 'copy'} size={14} />
         </button>
       </div>

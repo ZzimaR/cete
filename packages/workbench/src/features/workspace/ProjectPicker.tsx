@@ -48,8 +48,8 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const overrideCount = room ? agentMembers.filter(member => memberOverrides[member.id] !== undefined).length : 0
   const ownDefault = defaultPermission(bot, standing)
   const activePreset = room ? row?.permission : effectiveMemberPermission(bot, row, standing, false)
-  const label = chat ? t("仅对话")
-    : room ? (roomFrozen ? t("全群只读") : overrideCount > 0 ? t("成员权限") + ' · ' + overrideCount : t("成员权限"))
+  const label = chat ? t("Chat only")
+    : room ? (roomFrozen ? t("All read-only") : overrideCount > 0 ? t("Member permissions") + ' · ' + overrideCount : t("Member permissions"))
     : permissionOptions[activePreset ?? standing].title
   const close = (key = id) => document.getElementById(key)?.hidePopover()
   const run = async (fn: () => Promise<void>) => {
@@ -57,7 +57,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     setError('')
     setBusy(true)
     try { await fn() }
-    catch (e) { setError(e instanceof Error ? e.message : t("设置未保存")) }
+    catch (e) { setError(e instanceof Error ? e.message : t("Settings not saved")) }
     finally { setBusy(false) }
   }
   const open = async (path: string) => {
@@ -112,87 +112,87 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const others = saved.copies?.filter(copy => copy.targetId !== bot.id) ?? []
   const settings = <button type="button" className="cete_menu_row cete_model_settings" onClick={() => {
     close(); close(accessId); edit()
-  }}><Icon name="settings" size={15} />{t("高级设置")}</button>
+  }}><Icon name="settings" size={15} />{t("Advanced")}</button>
   const warnedMember = warning?.memberId ? agentMembers.find(item => item.id === warning.memberId) : undefined
   return <>
     <button type="button" className="cete_project_access cete_folder_switch" popoverTarget={id}
-      title={cwd || projectName()} aria-label={t("切换项目") + ' · ' + projectName(cwd)}
+      title={cwd || projectName()} aria-label={t("Switch project") + ' · ' + projectName(cwd)}
       onClick={() => { back(); void ceteApi.listProjects().then(setProjects).catch(() => setProjects([])) }}>
       <Icon name="folder" size={15} /><span>{projectName(cwd, known)}</span><Icon name="chevronDown" size={11} />
     </button>
-    <PickerMenu id={id} label={panel === 'notes' ? t("项目约定") : panel === 'extra' ? t("附加目录") : t("切换项目")}
+    <PickerMenu id={id} label={panel === 'notes' ? t("Project conventions") : panel === 'extra' ? t("Extra") : t("Switch project")}
       align="start" onDismiss={back}>
       <div className="cete_project_choices">
         {panel === 'recent' ? <>
-          <button type="button" className="cete_menu_row" disabled={busy} onClick={chooseFolder}><Icon name="plus" size={15} />{t("打开文件夹…")}</button>
+          <button type="button" className="cete_menu_row" disabled={busy} onClick={chooseFolder}><Icon name="plus" size={15} />{t("Open folder…")}</button>
           {paths.map(path => <div className="cete_project_choice" key={path}>
             <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!!project && path === cwd} onClick={() => void run(() => open(path))}>
-              <Icon name="folder" size={15} /><span>{projectName(path, known)}<small>{path || t("Cete 管理的默认目录")}</small></span>
+              <Icon name="folder" size={15} /><span>{projectName(path, known)}<small>{path || t("Default Cete-managed folder")}</small></span>
               {!!project && path === cwd && <Icon name="check" size={14} />}
             </button>
-            {path !== cwd && projectAt(recent, path) && <button type="button" className="cete_menu_row" aria-label={t("从最近项目移除") + ' · ' + path}
+            {path !== cwd && projectAt(recent, path) && <button type="button" className="cete_menu_row" aria-label={t("Remove from recent projects") + ' · ' + path}
               onClick={() => void run(async () => setProjects(await ceteApi.listProjects({ action: 'hide', id: projectAt(recent, path)!.id })))}>
               <Icon name="close" size={13} /></button>}
           </div>)}
           {current && row?.contextMode !== 'clean' && <button type="button" className="cete_menu_row" onClick={notes} disabled={busy}>
-            <Icon name="book" size={15} />{t("项目约定")}</button>}
+            <Icon name="book" size={15} />{t("Project conventions")}</button>}
           {current && <button type="button" className="cete_menu_row" onClick={chooseMoved} disabled={busy}>
-            <Icon name="arrowRight" size={15} />{t("文件夹换了位置…")}</button>}
+            <Icon name="arrowRight" size={15} />{t("The folder has moved…")}</button>}
           {project && !row?.draft && <button type="button" className="cete_menu_row" disabled={busy} onClick={() => {
             setValue(project.extraCwds?.join('\n') ?? '')
             setPanel('extra')
-          }}><Icon name="folder" size={15} />{t("附加目录")}</button>}
-          {!project && <small>{t("选择文件夹后，将打开独立的项目会话。")}</small>}
+          }}><Icon name="folder" size={15} />{t("Extra")}</button>}
+          {!project && <small>{t("Choose a folder to open a separate project session.")}</small>}
           {settings}
         </> : <>
-          <small>{panel === 'notes' ? t("在这个项目里工作的智能体和群聊共用这份约定，不影响权限。")
-            : t("每行一个绝对路径。附加目录只读。")}</small>
+          <small>{panel === 'notes' ? t("Shared by every agent and room that works in this project. Does not change access.")
+            : t("One absolute path per line. Additional folders are read-only.")}</small>
           {panel === 'notes' && others.length > 0 && <Notice tone="info">
-            {t("以前每个群聊和智能体各写一份。保存后，大家都用下面这一份。")}
+            {t("Rooms and agents used to keep separate versions. After you save, everyone uses the text below.")}
           </Notice>}
           <textarea rows={6} className="cete_textarea" value={value} maxLength={panel === 'notes' ? 2400 : 4096}
-            aria-label={panel === 'notes' ? t("项目约定") : t("工作目录")} onChange={e => setValue(e.target.value)} />
+            aria-label={panel === 'notes' ? t("Project conventions") : t("Folders")} onChange={e => setValue(e.target.value)} />
           {panel === 'notes' && others.map(copy => {
             const owner = bots.find(item => item.id === copy.targetId)
             return <button type="button" className="cete_menu_row" key={copy.targetId} disabled={busy || value.includes(copy.notes)}
               onClick={() => setValue([value.trim(), copy.notes].filter(Boolean).join('\n\n'))}>
-              <Icon name="plus" size={15} /><span>{t("加入「{name}」写的", { name: owner ? displayBotName(owner.id, owner.name) : t("已删除") })}
+              <Icon name="plus" size={15} /><span>{t("Add what \"{name}\" wrote", { name: owner ? displayBotName(owner.id, owner.name) : t("Deleted") })}
                 <small>{copy.notes}</small></span></button>
           })}
           <button type="button" className="cete_menu_row" disabled={busy || value.length > 4096} onClick={save}>
-            <Icon name="check" size={15} />{t("保存")}</button>
-          <button type="button" className="cete_menu_row" onClick={back}>{t("返回")}</button>
+            <Icon name="check" size={15} />{t("Save")}</button>
+          <button type="button" className="cete_menu_row" onClick={back}>{t("Back")}</button>
         </>}
         {error && <Notice tone="error">{error}</Notice>}
       </div>
     </PickerMenu>
     <ProjectAccess bot={bot} label={label} menu={accessId} />
-    <PickerMenu id={accessId} align="start" label={t("权限 · 仅当前会话")} onDismiss={back}>
+    <PickerMenu id={accessId} align="start" label={t("Permissions · This session only")} onDismiss={back}>
       <div className="cete_project_choices">
         {warning?.preset === 'danger-full-access' ? <FullAccessWarning cancel={() => setWarning(undefined)}
           confirm={() => {
             if (warnedMember) setMemberPermission(warnedMember, 'danger-full-access')
             else void apply(warning.preset === ownDefault ? undefined : warning.preset)
-          }} /> : chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : room ? <>
+          }} /> : chat ? <small>{t("Chat only. Switch to Agent to edit files.")}</small> : room ? <>
           <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!roomFrozen}
             onClick={() => void apply(undefined, memberOverrides, true)}>
-            <span><span>{t("按成员各自的权限")}</span>
-              <small>{t("每位成员按下方权限在当前会话工作。")}</small></span>
+            <span><span>{t("Each member's own access")}</span>
+              <small>{t("Each member uses the permissions below in this session.")}</small></span>
             {!roomFrozen && <Icon name="check" size={15} />}
           </button>
           <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={roomFrozen}
             onClick={() => void apply('read-only', memberOverrides)}>
-            <span><span>{t("全群只读")}</span>
-              <small>{t("暂停本会话所有成员的文件修改与命令执行。")}</small></span>
+            <span><span>{t("All read-only")}</span>
+              <small>{t("Pause file edits and commands for every member in this session.")}</small></span>
             {roomFrozen && <Icon name="check" size={15} />}
           </button>
           {!roomFrozen && agentMembers.length > 0 && (
-            <div className="cete_room_perm_list" role="group" aria-label={t("本会话成员权限")}>
+            <div className="cete_room_perm_list" role="group" aria-label={t("Session member permissions")}>
               <div className="cete_room_perm_head">
-                <span>{t("本会话成员权限")}</span>
+                <span>{t("Session member permissions")}</span>
                 {overrideCount > 0 && (
                   <button type="button" className="cete_text_action" disabled={busy}
-                    onClick={() => void apply(undefined, {}, true)}>{t("恢复默认")}</button>
+                    onClick={() => void apply(undefined, {}, true)}>{t("Restore defaults")}</button>
                 )}
               </div>
               {agentMembers.map(member => {
@@ -211,11 +211,11 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
                     />
                     <span className="cete_room_perm_who" title={name}>
                       <span>{name}</span>
-                      {overridden && <i className="cete_chip">{t("本会话")}</i>}
+                      {overridden && <i className="cete_chip">{t("This session")}</i>}
                     </span>
                     <select
                       className="cete_member_perm_select"
-                      aria-label={t("{name} 在当前会话的权限", { name })}
+                      aria-label={t("Permissions for {name} in this session", { name })}
                       value={effective}
                       disabled={busy}
                       onChange={event => {
@@ -245,7 +245,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
               else void apply(presetId === ownDefault ? undefined : presetId)
             }}>
               <span><span>{option.title}</span>
-                {presetId === ownDefault && <> <i className="cete_chip">{t("默认")}</i></>}
+                {presetId === ownDefault && <> <i className="cete_chip">{t("Default")}</i></>}
                 <small>{option.desc}</small></span>
               {isCurrent && <Icon name="check" size={15} />}</button>
           })}

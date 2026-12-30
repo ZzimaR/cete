@@ -17,14 +17,14 @@ export function MemberProfile({ bot, inRoom, onClose, onDM, onMention, onEdit }:
   return <Dialog className="cete_profile" label={name} onClose={onClose}>
     <div>
       <header>{avatarFor(bot, 46, 'idle', true)}<strong>{name}</strong>
-        <button type="button" className="cete_icon_btn" aria-label={t("关闭")} onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="cete_icon_btn" aria-label={t("Close")} onClick={onClose}><Icon name="close" /></button>
       </header>
       {description && <p>{description}</p>}
       <div className="cete_workspace_actions">
-        {inRoom && <button type="button" className="cete_btn cete_btn_primary" onClick={onDM}>{t("私信")}</button>}
-        {onMention && <button type="button" className="cete_btn" onClick={onMention}>{t("在群里点名")}</button>}
-        <button type="button" className="cete_btn" onClick={() => onEdit(true)}><Icon name="brain" size={15} />{t("智能体记忆")}</button>
-        <button type="button" className="cete_btn" onClick={() => onEdit(false)}>{t("编辑")}</button>
+        {inRoom && <button type="button" className="cete_btn cete_btn_primary" onClick={onDM}>{t("Direct message")}</button>}
+        {onMention && <button type="button" className="cete_btn" onClick={onMention}>{t("Mention in room")}</button>}
+        <button type="button" className="cete_btn" onClick={() => onEdit(true)}><Icon name="brain" size={15} />{t("Agent memory")}</button>
+        <button type="button" className="cete_btn" onClick={() => onEdit(false)}>{t("Edit")}</button>
       </div>
     </div>
   </Dialog>

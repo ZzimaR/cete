@@ -77,7 +77,7 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
     onDone(canvas.toDataURL('image/webp', 0.9))
   }
 
-  return <Dialog className="cete_photo_dialog" label={t("调整头像")} onClose={onClose}
+  return <Dialog className="cete_photo_dialog" label={t("Adjust photo")} onClose={onClose}
     onKeyDown={event => {
       // Enter must not submit the form behind this dialog.
       if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
@@ -85,10 +85,10 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
         if (natural && !failed) finish()
       }
     }}>
-    <DialogHead title={t("调整头像")} onClose={onClose} />
+    <DialogHead title={t("Adjust photo")} onClose={onClose} />
     <div className="cete_modal_body">
-      {failed ? <p className="cete_photo_error" role="alert">{t("这张图片打不开，请换一张 JPG、PNG 或 WebP。")}</p> : <>
-        <div className="cete_photo_stage" tabIndex={0} role="group" aria-label={t("拖动图片，或用方向键移动")} data-ready={!!natural || undefined}
+      {failed ? <p className="cete_photo_error" role="alert">{t("This picture cannot be opened. Choose a JPG, PNG or WebP.")}</p> : <>
+        <div className="cete_photo_stage" tabIndex={0} role="group" aria-label={t("Drag the photo, or move it with the arrow keys")} data-ready={!!natural || undefined}
           onKeyDown={nudge} onWheel={event => scaleTo(zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08))}
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId)
@@ -104,16 +104,16 @@ export function PhotoEditor({ file, size, onDone, onAnother, onClose }: {
         </div>
         <label className="cete_photo_zoom">
           <Icon name="image" size={13} />
-          <input type="range" min={1} max={MAX_ZOOM} step={0.01} value={zoom} disabled={!natural} aria-label={t("缩放")}
+          <input type="range" min={1} max={MAX_ZOOM} step={0.01} value={zoom} disabled={!natural} aria-label={t("Zoom")}
             aria-valuetext={Math.round(zoom * 100) + '%'} onChange={event => scaleTo(Number(event.target.value))} />
           <Icon name="image" size={19} />
         </label>
       </>}
     </div>
     <div className="cete_modal_foot cete_photo_foot">
-      <button type="button" className="cete_btn cete_btn_ghost" onClick={onAnother}>{t("换一张")}</button>
-      <button type="button" className="cete_btn" onClick={onClose}>{t("取消")}</button>
-      <button type="button" className="cete_btn cete_btn_primary" disabled={!natural || failed} onClick={finish}>{t("使用")}</button>
+      <button type="button" className="cete_btn cete_btn_ghost" onClick={onAnother}>{t("Choose another")}</button>
+      <button type="button" className="cete_btn" onClick={onClose}>{t("Cancel")}</button>
+      <button type="button" className="cete_btn cete_btn_primary" disabled={!natural || failed} onClick={finish}>{t("Use")}</button>
     </div>
   </Dialog>
 }
