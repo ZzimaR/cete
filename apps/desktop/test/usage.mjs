@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch.mjs'
+import { dismissChatGPTWelcome, installChatGPTFixture } from './chatgpt-fixture.mjs'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
@@ -72,8 +73,19 @@ try {
   await page.getByRole('tab', { name: /^模型/ }).click()
   await page.getByRole('button', { name: '添加服务商' }).click()
   await page.locator('.cete_provider_tile').filter({ hasText: 'ChatGPT' }).click()
-  await page.getByText('查看方案用量').waitFor()
+  const login = page.getByRole('button', { name: 'Continue with ChatGPT' })
+  await login.waitFor()
+  const usage = page.getByRole('link', { name: '查看方案用量' })
+  assert.equal(await usage.count(), 0)
   await shot('account')
+  await installChatGPTFixture(app, ['gpt-6.2-sol'])
+  await login.click()
+  await dismissChatGPTWelcome(page)
+  await usage.waitFor()
+  assert.equal(await login.count(), 0)
+  await page.getByRole('tab', { name: '用量与预算' }).click()
+  await page.locator('.cete_usage').waitFor()
+  assert.equal(await usage.getAttribute('href'), 'https://chatgpt.com/settings/usage')
   assert.deepEqual(errors, [])
   console.log('Usage and account screens passed')
 } finally {
