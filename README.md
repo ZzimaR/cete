@@ -81,7 +81,9 @@ Give each agent its own **model**, hosted or local. Write **skills** once and le
 
 ## Get started
 
-Cete Desktop has no public release yet. You can run the Windows x64 development build from source. Install Git, Node.js 24 and pnpm 11 or later first.
+[Windows x64 beta downloads](https://github.com/ZzimaR/cete/releases?q=desktop-v) list the `Cete-Setup-…-win-x64.exe` installer once a beta is published. Quit any running copy of Cete from the tray before installing. The beta installer is unsigned.
+
+To run from source, install Git, Node.js 24 and pnpm 11 or later.
 
 ```powershell
 git clone https://github.com/ZzimaR/cete.git
@@ -94,7 +96,7 @@ Choose a provider on the first screen and select **Test and connect**. You can u
 
 [Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
 
-Looking for the **DeepSeek Harness (DSH) plugin**? It has moved to the [`dsh-plugin` branch](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) and is released on its own. Published versions stay available on npm.
+For the **DeepSeek Harness (DSH) plugin**, install [`dsh-cete` from npm](https://www.npmjs.com/package/dsh-cete). The [plugin installation guide](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) covers DSH setup.
 
 ## Try a two-agent review
 

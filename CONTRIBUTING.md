@@ -27,6 +27,8 @@ pnpm run desktop:dev
 
 DeepSeek Harness（DSH）插件在 [`dsh-plugin` 分支](https://github.com/ZzimaR/cete/tree/dsh-plugin)，那里有它自己的一份代码包、测试和发布流程。插件的改动和 `v*` 标签都放到那个分支。DSH 市场读取 `main` 根目录的 `icon.svg` 和 `screenshots.json`，所以这两个文件留在这里。
 
+Windows 测试版使用 `apps/desktop/package.json` 中的版本号。版本改动合入 `main` 后，给对应提交推送标签，例如 `desktop-v0.1.0-beta.1`。GitHub Actions 会构建并测试安装包，再把同一份文件附到预发布草稿。发布前请检查草稿并试装附件。手动触发工作流只会构建和测试。
+
 ## 从哪里开始
 
 | 想改的功能 | 入口 |

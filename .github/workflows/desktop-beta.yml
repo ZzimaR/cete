@@ -1,0 +1,118 @@
+name: Windows Desktop Beta
+
+on:
+  push:
+    tags: ['desktop-v*-beta.*']
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/desktop-beta.yml'
+      - 'apps/desktop/build.mjs'
+      - 'apps/desktop/package.json'
+      - 'apps/desktop/windows.iss'
+      - 'apps/desktop/test/installer.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      CETE_TEST_PACKAGE: '1'
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
+      filename: ${{ steps.bundle.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Check version and build the desktop bundle
+        id: bundle
+        run: |
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($version -notmatch '^\d+\.\d+\.\d+-beta\.[1-9]\d*$' -or $env:GITHUB_REF_NAME -ne "desktop-v$version") {
+              throw 'The desktop beta tag must match the version in apps/desktop/package.json.'
+            }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE -ne 0) { throw 'Tag a commit that has been merged into main.' }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "filename=Cete-Setup-$version-win-x64.exe" >> $env:GITHUB_OUTPUT
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+          pnpm run desktop:pack
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop packaging failed.' }
+      - name: Compile the installer with Inno Setup
+        env:
+          CETE_VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          $compilerSetup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          $compilerDir = Join-Path $env:RUNNER_TEMP 'inno-setup'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $compilerSetup
+          if ((Get-FileHash $compilerSetup).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') {
+            throw 'The Inno Setup download does not match the pinned SHA-256.'
+          }
+          $setup = Start-Process -FilePath $compilerSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $compilerDir + '"') -Wait -PassThru -WindowStyle Hidden
+          if ($setup.ExitCode -ne 0) { throw "Inno Setup installation failed ($($setup.ExitCode))." }
+          $bundle = (Resolve-Path apps/desktop/out/test/Cete-win32-x64).Path
+          $output = New-Item -ItemType Directory -Path apps/desktop/out/installer -Force
+          $windowsVersion = $env:CETE_VERSION.Split('-')[0]
+          & (Join-Path $compilerDir 'ISCC.exe') "-dCeteVersion=$env:CETE_VERSION" "-dWindowsVersion=$windowsVersion" "-dBundleDir=$bundle" "-o$($output.FullName)" apps/desktop/windows.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Cete installer compilation failed.' }
+      - name: Test installation, profile reuse, reinstall and uninstall
+        env:
+          INSTALLER_NAME: ${{ steps.bundle.outputs.filename }}
+        run: node apps/desktop/test/installer.mjs "apps/desktop/out/installer/$env:INSTALLER_NAME" apps/desktop/out/test/Cete-win32-x64/Cete.exe
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-x64-installer
+          path: apps/desktop/out/installer/${{ steps.bundle.outputs.filename }}
+          if-no-files-found: error
+          compression-level: 0
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-x64-installer
+      - name: Prepare the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CETE_VERSION: ${{ needs.installer.outputs.version }}
+          INSTALLER_NAME: ${{ needs.installer.outputs.filename }}
+        run: |
+          cat > "$RUNNER_TEMP/desktop-beta.md" <<'EOF'
+          ## 简体中文
+
+          Cete Desktop Windows x64 测试版。安装前请从托盘退出正在运行的 Cete。安装后可从「开始」菜单打开。
+
+          安装包未签名。Windows 可能提示未知发布者或拦截安装。测试版需要手动下载更新。
+
+          安装与卸载会保留 Cete 的用户数据和项目文件。
+
+          ## English
+
+          Cete Desktop beta for Windows x64. Quit any running copy of Cete from the tray before installing. Open Cete from the Start menu after installation.
+
+          The installer is unsigned. Windows may warn about an unknown publisher or block installation. Download later beta updates manually.
+
+          Installing and uninstalling preserves Cete user data and project files.
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$INSTALLER_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --latest=false --title "Cete Desktop $CETE_VERSION · Windows beta / Windows 测试版" --notes-file "$RUNNER_TEMP/desktop-beta.md"
