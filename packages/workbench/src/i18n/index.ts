@@ -59,8 +59,10 @@ export function displayBotName(id: string | undefined, name: string, profile?: {
 export function displayTaskMessage(text: string): string {
   if (text === '⚠ 历史记录暂时无法读取') return t(text)
   if (locale !== 'en') return text
+  const exact = hostMessage(text)
+  if (exact) return exact
   return text
-    .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。$/, (_, id, question) =>
+    .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。\s*$/, (_, id, question) =>
       '**[' + t("等你答复") + ' · ' + id + ']** ' + question + '\n' + t("请在后台任务或收件箱中回答，答复后自动继续。"))
     .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
       `${bold ?? ''}[${t(status)} · task-`)
@@ -68,13 +70,82 @@ export function displayTaskMessage(text: string): string {
       '**[' + t("已后台派发") + ' · ' + t(mode) + ']')
     .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
       '**[' + t("交付验收") + ']** ' + worker + ' ' + t("执行，{reviewer} 只读验收，最多返工 {count} 次。任务", { reviewer, count }) + ' ')
-    .replace(/^(\*\*\[Background task completed · task-[\w-]+\]\*\*\n\n@.+?) 已只读验收 · (\d+) 次返工/, (_, header, count) =>
-      header + ' ' + t("已只读验收 · {count} 次返工", { count }))
-    .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* (.+)$/, (_, status, id, body) => {
-      const command = /下游继续等待。发送 (`@.+`) 可从现有工作区继续。/.exec(body)
-      return '**[' + t(status) + ' · ' + id + ']** ' + (command
-        ? t("下游继续等待。发送 {command} 可从现有工作区继续。", { command: command[1]! }) : t(body))
+    .replace(/(@[^\r\n]+?) 已只读验收 · (\d+) 次返工/g, (_, reviewer, count) =>
+      reviewer + ' ' + t("已只读验收 · {count} 次返工", { count }))
+    .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, status, id, body: string) => {
+      const translated = body.replace(
+        /下游继续等待。发送 (`@.+?`) 可从现有工作区继续。/,
+        (__, command: string) => t("下游继续等待。发送 {command} 可从现有工作区继续。", { command }),
+      )
+      return '**[' + t(status) + ' · ' + id + ']** ' + (translated === body ? t(body) : translated)
     })
+    .replace(/^\*\*\[实时进度 · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, id, info: string) => {
+      const translated = info
+        .replace(/已耗时 (\d+) 秒，工具调用 (\d+) 次。/, 'Elapsed $1s, $2 tool calls. ')
+        .replace(/^正在后台执行$/, 'Running in the background')
+      return `**[Live progress · ${id}]** ${translated === info ? t(info) : translated.trimEnd()}`
+    })
+    .replace(/^\*\*\[已收到中途补充指令 · (task-[\w-]+)\]\*\* 已实时注入当前执行会话，将在下一步前按新要求调整推进。$/,
+      '**[Guidance received · $1]** Injected into the active run and will apply before the next step.')
+    .replace(/^\*\*\[已收到补充指令 · (task-[\w-]+)\]\*\* 已加入补充队列，将在任务执行或恢复时处理。$/,
+      '**[Guidance queued · $1]** Queued and will be applied when the task runs or resumes.')
+    .replace(/^\*\*\[自动接力已暂停\]\*\* 已达到最大自动接力上限（(\d+) 棒），请确认当前进展并决定是否继续推进。$/,
+      '**[Auto-handoff paused]** Reached the maximum auto-handoff limit ($1 hops). Review current progress and decide whether to continue.')
+    .replace(/^没有匹配的进行中任务，请在任务面板核对状态。$/,
+      'No matching active task found. Check status in the Tasks panel.')
+    .replace(/^请指定任务后再操作，例如 (`@[^`]+`)。本次未更改任何任务。$/,
+      'Specify a task first, for example $1. No tasks were changed.')
+    .replace(/^该任务已暂停。$/, 'That task is already paused.')
+    .replace(/^任务尚未开始，可在任务面板取消。$/, 'The task has not started yet. You can cancel it in the Tasks panel.')
+    .replace(/后台任务无进展超时（连续 (\d+) 秒无新进展）。如有临时启动的测试服务，请检查并确认已退出。/g,
+      'Background task timed out after $1s without progress. If a temporary test server was started, check that it has stopped.')
+    .replace(/\n\n完整结果可在任务中心或收件箱查看。\s*$/, '\n\n' + t("完整结果可在任务中心或收件箱查看。"))
+    .replace(/\[代码\]/g, '[Code]')
+}
+
+export function displayTaskObjective(text: string): string {
+  if (locale !== 'en') return text
+  return text
+    .replace(/^\[自动唤醒 · 后台任务阶段已收口\]/, '[Auto-resume · Background stage completed]')
+    .replace(/已完成后台任务 (task-[\w-]+)。?/g, 'completed background task $1.')
+    .replace(/(@[^\s]+) 的后台任务 (task-[\w-]+) 未成功（状态：([^）]+)）：([^\n]*)/g, (_, who, id, status, err: string) =>
+      `${who}'s background task ${id} did not succeed (status: ${status}): ${err === '未知原因' ? 'Unknown reason' : t(err)}`)
+    .replace(/\[本次交付链完整阶段状态(?: · (run-[\w-]+))?\]/g, (_, chain) =>
+      chain ? `[Delivery chain status · ${chain}]` : '[Delivery chain status]')
+    .replace(/运行中 (\d+)s/g, 'running $1s')
+    .replace(/错误: /g, 'Error: ')
+    .replace(/^\[来自 (@[^\]]+?) 的自动交接（前置任务 (task-[\w-]+) 已完成）\]/, '[Auto-handoff from $1 (prerequisite $2 completed)]')
+    .replace(/交接说明：/g, 'Handoff notes: ')
+    .replace(/请接手继续推进/g, 'Please take over and continue.')
+    .replace(/请接手继续回复/g, 'Please take over and reply.')
+    .replace(/用户已取消部分工作。仅汇总已完成的成果和取消造成的缺口，不要重新派发或接力。/g,
+      'The user canceled part of the work. Summarize only completed outputs and remaining gaps without re-dispatching or handing off.')
+    .replace(/按原需求和已有证据判断。仅在缺少必需检查或确需返工时用 cete_delegate_async 派发。复核只报告问题，不改文件，修复交回原作者。证据齐备时按用户要求交付。/g,
+      'Evaluate against the original request and available evidence. Use cete_delegate_async only if a required check is missing or rework is needed. Review reports issues without editing files; return fixes to the author. Deliver once evidence is complete.')
+}
+
+export function displayQuotePreview(text: string): string {
+  if (locale !== 'en') return text
+  return text
+    .replace(/\[代码片段\]/g, '[Code snippet]')
+    .replace(/^\[附件\]/, '[Attachment]')
+}
+
+export function displayScheduleDetail(detail: string): string {
+  if (locale !== 'en') return detail
+  if (detail === '未收到任何回复') return 'No replies received'
+  return detail
+    .replace(/成功 (\d+) 条，失败 (\d+) 条，中断 (\d+) 条/, '$1 succeeded, $2 failed, $3 aborted')
+    .replace(/。使用技能：/, '. Skills: ')
+    .replace(/。失败的智能体：/, '. Failed agents: ')
+    .replace(/。原因：([\s\S]+)$/, (_, reason: string) => '. Reason: ' + t(reason))
+}
+
+export function displayError(err: unknown, fallback?: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
+  const cleaned = raw.replace(/^Error:\s*/i, '').trim()
+  if (!cleaned) return fallback ? t(fallback) : ''
+  return t(cleaned)
 }
 
 export function subscribeLocale(listener: () => void): () => void {

@@ -2,10 +2,11 @@ import { desktopPolicies } from '@cete/contracts/desktop.ts'
 import { FullAccessWarning } from '../agents/AccessFields.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useId, useState } from 'react'
-import { isAgentPermissionPreset, type AgentPermissionPreset, type PublicBotRecord } from '@cete/contracts/types.ts'
+import type { AgentPermissionPreset, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { defaultPermission, permissionSummary, permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { defaultPermission, effectiveMemberPermission, permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { PickerMenu, ProjectAccess } from '../conversation/ComposerControls.tsx'
 import type { ProjectNotes, ProjectRecord } from '@cete/contracts/projects.ts'
@@ -27,7 +28,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const [panel, setPanel] = useState<'recent' | 'notes' | 'extra'>('recent')
   const [value, setValue] = useState('')
   const [saved, setSaved] = useState<ProjectNotes>({ notes: '' })
-  const [warning, setWarning] = useState<AgentPermissionPreset>()
+  const [warning, setWarning] = useState<{ preset: AgentPermissionPreset; memberId?: string }>()
   const row = sessions.active
   const project = row?.project
   const cwd = (project ?? bot).cwd ?? ''
@@ -35,19 +36,21 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const recent = projects.filter(item => item.openedAtMs).sort((a, b) => b.openedAtMs! - a.openedAtMs!).slice(0, 24)
   const known = projects.map(item => item.cwd)
   const standing = useStandingPolicy()
-  const summary = permissionSummary(bot, standing)
   const room = bot.kind === 'room'
   const chat = !room && bot.mode === 'chat'
-  const locked = !room && bot.permissionPreset === 'read-only'
-  const preset = locked ? 'read-only' : row?.permission
-  const label = chat ? t("仅对话") : !preset ? project ? t("只读") : summary
-    : isAgentPermissionPreset(preset) ? permissionOptions[preset].title : summary
-  const allowedPresets = desktopPolicies.filter(id => !room || id === 'read-only' ||
-    project && id === 'workspace-write')
-  // A project session starts read-only, so it has no agent default to follow.
-  const follows = !project
-  const own = follows ? defaultPermission(bot, standing) : undefined
-  const inherited = own && allowedPresets.includes(own) ? own : undefined
+  const agentMembers = room
+    ? bot.memberIds
+      .map(memberId => bots.find(item => item.id === memberId))
+      .filter((item): item is PublicBotRecord => Boolean(item && item.kind === 'bot' && item.mode === 'agent'))
+    : []
+  const roomFrozen = room && row?.permission === 'read-only'
+  const memberOverrides = row?.memberPermissions ?? {}
+  const overrideCount = room ? agentMembers.filter(member => memberOverrides[member.id] !== undefined).length : 0
+  const ownDefault = defaultPermission(bot, standing)
+  const activePreset = room ? row?.permission : effectiveMemberPermission(bot, row, standing, false)
+  const label = chat ? t("仅对话")
+    : room ? (roomFrozen ? t("全群只读") : overrideCount > 0 ? t("成员权限") + ' · ' + overrideCount : t("成员权限"))
+    : permissionOptions[activePreset ?? standing].title
   const close = (key = id) => document.getElementById(key)?.hidePopover()
   const run = async (fn: () => Promise<void>) => {
     if (busy) return
@@ -58,13 +61,21 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     finally { setBusy(false) }
   }
   const open = async (path: string) => {
-    await sessions.openProject(path, projectName(path).slice(0, 160), 'read-only')
+    await sessions.openProject(path, projectName(path).slice(0, 160))
     close()
   }
-  const apply = (permission?: AgentPermissionPreset) => run(async () => {
-    await sessions.configure({ permission })
-    close(accessId)
+  const apply = (permission?: AgentPermissionPreset, memberPermissions?: Record<string, AgentPermissionPreset>, keepOpen = false) => run(async () => {
+    await sessions.configure({ permission, ...(memberPermissions !== undefined ? { memberPermissions } : {}) })
+    setWarning(undefined)
+    if (!keepOpen) close(accessId)
   })
+  const setMemberPermission = (member: PublicBotRecord, nextPreset: AgentPermissionPreset) => {
+    const memberDefault = member.permissionPreset ?? standing
+    const next = { ...memberOverrides }
+    if (nextPreset === memberDefault) delete next[member.id]
+    else next[member.id] = nextPreset
+    void apply(undefined, next, true)
+  }
   const back = () => { setPanel('recent'); setError(''); setValue(''); setWarning(undefined) }
   const chooseFolder = () => run(async () => {
     const dir = await window.ceteDesktop.chooseFolder()
@@ -88,7 +99,11 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     if (panel === 'notes') {
       if (current) await ceteApi.projectNotes({ id: current.id, targetId: bot.id, notes: value, expected: saved.notes })
     } else if (row && project) {
-      await sessions.configure({ project: { ...project, extraCwds: value.split(/\r?\n/).filter(Boolean) }, permission: row.permission })
+      await sessions.configure({
+        project: { ...project, extraCwds: value.split(/\r?\n/).filter(Boolean) },
+        permission: row.permission,
+        memberPermissions: row.memberPermissions,
+      })
     }
     close()
   })
@@ -98,6 +113,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const settings = <button type="button" className="cete_menu_row cete_model_settings" onClick={() => {
     close(); close(accessId); edit()
   }}><Icon name="settings" size={15} />{t("高级设置")}</button>
+  const warnedMember = warning?.memberId ? agentMembers.find(item => item.id === warning.memberId) : undefined
   return <>
     <button type="button" className="cete_project_access cete_folder_switch" popoverTarget={id}
       title={cwd || projectName()} aria-label={t("切换项目") + ' · ' + projectName(cwd)}
@@ -153,23 +169,85 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     <ProjectAccess bot={bot} label={label} menu={accessId} />
     <PickerMenu id={accessId} align="start" label={t("权限 · 仅当前会话")} onDismiss={back}>
       <div className="cete_project_choices">
-        {warning === 'danger-full-access' ? <FullAccessWarning cancel={() => setWarning(undefined)}
-          confirm={() => void apply(warning === inherited ? undefined : warning)} /> : chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : locked ? <small>{t("智能体已设为只读，请在高级设置中调整。")}</small> : <>
-          {follows && !inherited && <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!preset} onClick={() => apply()}>
-            <span>{room ? t("按成员各自的权限") : summary} <i className="cete_chip">{t("默认")}</i>
-              <small>{room ? t("每位成员使用自己的权限设置。") : t("使用智能体自己的权限设置。")}</small></span>
-            {!preset && <Icon name="check" size={15} />}</button>}
-          {allowedPresets.map(id => {
-            const option = permissionOptions[id]
-            const current = (preset ?? (follows ? inherited : 'read-only')) === id
-            return <button type="button" className="cete_menu_row" key={id} disabled={busy} aria-pressed={current} onClick={() => {
-              if (option.danger && !current) setWarning(id)
-              else void apply(id === inherited ? undefined : id)
+        {warning?.preset === 'danger-full-access' ? <FullAccessWarning cancel={() => setWarning(undefined)}
+          confirm={() => {
+            if (warnedMember) setMemberPermission(warnedMember, 'danger-full-access')
+            else void apply(warning.preset === ownDefault ? undefined : warning.preset)
+          }} /> : chat ? <small>{t("仅对话，不调用文件工具。需要修改文件时请切换到 Agent。")}</small> : room ? <>
+          <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!roomFrozen}
+            onClick={() => void apply(undefined, memberOverrides, true)}>
+            <span><span>{t("按成员各自的权限")}</span>
+              <small>{t("每位成员按下方权限在当前会话工作。")}</small></span>
+            {!roomFrozen && <Icon name="check" size={15} />}
+          </button>
+          <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={roomFrozen}
+            onClick={() => void apply('read-only', memberOverrides)}>
+            <span><span>{t("全群只读")}</span>
+              <small>{t("暂停本会话所有成员的文件修改与命令执行。")}</small></span>
+            {roomFrozen && <Icon name="check" size={15} />}
+          </button>
+          {!roomFrozen && agentMembers.length > 0 && (
+            <div className="cete_room_perm_list" role="group" aria-label={t("本会话成员权限")}>
+              <div className="cete_room_perm_head">
+                <span>{t("本会话成员权限")}</span>
+                {overrideCount > 0 && (
+                  <button type="button" className="cete_text_action" disabled={busy}
+                    onClick={() => void apply(undefined, {}, true)}>{t("恢复默认")}</button>
+                )}
+              </div>
+              {agentMembers.map(member => {
+                const name = displayRosterName(member)
+                const effective = effectiveMemberPermission(member, row, standing, true)
+                const overridden = memberOverrides[member.id] !== undefined
+                return (
+                  <div key={member.id} className="cete_room_perm_row">
+                    <BotAvatar
+                      preset={member.avatarPreset}
+                      seed={member.id}
+                      color={member.avatarColor}
+                      letter={(member.avatarEmoji ? t(member.avatarEmoji) : '') || name.slice(0, 1)}
+                      size={18}
+                      animate={false}
+                    />
+                    <span className="cete_room_perm_who" title={name}>
+                      <span>{name}</span>
+                      {overridden && <i className="cete_chip">{t("本会话")}</i>}
+                    </span>
+                    <select
+                      className="cete_member_perm_select"
+                      aria-label={t("{name} 在当前会话的权限", { name })}
+                      value={effective}
+                      disabled={busy}
+                      onChange={event => {
+                        const chosen = event.target.value as AgentPermissionPreset
+                        if (permissionOptions[chosen].danger && effective !== chosen) {
+                          setWarning({ preset: chosen, memberId: member.id })
+                        } else {
+                          setMemberPermission(member, chosen)
+                        }
+                      }}
+                    >
+                      {desktopPolicies.map(preset => (
+                        <option key={preset} value={preset}>{permissionOptions[preset].title}</option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </> : <>
+          {desktopPolicies.map(presetId => {
+            const option = permissionOptions[presetId]
+            const isCurrent = activePreset === presetId
+            return <button type="button" className="cete_menu_row" key={presetId} disabled={busy} aria-pressed={isCurrent} onClick={() => {
+              if (option.danger && !isCurrent) setWarning({ preset: presetId })
+              else void apply(presetId === ownDefault ? undefined : presetId)
             }}>
-              <span><span>{warning === id ? t("确认启用高权限") : option.title}</span>
-                {id === inherited && <> <i className="cete_chip">{t("默认")}</i></>}
+              <span><span>{option.title}</span>
+                {presetId === ownDefault && <> <i className="cete_chip">{t("默认")}</i></>}
                 <small>{option.desc}</small></span>
-              {current && <Icon name="check" size={15} />}</button>
+              {isCurrent && <Icon name="check" size={15} />}</button>
           })}
         </>}
         {error && <Notice tone="error">{error}</Notice>}

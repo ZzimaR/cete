@@ -35,7 +35,7 @@ function limits(source: QuotaSource, rows?: QuotaWindow[]) {
   row.querySelector('i')!.style.width = (limit?.remaining ?? 0) + '%'
 }
 
-function localizeStatic(en: boolean) {
+function localizeStatic(en: boolean, hasData = false) {
   document.title = en ? 'Cete · Overview' : 'Cete · 概览'
   el('today').textContent = en ? 'Today’s usage' : '今日用量'
   el('running').textContent = en ? 'Running' : '运行中'
@@ -44,6 +44,14 @@ function localizeStatic(en: boolean) {
   el('open').textContent = en ? 'Open Cete' : '打开 Cete'
   el('refresh').textContent = en ? 'Refresh' : '刷新'
   el('settings').textContent = en ? 'Settings' : '设置'
+  if (!hasData) {
+    if (el('time').textContent === '正在读取…' || el('time').textContent === 'Loading…') {
+      el('time').textContent = en ? 'Loading…' : '正在读取…'
+    }
+    el('input').textContent = en ? 'In —' : '输入 —'
+    el('output').textContent = en ? 'Out —' : '输出 —'
+    el('cache').textContent = en ? 'Cache hit —' : '缓存 —'
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -62,7 +70,7 @@ window.addEventListener('DOMContentLoaded', () => {
   ipcRenderer.on('tray:data', (_event, appearance: TrayAppearance, data?: TraySummary) => {
     const en = appearance.language === 'en'
     dress(appearance)
-    localizeStatic(en)
+    localizeStatic(en, Boolean(data))
     if (!data) { el('time').textContent = en ? 'Unavailable' : '暂不可用'; return }
     const input = data.input + data.cached
     const total = input + data.output

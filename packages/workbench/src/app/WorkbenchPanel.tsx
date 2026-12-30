@@ -538,6 +538,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         counts={{ activity: activeTeamActivity?.total }}
         content={selectedBot && <>
           {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
+            session={sessions.active} onConfigureSession={sessions.configure}
             key={sessions.key}
             focus={taskFocus}
             onJump={task => {

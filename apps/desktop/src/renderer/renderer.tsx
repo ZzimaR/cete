@@ -25,9 +25,22 @@ function App({ initial }: { initial: DesktopSettings }) {
   const language = getLocale()
   const { theme, palette, antigravity } = useWorkbenchPreferences()
   useEffect(() => {
-    document.documentElement.lang = language
-    document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme
+    const syncColorScheme = () => {
+      const resolved = theme === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : theme
+      document.documentElement.lang = language
+      document.documentElement.style.colorScheme = resolved
+      document.documentElement.dataset.ceteTheme = resolved
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+      if (meta) meta.content = resolved
+    }
+    syncColorScheme()
     void host.setAppearance({ language, theme, palette: resolveBuiltInTheme(palette), antigravity })
+    if (theme !== 'system') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    media.addEventListener('change', syncColorScheme)
+    return () => media.removeEventListener('change', syncColorScheme)
   }, [language, theme, palette, antigravity])
   const [settings, update] = useState(initial)
   useEffect(() => host.onSettings(update), [])

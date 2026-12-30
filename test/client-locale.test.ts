@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { displayBotDescription, displayBotName, displayRosterName, displayTaskMessage, installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
+import {
+  displayBotDescription, displayBotName, displayError, displayQuotePreview,
+  displayRosterName, displayScheduleDetail, displayTaskMessage, displayTaskObjective,
+  installLocaleBridge, t,
+} from '../packages/workbench/src/i18n/index.ts'
 import { butlerProfile } from '../packages/contracts/src/butler.ts'
 import { starters } from '../packages/contracts/src/starters.ts'
 import { languageOf } from '../packages/contracts/src/language.ts'
@@ -56,6 +60,19 @@ test('switching languages updates persisted Butler labels, prompts and completed
     // Text written by the host keeps the parts it filled in.
     assert.equal(t('验收命令退出码为 1。'), 'The check command exited with code 1.')
     assert.equal(t('用户自己写的一句话'), '用户自己写的一句话')
+    assert.equal(t('网页返回 HTTP 403。'), 'The page returned HTTP 403.')
+    assert.equal(t('ACP 进程已退出：boom'), 'ACP process exited: boom')
+    assert.equal(t('未知引擎'), 'Unknown engine')
+    assert.equal(displayError(new Error('任务已由用户取消')), 'Task canceled by user')
+    assert.equal(displayQuotePreview('Check [代码片段] here'), 'Check [Code snippet] here')
+    assert.equal(displayQuotePreview('[附件] a.png'), '[Attachment] a.png')
+    assert.doesNotMatch(displayTaskMessage('**[实时进度 · task-1]** 已耗时 12 秒，工具调用 4 次。'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayTaskMessage('**[已收到中途补充指令 · task-1]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayTaskMessage('**[自动接力已暂停]** 已达到最大自动接力上限（12 棒），请确认当前进展并决定是否继续推进。'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayTaskMessage('Result\n\n完整结果可在任务中心或收件箱查看。'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayTaskObjective('[自动唤醒 · 后台任务阶段已收口]\n\n@Reviewer 已完成后台任务 task-1。\n\n[本次交付链完整阶段状态 · run-1]\n按原需求和已有证据判断。仅在缺少必需检查或确需返工时用 cete_delegate_async 派发。复核只报告问题，不改文件，修复交回原作者。证据齐备时按用户要求交付。'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayTaskObjective('[来自 @Developer 的自动交接（前置任务 task-1 已完成）]\n\n交接说明：请接手继续推进'), /\p{Script=Han}/u)
+    assert.doesNotMatch(displayScheduleDetail('成功 2 条，失败 1 条，中断 0 条。使用技能：v1。失败的智能体：Dev。原因：工具执行超时。'), /\p{Script=Han}/u)
     for (const [kind, items] of Object.entries(STARTER_PROMPTS)) {
       assert.ok(items.length > 4, kind + ' needs a second batch')
       assert.equal(new Set(items.map(item => item.label)).size, items.length)

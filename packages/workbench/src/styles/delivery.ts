@@ -10,6 +10,27 @@ export const deliveryStyles = `
 .cete_project_choice { display: flex; align-items: center; }
 .cete_project_choice > button + button { width: 34px; }
 .cete_project_choices textarea { width: 100%; margin-block: 6px; }
+.cete_room_perm_list {
+  display: grid; gap: 6px; margin-top: 4px; padding: 8px 6px 4px;
+  border-top: 1px solid var(--cete-line);
+}
+.cete_room_perm_head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 4px;
+  font-size: 12px; font-weight: 500; color: var(--cete-fg-3);
+}
+.cete_room_perm_row {
+  display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; min-width: 0;
+}
+.cete_room_perm_who {
+  display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
+  font-size: 13px; color: var(--cete-fg);
+}
+.cete_room_perm_who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cete_member_perm_select {
+  flex: none; max-width: 120px; height: 28px; padding: 0 6px; border-radius: 6px;
+  border: 1px solid var(--cete-border-input); background: var(--cete-surface);
+  color: var(--cete-fg); font: inherit; font-size: 12px; cursor: pointer;
+}
 .cete_changes { border: 1px solid var(--cete-line); border-radius: 10px; overflow: hidden; background: var(--cete-surface); margin-block: 8px 4px; padding-bottom: 4px; font-size: 13px; }
 .cete_changes header, .cete_change_entry { display: flex; align-items: center; gap: 8px; min-height: 34px; box-sizing: border-box; padding: 0 12px; }
 .cete_changes header { padding: 6px 6px 6px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--cete-line); flex-wrap: wrap; }

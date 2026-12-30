@@ -99,6 +99,14 @@ ${otherThemes}
   caret-color: var(--cete-fg);
   background-clip: padding-box;
 }
+.cete_shell[data-cete-theme="light"] :is(input, textarea),
+.cete_cfg_shell[data-cete-theme="light"] :is(input, textarea) {
+  color-scheme: light;
+}
+.cete_shell[data-cete-theme="dark"] :is(input, textarea),
+.cete_cfg_shell[data-cete-theme="dark"] :is(input, textarea) {
+  color-scheme: dark;
+}
 /* Only text inputs that paint their own focus ring suppress the default outline. */
 .cete_shell :is(input.cete_input, textarea.cete_textarea, .cete_composer_input, .cete_tag_field):focus-visible,
 .cete_cfg_shell :is(input.cete_input, textarea.cete_textarea, .cete_tag_field):focus-visible {

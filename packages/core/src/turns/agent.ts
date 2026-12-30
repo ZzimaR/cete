@@ -16,7 +16,7 @@ import { askUserTool, assignedReceipt, consultationTool, delegationTool, handoff
 import type { ApprovalDesk } from '../approvals.ts'
 import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
-import { folderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
+import { folderGrants, resolveEffectivePermission, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError } from '../errors.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
@@ -86,14 +86,10 @@ export class AgentTurnRunner {
     const targetId = collabContext?.conversationId ?? bot.id
     const session = this.deps.store.getSession(targetId, collabContext?.sessionId)
     const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, session)
-    // A room or a delegated turn cannot elevate an individual member's policy.
     const planning = session.planMode === true
     const grants = folderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session)
-    const readOnly = planning || grants.writeCwds.length === 0 ||
-      bot.permissionPreset === 'read-only' || session.permission === 'read-only'
-    const permission = readOnly ? 'read-only'
-      : targetId === bot.id ? session.permission ?? bot.permissionPreset
-      : session.permission === 'workspace-write' ? 'workspace-write' : bot.permissionPreset
+    const effective = resolveEffectivePermission(bot, session, Boolean(collabContext?.room), liveState?.inspectOnly)
+    const permission = grants.writeCwds.length === 0 ? 'read-only' : effective
 
     const journal = new ChangeJournal(this.deps.store, session, workspace.cwd, bot.id)
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}`

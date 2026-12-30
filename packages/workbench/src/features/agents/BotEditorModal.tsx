@@ -287,7 +287,7 @@ export function BotEditorModal({
       onClose()
     } catch (err) {
       setDeleteDialogOpen(false)
-      setError(err instanceof Error ? err.message : String(err))
+      setError(t(err instanceof Error ? err.message : String(err)))
     } finally {
       setSaving(false)
     }
@@ -470,6 +470,8 @@ export function BotEditorModal({
       avatar={<BotAvatar preset={avatarPreset} seed={avatarSeed} color={avatarColor} letter={letter} size={30} state={saving ? 'thinking' : 'idle'} animate />}
       sections={{
         overview: <>
+          <Card title={t("模型和技能")}>{modelFields}{skillFields}</Card>
+          <Card title={t("头像")}>{avatarFields}</Card>
           {page.overview}
           {onDelete && <Card title={t("删除")}>
             <div className="cete_agent_delete">
@@ -491,8 +493,6 @@ export function BotEditorModal({
         instructions: <>
           <Card title={t("名称和简介")}>{identityFields}</Card>
           <Card title={t("系统提示词")}>{promptFields}</Card>
-          <Card title={t("模型和技能")}>{modelFields}{skillFields}</Card>
-          <Card title={t("头像")}>{avatarFields}</Card>
           <Card title={t("回复限制")}>{limitFields}</Card>
         </>,
       }}>

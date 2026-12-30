@@ -1,5 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayScheduleDetail, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ceteApi } from '../../api/index.ts'
 import { errorMessage } from '../../api/http.ts'
@@ -189,7 +189,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
         <div className="cete_cfg_card" key={entry.id}>
           <strong>{entry.taskName} · {{ running: t("运行中"), completed: t("已完成"), partial: t("部分完成"), failed: t("失败"), interrupted: t("已中断") }[entry.status]}</strong>
           <span className="cete_hint">{formatTime(entry.startedAtMs)}</span>
-          {entry.detail ? <span>{t(entry.detail)}</span> : null}
+          {entry.detail ? <span>{displayScheduleDetail(entry.detail)}</span> : null}
           {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId, entry.sessionId)}>{t("查看会话")}</button> : null}
         </div>
       ))}

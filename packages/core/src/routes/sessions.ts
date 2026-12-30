@@ -65,6 +65,12 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
         if (body.permission !== undefined && !isAgentPermissionPreset(body.permission)) {
           throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
         }
+        if (body.memberPermissions !== undefined) {
+          if (!body.memberPermissions || typeof body.memberPermissions !== 'object' || Array.isArray(body.memberPermissions) ||
+            Object.entries(body.memberPermissions).some(([id, preset]) => !id || !isAgentPermissionPreset(preset))) {
+            throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
+          }
+        }
       }
       if (action === 'create' && sessionId === undefined) {
         return jsonResponse({ ok: true, session: store.createSession(botId, body) })

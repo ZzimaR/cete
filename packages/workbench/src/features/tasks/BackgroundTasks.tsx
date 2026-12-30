@@ -2,7 +2,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayTaskObjective, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -142,11 +142,12 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
         {page?.truncated && <span className="cete_hint">{t("任务较多，已优先显示运行中的任务。")}</span>}
         {tasks.map(task => {
           const disabled = pending.has(task.id)
+          const obj = displayTaskObjective(task.objective)
           return (
             <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
-              title={task.liveProgress?.previewText || task.objective}>
+              title={task.liveProgress?.previewText || obj}>
               <MemberChip id={task.ownerId} name={task.ownerName} />
-              <span className="cete_bg_objective" title={task.id}><MentionText text={task.objective} /></span>
+              <span className="cete_bg_objective" title={task.id}><MentionText text={obj} /></span>
               <span>{stepSummary(task)}</span>
               {task.notifyBotName ? <span className="cete_bg_task_next">→ <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span> : null}
               {!task.question && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) ? (
@@ -188,8 +189,8 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       event.preventDefault()
       if (active && !busy && draft.trim()) onSubmit()
     }}>
-      <strong className="cete_steer_recipient" title={recipient.objective}>
-        {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={recipient.objective} />
+      <strong className="cete_steer_recipient" title={displayTaskObjective(recipient.objective)}>
+        {t("补充给")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={displayTaskObjective(recipient.objective)} />
       </strong>
       {active && recipient.reviewPhase === 'review' && <small>{t("补充要求会撤回原稿，交给执行人重新处理。")}</small>}
       {!active && <Notice tone="error">{t("任务已不在执行列表中，请复制保留你的补充内容。")}</Notice>}

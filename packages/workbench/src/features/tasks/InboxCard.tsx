@@ -1,6 +1,6 @@
 import { TaskText } from './TaskText.tsx'
 import { BotInlineChip, MemberChip, MemberLabel, MentionText } from '../../components/markdown/markdown.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayTaskMessage, displayTaskObjective, t } from '../../i18n/index.ts'
 import type { CollabTaskRecord, InboxItemRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { taskStatus } from './TaskProgress.tsx'
@@ -12,7 +12,7 @@ function inboxTitle(item: InboxItemRecord) {
     : item.kind === 'task_failed' ? (item.title.includes('超时') ? t("{name} 的后台任务无进展超时") : t("{name} 的后台任务执行失败"))
     : undefined
   return template ? <MemberLabel template={template}><MemberChip id={item.fromBotId} name={item.fromBotName ?? ''} /></MemberLabel>
-    : <MentionText text={item.title} />
+    : <MentionText text={t(item.title)} />
 }
 
 interface Props {
@@ -47,10 +47,14 @@ export function InboxCard({
           <Icon name="trash" size={14} />
         </button>
       </header>
-      <strong className="cete_inbox_title">{task?.objective ? <MentionText text={task.objective} /> : inboxTitle(item)}</strong>
+      <strong className="cete_inbox_title">{task?.objective ? <MentionText text={displayTaskObjective(task.objective)} /> : inboxTitle(item)}</strong>
       {task?.question?.id === item.id ? <TaskQuestion task={task} refresh={refresh} showMeta={!from} />
         : open ? <div className="cete_inbox_body"><TaskText id={item.id} field="body" text={item.body} more={item.bodyMore} /></div>
-        : <div className="cete_inbox_preview"><MentionText text={item.body.replace(/\*\*|^#{1,6} /gm, '')} /></div>}
+        : <div className="cete_inbox_preview"><MentionText text={displayTaskMessage(item.body)
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replace(/[`*_~]+|^#{1,6}\s+|^-{3,}$/gm, '')
+            .replace(/\s+/g, ' ')
+            .trim()} /></div>}
       <footer className="cete_inbox_card_actions">
         {task?.question?.id !== item.id && <button type="button" className="cete_text_action" aria-expanded={open} onClick={event => onToggle(event.currentTarget)}>
           {open ? t("收起全文") : t("展开全文")} <Icon name="chevronDown" size={13} />

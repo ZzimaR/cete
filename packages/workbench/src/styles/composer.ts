@@ -96,6 +96,78 @@ export const composerStyles = `
   background: color-mix(in srgb, var(--cete-accent) 5%, var(--cete-surface));
 }
 .cete_composer > .cete_att_list { margin: 0 0 4px; }
+.cete_att_thumb {
+  position: relative;
+  width: 76px;
+  height: 58px;
+  border-radius: 8px;
+  border: 1px solid var(--cete-line);
+  background: var(--cete-surface-sunken);
+  overflow: hidden;
+  flex: none;
+}
+.cete_att_thumb_open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cete_att_thumb_open img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cete_att_thumb_idx {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cete-scrim);
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 600;
+}
+.cete_att_thumb_remove {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cete-scrim);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.cete_att_lightbox { width: min(860px, 92vw); max-height: 88dvh; }
+.cete_att_lightbox_body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+.cete_att_lightbox_body img {
+  max-width: 100%;
+  max-height: 74dvh;
+  border-radius: 6px;
+  object-fit: contain;
+}
 .cete_quote_row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 /* A name and about a dozen characters. The title holds the whole passage. */
 .cete_reply_bar {
@@ -167,8 +239,10 @@ export const composerStyles = `
   border: none;
   outline: none;
   resize: none;
-  background-color: transparent !important;
+  background-color: var(--cete-surface-raised);
   color: var(--cete-fg);
+  caret-color: var(--cete-fg);
+  cursor: text;
   font: inherit;
   font-size: 14px;
   line-height: 1.6;

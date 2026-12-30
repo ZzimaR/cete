@@ -1,6 +1,6 @@
 import type { DispatchMode, PublicBotRecord } from '@cete/contracts/types.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayRosterName, t } from '../../i18n/index.ts'
 import { useState } from 'react'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { Handbook } from './Handbook.tsx'
@@ -66,12 +66,12 @@ export function Guide({ bot, members, fill, actions, room, selectRoom }: {
       {section === 'book' && <Handbook />}
       {section === 'home' && <>
       {members.length >= 2 && bot && <>
-        <h3>{avatarFor(bot, 22)}{bot.name}</h3>
+        <h3>{avatarFor(bot, 22)}{displayRosterName(bot)}</h3>
         <RoomExamples members={members} fill={fill} />
       </>}
       {members.length < 2 && room && <button type="button" className="cete_starter cete_guide_room" onClick={() => selectRoom(room.id)}>
         {avatarFor(room, 33)}
-        <span><b>{t("去群里试试协作")}</b><small>{room.name} · {t("讨论、分工与验收")}</small></span>
+        <span><b>{t("去群里试试协作")}</b><small>{displayRosterName(room)} · {t("讨论、分工与验收")}</small></span>
         <Icon name="arrowRight" size={15} />
       </button>}
       <div className="cete_guide_grid">

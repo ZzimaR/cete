@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { TaskTextTarget } from '@cete/contracts/requests.ts'
 import type { TaskTextPage } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { t } from '../../i18n/index.ts'
+import { displayError, displayTaskMessage, displayTaskObjective, t } from '../../i18n/index.ts'
 import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 
 interface Props extends TaskTextTarget {
@@ -33,12 +33,13 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
     void ceteApi.taskText({ id, field, conversationId, offset }, controller.signal).then(value => {
       if (!controller.signal.aborted) setPage(value)
     }).catch(err => {
-      if (!controller.signal.aborted) setError(String(err))
+      if (!controller.signal.aborted) setError(displayError(err))
     })
     return () => controller.abort()
   }, [id, field, conversationId, offset, more, retry])
 
-  if (!more) return <SafeMarkdown text={text} />
+  const format = (raw: string) => field === 'objective' ? displayTaskObjective(raw) : displayTaskMessage(raw)
+  if (!more) return <SafeMarkdown text={format(text)} />
   const next = page?.nextOffset
   return <div className="cete_task_text">
     {field === 'objective' && <strong>{t('任务原文')}</strong>}
@@ -51,6 +52,6 @@ function TextBody({ id, field, conversationId, text, more }: Props) {
       <a className="cete_text_action" href={ceteApi.taskTextDownloadUrl({ id, field, conversationId })} download={id + '-' + field + '.txt'}>{t('下载完整文本')}</a>
     </div>
     {error ? <Notice tone="error" actions={<button type="button" className="cete_btn cete_btn_sm" onClick={() => setRetry(retry + 1)}>{t('重试')}</button>}>{error}</Notice>
-      : <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '45vh', overflowY: 'auto' }} key={offset}>{page?.text ?? t('正在读取…')}</div>}
+      : <div className="cete_task_text_body" key={offset}>{page ? <SafeMarkdown text={format(page.text)} /> : <span className="cete_hint">{t('正在读取…')}</span>}</div>}
   </div>
 }

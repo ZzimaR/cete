@@ -1,4 +1,4 @@
-import { grantsWrite } from '@cete/contracts/desktop.ts'
+import { resolveEffectivePermission } from '../context/workspace.ts'
 import { randomUUID } from 'node:crypto'
 import {
   closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync,
@@ -198,10 +198,12 @@ export function inspectChange(store: CeteStore, target: string, sid: string | un
     relative(root, v.root) || !checkedLocation(store, session, root, v.file)) conflict()
   const actor = store.requireBot(v.actor)
   const owner = store.requireBot(target)
-  const writable = session.archivedAtMs === undefined && actor.permissionPreset !== 'read-only' &&
-    session.permission !== 'read-only' && (target === actor.id || owner.memberIds.includes(actor.id)) &&
-    (session.project ? grantsWrite(session.permission) :
-      !owner.cwd || (grantsWrite(session.permission) && target === actor.id) ||
+  const isRoom = target !== actor.id
+  const effective = resolveEffectivePermission(actor, session, isRoom)
+  const writable = session.archivedAtMs === undefined && effective !== 'read-only' &&
+    (!isRoom || owner.memberIds.includes(actor.id)) &&
+    (session.project ? true :
+      !owner.cwd || (!isRoom && session.permission !== undefined) ||
       (owner.workspaceWriteCwds ?? [owner.cwd]).includes(root))
   const release = tryClaimExecution(store.dataDir, 'file', lockKey(join(root, v.file)))
   if (!release) conflict()

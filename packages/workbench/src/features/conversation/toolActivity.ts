@@ -47,7 +47,15 @@ for (const key of Object.keys(categories) as Array<keyof typeof categories>) {
 }
 
 export function toolActivity(name: string): Activity {
-  return names.get(name) ?? 'other'
+  const direct = names.get(name)
+  if (direct) return direct
+  const lower = name.trim().toLowerCase()
+  if (/^(file|read|view|list)\s+/.test(lower)) return 'read'
+  if (/^(search|find|grep|glob)\s+/.test(lower)) return 'search'
+  if (/^(edit|write|create|patch|update)\s+/.test(lower)) return 'edit'
+  if (/^(run|exec|shell|terminal|command)\s+/.test(lower)) return 'command'
+  if (/^(web|fetch|browse)\s+/.test(lower)) return 'web'
+  return 'other'
 }
 
 const childLabel = '启动子智能体'

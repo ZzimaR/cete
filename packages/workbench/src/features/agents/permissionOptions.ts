@@ -1,4 +1,5 @@
 import { defaultDesktopPolicy, type StandingPolicy } from '@cete/contracts/desktop.ts'
+import type { SessionAccess } from '@cete/contracts/sessions/catalog.ts'
 import type { AgentPermissionPreset, PublicBotRecord } from '@cete/contracts/types.ts'
 import { localize, t } from '../../i18n/index.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
@@ -32,25 +33,28 @@ export function initialWriteCwds(record?: PublicBotRecord | null) {
 /** What agents without a permission of their own follow. */
 export const useStandingPolicy = () => useDesktopSettings().settings?.defaultPermission ?? defaultDesktopPolicy
 
-/** The session choice that means the same as the agent's own setting, when there is one. */
-export function defaultPermission(bot: PublicBotRecord, standing: StandingPolicy): AgentPermissionPreset | undefined {
-  if (bot.kind === 'room') return
-  if (bot.permissionPreset === 'read-only') return bot.permissionPreset
-  const { writable, total } = folderAccess(bot)
-  return writable === 0 ? 'read-only' : writable === total ? bot.permissionPreset ?? standing : undefined
+/** The effective permission for a single agent in a direct chat or room session. */
+export function effectiveMemberPermission(
+  member: Pick<PublicBotRecord, 'id' | 'permissionPreset'>,
+  session: Pick<SessionAccess, 'permission' | 'memberPermissions'> | undefined,
+  standing: StandingPolicy,
+  isRoom: boolean,
+): AgentPermissionPreset {
+  if (isRoom) {
+    if (session?.permission === 'read-only') return 'read-only'
+    return session?.memberPermissions?.[member.id] ?? member.permissionPreset ?? standing
+  }
+  return session?.permission ?? member.permissionPreset ?? standing
 }
 
-function folderAccess(bot: PublicBotRecord) {
-  const folders = [bot.cwd, ...(bot.extraCwds ?? [])]
-  const permitted = initialWriteCwds(bot)
-  return { writable: folders.filter(path => !path || permitted.includes(path)).length, total: folders.length }
+/** The agent's own default permission preset. */
+export function defaultPermission(bot: PublicBotRecord, standing: StandingPolicy): AgentPermissionPreset | undefined {
+  if (bot.kind === 'room') return
+  return bot.permissionPreset ?? standing
 }
 
 export function permissionSummary(bot: PublicBotRecord, standing: StandingPolicy) {
-  if (bot.kind === 'room') return t("群聊权限")
+  if (bot.kind === 'room') return t("成员权限")
   if (bot.mode === 'chat') return t("仅对话")
-  if (bot.permissionPreset === 'read-only') return t("只读")
-  const { writable, total } = folderAccess(bot)
-  const label = permissionOptions[bot.permissionPreset ?? standing].title
-  return writable === 0 ? t("只读") : writable === total ? label : [t("按目录授权"), label].join(' · ')
+  return permissionOptions[bot.permissionPreset ?? standing].title
 }

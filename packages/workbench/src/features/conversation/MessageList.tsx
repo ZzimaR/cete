@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { MemberProfile } from '../agents/MemberProfile.tsx'
 import { ReviewReceipt } from '../tasks/ReviewReceipt.tsx'
-import { displayBotName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { displayBotName, displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import { lastBlockedOperation, permissionAdvice } from '@cete/contracts/permissionIssues.ts'
 import type { StreamingDraft, Conversation } from './useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
@@ -233,7 +233,7 @@ export function MessageList({
       <Notice tone="warning" title={blocked ? t("{tool} 操作受限", { tool: blocked.tool }) : t("权限设置未生效")} actions={<>
         {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
-            {blocked?.teammateId ? t("检查 {name} 的权限", { name: target.name }) : t("检查执行权限")}
+            {blocked?.teammateId ? t("检查 {name} 的权限", { name: displayRosterName(target) }) : t("检查执行权限")}
           </button>
         ) : null}
         {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && issue === 'sandbox' ? (
@@ -266,11 +266,10 @@ export function MessageList({
     const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
       ? /^(@[^\r\n]+) 已只读验收 · (\d+) 次返工\n\n/.exec(msg.text.slice(marker.length)) : null
     const taskHeader = !review && /^\*\*\[(后台任务已完成|后台任务执行失败|后台任务超时终止) · (task-[\w-]+)\]\*\*\r?\n+/.exec(msg.text)
-    const taskSender = msg.senderId && (msg.reviewTaskId || taskHeader)
-      ? botById.get(msg.senderId) : undefined
-    const body = review ? msg.text.slice(marker.length + review[0].length)
+    const rawBody = review ? msg.text.slice(marker.length + review[0].length)
       : taskHeader ? msg.text.slice(taskHeader[0].length)
-      : displayTaskMessage(msg.text || '')
+      : msg.text || ''
+    const body = displayTaskMessage(rawBody)
     const model = [
       msg.modelUsed?.split('/').pop(),
       msg.durationMs != null ? formatDuration(msg.durationMs) : '',
@@ -291,13 +290,11 @@ export function MessageList({
     return (
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot">
         <div className="cete_turn_head">
-          {taskSender ? <BotInlineChip bot={taskSender} compact onSelect={selectItem} /> : <>
           {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
             aria-label={t("查看「{name}」的资料", { name: senderName })} onClick={() => setProfileId(sender.id)}>
             {portrait}
           </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
-          </>}
           {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
           {review && !msg.outdatedBasis && (msg.reviewLimited
             ? <span className="cete_chip" title={msg.reviewTaskId}>{t("未运行回归测试")}</span>

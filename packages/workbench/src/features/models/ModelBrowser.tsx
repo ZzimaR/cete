@@ -43,7 +43,9 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('')
   const [hoveredPlan, setHoveredPlan] = useState<QuotaSource>()
+  const [planSide, setPlanSide] = useState<'right' | 'left' | 'inline'>('right')
   const hoverTimer = useRef(0)
+  const columns = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const plans = usePlans()
   const codexRows = usePlanUsage(plans.includes('codex') ? 'codex' : undefined)
@@ -54,8 +56,17 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const showPlan = (quota?: QuotaSource, now?: boolean) => {
     clearTimeout(hoverTimer.current)
     if (now) setHoveredPlan(quota)
-    else hoverTimer.current = window.setTimeout(() => setHoveredPlan(quota), 120)
+    else hoverTimer.current = window.setTimeout(() => setHoveredPlan(quota), quota ? 200 : 140)
   }
+
+  useLayoutEffect(() => {
+    if (!hoveredPlan || !columns.current) return
+    const rect = columns.current.getBoundingClientRect()
+    const needed = 288
+    if (window.innerWidth - rect.right >= needed) setPlanSide('right')
+    else if (rect.left >= needed) setPlanSide('left')
+    else setPlanSide('inline')
+  }, [hoveredPlan])
 
   // Searching and switching providers must not resize the panel under the pointer.
   useLayoutEffect(() => {
@@ -96,7 +107,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   }
 
   return <>
-    <div className="cete_model_columns">
+    <div className="cete_model_columns" ref={columns}>
       <div className="cete_model_rail">
         <div className="cete_rail_tabs" role="radiogroup" aria-orientation="vertical" aria-label={t("服务商")}
           onKeyDown={event => {
@@ -169,7 +180,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
           {!shown.length && <Empty fill>{source === STARRED && !needle ? t("点模型右侧的星标，常用的模型就会出现在这里。") : t("没有匹配的模型")}</Empty>}
         </div>
       </div>
-      {hoveredPlan && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)}
+      {hoveredPlan && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)} side={planSide}
         onEnter={() => showPlan(hoveredPlan, true)} onLeave={() => showPlan()} />}
     </div>
     {failed && <Notice tone="error">{t("设置未保存")}</Notice>}

@@ -6,7 +6,7 @@ import type { ApprovalDecision, CollabTaskRecord, FailedConversation, PendingApp
 import { ceteApi } from '../../api/index.ts'
 import { ApprovalCard } from '../attention/ApprovalCard.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
-import { displayRosterName, t } from '../../i18n/index.ts'
+import { displayRosterName, displayTaskMessage, displayTaskObjective, t } from '../../i18n/index.ts'
 import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { SaveStatus, SettingGroup } from '../settings/rows.tsx'
@@ -154,10 +154,10 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
   const paused = tasks.filter(task => task.status === 'paused')
   const work: Work[] = [
     ...sessions.filter(row => row.targetId === bot.id && row.messageCount > 0).map(row => ({
-      id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview, icon: 'chat' as const, open: () => openSession(row),
+      id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview ? displayTaskMessage(row.lastPreview) : undefined, icon: 'chat' as const, open: () => openSession(row),
     })),
     ...tasks.map(task => ({
-      id: task.id, at: task.updatedAtMs, title: task.objective, icon: 'layers' as const,
+      id: task.id, at: task.updatedAtMs, title: displayTaskObjective(task.objective), icon: 'layers' as const,
       note: [taskNote(task), task.conversationName].filter(Boolean).join(' · '),
       tone: task.status === 'failed' ? 'error' as const : task.status === 'running' ? 'busy' as const : undefined,
       open: () => openConversation(task.conversationId, task.sessionId),
@@ -182,7 +182,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
         <ApprovalCard item={item} bot={bot} here={false} decide={decide} onOpen={() => openConversation(item.targetId, item.sessionId)} />
       </div>)}
       {failures.map(item => problem('failed' + item.sessionId, t("上次回复失败"), t("查看"), () => openConversation(item.targetId, item.legacy ? undefined : item.sessionId)))}
-      {paused.map(task => problem(task.id, t("任务已暂停：{name}", { name: task.objective }), t("查看"), () => openConversation(task.conversationId, task.sessionId)))}
+      {paused.map(task => problem(task.id, t("任务已暂停：{name}", { name: displayTaskObjective(task.objective) }), t("查看"), () => openConversation(task.conversationId, task.sessionId)))}
       {pending ? problem('memory', t("有 {count} 条记忆等你确认", { count: pending }), t("查看"), () => setTab('memory')) : null}
       {next && <button type="button" className="cete_agent_row" onClick={() => setTab('schedule')}>
         <Icon name="clock" size={16} /><span><strong>{t("下次运行：{name}", { name: next.name })}</strong></span>
