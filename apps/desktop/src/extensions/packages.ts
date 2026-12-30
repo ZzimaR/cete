@@ -1,17 +1,37 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { MarketItem, PluginBundle } from '@cete/contracts/desktop.ts'
-import { harnessDraft, identifier, safe, serviceDraft } from './services.ts'
+import type { MarketSource } from '@cete/contracts/plugins.ts'
+import {
+  harnessDraft, httpsUrl, identifier, marketSource, pluginCommand, pluginIcon, pluginPlatforms, pluginTheme, providerPreset, safe, serviceDraft,
+} from './services.ts'
 
 const limit = 256 * 1024
-const market = 'https://raw.githubusercontent.com/ZzimaR/cete/main/market/'
+export const officialMarketSource: MarketSource = {
+  id: 'official',
+  name: 'Cete 官方市场',
+  url: 'https://raw.githubusercontent.com/ZzimaR/cete/main/market/index.json',
+  builtin: true,
+}
+
 function checkIdentity(raw: PluginBundle | MarketItem) {
   if (!identifier(raw.id) || !safe(raw.name) || raw.name.length > 80 ||
     !safe(raw.version) || !/^\d+\.\d+\.\d+$/.test(raw.version) ||
-    raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200)) throw Error('Invalid package')
-  return { id: raw.id, name: raw.name, version: raw.version, ...(raw.description ? { description: raw.description } : {}) }
+    raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200) ||
+    raw.author !== undefined && (!safe(raw.author) || raw.author.length > 60)) throw Error('Invalid package')
+  const platforms = pluginPlatforms(raw.platforms)
+  const icon = pluginIcon(raw.icon)
+  return {
+    id: raw.id,
+    name: raw.name,
+    version: raw.version,
+    ...(raw.description ? { description: raw.description } : {}),
+    ...(raw.author ? { author: raw.author.trim() } : {}),
+    ...(platforms ? { platforms } : {}),
+    ...(icon ? { icon } : {}),
+  }
 }
 
 function instructions(text: string) {
@@ -22,20 +42,41 @@ function instructions(text: string) {
 
 /** Copy only declarative fields. Never load code, paths, author-supplied roles or credentials. */
 export function bundle(raw: PluginBundle): PluginBundle {
+  if (raw.schemaVersion !== undefined && raw.schemaVersion !== 1) throw Error('Unsupported schemaVersion')
   const identity = checkIdentity(raw)
-  const { services = [], harnesses = [], skills = [], agents = [] } = raw
-  if (![services, harnesses, skills, agents].every(items => Array.isArray(items) && items.length <= 12) ||
-      !services.length && !harnesses.length && !skills.length && !agents.length) throw Error('Invalid contents')
+  const homepage = raw.homepage !== undefined ? httpsUrl(raw.homepage) : undefined
+  const { services = [], harnesses = [], providers = [], skills = [], agents = [], commands = [], themes = [] } = raw
+  if (![services, harnesses, providers, skills, agents].every(items => Array.isArray(items) && items.length <= 12) ||
+      !Array.isArray(commands) || commands.length > 24 ||
+      !Array.isArray(themes) || themes.length > 8 ||
+      !services.length && !harnesses.length && !providers.length && !skills.length && !agents.length && !commands.length && !themes.length) {
+    throw Error('Invalid contents')
+  }
   const name = (value: string) => {
     if (!safe(value) || value.length > 60) throw Error('Invalid name')
     return value
   }
+  const cleanHarnesses = harnesses.map(harnessDraft)
+  const cleanProviders = providers.map(providerPreset)
+  const cleanCommands = commands.map(pluginCommand)
+  const cleanThemes = themes.map(pluginTheme)
+  if (new Set(cleanHarnesses.map(item => item.id)).size !== cleanHarnesses.length ||
+      new Set(cleanProviders.map(item => item.id)).size !== cleanProviders.length ||
+      new Set(cleanCommands.map(item => item.name)).size !== cleanCommands.length ||
+      new Set(cleanThemes.map(item => item.id)).size !== cleanThemes.length) {
+    throw Error('Duplicate entry')
+  }
   return {
+    ...(raw.schemaVersion !== undefined ? { schemaVersion: 1 as const } : {}),
     ...identity,
+    ...(homepage ? { homepage } : {}),
     services: services.map(serviceDraft),
-    ...(harnesses.length ? { harnesses: harnesses.map(harnessDraft) } : {}),
+    ...(cleanHarnesses.length ? { harnesses: cleanHarnesses } : {}),
+    ...(cleanProviders.length ? { providers: cleanProviders } : {}),
     skills: skills.map(item => ({ name: name(item.name), instructions: instructions(item.instructions) })),
     agents: agents.map(item => ({ name: name(item.name), systemPrompt: instructions(item.systemPrompt) })),
+    ...(cleanCommands.length ? { commands: cleanCommands } : {}),
+    ...(cleanThemes.length ? { themes: cleanThemes } : {}),
   }
 }
 
@@ -62,23 +103,113 @@ async function download(url: string) {
   } finally { await reader.cancel().catch(() => {}) }
 }
 
-export async function marketIndex(): Promise<MarketItem[]> {
-  const rows = JSON.parse((await download(market + 'index.json')).toString())
+function readLocalFile(path: string) {
+  const stat = lstatSync(path)
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error('Invalid file')
+  return readFileSync(path)
+}
+
+function normalizeRemoteIndexUrl(url: string) {
+  const parsed = new URL(httpsUrl(url))
+  if (parsed.pathname.endsWith('.json')) return parsed.href
+  parsed.pathname = parsed.pathname.replace(/\/+$/, '') + '/index.json'
+  return parsed.href
+}
+
+async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> {
+  const source = marketSource(rawSource)
+  const local = !/^https:\/\//i.test(source.url) && isAbsolute(source.url)
+  if (local) {
+    if (!lstatSync(source.url).isDirectory()) throw Error('Invalid local market')
+    const indexPath = join(source.url, 'index.json')
+    const indexStat = lstatSync(indexPath, { throwIfNoEntry: false })
+    if (indexStat?.isFile()) {
+      const rows = JSON.parse(readLocalFile(indexPath).toString('utf8').replace(/^\uFEFF/, ''))
+      if (!Array.isArray(rows) || rows.length > 100) throw Error('Invalid index')
+      return rows.map(item => {
+        const identity = checkIdentity(item)
+        if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw Error('Invalid checksum')
+        return {
+          ...identity,
+          sha256: item.sha256,
+          url: join(source.url, identity.id, 'manifest.json'),
+          sourceId: source.id,
+          sourceName: source.name,
+          local: true,
+        }
+      })
+    }
+    const items: MarketItem[] = []
+    for (const entry of readdirSync(source.url, { withFileTypes: true }).slice(0, 100)) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+      const manifestPath = join(source.url, entry.name, 'manifest.json')
+      const stat = lstatSync(manifestPath, { throwIfNoEntry: false })
+      if (!stat?.isFile() || stat.nlink !== 1 || stat.size > limit) continue
+      const data = readFileSync(manifestPath)
+      const plugin = bundle(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, '')))
+      items.push({
+        id: plugin.id,
+        name: plugin.name,
+        version: plugin.version,
+        ...(plugin.description ? { description: plugin.description } : {}),
+        ...(plugin.author ? { author: plugin.author } : {}),
+        ...(plugin.platforms ? { platforms: plugin.platforms } : {}),
+        ...(plugin.icon ? { icon: plugin.icon } : {}),
+        sha256: createHash('sha256').update(data).digest('hex'),
+        url: manifestPath,
+        sourceId: source.id,
+        sourceName: source.name,
+        local: true,
+      })
+    }
+    return items
+  }
+  const indexUrl = normalizeRemoteIndexUrl(source.url)
+  const baseUrl = new URL('./', indexUrl).href
+  const rows = JSON.parse((await download(indexUrl)).toString('utf8').replace(/^\uFEFF/, ''))
   if (!Array.isArray(rows) || rows.length > 100) throw Error('Invalid index')
   return rows.map(item => {
     const identity = checkIdentity(item)
     if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw Error('Invalid checksum')
-    return { ...identity, sha256: item.sha256, url: market + identity.id + '/manifest.json' }
+    return {
+      ...identity,
+      sha256: item.sha256,
+      url: new URL(identity.id + '/manifest.json', baseUrl).href,
+      sourceId: source.id,
+      sourceName: source.name,
+    }
   })
+}
+
+export async function marketIndex(sources: readonly MarketSource[] = [officialMarketSource]): Promise<MarketItem[]> {
+  const list = sources.length ? sources : [officialMarketSource]
+  const settled = await Promise.allSettled(list.map(loadMarketSource))
+  const items: MarketItem[] = []
+  let firstError: unknown
+  let succeeded = 0
+  for (const res of settled) {
+    if (res.status === 'fulfilled') {
+      succeeded++
+      items.push(...res.value)
+    } else if (!firstError) {
+      firstError = res.reason
+    }
+  }
+  if (!succeeded && firstError) throw firstError
+  return items
 }
 
 export function verifyPackage(item: MarketItem, data: Buffer) {
   if (createHash('sha256').update(data).digest('hex') !== item.sha256) throw Error('Checksum mismatch')
-  const plugin = bundle(JSON.parse(data.toString()))
+  const plugin = bundle(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, '')))
   if (item.id !== plugin.id || item.version !== plugin.version || item.name !== plugin.name) throw Error('Identity mismatch')
   return plugin
 }
 
 export async function marketDownload(item: MarketItem) {
-  return verifyPackage(item, await download(item.url))
+  if (item.local) {
+    if (!isAbsolute(item.url) || /^[\\/]{2}/.test(item.url)) throw Error('Invalid local path')
+    return verifyPackage(item, readLocalFile(item.url))
+  }
+  return verifyPackage(item, await download(httpsUrl(item.url)))
 }

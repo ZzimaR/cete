@@ -18,6 +18,8 @@
     "desktop:test:utilities": "node apps/desktop/test/build.mjs && node apps/desktop/test/usage.mjs && node apps/desktop/test/utilities.mjs",
     "desktop:smoke": "node apps/desktop/test/windows.mjs",
     "desktop:check": "pnpm --filter cete-desktop run typecheck",
+    "market:build": "node --experimental-strip-types scripts/build-market.mjs",
+    "market:check": "node --experimental-strip-types scripts/build-market.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.mjs test/*.test.ts",
     "check:boundaries": "node --experimental-strip-types --test apps/desktop/test/boundaries.test.ts",

@@ -33,6 +33,8 @@ export function HarnessEditor({ initial, existing, taken, manage, close }: {
     args: parsedArgs,
     ...(envNames.length ? { env: envNames } : {}),
     ...(initial.description ? { description: initial.description } : {}),
+    ...(initial.installUrl ? { installUrl: initial.installUrl } : {}),
+    ...(initial.loginHint ? { loginHint: initial.loginHint } : {}),
   }
 
   const pickProgram = async () => {
@@ -67,6 +69,12 @@ export function HarnessEditor({ initial, existing, taken, manage, close }: {
   return <SettingGroup title={existing ? t("管理模型引擎") : t("连接 ACP 模型引擎")}
     note={t("通过标准 ACP 协议连接本机模型引擎。测试连接后，发现的模型会出现在模型列表中。")}>
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}</Notice>}
+    {(initial.loginHint || initial.installUrl) && <Notice tone="info" actions={initial.installUrl ?
+      <a className="cete_btn cete_btn_sm" href={initial.installUrl} target="_blank" rel="noreferrer">
+        <Icon name="external" size={13} />{t("安装说明")}
+      </a> : undefined}>
+      {initial.loginHint || t("如果本机尚未安装该引擎程序，请先按官方说明完成安装。")}
+    </Notice>}
     <SettingRow label={t("标识")} hint={t("小写字母开头，用于生成 provider ID（plugin:标识）。")}>
       <input className="cete_input" value={id} disabled={Boolean(existing)} spellCheck={false} placeholder="claude_acp"
         onChange={e => { setId(e.target.value); setTested(undefined); setTicket('') }} />

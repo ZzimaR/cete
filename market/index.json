@@ -1,9 +1,60 @@
 [
   {
+    "id": "filesystem_mcp",
+    "name": "Filesystem MCP · 文件服务",
+    "version": "1.0.0",
+    "description": "Standard MCP filesystem server over stdio via npx. 通过标准 MCP 协议安全访问指定目录。",
+    "author": "Cete",
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "icon": {
+      "symbol": "folder",
+      "color": "#1f845a"
+    },
+    "sha256": "d0c533ce753643260d670597085546ffc3ea6fa20961fbdd1bb26e671456dcf4"
+  },
+  {
+    "id": "opencode_acp",
+    "name": "OpenCode (ACP)",
+    "version": "1.0.0",
+    "description": "Connect local OpenCode over the standard ACP protocol. 通过标准 ACP 协议连接本机 OpenCode 模型引擎。",
+    "author": "Cete",
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "icon": {
+      "symbol": "terminal",
+      "color": "#5e4db2"
+    },
+    "sha256": "352e586059df305042b6db6078605d13149444c3633da27509f8edaa82399124"
+  },
+  {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "version": "1.0.0",
+    "description": "One-click OpenRouter API preset with curated models and context limits. 一键连接 OpenRouter 模型聚合接口。",
+    "author": "Cete",
+    "icon": {
+      "symbol": "globe",
+      "color": "#206a83"
+    },
+    "sha256": "383e8bdedec9763266b132afc493cb06287ea3d3dc34b1de887d0d4a0d5ed8ac"
+  },
+  {
     "id": "review_notes",
     "name": "Review notes · 审查笔记",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "description": "Turns review findings into a short report ordered by severity. 把审查发现整理成按严重程度排列的简短报告。",
-    "sha256": "4ce3a487c58eaf56f6852b0147c7cdb019156c99e0e181d32bc58e47d2c541b1"
+    "author": "Cete",
+    "icon": {
+      "symbol": "book",
+      "color": "#0c66e4"
+    },
+    "sha256": "846a27206ce79cb09b0da1be9149f961bd00a9411f3499b1e70bc41a7c3a601b"
   }
 ]

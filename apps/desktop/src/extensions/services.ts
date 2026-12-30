@@ -3,7 +3,9 @@ import { accessSync, constants, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
-import type { HarnessDraft, HarnessModel, PluginHarnessState } from '@cete/contracts/plugins.ts'
+import type {
+  HarnessDraft, HarnessModel, MarketSource, PluginCommand, PluginHarnessState, PluginIcon, PluginPlatform, PluginTheme, ProviderPreset,
+} from '@cete/contracts/plugins.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { endpointUrl, type Endpoint, type RemoteTool } from './mcp.ts'
 import { toolParameters } from './parameters.ts'
@@ -14,6 +16,44 @@ export const strings = (v: unknown): v is string[] => Array.isArray(v) && v.leng
 export const executable = (v: unknown): v is string => safe(v) && isAbsolute(v) && !/^[\\/]{2}/.test(v) &&
   (process.platform !== 'win32' || /^[a-z]:[\\/].*\.exe$/i.test(v))
 export const identifier = (s: string) => safe(s) && /^[a-z][a-z0-9_]{0,19}$/.test(s)
+export const hexColor = (v: unknown): v is string => typeof v === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)
+export function httpsUrl(raw: unknown): string {
+  if (!safe(raw) || raw.length > 512) throw Error('Invalid URL')
+  const url = new URL(raw.trim())
+  if (url.protocol !== 'https:' || url.username || url.password) throw Error('Invalid URL')
+  return url.href
+}
+
+const PLUGIN_ICON_SYMBOLS = new Set([
+  'sparkle', 'terminal', 'globe', 'code', 'wrench', 'bolt', 'book', 'brain', 'chart', 'chat',
+  'cpu', 'file', 'folder', 'gitBranch', 'grid', 'key', 'layers', 'moon', 'plan', 'search',
+  'shield', 'sliders', 'star', 'sun', 'users',
+])
+const PLUGIN_PLATFORMS = new Set<PluginPlatform>(['win32', 'darwin', 'linux'])
+
+export function pluginIcon(raw: unknown): PluginIcon | undefined {
+  if (raw === undefined) return undefined
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid icon')
+  const { symbol, color } = raw as PluginIcon
+  if (symbol !== undefined && (typeof symbol !== 'string' || !PLUGIN_ICON_SYMBOLS.has(symbol))) throw Error('Invalid icon symbol')
+  if (color !== undefined && !hexColor(color)) throw Error('Invalid icon color')
+  if (!symbol && !color) return undefined
+  return { ...(symbol ? { symbol } : {}), ...(color ? { color } : {}) }
+}
+
+export function pluginPlatforms(raw: unknown): PluginPlatform[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || !raw.length || raw.length > 3) throw Error('Invalid platforms')
+  const out: PluginPlatform[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string' || !PLUGIN_PLATFORMS.has(item as PluginPlatform) || out.includes(item as PluginPlatform)) {
+      throw Error('Invalid platforms')
+    }
+    out.push(item as PluginPlatform)
+  }
+  return out
+}
+
 export type ServiceTool = { name: string; description: string; parameters: Record<string, unknown> }
 export type StoredServer = Omit<ServiceSummary, 'tools'> & ServiceDraft & { tools: ServiceTool[]; credential?: string }
 export type StoredHarness = PluginHarnessState & { credential?: string }
@@ -39,6 +79,8 @@ export function harnessDraft(raw: HarnessDraft): HarnessDraft {
   if (!identifier(raw.id)) throw Error('Invalid harness id')
   if (!safe(raw.name) || raw.name.length > 60) throw Error('Invalid harness name')
   if (raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200)) throw Error('Invalid harness description')
+  const installUrl = raw.installUrl !== undefined ? httpsUrl(raw.installUrl) : undefined
+  if (raw.loginHint !== undefined && (!safe(raw.loginHint) || raw.loginHint.length > 200)) throw Error('Invalid harness loginHint')
   if ((executable(raw.command) || program(raw.command)) && strings(raw.args) && variables(raw.env ?? [])) {
     return {
       id: raw.id,
@@ -47,9 +89,90 @@ export function harnessDraft(raw: HarnessDraft): HarnessDraft {
       args: raw.args,
       ...(raw.env?.length ? { env: raw.env } : {}),
       ...(raw.description ? { description: raw.description } : {}),
+      ...(installUrl ? { installUrl } : {}),
+      ...(raw.loginHint ? { loginHint: raw.loginHint.trim() } : {}),
     }
   }
   throw Error('Invalid harness')
+}
+
+export function providerPreset(raw: ProviderPreset): ProviderPreset {
+  if (!raw || typeof raw !== 'object' || !identifier(raw.id)) throw Error('Invalid provider preset id')
+  if (!safe(raw.name) || raw.name.length > 60) throw Error('Invalid provider preset name')
+  if (!safe(raw.baseUrl)) throw Error('Invalid provider preset URL')
+  const baseUrl = endpointUrl(raw.baseUrl)
+  if (raw.protocol !== 'openai' && raw.protocol !== 'anthropic') throw Error('Invalid provider preset protocol')
+  const keyUrl = raw.keyUrl !== undefined ? httpsUrl(raw.keyUrl) : undefined
+  if (raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200)) throw Error('Invalid provider preset description')
+  if (!Array.isArray(raw.models) || !raw.models.length || raw.models.length > 64) throw Error('Invalid provider preset models')
+  const seen = new Set<string>()
+  const models = raw.models.map(item => {
+    if (!item || typeof item !== 'object' || !safe(item.id) || item.id.length > 128 || seen.has(item.id)) {
+      throw Error('Invalid provider preset model')
+    }
+    seen.add(item.id)
+    if (item.name !== undefined && (!safe(item.name) || item.name.length > 80)) throw Error('Invalid provider preset model name')
+    if (item.contextWindow !== undefined && (!Number.isSafeInteger(item.contextWindow) || item.contextWindow < 16_000 || item.contextWindow > 10_000_000)) {
+      throw Error('Invalid provider preset contextWindow')
+    }
+    return {
+      id: item.id.trim(),
+      ...(item.name ? { name: item.name.trim() } : {}),
+      ...(item.contextWindow !== undefined ? { contextWindow: item.contextWindow } : {}),
+    }
+  })
+  return {
+    id: raw.id,
+    name: raw.name.trim(),
+    baseUrl,
+    protocol: raw.protocol,
+    ...(keyUrl ? { keyUrl } : {}),
+    ...(raw.description ? { description: raw.description.trim() } : {}),
+    models,
+  }
+}
+
+export function pluginCommand(raw: PluginCommand): PluginCommand {
+  if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(raw.name)) {
+    throw Error('Invalid command name')
+  }
+  if (!safe(raw.description) || raw.description.length > 160) throw Error('Invalid command description')
+  if (typeof raw.prompt !== 'string' || !raw.prompt.trim() || raw.prompt.length > 16000 ||
+      /[\0\u202a-\u202e\u2066-\u2069]/.test(raw.prompt) || redactSecrets(raw.prompt) !== raw.prompt) {
+    throw Error('Invalid command prompt')
+  }
+  return { name: raw.name, description: raw.description.trim(), prompt: raw.prompt }
+}
+
+export function pluginTheme(raw: PluginTheme): PluginTheme {
+  if (!raw || typeof raw !== 'object' || !identifier(raw.id)) throw Error('Invalid theme id')
+  if (!safe(raw.name) || raw.name.length > 40) throw Error('Invalid theme name')
+  if (!raw.colors || typeof raw.colors !== 'object' || Array.isArray(raw.colors)) throw Error('Invalid theme colors')
+  const entries = Object.entries(raw.colors)
+  if (!entries.length || entries.length > 40) throw Error('Invalid theme colors')
+  const colors: Record<string, [string, string]> = {}
+  for (const [token, pair] of entries) {
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(token) || !Array.isArray(pair) || pair.length !== 2 || !hexColor(pair[0]) || !hexColor(pair[1])) {
+      throw Error('Invalid theme color entry')
+    }
+    colors[token] = [pair[0], pair[1]]
+  }
+  return { id: raw.id, name: raw.name.trim(), colors }
+}
+
+export function marketSource(raw: MarketSource): MarketSource {
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(raw.id)) {
+    throw Error('Invalid source id')
+  }
+  if (!safe(raw.name) || raw.name.length > 60) throw Error('Invalid source name')
+  if (!safe(raw.url) || raw.url.length > 512) throw Error('Invalid source URL')
+  const trimmed = raw.url.trim()
+  const url = /^https:\/\//i.test(trimmed)
+    ? httpsUrl(trimmed)
+    : isAbsolute(trimmed) && !/^[\\/]{2}/.test(trimmed)
+      ? trimmed
+      : (() => { throw Error('Invalid source URL') })()
+  return { id: raw.id, name: raw.name.trim(), url, ...(raw.builtin ? { builtin: true } : {}) }
 }
 
 export function sanitizeHarnessModels(raw: unknown): HarnessModel[] {
