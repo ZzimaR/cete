@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AntigravityStatus } from '@cete/contracts/desktop.ts'
+import type { AntigravityStatus, PreinstalledPlan } from '@cete/contracts/desktop.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { t } from '../../i18n/index.ts'
@@ -13,8 +13,7 @@ import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 import { PluginCard, PluginDetail } from './PluginCards.tsx'
 
 /** The plans that come with Cete. Connecting one brings everything it offers, so nothing else has to be switched on. */
-export type PlanPlugin = 'chatgpt' | 'antigravity'
-export const planPlugins: PlanPlugin[] = ['chatgpt', 'antigravity']
+type PlanPlugin = PreinstalledPlan['id']
 
 const nameOf = (id: PlanPlugin) => id === 'chatgpt' ? 'ChatGPT' : 'Antigravity'
 const summaryOf = (id: PlanPlugin) => id === 'antigravity'
@@ -84,7 +83,7 @@ function CurrentLimits({ id }: { id: PlanPlugin }) {
   return <SettingGroup title={t("What is left")}><div className="cete_set_block"><PlanLimits source={source} rows={usePlanUsage(source)} /></div></SettingGroup>
 }
 
-export function PlanPluginDetail({ id, back }: { id: PlanPlugin; back: () => void }) {
+export function PlanPluginDetail({ id, version, back }: PreinstalledPlan & { back: () => void }) {
   const connected = useConnected(id)
   const { settings } = useDesktopSettings()
   const [busy, setBusy] = useState(false)
@@ -98,7 +97,7 @@ export function PlanPluginDetail({ id, back }: { id: PlanPlugin; back: () => voi
   return <PluginDetail mark={<ProviderMark id={id} name={nameOf(id)} />} name={nameOf(id)} summary={summaryOf(id)} back={back}
     actions={connected && !chatGPT && <button type="button" className="cete_btn cete_btn_sm" disabled={busy} onClick={() => void disconnect()}>{t("Disconnect")}</button>}
     facts={[
-      [t("Status"), connected ? t("Connected") : t("Not connected")], [t("Source"), t("Built into Cete")],
+      [t("Status"), connected ? t("Connected") : t("Not connected")], [t("Source"), t("Preinstalled") + ' · ' + version],
       [t("Sign-in"), chatGPT ? t("Browser sign-in") : t("Antigravity on this computer")], [t("System"), 'Windows · macOS · Linux'],
     ]}>
     {chatGPT ? <SettingGroup title={t("Account")}><ChatGPTAccounts state={settings?.chatGPT} /></SettingGroup>

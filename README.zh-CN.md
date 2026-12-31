@@ -86,7 +86,7 @@ Cete Coda（鲸语）在本机检索当前私聊里的中英文原话，无需�
 如需从源码启动，请先准备好 Git、Node.js 24 和 pnpm 11 或更新版本。
 
 ```powershell
-git clone https://github.com/ZzimaR/cete.git
+git clone --recurse-submodules https://github.com/ZzimaR/cete.git
 cd cete
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
@@ -94,7 +94,7 @@ pnpm run desktop:dev
 
 在首屏选择模型服务商，点击 **测试并连接**。你可以使用云端模型、通过 Ollama 或 LM Studio 运行的本地模型，也可以接入兼容的自定义接口。使用 Agent 模式时，请选择支持工具调用的模型。
 
-[桌面版配置、打包与数据导入](apps/desktop/README.md) · [可选的 MCP 工具、网页读取和 Windows 操作](apps/desktop/EXTENSIONS.md)
+[官方插件](https://github.com/ZzimaR/cete-plugins) · [桌面版配置、打包与数据导入](apps/desktop/README.md) · [可选的 MCP 工具、网页读取和 Windows 操作](apps/desktop/EXTENSIONS.md)
 
 要用 **DeepSeek Harness（DSH）插件**，请从 npm 安装 [`dsh-cete`](https://www.npmjs.com/package/dsh-cete)。具体步骤见[插件安装指南](https://github.com/ZzimaR/cete/tree/dsh-plugin#安装-dsh-插件)。
 

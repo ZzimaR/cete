@@ -7,9 +7,16 @@
 在仓库根目录运行以下命令。要一次装好整个工作区，只装某个子包会找不到本地模块。
 
 ```sh
+git submodule update --init apps/desktop/official
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
+
+## 桌面插件
+
+`apps/desktop/official` 是固定到指定提交的 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 子模块。切换分支后按上面的命令同步。在插件仓库修改模板或适配器，修改清单后在该仓库执行 `pnpm run market:build`。市场模板直接从插件仓库主分支分发。主仓库根目录的 `market/` 保留给旧版客户端使用。
+
+发布适配器前，请审核完整的子模块差异，在 Cete 记录通过测试的提交，运行 `pnpm run verify`。网络地址、凭据加密和进程验证由 `apps/desktop/src/plugins/` 或桌面端传输层负责。远程清单不能加载适配器代码。
 
 ## 目录结构
 

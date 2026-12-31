@@ -5,11 +5,10 @@ import { effortNames, nearestEffort, readEffortInfo, type EffortCatalog } from '
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
-import { responses, type Access, type ChatGPTSession } from './responses.ts'
+import { plans, type ChatGPTSession } from '../../official/plans/index.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 import { resolveGroupedModelId, type AcpHarnessSpec } from './acp.ts'
 import { acpModelStream } from './acp-agent.ts'
-import { resolveAntigravityModelId } from '../plugins/antigravity/index.ts'
 import { harnessIdOf, pluginProviderId } from '@cete/contracts/plugins.ts'
 import manifest from '../../package.json' with { type: 'json' }
 
@@ -39,6 +38,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
+type Access = (model: string, signal?: AbortSignal) => Promise<string | undefined>
 export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions' | 'providerEfforts'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
@@ -276,7 +276,17 @@ export class ModelClient {
     const effort = nearestEffort(levels, input.reasoningEffort) ?? standard
     if (id === 'chatgpt') {
       if (!session) throw Error('请重新登录 ChatGPT。')
-      yield* responses(input, model, this.access, parseStream, session, {
+      // The adapter can format a request, but cannot select a destination or read the token.
+      yield* plans.chatgpt.stream(input, model, async body => {
+        const token = await this.access?.(model, input.signal)
+        plans.chatgpt.checkSession(session)
+        if (!token) throw Error('请重新登录 ChatGPT。')
+        return fetch(providers.chatgpt.url + '/responses', {
+          method: 'POST', signal: input.signal, redirect: 'error',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, model, store: false }),
+        })
+      }, parseStream, session, {
         effort: levels.length ? effort : undefined,
         fast: input.fast && known.fast,
       })
@@ -289,10 +299,8 @@ export class ModelClient {
         : '该插件模型引擎未启用或不可用，请在「插件」中检查。')
       const harnessModels = isPluginProviderId(id)
         ? settings.pluginHarnesses?.find(h => h.id === harnessIdOf(id))?.models
-        : undefined
-      const resolvedModel = id === 'antigravity'
-        ? resolveAntigravityModelId(settings.antigravity, model, levels.length ? effort : undefined)
-        : resolveGroupedModelId(harnessModels, model, levels.length ? effort : undefined)
+        : settings.antigravity?.models
+      const resolvedModel = resolveGroupedModelId(harnessModels, model, levels.length ? effort : undefined)
       yield* acpModelStream(harness, input, {
         modelId: resolvedModel,
         version: manifest.version,

@@ -103,9 +103,9 @@ test('Streamable HTTP binds keys, rejects redirects, and invalidates approvals o
 })
 
 test('Plugin downloads are pinned and passive. Tool names cannot collide after normalization', () => {
-  const rows = JSON.parse(readFileSync(resolve('market/index.json'), 'utf8')) as Array<{ id: string; name: string; version: string; sha256: string; url: string }>
+  const rows = JSON.parse(readFileSync(resolve('apps/desktop/official/market/index.json'), 'utf8')) as Array<{ id: string; name: string; version: string; sha256: string; url: string }>
   const item = rows.find(entry => entry.id === 'review_notes')!
-  const data = readFileSync(resolve('market/review_notes/manifest.json'))
+  const data = readFileSync(resolve('apps/desktop/official/market/review_notes/manifest.json'))
   const plugin = verifyPackage(item, data)
   assert.throws(() => verifyPackage(item, Buffer.concat([data, Buffer.from(' ')])))
   assert.throws(() => verifyPackage({ ...item, version: '9.9.9' }, data))

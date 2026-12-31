@@ -1,15 +1,9 @@
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
-import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 
 /** Unified interface implemented by any plugin that can report subscription quota windows. */
 export interface QuotaProvider {
   readonly source: QuotaSource
   read(): Promise<QuotaWindow[] | undefined>
-}
-
-/** Only short display names should reach the renderer, never free-form account metadata. */
-export function quotaLabel(value: unknown) {
-  if (typeof value === 'string' && /^[\p{L}\p{N} ._()+&-]{1,80}$/u.test(value) && !containsSecretPattern(value)) return value.trim()
 }
 
 /** Coalesce concurrent views, including failures, without saving account data to disk. */

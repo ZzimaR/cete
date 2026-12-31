@@ -1,0 +1,3 @@
+[submodule "apps/desktop/official"]
+	path = apps/desktop/official
+	url = https://github.com/ZzimaR/cete-plugins.git

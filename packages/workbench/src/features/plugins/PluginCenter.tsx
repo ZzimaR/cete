@@ -18,7 +18,7 @@ import { SkillCenter, type SkillCenterProps } from '../skills/SkillCenter.tsx'
 import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
 import { HarnessEditor } from './HarnessEditor.tsx'
-import { PlanPluginCard, PlanPluginDetail, planPlugins } from './PlanPlugins.tsx'
+import { PlanPluginCard, PlanPluginDetail } from './PlanPlugins.tsx'
 import { pluginThemeKey, syncInstalledExtensions } from './pluginContributions.ts'
 
 function endpoint(item: ServiceDraft) {
@@ -298,7 +298,8 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     if (res) { setAddingSource(false); setSourceName(''); setSourceUrl('') }
   }
   const plugin = state.plugins.find(item => item.id === opened)
-  const plan = planPlugins.find(id => id === opened)
+  const planPlugins = state.plans ?? []
+  const plan = planPlugins.find(item => 'plan:' + item.id === opened)
   const sources = state.sources ?? []
   const multipleSources = sources.length > 1
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
@@ -330,10 +331,10 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       </SettingGroup> : tab === 'installed' ? harnessDraftState ? <HarnessEditor initial={harnessDraftState}
         existing={state.harnesses?.find(item => item.id === harnessDraftState.id)}
         taken={(state.harnesses ?? []).map(item => item.id)} manage={manage} close={reset} />
-        : plan ? <PlanPluginDetail id={plan} back={reset} />
+        : plan ? <PlanPluginDetail {...plan} back={reset} />
         : plugin ? <Plugin key={plugin.id} {...shared} plugin={plugin} back={reset} /> : <>
         <SettingGroup title={t("Connect a plan")}>
-          <PluginGrid>{planPlugins.map(id => <PlanPluginCard key={id} id={id} open={() => setOpened(id)} />)}</PluginGrid>
+          <PluginGrid>{planPlugins.map(({ id }) => <PlanPluginCard key={id} id={id} open={() => setOpened('plan:' + id)} />)}</PluginGrid>
         </SettingGroup>
         <SettingGroup title={t("External model engines (ACP)")} note={t("Connect other local model or coding engines via the standard ACP protocol. Enabled engines appear directly in the model list.")}
           action={<button type="button" className="cete_btn" onClick={() => setHarnessDraftState({ id: '', name: '', command: '', args: ['acp'] })}>

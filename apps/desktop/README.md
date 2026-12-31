@@ -19,6 +19,7 @@
 需要 Node.js 24 和 pnpm 11 或更新版本。在仓库根目录运行。
 
 ```powershell
+git submodule update --init apps/desktop/official
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
@@ -181,6 +182,7 @@ The default install folder is `%LOCALAPPDATA%\Programs\Cete`. Desktop data for t
 You need Node.js 24 and pnpm 11 or later. Run these commands from the repository root.
 
 ```powershell
+git submodule update --init apps/desktop/official
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```

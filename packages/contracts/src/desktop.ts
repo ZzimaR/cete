@@ -343,7 +343,12 @@ export type ExtensionAction =
   | { action: 'install'; ticket: string }
   | { action: 'read-app'; serverId: string; uri: string }
   | { action: 'call-app-tool'; serverId: string; tool: string; args: Record<string, unknown> }
+export interface PreinstalledPlan {
+  id: 'chatgpt' | 'antigravity'
+  version: string
+}
 export interface ExtensionDashboard {
+  plans?: PreinstalledPlan[]
   servers: ServiceSummary[]
   harnesses?: PluginHarnessState[]
   plugins: PluginBundle[]

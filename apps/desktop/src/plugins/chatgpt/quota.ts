@@ -3,38 +3,12 @@ import { isAbsolute, join } from 'node:path'
 import type { QuotaWindow } from '@cete/contracts/desktop.ts'
 import manifest from '../../../package.json' with { type: 'json' }
 import { withSignedCli } from '../local-cli.ts'
-import { quotaLabel, type QuotaProvider } from '../quota.ts'
+import { plans } from '../../../official/plans/index.ts'
+import type { QuotaProvider } from '../quota.ts'
 
 type RecordValue = Record<string, unknown>
 function record(value: unknown): value is RecordValue {
   return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-function windows(result: RecordValue) {
-  const rows: QuotaWindow[] = []
-  function add(bucket: unknown, id: string) {
-    if (!record(bucket)) return
-    const group = quotaLabel(bucket.limitName) || quotaLabel(bucket.limitId) || quotaLabel(id)
-    if (!group) return
-    for (const slot of ['primary', 'secondary']) {
-      const item = bucket[slot]
-      if (!record(item)) continue
-      const { usedPercent, windowDurationMins, resetsAt } = item
-      if (typeof usedPercent !== 'number' || !Number.isFinite(usedPercent) || usedPercent < 0 || usedPercent > 100) continue
-      const name = typeof windowDurationMins === 'number' && Number.isSafeInteger(windowDurationMins) && windowDurationMins > 0
-        ? String(windowDurationMins) : slot
-      const row: QuotaWindow = { group, name, remaining: 100 - usedPercent }
-      if (typeof resetsAt === 'number' && Number.isSafeInteger(resetsAt) && resetsAt > 0 && resetsAt < 1e11) {
-        row.resetAt = resetsAt * 1000
-      }
-      rows.push(row)
-    }
-  }
-  if (record(result.rateLimitsByLimitId)) {
-    for (const [id, bucket] of Object.entries(result.rateLimitsByLimitId)) add(bucket, id)
-  }
-  if (!rows.length) add(result.rateLimits, 'codex')
-  return rows.length ? rows : undefined
 }
 
 /** The caller verifies the executable. Codex owns its own login and credentials. */
@@ -80,7 +54,7 @@ export async function codexUsage(executable: string): Promise<QuotaWindow[] | un
             if (!record(frame)) return stop()
             if (typeof frame.method === 'string' && frame.id === undefined) continue
             if (frame.method !== undefined || frame.id !== expected || frame.error || !record(frame.result)) return stop()
-            if (expected === 2) return finish(windows(frame.result))
+            if (expected === 2) return finish(plans.chatgpt.quota(frame.result))
             expected = 2
             send({ method: 'initialized' })
             send({ method: 'account/rateLimits/read', id: expected })
@@ -94,7 +68,7 @@ export async function codexUsage(executable: string): Promise<QuotaWindow[] | un
 
 /** QuotaProvider implementation for ChatGPT (read from the signed local Codex client). */
 export const chatgptQuotaProvider: QuotaProvider = {
-  source: 'codex',
+  source: plans.chatgpt.quotaSource,
   async read() {
     if (process.platform !== 'win32') return
     const result = await withSignedCli('codex', ({ file }) => codexUsage(file))

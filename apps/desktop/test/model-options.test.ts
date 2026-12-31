@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { describeModel, readModelOptions, type ModelOptions } from '@cete/contracts/model-options.ts'
 import type { ProviderId } from '@cete/contracts/providers.ts'
-import { listedModels } from '../src/plugins/chatgpt/index.ts'
+import { listedModels } from '../official/plans/chatgpt/index.ts'
 import { checkConnection, ModelClient } from '../src/runtime/providers.ts'
 import { preferenceClass } from './preferences-fixture.ts'
 

@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSy
 import { basename, join } from 'node:path'
 import type { ExtensionAction, ExtensionDashboard, MarketItem, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
 import { pluginProviderId, type HarnessDraft, type MarketSource, type PluginHarnessState } from '@cete/contracts/plugins.ts'
+import { plans } from '../../official/plans/index.ts'
 import { McpPool } from './mcp.ts'
 import { probeAcpHarness } from '../runtime/acp.ts'
 import {
@@ -20,7 +21,17 @@ interface Host {
   update: (servers: ActiveServer[]) => void
   updateHarnesses?: (harnesses: ActiveHarness[]) => void
 }
-type RecordSet = { servers: StoredServer[]; harnesses?: StoredHarness[]; plugins: PluginBundle[]; sources?: MarketSource[] }
+type Catalog = {
+  servers: StoredServer[]
+  harnesses: StoredHarness[]
+  plugins: PluginBundle[]
+  sources: MarketSource[]
+  /** Never taken from a manifest. Uninstalling a template releases its origin. */
+  origins: Record<string, string>
+}
+
+const preinstalled = Object.values(plans).map(({ id, version }) => ({ id, version }))
+
 type Probe = { ticket: string; server: StoredServer; secret: ServiceSecret }
 type HarnessProbe = { ticket: string; harness: StoredHarness; secret: ServiceSecret }
 const limit = 4 * 1024 * 1024
@@ -93,12 +104,12 @@ function check(rows: StoredServer[]) {
 
 /** Only the trusted settings window reaches this registry. Tests never grant access. */
 export class ExtensionRegistry {
-  private records: { servers: StoredServer[]; harnesses: StoredHarness[]; plugins: PluginBundle[]; sources: MarketSource[] } = {
-    servers: [], harnesses: [], plugins: [], sources: [],
+  private records: Catalog = {
+    servers: [], harnesses: [], plugins: [], sources: [], origins: {},
   }
   private probe?: Probe
   private harnessProbe?: HarnessProbe
-  private preview?: { ticket: string; plugin: PluginBundle }
+  private preview?: { ticket: string; plugin: PluginBundle; origin: string }
   private market?: MarketItem[]
   private blocked = false
   private host: Host
@@ -116,7 +127,7 @@ export class ExtensionRegistry {
       const stat = lstatSync(this.path, { throwIfNoEntry: false })
       if (!stat) return
       if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error('Invalid catalog')
-      const data: RecordSet = JSON.parse(readFileSync(this.path, 'utf8'))
+      const data: Catalog = JSON.parse(readFileSync(this.path, 'utf8'))
       check(data.servers)
       const rawHarnesses = Array.isArray(data.harnesses) ? data.harnesses : []
       checkHarnesses(rawHarnesses)
@@ -124,6 +135,10 @@ export class ExtensionRegistry {
       checkSources(rawSources)
       this.records = {
         plugins: data.plugins.map(bundle),
+        origins: Object.fromEntries(data.plugins.flatMap(({ id }) => {
+          const origin = data.origins?.[id]
+          return typeof origin === 'string' && origin ? [[id, origin]] : []
+        })),
         harnesses: rawHarnesses.map(row => ({ ...harnessSummary(row), credential: row.credential })),
         sources: rawSources.map(marketSource),
         servers: data.servers.map(row => ({
@@ -198,7 +213,7 @@ export class ExtensionRegistry {
     })
   }
 
-  private persist(next: { servers: StoredServer[]; harnesses: StoredHarness[]; plugins: PluginBundle[]; sources: MarketSource[] }) {
+  private persist(next: Catalog) {
     check(next.servers)
     checkHarnesses(next.harnesses)
     checkSources(next.sources)
@@ -274,7 +289,7 @@ export class ExtensionRegistry {
         row.credential = randomUUID()
         writeFileSync(join(this.dir, row.credential + '.bin'), encrypted, { mode: 0o600, flag: 'wx', flush: true })
       }
-      this.persist({ plugins, servers, sources, harnesses: [...harnesses.filter(item => item.id !== row.id), row] })
+      this.persist({ ...this.records, harnesses: [...harnesses.filter(item => item.id !== row.id), row] })
       return {}
     }
     if (input.action === 'set-harness') {
@@ -282,7 +297,7 @@ export class ExtensionRegistry {
       if (!existing) throw Error('Unknown harness')
       if (input.enabled) this.harnessSecret(existing)
       const updated = { ...existing, enabled: input.enabled }
-      this.persist({ plugins, servers, sources, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
+      this.persist({ ...this.records, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
       return {}
     }
     if (input.action === 'refresh-harness') {
@@ -296,11 +311,11 @@ export class ExtensionRegistry {
       const prevWindows = new Map(existing.models.map(item => [item.slug, item.contextWindow]))
       const merged = models.map(m => ({ ...m, contextWindow: prevWindows.get(m.slug) ?? m.contextWindow }))
       const updated = { ...existing, models: merged }
-      this.persist({ plugins, servers, sources, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
+      this.persist({ ...this.records, harnesses: harnesses.map(item => item.id === input.id ? updated : item) })
       return {}
     }
     if (input.action === 'delete-harness') {
-      this.persist({ plugins, servers, sources, harnesses: harnesses.filter(item => item.id !== input.id) })
+      this.persist({ ...this.records, harnesses: harnesses.filter(item => item.id !== input.id) })
       return {}
     }
     if (input.action === 'test') {
@@ -354,7 +369,7 @@ export class ExtensionRegistry {
       const id = input.action === 'delete' ? input.id : row!.id
       const remaining = servers.filter(item => item.id !== id)
       if (row) remaining.push(row)
-      this.persist({ plugins, harnesses, sources, servers: remaining })
+      this.persist({ ...this.records, servers: remaining })
     } else if (input.action === 'market') {
       this.market = await marketIndex(this.allSources())
     } else if (input.action === 'add-source' || input.action === 'folder-source') {
@@ -379,35 +394,46 @@ export class ExtensionRegistry {
       })
       if (!previewItems.length) throw new ServiceProblem('这个市场源中没有找到有效的插件。')
       const nextSources = [...sources, source]
-      this.persist({ plugins, harnesses, servers, sources: nextSources })
+      this.persist({ ...this.records, sources: nextSources })
       this.market = await marketIndex(this.allSources())
     } else if (input.action === 'remove-source') {
       if (input.id === officialMarketSource.id) return {}
       const nextSources = sources.filter(item => item.id !== input.id)
-      this.persist({ plugins, harnesses, servers, sources: nextSources })
+      this.persist({ ...this.records, sources: nextSources })
       if (this.market) this.market = this.market.filter(item => item.sourceId !== input.id)
     } else if (input.action === 'folder' || input.action === 'download') {
       this.preview = undefined
       let plugin: PluginBundle
+      let origin: string
       if (input.action === 'folder') {
         const root = await this.host.choose(false)
         if (!root) return {}
+        origin = join(root, 'manifest.json')
         plugin = readFolder(root)
       } else if (input.action === 'download') {
         const entry = this.market?.find(item => item.id === input.id && (!input.sourceId || item.sourceId === input.sourceId))
         if (!entry) throw Error('Missing item')
+        origin = entry.url
         plugin = await marketDownload(entry)
       } else {
         return {}
       }
-      this.preview = { ticket: randomUUID(), plugin }
+      if (Object.hasOwn(plans, plugin.id)) throw Error('Reserved plan ID')
+      const previous = this.records.origins[plugin.id]
+      if (typeof previous === 'string' && previous !== origin) {
+        throw new ServiceProblem('同名插件来自其他来源。如需切换来源，请先卸载现有插件。')
+      }
+      this.preview = { ticket: randomUUID(), plugin, origin }
       return { preview: plugin, ticket: this.preview.ticket }
     } else if (input.action === 'install') {
       if (!this.preview || this.preview.ticket !== input.ticket) throw Error('Stale preview')
-      const { plugin } = this.preview
-      this.persist({ servers, harnesses, sources, plugins: [...plugins.filter(p => p.id !== plugin.id), plugin] })
+      const { plugin, origin } = this.preview
+      this.persist({ ...this.records, origins: { ...this.records.origins, [plugin.id]: origin },
+        plugins: [...plugins.filter(p => p.id !== plugin.id), plugin] })
     } else if (input.action === 'uninstall') {
-      this.persist({ servers, harnesses, sources, plugins: plugins.filter(p => p.id !== input.id) })
+      const origins = { ...this.records.origins }
+      delete origins[input.id]
+      this.persist({ ...this.records, origins, plugins: plugins.filter(p => p.id !== input.id) })
     } else if (input.action === 'export') {
       const item = plugins.find(p => p.id === input.id)
       if (item) await this.host.share(item)
@@ -450,9 +476,13 @@ export class ExtensionRegistry {
     const state = () => ({
       servers: this.records.servers.map(summary),
       harnesses: this.records.harnesses.map(harnessSummary),
+      plans: preinstalled,
       plugins: this.records.plugins,
       sources: this.allSources(),
-      market: this.market,
+      market: this.market?.filter(item => {
+        const origin = this.records.origins[item.id]
+        return !Object.hasOwn(plans, item.id) && (typeof origin !== 'string' || origin === item.url)
+      }),
     })
     const probing = input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness'
     if (this.blocked || (probing && this.probing)) return { ...state(), error: '扩展设置暂不可用，请检查配置或稍后再试。' }

@@ -18,7 +18,7 @@ import { Terminals } from './terminals.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
 import {
-  AntigravityAccounts, ChatGPTAccounts, ChatGPTError, defaultAntigravityProbe, planUsage, queryDeepSeekBalance, type AntigravityProbe,
+  antigravityAccounts, type AntigravityAccounts, ChatGPTAccounts, ChatGPTError, defaultAntigravityProbe, planUsage, queryDeepSeekBalance, type AntigravityProbe,
 } from '../plugins/index.ts'
 import { connectedPlans } from '@cete/contracts/plan-limits.ts'
 import { Preferences, encryptKey } from './settings.ts'
@@ -721,7 +721,7 @@ async function start() {
     decrypt: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
     open: url => shell.openExternal(url),
   }, developmentProfile ? 'Cete Dev' : 'Cete')
-  antigravity = new AntigravityAccounts(
+  antigravity = antigravityAccounts(
     join(app.getPath('userData'), 'antigravity.json'),
     developmentProfile ? () => (globalThis as { antigravityProbe?: AntigravityProbe }).antigravityProbe?.() ?? defaultAntigravityProbe() : undefined,
   )

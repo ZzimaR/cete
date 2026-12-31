@@ -7,9 +7,16 @@ Develop with Node.js 24 and pnpm 11 or later.
 Run these commands at the repository root. Install the whole workspace at once, because installing a single package leaves local modules missing.
 
 ```sh
+git submodule update --init apps/desktop/official
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
+
+## Desktop plugins
+
+The Git submodule at `apps/desktop/official` pins [cete-plugins](https://github.com/ZzimaR/cete-plugins). After switching branches, update the checkout with the command above. Submit template and adapter changes to that repository. Run `pnpm run market:build` there for manifest changes. Its main branch serves templates directly. The root `market/` here is a frozen snapshot for older clients.
+
+To ship an adapter change, review the full submodule diff, stage its tested commit in Cete and run `pnpm run verify`. Keep network destinations, encrypted credentials and process verification in `apps/desktop/src/plugins/` or the desktop transport. Remote manifests never load adapter code.
 
 ## Repository layout
 

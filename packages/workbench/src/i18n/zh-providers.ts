@@ -251,7 +251,7 @@ export const zhProviders: Record<string, string> = {
   "ID": "标识",
   "confirm::Uninstall": "确认卸载",
   "Your plugins": "我的插件",
-  "Built into Cete": "Cete 内置",
+  "Preinstalled": "预装",
   "Open to see what it contains.": "打开查看包含的内容。",
   "Local Codex app": "本机 Codex 应用",
   "Reads from": "读取自",

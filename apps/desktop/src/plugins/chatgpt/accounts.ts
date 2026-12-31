@@ -1,10 +1,9 @@
-import { readEffortInfo } from '@cete/contracts/reasoning.ts'
+import { plans } from '../../../official/plans/index.ts'
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { FAST_TIER, type ChatGPTAction, type ChatGPTFailure, type ChatGPTState } from '@cete/contracts/desktop.ts'
-import { validModel } from '@cete/contracts/providers.ts'
+import { type ChatGPTAction, type ChatGPTFailure, type ChatGPTState } from '@cete/contracts/desktop.ts'
 import { authorizationPage } from './authorization.ts'
 
 const issuer = 'https://auth.openai.com'
@@ -146,31 +145,10 @@ async function revoke(client_id: string, token: string) {
   return false
 }
 
-function positiveWindow(value: unknown): number | undefined {
-  return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : undefined
-}
-
-/** The models an account offers, in its own order. Everything but the ID is optional. */
-export function listedModels(catalog: unknown): ChatGPTState['models'] {
-  const { models } = catalog as { models: { slug: string; display_name?: unknown; description?: unknown; visibility: string
-    service_tiers?: unknown; context_window?: unknown; max_context_window?: unknown; effective_context_window?: unknown; input_token_limit?: unknown }[] }
-  return models.filter(m => m.visibility === 'list' && validModel('chatgpt', m.slug)).map(m => {
-    const window = positiveWindow(m.context_window) ?? positiveWindow(m.max_context_window)
-      ?? positiveWindow(m.effective_context_window) ?? positiveWindow(m.input_token_limit)
-    return {
-      ...readEffortInfo(m),
-      slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug,
-      ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 160) } : {}),
-      ...(Array.isArray(m.service_tiers) && m.service_tiers.some(tier => tier?.id === FAST_TIER) ? { fast: true } : {}),
-      ...(window ? { contextWindow: window } : {}),
-    }
-  })
-}
-
 async function offeredModels(access: string) {
   const response = await request(resource + '/models', undefined, access)
   if (!response.ok) throw Error()
-  const visible = listedModels(await response.json())
+  const visible = plans.chatgpt.models(await response.json())
   if (!visible.length) throw Error()
   return visible
 }

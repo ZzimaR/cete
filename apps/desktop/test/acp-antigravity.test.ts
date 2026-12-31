@@ -7,8 +7,9 @@ import { PassThrough } from 'node:stream'
 import { createInterface } from 'node:readline'
 import { contextWindow } from '@cete/contracts/reasoning.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
-import { AntigravityAccounts, listedModels, parseAntigravityModels, resolveAntigravityModelId } from '../src/plugins/index.ts'
-import { AcpClient } from '../src/runtime/acp.ts'
+import { antigravityAccounts, parseAntigravityModels } from '../src/plugins/antigravity-cli.ts'
+import { listedModels } from '../official/plans/chatgpt/index.ts'
+import { AcpClient, resolveGroupedModelId } from '../src/runtime/acp.ts'
 import { workspaceScope } from '../src/runtime/workspace.ts'
 import { acpAccess, encodeAcpPrompt, mapPermissionKind, selectPermissionOption } from '../src/runtime/acp-agent.ts'
 import { desktopApproval } from '../src/runtime/policy.ts'
@@ -46,9 +47,9 @@ test('parseAntigravityModels groups effort variants and keeps standalone models'
   assert.equal(models[2]?.contextWindow, 1_000_000)
 
   const state = { connected: true, models }
-  assert.equal(resolveAntigravityModelId(state, 'gemini-4-neon', 'xhigh'), 'gemini-4-neon-xhigh')
-  assert.equal(resolveAntigravityModelId(state, 'gemini-4-neon'), 'gemini-4-neon-medium')
-  assert.equal(resolveAntigravityModelId(state, 'gemini-pro-orchestrator-neon'), 'gemini-pro-orchestrator-neon')
+  assert.equal(resolveGroupedModelId(state.models, 'gemini-4-neon', 'xhigh'), 'gemini-4-neon-xhigh')
+  assert.equal(resolveGroupedModelId(state.models, 'gemini-4-neon'), 'gemini-4-neon-medium')
+  assert.equal(resolveGroupedModelId(state.models, 'gemini-pro-orchestrator-neon'), 'gemini-pro-orchestrator-neon')
 })
 
 test('AntigravityAccounts handles missing, unauthenticated, connect, live window update, and disconnect', async t => {
@@ -57,7 +58,7 @@ test('AntigravityAccounts handles missing, unauthenticated, connect, live window
   const file = join(dir, 'antigravity.json')
 
   let mode: 'missing' | 'unauthenticated' | 'ok' = 'missing'
-  const service = new AntigravityAccounts(file, async () => {
+  const service = antigravityAccounts(file, async () => {
     if (mode !== 'ok') return { status: mode }
     return { status: 'ok', models: parseAntigravityModels('gemini-4-neon-high\tGemini Neon (High)\ngemini-4-neon-low\tGemini Neon (Low)') }
   })
@@ -78,7 +79,7 @@ test('AntigravityAccounts handles missing, unauthenticated, connect, live window
   assert.equal(service.recordContextWindow('gemini-4-neon', 2_000_000), true)
   assert.equal(service.status().models[0]?.contextWindow, 2_000_000)
 
-  const reloaded = new AntigravityAccounts(file)
+  const reloaded = antigravityAccounts(file)
   assert.equal(reloaded.status().connected, true)
   assert.equal(reloaded.status().models[0]?.contextWindow, 2_000_000)
 

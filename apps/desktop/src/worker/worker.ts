@@ -12,7 +12,7 @@ import type { Language } from '@cete/contracts/language.ts'
 import { builtInTools, commandNotice, desktopTool, localAgents } from '../runtime/agent.ts'
 import { ModelClient } from '../runtime/providers.ts'
 import { resolveGroupedModelId, type AcpHarnessSpec } from '../runtime/acp.ts'
-import { builtInAcpHarnesses, resolveAntigravityModelId } from '../plugins/index.ts'
+import { preinstalledHarnesses } from '../plugins/index.ts'
 import { harnessProcessEnv, type ActiveHarness } from '../extensions/services.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
@@ -42,7 +42,7 @@ let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
 let sequence = 0
 const accessRequests = new Map<number, (token?: string) => void>()
-const acpHarnesses: Record<string, AcpHarnessSpec> = { ...builtInAcpHarnesses }
+const acpHarnesses: Record<string, AcpHarnessSpec> = { ...preinstalledHarnesses }
 function syncPluginHarnesses(active: ActiveHarness[]) {
   for (const key of Object.keys(acpHarnesses)) {
     if (isPluginProviderId(key)) delete acpHarnesses[key]
@@ -120,7 +120,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
       acp: {
         harnesses: acpHarnesses,
         resolveModelId: (provider, model, effort) => {
-          if (provider === 'antigravity') return resolveAntigravityModelId(settings.antigravity, model, effort)
+          if (provider === 'antigravity') return resolveGroupedModelId(settings.antigravity?.models, model, effort)
           if (isPluginProviderId(provider)) {
             const harness = settings.pluginHarnesses?.find(item => item.id === harnessIdOf(provider))
             return resolveGroupedModelId(harness?.models, model, effort)

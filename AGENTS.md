@@ -58,7 +58,7 @@ Never weaken these, and add a test when you touch one.
 
 ## Checks
 
-Use Node.js 24 and pnpm 11 or later. Install once at the root with `pnpm install --frozen-lockfile`.
+Use Node.js 24 and pnpm 11 or later. Initialize the pinned plugin sources with `git submodule update --init apps/desktop/official`. Install once at the root with `pnpm install --frozen-lockfile`.
 
 | When | Run |
 | --- | --- |
