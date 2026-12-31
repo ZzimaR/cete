@@ -2,7 +2,7 @@ import { executablePath } from './packed.mjs'
 // Exercise the packaged renderer, preload, worker routes and real on-disk versions.
 import { launch } from './launch.mjs'
 import { openSection } from './ui/navigation.mjs'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
-const sandbox = mkdtempSync(join(tmpdir(), 'cete-ui-projects-'))
+const sandbox = mkdtempSync(join(realpathSync.native(tmpdir()), 'cete-ui-projects-'))
 const profile = join(sandbox, 'profile')
 const alpha = join(sandbox, 'alpha')
 const beta = join(sandbox, 'beta')

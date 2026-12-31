@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
+import { realpathSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -124,7 +125,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await wizard.waitFor({ state: 'detached' })
     }
     const folder = shell.locator('.cete_folder_switch')
-    const project = await mkdtemp(join(tmpdir(), 'cete-studio-project-'))
+    const project = await mkdtemp(join(realpathSync.native(tmpdir()), 'cete-studio-project-'))
     try {
       await app.evaluate(({ dialog }, dir) => {
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })

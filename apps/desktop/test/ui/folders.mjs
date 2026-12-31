@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { addCouncil, openApp } from './app.mjs'
 import { openSection } from './navigation.mjs'
@@ -10,7 +11,7 @@ for (const zh of [true, false]) {
   const { app, page, connect, close } = await openApp({
     language: zh ? 'zh-CN' : 'en-US', width: 1280, height: 860, colorScheme: zh ? 'light' : 'dark', reducedMotion: 'reduce',
   })
-  const root = await mkdtemp(join(tmpdir(), 'cete-folders-'))
+  const root = await mkdtemp(join(realpathSync.native(tmpdir()), 'cete-folders-'))
   const first = join(root, 'Cete Desktop')
   const second = join(root, 'Research Notes')
   const shell = page.locator('.cete_shell')

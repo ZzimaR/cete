@@ -46,8 +46,8 @@ export async function openApp({ language = 'zh-CN', width = 1360, height = 850, 
   await page.locator('.cete_shell').waitFor({ timeout: 30_000 })
   // Requests to the app's own protocol are only seen by a page that loads with a handler in place.
   await page.route('**/api/cete/none', entry => entry.abort())
-  await page.reload()
-  await page.locator('.cete_shell').waitFor()
+  await page.reload({ timeout: 30_000 })
+  await page.locator('.cete_shell').waitFor({ timeout: 30_000 })
 
   return {
     app, page, command: [file, first], profile,
@@ -73,6 +73,6 @@ export async function addCouncil(page) {
     })
     if (!response.ok) throw Error('Could not add the council')
   })
-  await page.reload()
-  await page.locator('.cete_shell').waitFor()
+  await page.reload({ timeout: 30_000 })
+  await page.locator('.cete_shell').waitFor({ timeout: 30_000 })
 }
