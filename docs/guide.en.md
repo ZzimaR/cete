@@ -4,7 +4,7 @@
 
 > Cete Desktop has no public release yet and runs from source. For the DeepSeek Harness plugin, see the [guide on the `dsh-plugin` branch](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.en.md#install).
 
-[Get started](#get-started) · [Demos](#demos) · [Atlas trial](#trying-atlas-quote-recall) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
+[Get started](#get-started) · [Demos](#demos) · [Cete Coda](#cete-coda) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
 
 ## Quick start
 
@@ -136,7 +136,7 @@ Check the collaboration mode next to the room title. The coordinator can ask the
 
 ### 4. Check which memories reached a reply
 
-Open the sources line below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall. The separate Atlas trial applies to Chinese DMs.
+Open the sources line below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall.
 
 <details>
 <summary>Inspect the travel preference and open Memory</summary>
@@ -154,11 +154,11 @@ To keep something from a message, choose **Save as memory** below it. Edit an ag
 
 [Everything about memory](memory.en.md): scopes, expiry, lessons, summaries and feedback.
 
-#### Trying Atlas quote recall
+#### Cete Coda
 
-Let an agent quote what you said earlier in Chinese direct chats. Open **More → Memory**, select **⋯ → Memory settings** at the top right, then choose **Remember automatically and quote me in Chinese direct chats (trial)**. The default is **Ask me first**. Switch back to stop the trial. The background model uses quota.
+Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall statements in this chat**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
 
-[Trial steps and limits](memory.en.md#trying-atlas-quote-recall)
+[View original messages, correct or withdraw a statement](memory.en.md#cete-coda)
 
 ### 5. Turn a release check into a skill
 

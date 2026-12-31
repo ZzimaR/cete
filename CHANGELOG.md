@@ -9,6 +9,8 @@
 - 私聊和群聊新建会话时可以选择工作文件夹或从零开始。草稿可直接换目录，已保存的会话换目录会另开新会话。侧栏默认在会话旁显示文件夹，也可按文件夹分组。各智能体和群聊的最近文件夹独立管理。
 - 切换智能体或群聊时复用已加载的会话目录，只刷新当前目标的会话。
 
+- 鲸语在本机检索中英文私聊原话，无需额外配置。新用户默认开启自动回忆，另存记忆时显示轻提示。已有用户保留原设置。
+
 - 对话按阶段显示思考、工具活动和进展文字。新一轮思考出现在已发出的进展文字之后，回复完成后也保留这些阶段。
 - 聊天正文和输入框对齐，输入框宽度最多为 736 像素。头像在宽屏时放在正文左侧，在空间不足时与名字同排。
 
@@ -126,6 +128,8 @@
 
 - Choose a working folder or start from scratch in new direct chats and room sessions. Drafts keep their text when changing folders. Switching folders in a saved conversation starts a new session. The sidebar shows folder names alongside sessions, with optional grouping by folder. Each agent and room keeps its own recent folders.
 - Switching agents or rooms reuses the loaded session catalog and refreshes only the current target.
+
+- Cete Coda searches original Chinese and English messages in direct chats on this device without extra setup. New profiles enable automatic recall and show a quiet confirmation for saved notes. Existing preferences are preserved.
 
 - Conversations group reasoning, tool activity, and progress text into stages. New reasoning follows earlier progress text, and the stages stay visible after the reply finishes.
 - The conversation aligns with the composer, which is capped at 736 pixels. Avatars sit beside the column when there is room and next to the sender name on narrow views.

@@ -62,6 +62,8 @@ interface Props {
   onOpenMessage: (id: string, at?: number) => void
   refreshAll: (id?: string) => Promise<void>
   teammateLink: (name: string, id?: string) => React.ReactNode
+  savedSources?: string[]
+  indexedSource?: string
   pendingSuggestions: MemoryRecord[]
   setSaveSkillTarget: (value: { messageId?: string; text: string }) => void
   setSaveMemoryTarget: (value: { messageId?: string; text: string }) => void
@@ -76,7 +78,7 @@ interface Props {
 export function MessageList({
   archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
-  teammateLink, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
+  teammateLink, savedSources, indexedSource, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   openMemory, openSkills, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
@@ -497,6 +499,9 @@ export function MessageList({
     () => groupSuggestions(messages, pendingSuggestions), [messages, pendingSuggestions],
   )
   let inserted = false
+  const lastUserId = messages.findLast(m => m.role === 'user')?.id
+  const receipt = !archived && lastUserId && (savedSources?.includes(lastUserId)
+    ? t("Saved to memory") : indexedSource === lastUserId && t("Searchable in this chat"))
   const rendered: React.ReactNode[] = []
   const live = run?.targetId === selectedBot.id ? drafts : []
   // Finished and live replies of one group share the order the user addressed them in.
@@ -545,6 +550,7 @@ export function MessageList({
       ) : null}
       {historyError ? <Notice tone="error">{historyError}</Notice> : null}
       {rendered}
+      {receipt && <div className="cete_coda_saved" role="status">{receipt}</div>}
       {!archived && <SelectionQuote onQuote={(messageId, preview) => {
         const msg = messages.find(item => item.id === messageId)
         if (!msg) return

@@ -18,6 +18,7 @@ import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools
 import type { ResolvedCeteConfig } from '../config.ts'
 import { folderGrants, resolveEffectivePermission, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError } from '../errors.ts'
+import { codaEnabled } from '../memory/coda.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
 import { safeGetService, type Context, type ToolInfo } from '../services.ts'
@@ -119,7 +120,7 @@ export class AgentTurnRunner {
       const dmMetaByCallId = new Map<string, DmMeta>()
       const invokedSkillIds = new Set<string>()
       const delegatedDm = collabContext && !collabContext.room && collabContext.conversationId !== bot.id
-      if (!delegatedDm && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
+      if (!delegatedDm && !collabContext?.atlasMode && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
         this.historyScopes.set(sessionId, { targetId: collabContext?.room?.id ?? bot.id, sessionId: collabContext?.sessionId })
       }
       handle = await agents.create({
@@ -178,7 +179,7 @@ export class AgentTurnRunner {
               disableMemory: collabContext?.cleanContext || collabContext?.atlasMode === 'closed' ||
                 collabContext?.atlasMode === 'unavailable',
               sessionId: collabContext?.sessionId,
-              privateSession: cfg.memoryAtlas && !collabContext?.room ? collabContext?.sessionId ?? '' : undefined,
+              privateSession: (codaEnabled() || cfg.memoryAtlas) && !collabContext?.room ? collabContext?.sessionId ?? '' : undefined,
               currentRoom: () => this.deps.store.getBot(collabContext?.room?.id ?? ''),
               excludedMemoryKeys: collabContext?.excludedMemoryKeys,
               memoryService: this.deps.memory,

@@ -197,7 +197,9 @@ export class Preferences {
   constructor(dir: string, environmentKey?: string) {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
-    if (existsSync(this.file)) {
+    if (!existsSync(this.file)) {
+      this.stored.config = { memoryWritePolicy: 'local', memoryAtlas: true, backgroundModelMode: 'off' }
+    } else {
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<Stored>
       if (Array.isArray(saved.customProviders)) {
         const seen = new Set<string>()

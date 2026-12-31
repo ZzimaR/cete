@@ -192,7 +192,7 @@ const settingRowIndex: ReadonlyArray<RowSearchEntry> = [
   { section: 'agents', label: 'Default working directory', terms: 'workspace folder cwd 路径' },
   { section: 'agents', label: 'Max tool steps per turn', terms: 'maxToolSteps steps 步数' },
   { section: 'agents', label: 'No progress timeout', terms: 'timeout 秒' },
-  { section: 'memory', label: 'How to remember what you say', terms: 'memoryWritePolicy manual suggest learn auto atlas' },
+  { section: 'memory', label: 'How to remember what you say', terms: 'Coda 鲸语 local 自动回忆 memoryWritePolicy manual suggest learn auto atlas' },
   { section: 'memory', label: 'Model for background learning', terms: 'backgroundModel semanticRecall 语义召回 后台学习模型' },
   { section: 'plugins', label: 'MCP services', terms: 'stdio http tools extensions 插件' },
   { section: 'usage', label: 'Budgets', terms: 'budget limit 费用预算 上限 提醒' },

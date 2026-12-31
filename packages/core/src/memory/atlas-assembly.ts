@@ -2,7 +2,7 @@ import type { AtlasSource, MemoryRecord } from '@cete/contracts/types.ts'
 import { estimateTokens } from '@cete/contracts/token-estimate.ts'
 import type { AtlasRead } from './atlas-reader.ts'
 
-type Quote = { record: MemoryRecord; content: string; atlas: AtlasSource; reviewCue?: string }
+type Quote = { bundle?: string; record: MemoryRecord; content: string; atlas: AtlasSource; reviewCue?: string }
 type Projection = NonNullable<ReturnType<AtlasRead>>
 
 export function atlasLine(content: string, source: AtlasSource) {
@@ -27,7 +27,7 @@ export function assembleAtlas(focus: Projection, slots: number, budget: number, 
       if (!agenda && items.some(i => i.content === content)) return
       const atlas = { messageId: record.sourceMessageId, version: record.updatedAtMs, spans }
       cost += estimateTokens(atlasLine(content, atlas)) + overhead
-      batch.push({ record, content, atlas })
+      batch.push({ record, content, atlas, ...(agenda && { bundle: 'agenda' }) })
     }
     const hint = agenda ? focus.hint : focus.check([...items.map(i => i.record), ...records]) || cue
     if (cost + estimateTokens(hint) > budget) return
@@ -35,8 +35,8 @@ export function assembleAtlas(focus: Projection, slots: number, budget: number, 
     quoteCost = cost
     cue = hint
   }
-  add(focus.agenda, true)
   for (const record of focus.evidence) add([record], false)
+  add(focus.agenda, true)
   if (cue) items.at(-1)!.reviewCue = cue
   return { items, tokens: quoteCost + estimateTokens(cue) }
 }

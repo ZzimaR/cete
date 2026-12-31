@@ -423,7 +423,7 @@ export async function executeSpeakerTurn(
       ...(output.plan ? { plan: output.plan } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
-      ...(trace.atlas || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+      ...(trace.atlas && !(target.kind === 'room' && trace.atlasReason === 'changed') || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
         ? { contextTrace: trace }
         : {}),
       status: 'done',

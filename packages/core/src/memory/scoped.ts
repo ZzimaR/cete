@@ -37,9 +37,12 @@ export function scopeFilter(options: MemoryAudience): { whereSql: string; params
   if (options.privateSession !== undefined) params.push(options.privateSession)
   const project = options.everyProject ? '' : ' AND (project_id IS NULL OR project_id = ?)'
   if (!options.everyProject) params.push(options.projectId ?? '')
+  const excluded = options.excludedIds?.length ? ' AND id NOT IN (SELECT value FROM json_each(?))' : ''
+  if (excluded) params.push(JSON.stringify(options.excludedIds))
   return {
     whereSql: `status = 'active' AND (expires_at_ms IS NULL OR expires_at_ms > ?) AND (${clauses.join(' OR ')})`
-      + curated + session + project
+      + curated + session + project + excluded
+      + " AND (dm_only=0 OR NOT EXISTS (SELECT 1 FROM memory_withdrawals w WHERE w.bot=scope_id AND w.session=coalesce(source_session_id,'') AND w.message=source_message_id))"
       + (options.omitCommitments ? ' AND id NOT IN (SELECT memory_id FROM memory_commitments)' : '')
       + (options.localOnly ? ' AND ' + local : ''),
     params,
@@ -105,7 +108,7 @@ export class ScopedMemories {
       SELECT * FROM memories
       WHERE ${whereSql} AND pinned = 0
         ${ids ? 'AND id IN (SELECT value FROM json_each(?))' : ''}
-      ORDER BY updated_at_ms DESC
+      ORDER BY updated_at_ms DESC, id
       LIMIT ?
     `).all(...params, ...(ids ? [JSON.stringify(ids)] : []), limit) as unknown as MemoryRow[]
     return rows.map(rowToRecord)

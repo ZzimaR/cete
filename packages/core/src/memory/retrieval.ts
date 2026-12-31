@@ -1,3 +1,4 @@
+import { englishStopWords } from './coda-terms.ts'
 import { diversify, rankCompanions, duplicateKey } from './diversity.ts'
 import { collectExceptions, type Consolidation } from '@cete/contracts/consolidation.ts'
 import { formatRule, readRule } from '@cete/contracts/lesson-rules.ts'
@@ -26,6 +27,7 @@ export interface RecallMemoriesOptions {
   /** Hold unresolved revisions out of model context, before charging the token budget. */
   holdPendingChanges?: boolean
   includeLocalAgreements?: boolean
+  coda?: import('./coda.ts').CodaRequest
   journalRead?: AtlasRead
   reminderHistory?: () => MessageRecord[]
   originalsOnly?: boolean
@@ -39,6 +41,7 @@ export interface RecallMemoriesOptions {
 
 export interface RecalledMemoryItem {
   record: MemoryRecord
+  bundle?: string
   content: string
   atlas?: AtlasSource
   reviewCue?: string
@@ -66,7 +69,7 @@ export interface RecallMemoriesResult {
 const STOP_WORDS = new Set([
   '的', '了', '在', '是', '我', '你', '他', '她', '它', '们', '这', '那', '和', '与', '或',
   '吗', '呢', '吧', '啊', '把', '被', '让', '给', '用', '做', '一个', '一下', '帮我', '请问',
-  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'have', 'what', 'how', 'please',
+  ...englishStopWords,
 ])
 
 /**
@@ -141,7 +144,7 @@ function hasAgreementClue(records: MemoryRecord[], terms: string[]) {
 }
 
 // Keep the objective first but reserve search terms for guidance, answers and review criteria.
-function recallTerms(query: string, extra: string[] = []) {
+export function recallTerms(query: string, extra: string[] = []) {
   const primary = extractSearchTerms(query)
   if (!extra.length) return primary
   const others = extra.slice(0, 20).map(text => extractSearchTerms(text.slice(0, 2048)))
@@ -195,28 +198,29 @@ export function memoryExcerpt(text: string, terms: string[], budget: number) {
 
 // Keep corpus statistics local to this recall. A shared Han character may
 // help order phrase matches, but must never admit an unrelated memory.
-function bm25(rows: Iterable<{ id: string; text: string; aliases?: string; key?: string }>, terms: string[], limit: number) {
+export function bm25(rows: Iterable<{ id: string; text: string; aliases?: string; key?: string }>, terms: string[], limit: number) {
   const features = new Set(terms.filter(Boolean))
   for (const term of terms) {
     if (/^\p{Script=Han}+$/u.test(term)) for (const ch of term) features.add(ch)
   }
-  const postings = Array.from(features, term => ({ term, hits: [] as number[] }))
+  const postings = Array.from(features, term => ({ term, word: /^[a-z]+$/.test(term), hits: [] as number[] }))
   const documents: Array<{ id: string; key?: string; length: number; score: number; matched: boolean }> = []
   let total = 0
   for (const { id, text, aliases, key } of rows) {
     const doc = { id, key, length: text.length, score: 0, matched: false }
     total += text.length
-    for (const { term, hits } of postings) {
+    for (const { term, word, hits } of postings) {
       let start = text.indexOf(term)
       // The short fact index is a second route to the same source. A
       // paraphrase cannot dilute the original or vote for it twice.
       if (start < 0 && !aliases?.includes(term)) continue
-      if (term.length > 1) doc.matched = true
       let count = 0
       while (start >= 0) {
-        count++
+        if (!word || !/[a-z0-9]/.test(text[start - 1] ?? '') && !/[a-z0-9]/.test(text[start + term.length] ?? '')) count++
         start = text.indexOf(term, start + term.length)
       }
+      if (!count && !aliases?.includes(term)) continue
+      if (term.length > 1) doc.matched = true
       hits.push(documents.length, count)
     }
     documents.push(doc)
@@ -317,6 +321,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     // A date is not a standing instruction. The due channel below is the
     // only automatic route. Explicit memory searches remain available.
     omitCommitments: true,
+    excludedIds: options.coda?.excludedIds,
     atlasSession: focus?.session,
     privateSession: focus ? undefined : options.privateSession,
     botId: options.botId,
@@ -342,7 +347,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const read = options.reminderHistory
     let messages: MessageRecord[] | undefined
     const history = () => messages ??= read()
-    due = service.agreements.nextCommitment(options.botId, history, now)
+    due = service.agreements.nextCommitment(options.botId, history, now, options.projectId, options.privateSession)
     if (due) {
       const details = service.agreements.commitmentDetails(due, history)
       dueContent = details.length ? `Latest words: ${due.content}; excerpts of the original commitment (unchanged parts only): ${details.join(' / ')}` : due.content
@@ -355,8 +360,21 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   // Important preferences can remain relevant without a literal match.
   const candidateMap = new Map<string, MemoryRecord>()
-  if (allTerms.length > 0) {
+  const ranking = options.coda?.ranking
+  if (ranking) {
+    // Re-attest after optional asynchronous relevance and freshness checks.
+    const live = new Map(service.scoped.recent(scopeOpts, ranking.length, ranking.map(m => m.id))
+      .map(m => [m.id, m]))
+    const ordered = ranking.filter(m => {
+      const fresh = live.get(m.id)
+      return fresh && fresh.updatedAtMs === m.updatedAtMs && fresh.content === m.content && (!focus || focus.allowNative(m))
+    })
+    corpusScores = new Map(ordered.map((m, i) => [m.id, 1 / (i + 1)]))
+    for (const row of ordered) candidateMap.set(row.id, row)
+    for (const pref of service.scoped.preferences(scopeOpts, 20)) candidateMap.set(pref.id, pref)
+  } else if (allTerms.length > 0) {
     const matched = recallCandidates(service, scopeOpts, terms, 120, !options.originalsOnly)
+    if (options.coda) options.coda.trace.lexical = matched.records.length
     corpusScores = matched.scores
     for (const rec of matched.records) candidateMap.set(rec.id, rec)
     for (const pref of service.scoped.preferences(scopeOpts, 20)) {
@@ -458,6 +476,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
 
   eligible.sort((a, b) =>
     (semantic.get(a.record.id) ?? Infinity) - (semantic.get(b.record.id) ?? Infinity)
+    || (ranking ? b.relevance - a.relevance : 0)
     || b.score - a.score
     || scopePriority(b.record.scope) - scopePriority(a.record.scope)
     || b.record.updatedAtMs - a.record.updatedAtMs,
@@ -477,7 +496,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
   }
   const seen = new Set<string>()
-  let withheld = false
+  let withheld = !!options.coda?.withheld
   let incomplete = false
   const OVERHEAD_TOKENS = 12
   const MIN_TRUNCATED_CONTENT_TOKENS = 32
@@ -505,7 +524,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const rawCost = estimateTokens(rec === due ? dueLine(content) : content) + OVERHEAD_TOKENS
     // Background edits need the complete source. Never expand an excerpt
     // back into a full record after accounting for the context budget.
-    const whole = conditional || sourceIds || options.originalsOnly || rec.type === 'preference' || rec === due || topics.has(rec.id)
+    const whole = !!options.coda || conditional || sourceIds || options.originalsOnly || rec.type === 'preference' || rec === due || topics.has(rec.id)
     const allowance = whole ? remaining : Math.min(remaining, limits.get(rec.id) ?? remaining)
     if (rawCost <= allowance) {
       seen.add(key)
@@ -516,7 +535,10 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     }
 
     // A partial rule could silently drop an exception and invert the answer.
-    if (whole) return false
+    if (whole) {
+      if (options.coda) options.coda.trace.truncated++
+      return false
+    }
     const allowedContentTokens = allowance - OVERHEAD_TOKENS
     if (allowedContentTokens < MIN_TRUNCATED_CONTENT_TOKENS) return false
     const clipped = memoryExcerpt(rec.content, allTerms, allowedContentTokens)
@@ -545,7 +567,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     const exceptions = collectExceptions(sourceIds.map(id => candidateMap.get(id)!))!
     return [{ ...candidate, text: formatRule({ base: group.summary, exceptions }), sourceIds }]
   })
-  if (!options.originalsOnly && !semantic.size && !changes?.size && terms.shortTerms.some(t => /\p{Script=Han}/u.test(t))) {
+  if (!ranking && !options.originalsOnly && !semantic.size && !changes?.size && terms.shortTerms.some(t => /\p{Script=Han}/u.test(t))) {
     rankCompanions(ranked, maxRegular)
   }
   // The user may have supplied a condition and a correction in separate
@@ -570,7 +592,7 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
         incomplete = true
         return false
       }
-      for (const rec of bundle) tryAdd(rec)
+      for (const rec of bundle) if (tryAdd(rec)) items.at(-1)!.bundle = topic
       remaining -= bundle.length - pinCount
       pins -= pinCount
       return true
@@ -589,7 +611,16 @@ export function recallMemories(service: CeteMemoryService, options: RecallMemori
     remaining--
   }
   if (focus) {
+    // A verified local quote cannot displace a matching curated constraint.
+    if (ranking) {
+      for (const item of [...ranked]) {
+        if ((item.record.type === 'constraint' || item.record.type === 'decision') && admit(item)) {
+          ranked.splice(ranked.indexOf(item), 1)
+        }
+      }
+    }
     const quotes = assembleAtlas(focus, remaining, tokenBudget - usedTokens, OVERHEAD_TOKENS)
+    if (options.coda) options.coda.trace.truncated += focus.evidence.length + focus.agenda.length - quotes.items.length
     items.push(...quotes.items)
     usedTokens += quotes.tokens
     remaining -= quotes.items.length

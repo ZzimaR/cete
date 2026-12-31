@@ -166,7 +166,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
   }))
 
   // 3. cete_memory_save (respects memoryWritePolicy & room.useRoleMemory)
-  if (writePolicy !== 'manual' && conversationId === (room?.id ?? bot.id)) {
+  if (writePolicy !== 'local' && writePolicy !== 'manual' && conversationId === (room?.id ?? bot.id)) {
     registerIfAllowed('cete_memory_save', defineTool({
       name: 'cete_memory_save',
       description: writePolicy !== 'auto'

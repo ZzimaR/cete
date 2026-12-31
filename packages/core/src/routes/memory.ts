@@ -10,6 +10,7 @@ import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
+import { codaEnabled } from '../memory/coda.ts'
 import { correctedQuotes } from '../memory/atlas-reader.ts'
 import type { CeteStore } from '../store.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
@@ -54,18 +55,31 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       runtime.memory.feedback.annotate(memories)
       runtime.memory.annotatePublications(memories)
       const held = runtime.memory.pendingChangeIds(memories)
+      // Reuse the post-turn suggestions poll. Never send a second copy
+      // of the saved text just to acknowledge an automatic write.
+      const savedSources = sourceConversationId && status === 'pending' && !query
+        ? runtime.memory.list({ status: 'active', sourceConversationId, sourceSessionId, availability: 'current', limit: 8 })
+          .flatMap(m => m.sourceMessageId && m.sourceSessionId === sourceSessionId && !m.lessonKind ? [m.sourceMessageId] : [])
+        : undefined
+      const cfg = runtime.getConfig()
+      const indexedSource = savedSources && sourceConversationId && codaEnabled() &&
+        cfg.memoryAtlas && cfg.memoryWritePolicy === 'local' && store.getBot(sourceConversationId)?.kind === 'bot' &&
+        store.getSession(sourceConversationId, sourceSessionId).contextMode !== 'clean'
+        ? runtime.memory.coda.latest(sourceConversationId, sourceSessionId ?? '', store.projectFor(sourceConversationId, sourceSessionId)?.id)
+        : undefined
       const corrected = correctedQuotes(runtime.memory, memories)
-      const atlas = runtime.getConfig().memoryAtlas
+      const sessionScoped = codaEnabled() || runtime.getConfig().memoryAtlas
       return jsonResponse({
         ok: true,
+        savedSources, indexedSource,
         memories: memories.map(m => {
           const sourceSession = messageSource(store, m)
           return { ...m,
             ...(held.has(m.id) && { recallPaused: true }),
             ...(corrected.has(m.id) && { correctedBy: corrected.get(m.id) }),
             ...(sourceSession && { sourceSession }),
-            // The same boundary as private recall in service.ts.
-            ...(atlas && m.scope === 'bot' && m.dmOnly && m.sourceConversationId === m.scopeId && !m.lessonKind && { sessionOnly: true }),
+            // Older manual notes can identify a DM without identifying a message or session.
+            ...(sessionScoped && (m.sourceSessionId || m.sourceMessageId) && m.scope === 'bot' && m.dmOnly && m.sourceConversationId === m.scopeId && !m.lessonKind && { sessionOnly: true }),
           }
         }),
         consolidations: runtime.memory.consolidations.visible(memories),

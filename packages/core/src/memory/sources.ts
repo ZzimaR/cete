@@ -1,9 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { MemoryRecord } from '@cete/contracts/types.ts'
+import type { MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { rowToRecord, type MemoryRow } from './records.ts'
 import { scopeFilter } from './scoped.ts'
 import type { CeteMemoryService } from './service.ts'
+
+// From journal-recall. Only a user can supply a personal fact.
+export function personalSource(m: MessageRecord, bot: string, now: number) {
+  return m.status === 'done' && m.role === 'user' && m.timestampMs <= now &&
+    (!('conversationId' in m) || m.conversationId === bot) && !m.dmFromBotId &&
+    !m.handoffObjective && !m.reviewTaskId && !m.sharedDecisionRefs?.length && !m.outdatedBasis &&
+    !m.steps?.length && !m.attachments?.length && !!m.text.trim() && m.text.trim().length <= 800 &&
+    !containsSecretPattern(m.text)
+}
 
 /** The messages behind saved memories, and whether each may still be quoted. */
 export class MemorySources {
@@ -17,8 +26,8 @@ export class MemorySources {
 
   // Same audience as the frozen reader. When Atlas owns calendar decisions,
   // active dated commitments also go through its privacy and timing checks.
-  records(botId: string, nowMs: number, session: string): MemoryRecord[] {
-    const { whereSql, params } = scopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true, everyProject: true })
+  records(botId: string, nowMs: number, session: string, project?: { id?: string }): MemoryRecord[] {
+    const { whereSql, params } = scopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true, everyProject: !project, projectId: project?.id })
     const rows = this.database().prepare(`
       SELECT * FROM memories WHERE ${whereSql} AND source_conversation_id=?
         AND source_message_id IS NOT NULL AND lesson_kind IS NULL AND pinned=0
