@@ -696,40 +696,43 @@ export function BotEditorModal({
                 )}
               </div>
 
-              <div className="cete_field">
-                <span className="cete_label">{t("Collaboration mode")}</span>
-                <Tabs kind="choice" fill className="cete_segment_4" label={t("Collaboration mode")} value={roomMode} onChange={setRoomMode}
-                  items={ROOM_MODE_ORDER.map(id => ({ id, icon: ROOM_MODE_META[id].icon, label: ROOM_MODE_META[id].short }))} />
-                <span className="cete_hint">{ROOM_MODE_META[roomMode]?.editorHint ?? ROOM_MODE_META.once.editorHint}</span>
-              </div>
+              <details className="cete_agreement">
+                <summary>{t("Advanced")}{roomMode !== DEFAULT_ROOM_MODE && <span>{ROOM_MODE_META[roomMode].label}</span>}</summary>
+                <div className="cete_field">
+                  <span className="cete_label">{t("Collaboration mode")}</span>
+                  <Tabs kind="choice" fill className="cete_segment_4" label={t("Collaboration mode")} value={roomMode} onChange={setRoomMode}
+                    items={ROOM_MODE_ORDER.map(id => ({ id, icon: ROOM_MODE_META[id].icon, label: ROOM_MODE_META[id].short }))} />
+                  <span className="cete_hint">{ROOM_MODE_META[roomMode]?.editorHint ?? ROOM_MODE_META.once.editorHint}</span>
+                </div>
 
-              <div className="cete_field_grid">
-                {roomMode !== 'once' ? (
+                <div className="cete_field_grid">
+                  {roomMode !== 'once' ? (
+                    <label className="cete_field">
+                      <span className="cete_label">{t("Max turns (1–16)")}</span>
+                      <input
+                        className="cete_input"
+                        type="number"
+                        min={roomTurns.min}
+                        max={roomTurns.max}
+                        value={maxTurns}
+                        onChange={e => setMaxTurns(withinLimits(e.target.value, { ...roomTurns, default: roomTurns.min }))}
+                      />
+                    </label>
+                  ) : null}
                   <label className="cete_field">
-                    <span className="cete_label">{t("Max turns (1–16)")}</span>
+                    <span className="cete_label">{t("Stop after no progress (seconds, 10–1800)")}</span>
                     <input
                       className="cete_input"
                       type="number"
-                      min={roomTurns.min}
-                      max={roomTurns.max}
-                      value={maxTurns}
-                      onChange={e => setMaxTurns(withinLimits(e.target.value, { ...roomTurns, default: roomTurns.min }))}
+                      min={settings.defaultTimeoutSec.min}
+                      max={settings.defaultTimeoutSec.max}
+                      value={timeoutSecText}
+                      onChange={e => setTimeoutSecText(e.target.value)}
+                      placeholder={t("Leave blank for 300 seconds (5 minutes)")}
                     />
                   </label>
-                ) : null}
-                <label className="cete_field">
-                  <span className="cete_label">{t("Stop after no progress (seconds, 10–1800)")}</span>
-                  <input
-                    className="cete_input"
-                    type="number"
-                    min={settings.defaultTimeoutSec.min}
-                    max={settings.defaultTimeoutSec.max}
-                    value={timeoutSecText}
-                    onChange={e => setTimeoutSecText(e.target.value)}
-                    placeholder={t("Leave blank for 300 seconds (5 minutes)")}
-                  />
-                </label>
-              </div>
+                </div>
+              </details>
             </>
           ) : null}
 

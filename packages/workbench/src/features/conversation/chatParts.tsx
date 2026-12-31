@@ -446,7 +446,13 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
   </>)
 }
 
+export function BranchButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
+  return <button type="button" className="cete_icon_btn" title={t("Branch from here")} aria-label={t("Branch from here")}
+    disabled={disabled} onClick={onClick}><Icon name="relay" size={14} /></button>
+}
+
 export function MessageActions({
+  onBranch,
   text,
   disabled,
   onReply,
@@ -458,6 +464,7 @@ export function MessageActions({
   messageId: string
   text: string
   disabled?: boolean
+  onBranch?: () => void
   onReply?: () => void
   onRegenerate?: () => void
   onSaveMemory?: () => void
@@ -487,6 +494,7 @@ export function MessageActions({
           <Icon name="reply" size={14} />
         </button>
       ) : null}
+      {onBranch && <BranchButton disabled={disabled} onClick={onBranch} />}
       {onRegenerate ? (
         <button type="button" className="cete_icon_btn" title={t("Regenerate")} aria-label={t("Regenerate")} disabled={disabled} onClick={onRegenerate}>
           <Icon name="refresh" size={14} />

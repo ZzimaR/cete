@@ -174,7 +174,7 @@ try {
     const trackCatalog = request => { if (request.url().includes('/api/cete/sessions?scope=all')) fullCatalogRequests++ }
     page.on('request', trackCatalog)
     await page.locator('.cete_item_name').getByText('Project team', { exact: true }).click()
-    await page.getByRole('button', { name: '本条安排' }).click()
+    await page.getByRole('button', { name: '消息工具' }).click()
     await page.getByText('交付验收', { exact: true }).waitFor()
     await shot('dispatch')
     await page.keyboard.press('Escape')

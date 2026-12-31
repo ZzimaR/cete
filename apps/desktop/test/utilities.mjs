@@ -97,7 +97,7 @@ try {
     await page.getByRole('menuitem', { name: '自定义侧栏', exact: true }).click()
     const navigation = page.getByRole('region', { name: '侧栏导航' })
     await navigation.getByRole('button', { name: '移动 记忆' }).press('ArrowUp')
-    for (const name of ['新会话', '搜索', '收件箱', '鱼才码头']) await navigation.getByRole('switch', { name, exact: true }).click()
+    for (const name of ['新会话', '搜索', '任务中心', '鱼才码头']) await navigation.getByRole('switch', { name, exact: true }).click()
     const rows = page.getByRole('region', { name: '左上角按钮' }).locator('.cete_order_row')
     await rows.last().scrollIntoViewIfNeeded()
     await rows.nth(2).getByRole('button').press('ArrowUp')

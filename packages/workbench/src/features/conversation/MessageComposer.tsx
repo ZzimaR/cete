@@ -596,10 +596,6 @@ export function MessageComposer({
               <Icon name="book" size={16} />
             </button>
           )}
-          {selectedBot.kind === 'room' && !dispatchOption && <MenuButton label={t("This message")} text={t("This message")} className="cete_shortcut"
-            side="above" align="start" face={<><Icon name="layers" size={14} />{t("This message")}<Icon name="chevronDown" size={12} /></>}>
-            {() => arrangements}
-          </MenuButton>}
           <ProjectPicker key={sessions.key} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
           <SessionPermissions key={'permissions-' + sessions.key} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} />
           {planning && (
