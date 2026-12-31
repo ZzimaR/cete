@@ -70,15 +70,10 @@ export function useWorkbenchCatalog() {
     }
   }, [])
 
-  const updateInboxCounts = useCallback((unread: number, active: number) => {
-    setStatus(previous => previous && (previous.unreadInboxCount !== unread || previous.activeTasksCount !== active)
-      ? { ...previous, unreadInboxCount: unread, activeTasksCount: active } : previous)
-  }, [])
-
   const updateBot = useCallback((updated: PublicBotRecord) => {
     setBots(previous => previous.map(bot => bot.id === updated.id ? updated : bot))
   }, [])
 
   return { status, bots, skills, loaded, selectedId, setSelectedId, globalError, setGlobalError,
-    refreshAll, refreshStatusAndSkills, updateInboxCounts, updateBot }
+    refreshAll, refreshStatusAndSkills, updateBot }
 }

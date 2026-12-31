@@ -171,6 +171,13 @@ export const sidebarStyles = `
   flex: none;
 }
 
+.cete_unread[data-count] {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: auto; min-width: 18px; height: 18px; padding: 0 4px; margin: 0;
+  border-radius: 999px; background: var(--cete-brand); color: var(--cete-canvas);
+  font-size: 11px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+
 .cete_sidebar_foot {
   flex: none;
   min-height: 54px;

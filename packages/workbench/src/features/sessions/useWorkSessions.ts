@@ -33,7 +33,7 @@ function lastSelection() {
 }
 
 export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
-  const [operation, setOperation] = useState<{ kind: 'rename' | 'tags' | 'export' | 'copy' | 'mute' | 'archive'; row: WorkSession; color?: number }>()
+  const [operation, setOperation] = useState<{ kind: 'rename' | 'export' | 'copy' | 'mute' | 'archive'; row: WorkSession }>()
   const [catalog, setCatalog] = useState(new Map<string, WorkSession[]>())
   const [selections, setSelections] = useState(lastSelection)
   const [drafts, setDrafts] = useState<WorkSession[]>([])

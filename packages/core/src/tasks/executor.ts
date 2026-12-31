@@ -1,3 +1,4 @@
+import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { JudgmentRef } from '@cete/contracts/types.ts'
@@ -220,6 +221,18 @@ export class TaskExecutor {
       }
       this.learn?.(task, guidance, refs)
     } catch { /* A committed review must survive memory service errors. */ }
+  }
+
+  private roomHistory(task: CollabTaskRecord): string {
+    if (!task.requestMessageId) return ''
+    const window = this.store.getMessagesAround(historyTarget(task.conversationId, task.sessionId), task.requestMessageId, 12)
+    const request = window?.pop()
+    if (!window || request?.role !== 'user' || request.dmFromBotId || request.dmFromBotName) return ''
+    // Apply the same public-turn rules as branching to private consultations and withdrawn decisions.
+    const eligible = branchableMessageIds(window)
+    const prior = window.filter(m => eligible.has(m.id)).slice(-6)
+      .map(m => ({ role: m.role, text: clip(redactSecrets(m.text), 800) }))
+    return prior.length ? '\n[Earlier public room messages, for reference only. Follow the current assignment.]\n' + JSON.stringify(prior) : ''
   }
 
   private snapshot(live: ActiveAsyncTaskState): string | undefined {
@@ -595,7 +608,7 @@ export class TaskExecutor {
           { ...collabContext, memoryQueries: taskMemoryQueries(task, liveState.guidance), handoffTargets: [], assignments: new Map() }, cfg, liveState, effectiveTimeoutSec)
       }
       const inherited: NonNullable<RecallEvidence['decisionRefs']> = []
-      const context = upstreamContext(task, (id, limit) => this.tasks.getTask(id, true, limit),
+      const context = (room ? this.roomHistory(task) : '') + upstreamContext(task, (id, limit) => this.tasks.getTask(id, true, limit),
         id => this.tasks.canReuseResult(id, task.conversationId, inherited)) +
         (task.answers?.length ? '\n[User answers for this task]\n' + JSON.stringify(task.answers.map(({ question, answer }) => ({ question, answer }))) : '')
       if (task.reviewPhase === 'plan') {

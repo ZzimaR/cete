@@ -67,7 +67,6 @@ export function useSessionTree(roster: React.RefObject<HTMLDivElement | null>, s
   bots: readonly { id: string }[], groups: ReadonlyMap<string, string>) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [treeExpanded, setTreeExpanded] = useState<Record<string, boolean>>(readTreeExpanded)
-  const [inbox, setInbox] = useState(false)
   const saveTree = (next: Record<string, boolean>) => {
     setTreeExpanded(next)
     try { localStorage.setItem(TREE_EXPANDED_KEY, JSON.stringify(next)) } catch { /* In memory only. */ }
@@ -78,7 +77,6 @@ export function useSessionTree(roster: React.RefObject<HTMLDivElement | null>, s
     saveTree(close ? Object.fromEntries(bots.map(bot => [bot.id, false])) : {})
   }
   const locate = () => {
-    setInbox(false)
     setCollapsed(prev => ({ ...prev, recent: false, bots: false, ['rooms:' + (groups.get(selectedId) ?? '')]: false }))
     const next = { ...treeExpanded, [selectedId]: true }
     for (const key of Object.keys(next)) if (key.startsWith(selectedId + '\n')) delete next[key]
@@ -93,5 +91,5 @@ export function useSessionTree(roster: React.RefObject<HTMLDivElement | null>, s
 
   const toggleTreeExpanded = (id: string, current: boolean) => saveTree({ ...treeExpanded, [id]: !current })
   const ensureTreeExpanded = (id: string) => { if (treeExpanded[id] === false) toggleTreeExpanded(id, false) }
-  return { collapsed, setCollapsed, treeExpanded, toggleTreeExpanded, ensureTreeExpanded, inbox, setInbox, fold, locate }
+  return { collapsed, setCollapsed, treeExpanded, toggleTreeExpanded, ensureTreeExpanded, fold, locate }
 }

@@ -286,3 +286,18 @@ test('Agent history is bound to the work session and clean turns expose no memor
     await work
   }
 })
+
+test('A running legacy room permits a read-only snapshot but keeps the original run exclusive', t => {
+  const { room, store } = fixture(t)
+  const msg = store.appendMessage(room.id, { role: 'user', text: 'public snapshot', status: 'done' })
+  const claim = store.claimRun(room.id)
+  try {
+    const sid = store.getSession(room.id).id
+    const snapshot = store.branchSession(room.id, sid, msg.id, { permission: 'read-only' })
+    assert.equal(snapshot.permission, 'read-only')
+    assert.equal(store.getMessages({ targetId: room.id, sessionId: snapshot.id })[0]?.text, msg.text)
+    assert.throws(() => store.claimRun(room.id), /already active/)
+    assert.throws(() => store.branchSession(room.id, sid, msg.id, {}), /already active/)
+    assert.throws(() => store.clearMessages(room.id), /already active/)
+  } finally { claim.release() }
+})

@@ -1689,3 +1689,21 @@ test('Active pages prioritize running tasks and count only the requested room', 
   assert.equal(page.tasks[0].id, first.id)
   assert.equal(tasks.countActiveTasks(), 202)
 })
+
+test('Parallel room tasks receive earlier public context from their own session without private turns or secrets', async t => {
+  const { host, room, store, turns } = controlledTeam(t)
+  const sessionId = store.createSession(room.id, { title: 'Context' }).id
+  const target = { targetId: room.id, sessionId }
+  store.appendMessage(room.id, { role: 'user', text: 'other-session', status: 'done' })
+  store.appendMessage(target, { role: 'user', text: 'private-question', dmFromBotId: 'someone', status: 'done' })
+  store.appendMessage(target, { role: 'bot', text: 'private-reply', status: 'done' })
+  store.appendMessage(target, { role: 'user', text: 'public-marker-593', status: 'done' })
+  store.appendMessage(target, { role: 'bot', text: 'password=secret-sample-value', status: 'done' })
+  await host.ask({ botIdOrName: room.id, sessionId, text: '@Developer @QA recall the marker', dispatchMode: 'parallel' })
+  await waitUntil(() => turns.length === 2)
+  for (const turn of turns) {
+    assert.match(turn.prompt, /public-marker-593/)
+    assert.doesNotMatch(turn.prompt, /private-question|private-reply|other-session|secret-sample-value/)
+    turn.release()
+  }
+})

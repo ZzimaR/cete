@@ -246,8 +246,8 @@ export class CeteStore {
     return (Array.isArray(raw) ? raw : []).sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
   }
 
-  private preview(open: () => SessionHistory): HistorySummary {
-    try { return open().historySummary() }
+  private preview(open: () => SessionHistory, room = false): HistorySummary {
+    try { return open().historySummary(room) }
     catch {
       // Only listing is tolerant. A failed history must never become an empty writable history.
       return { revision: '', count: 0, preview: '⚠ 历史记录暂时无法读取' }
@@ -465,11 +465,16 @@ export class CeteStore {
     try { return openCatalog(this.dir, bot, this.projects.resolver()).list() } catch { return [] }
   }
 
+  private sessionItem(session: SessionRecord, room: boolean): SessionListItem {
+    const { count, preview, atMs, replyTimes } = this.preview(() => this.sessionHistory(session), room)
+    return { ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs,
+      ...(room && { replyTimes: replyTimes ?? [] }) }
+  }
+
   listSessions(targetId: string): SessionListItem[] {
-    return this.catalog(targetId).list().map(session => {
-      const { count, preview, atMs } = this.preview(() => this.sessionHistory(session))
-      return { ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs }
-    }).sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
+    const room = this.requireSessionTarget(targetId).kind === 'room'
+    return this.catalog(targetId).list().map(session => this.sessionItem(session, room))
+      .sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
   }
 
   /** Conversations whose latest reply failed, for badges outside the open conversation. */
@@ -523,8 +528,7 @@ export class CeteStore {
     const items: SessionListItem[] = []
     for (const bot of this.listBots()) {
       for (const session of this.readableSessions(bot)) {
-        const { count, preview, atMs } = this.preview(() => this.sessionHistory(session))
-        items.push({ ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs })
+        items.push(this.sessionItem(session, bot.kind === 'room'))
       }
     }
     return items.sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
@@ -722,7 +726,9 @@ export class CeteStore {
   }
 
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
-    return this.withIdleConversation(targetId, () => {
+    // Side questions copy only committed public text under the store lock.
+    // They create a different, read-only session and never write to the running source.
+    const copy = () => {
       let initialized: string | undefined
       try {
         return this.catalog(targetId).branch(sessionId, messageId, input, (source, destination) => {
@@ -733,7 +739,11 @@ export class CeteStore {
         if (initialized) removeHistory(sessionDirectory(this.dir, targetId), initialized)
         throw error
       }
-    })
+    }
+    if (input.permission !== 'read-only') return this.withIdleConversation(targetId, copy)
+    const release = tryClaimConversation(this.dir, targetId)
+    if (!release) throw new CeteError('Conversation is busy.', 'CETE_RUN_ACTIVE')
+    try { return withStoreLock(this.dir, copy) } finally { release() }
   }
 
   setSessionEffort(targetId: string, sessionId: string, effort: string): SessionRecord {

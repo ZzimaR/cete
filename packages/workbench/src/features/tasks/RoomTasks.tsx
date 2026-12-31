@@ -5,7 +5,7 @@ import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import type { ConversationTasks } from './BackgroundTasks.tsx'
 import { displayError, displayTaskObjective, t } from '../../i18n/index.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
-import { resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
+import { checkingRunner, resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -14,7 +14,7 @@ const groups = ['attention', 'active', 'ended'] as const
 type Group = typeof groups[number]
 
 function phase(task: CollabTaskRecord) {
-  if (task.question || task.reviewPhase) return taskStatus(task)
+  if (checkingRunner(task) || task.question || task.reviewPhase) return taskStatus(task)
   if (task.status === 'paused') return t("Paused")
   if (task.status === 'running') {
     if (task.liveProgress?.planning) return t("Planning checks")

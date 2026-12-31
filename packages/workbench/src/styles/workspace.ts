@@ -18,14 +18,12 @@ export const workspaceStyles = `
 .cete_workspace_nav > button small { margin-left: auto; color: var(--cete-fg-3); font-size: 12px; white-space: nowrap; }
 .cete_nav_overflow > hr { border: 0; border-top: 1px solid var(--cete-line); margin: 4px 8px; }
 .cete_nav_badges { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; pointer-events: none; }
-.cete_nav_live_dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cete-ok); animation: cete_pulse 1.8s ease-in-out infinite; }
 .cete_workspace_nav .cete_nav_badge {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
   background: var(--cete-brand); color: var(--cete-canvas); font-size: 11px; font-weight: 600; line-height: 14px;
   display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .cete_workspace_nav .cete_nav_badge_need { background: var(--cete-amber); color: var(--cete-canvas); }
-.cete_workspace_nav .cete_nav_badge_run { background: var(--cete-ok); }
 .cete_workspace_nav > button:hover { background: var(--cete-hover); }
 .cete_workspace_nav > button:is([data-active=true], [aria-expanded=true]) { background: var(--cete-selected-rail); }
 .cete_workspace_nav > button:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }

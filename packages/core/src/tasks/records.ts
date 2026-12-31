@@ -14,6 +14,7 @@ export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 't
 }
 
 export interface CreateCollabTaskInput {
+  requestMessageId?: string
   sessionId?: string
   wakeKey?: string
   parentTaskId?: string
@@ -76,6 +77,7 @@ export interface ListInboxFilter {
 }
 
 export interface TaskRow {
+  request_message_id: string | null
   session_id: string | null
   result_more?: number
   objective_more?: number
@@ -134,7 +136,7 @@ export interface InboxRow {
   created_at_ms: number
 }
 
-export const taskPreview = (limit: number) => `id, parent_task_id, chain_id, conversation_id, session_id, conversation_name, requester_id, requester_name,
+export const taskPreview = (limit: number) => `id, request_message_id, parent_task_id, chain_id, conversation_id, session_id, conversation_name, requester_id, requester_name,
   owner_id, owner_name, mode, status, depends_on_json, notify_bot_id, notify_bot_name, hop_count,
   timeout_sec, termination_reason, runner_id, acceptance_json, verifier_id, inspect_only,
   pause_reason, review_phase, review_at_ms, question_json, answers_json,
@@ -175,6 +177,7 @@ export function rowToTask(row: TaskRow): CollabTaskRecord {
     ...(row.inspect_only ? { inspectOnly: true } : {}),
     ...(row.post_result === 0 ? { postResultToConversation: false } : {}),
     ...(row.chain_id ? { chainId: row.chain_id } : {}),
+    ...(row.request_message_id && { requestMessageId: row.request_message_id }),
     ...(row.session_id ? { sessionId: row.session_id } : {}),
     conversationId: row.conversation_id,
     ...(row.conversation_name ? { conversationName: row.conversation_name } : {}),

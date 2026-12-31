@@ -72,7 +72,9 @@ export function displayTaskMessage(text: string): string {
     .replace(/^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]/, (_, mode) =>
       '**[' + t("Dispatched in background") + ' · ' + t(mode) + ']')
     .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
-      '**[' + t("Review delivery") + ']** ' + worker + ' ' + t("does the work. {reviewer} reviews in read-only mode. Up to {count} revisions. Task", { reviewer, count }) + ' ')
+      '**[' + t("Review delivery") + ']** ' + worker + ' ' + (count === '1'
+        ? t("does the work. {reviewer} reviews in read-only mode. Up to 1 revision. Task", { reviewer })
+        : t("does the work. {reviewer} reviews in read-only mode. Up to {count} revisions. Task", { reviewer, count })) + ' ')
     .replace(/(@[^\r\n]+?) 已只读验收 · (\d+) 次返工/g, (_, reviewer, count) =>
       reviewer + ' ' + t("completed a read-only review · Revisions: {count}", { count }))
     .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, status, id, body: string) => {
@@ -107,9 +109,9 @@ export function displayTaskMessage(text: string): string {
 }
 
 export function displayTaskObjective(text: string): string {
+  if (text.startsWith('[自动唤醒 · 后台任务阶段已收口]')) return t("Review the team's results and summarize the delivery")
   if (locale !== 'en') return text
   return text
-    .replace(/^\[自动唤醒 · 后台任务阶段已收口\]/, '[Auto-resume · Background stage completed]')
     .replace(/已完成后台任务 (task-[\w-]+)。?/g, 'completed background task $1.')
     .replace(/(@[^\s]+) 的后台任务 (task-[\w-]+) 未成功（状态：([^）]+)）：([^\n]*)/g, (_, who, id, status, err: string) =>
       `${who}'s background task ${id} did not succeed (status: ${status}): ${err === '未知原因' ? 'Unknown reason' : t(err)}`)

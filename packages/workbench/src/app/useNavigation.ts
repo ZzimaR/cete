@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import type { PluginTab } from '../features/plugins/PluginCenter.tsx'
 import type { SettingsSection } from '../features/settings/ConfigPage.tsx'
 import type { TaskView } from '../features/tasks/TasksInboxPanel.tsx'
@@ -9,10 +9,8 @@ import type { EditorMode } from '../features/agents/BotEditorModal.tsx'
 
 /** Keep return destinations and unsaved-edit guards on every page transition. */
 export function useNavigation(shell: RefObject<HTMLDivElement | null>) {
-  const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
-  const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
+  const taskView = useRef<TaskView>({ tab: 'tasks', filter: 'all', scroll: 0 })
   const [mainView, changeView] = useState<MainView>('chat')
-  useEffect(() => { if (mainView !== 'tasks') setInboxRequest(undefined) }, [mainView])
   // Set while the page is open. They ask before dropping unsaved changes, then retry the navigation.
   const memoryCloseGuard = useRef<PageGuard>(undefined)
   const agentCloseGuard = useRef<PageGuard>(undefined)
@@ -67,6 +65,6 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>) {
     mainView, setMainView, openPage, memoryCloseGuard,
     agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,
     settingsSection, openSettings, closeSettings, pluginTab, openPlugins,
-    taskView, inboxRequest, setInboxRequest, openTasks,
+    taskView, openTasks,
   }
 }

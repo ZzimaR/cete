@@ -91,14 +91,14 @@ export class CeteTaskInboxService {
       : null
     const inserted = db.prepare(`
       INSERT INTO collab_tasks (
-        id, parent_task_id, chain_id, conversation_id, session_id, conversation_name,
+        id, request_message_id, parent_task_id, chain_id, conversation_id, session_id, conversation_name,
         requester_id, requester_name, owner_id, owner_name,
         objective, mode, status, depends_on_json,
         notify_bot_id, notify_bot_name, hop_count, timeout_sec,
         runner_id, lease_expires_at_ms, post_result, verifier_id, inspect_only, acceptance_json,
         created_at_ms, updated_at_ms
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM json_each(?) AS dep
         LEFT JOIN collab_tasks AS upstream ON upstream.id = dep.value AND upstream.conversation_id = ? AND upstream.session_id IS ?
@@ -106,6 +106,7 @@ export class CeteTaskInboxService {
       ) ON CONFLICT(id) DO NOTHING
     `).run(
       id,
+      input.requestMessageId ?? null,
       input.parentTaskId ?? null,
       input.chainId ?? null,
       input.conversationId,

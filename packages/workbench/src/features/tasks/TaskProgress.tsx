@@ -25,7 +25,13 @@ export function resumeLabel(task: Task) {
   return canResumeRepair(task) ? t("Fix and retest") : t("Resume")
 }
 
+// A lease prevents duplicate execution. Only a live executor can confirm progress.
+export function checkingRunner(task: Task) {
+  return task.mode === 'async' && task.status === 'running' && !!task.runnerId && !task.liveProgress
+}
+
 export function taskStatus(task: Task) {
+  if (checkingRunner(task)) return t("Checking task status…")
   if (task.question) return t("Awaiting your answer")
   if (task.reviewPhase && task.status === 'pending') return task.reviewPhase === 'plan' ? t("Waiting for review planning") : t("Submitted, awaiting review")
   if (task.reviewPhase && task.status === 'running') return task.reviewPhase === 'plan' ? t("Planning checks") : t("Reviewing")
@@ -51,7 +57,8 @@ export function stepSummary(task: Task) {
   const live = task.liveProgress
   if (!live || task.status !== 'running') return taskStatus(task)
   if (live.reviewing && task.acceptance?.reviewer) return <><MemberChip {...task.acceptance.reviewer} /> {live.planning ? t("Planning checks") : t("Reviewing")}</>
-  return [t("{seconds}s · {count} steps", { seconds: Math.max(1, Math.round(live.elapsedMs / 1000)), count: live.stepCount }),
+  const seconds = Math.max(1, Math.round(live.elapsedMs / 1000))
+  return [live.stepCount === 1 ? t("{seconds}s · 1 step", { seconds }) : t("{seconds}s · {count} steps", { seconds, count: live.stepCount }),
     live.currentStep].filter(Boolean).join(' · ')
 }
 

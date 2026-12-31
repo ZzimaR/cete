@@ -90,7 +90,7 @@ function page(db: DatabaseSync, options: HistoryPageOptions) {
   }
 }
 
-function summary(db: DatabaseSync): HistorySummary {
+function summary(db: DatabaseSync, room: boolean): HistorySummary {
   const revision = String(db.prepare('SELECT revision FROM state').get()!.revision)
   const row = db.prepare('SELECT data,prefix FROM messages ORDER BY seq DESC LIMIT 1').get()
   if (!row) return { revision, count: 0 }
@@ -100,6 +100,10 @@ function summary(db: DatabaseSync): HistorySummary {
   const failed = latestReplies(replies).find(item => item.status === 'error' || item.abortedReason === 'timeout')
   return {
     revision, count: Number(db.prepare('SELECT count(*) AS n FROM messages').get()!.n),
+    ...(room && { replyTimes: db.prepare(`SELECT json_extract(data,'$.timestampMs') AS atMs FROM messages
+      WHERE role != 'user' AND json_extract(data,'$.status')='done'
+        AND json_extract(data,'$.dmFromBotId') IS NULL AND json_extract(data,'$.dmFromBotName') IS NULL
+      ORDER BY seq DESC LIMIT 100`).all().map(r => Number(r.atMs)) }),
     prefix: String(row.prefix), lastId: m.id, preview: markdownPreview(m.text), atMs: m.timestampMs,
     ...(failed ? { failure: (failed.error || 'error').slice(0, 300) } : {}),
   }
@@ -186,7 +190,10 @@ export function historyStorage(json: string, scope: string) {
       String(db.prepare('SELECT revision FROM state').get()!.revision)) : fileRevision(json),
     range: (after: number, before: number) => exists() ? connect(path, false, db =>
       db.prepare('SELECT data FROM messages WHERE seq>? AND seq<? ORDER BY seq').all(after, before).map(decode)) : undefined,
-    indexedSummary: () => exists() ? connect(path, false, summary) : undefined,
+    around: (id: string, maxBefore: number) => exists() ? connect(path, false, db =>
+      db.prepare('SELECT data FROM messages WHERE seq <= (SELECT seq FROM messages WHERE id=?) ORDER BY seq DESC LIMIT ?')
+        .all(id, maxBefore + 1).reverse().map(decode)) : undefined,
+    indexedSummary: (room = false) => exists() ? connect(path, false, db => summary(db, room)) : undefined,
     page: (options: HistoryPageOptions) => exists() ? connect(path, false, db => page(db, options)) : undefined,
     search: (needle: string) => exists() ? connect(path, false, db => search(db, needle)) : undefined,
     readMessages: () => exists() ? readHistoryDatabase(path) : legacy(),

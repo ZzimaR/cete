@@ -51,7 +51,7 @@ export function useReadReceipts(
     if (!reading || !id || !latest || !node) return
     let visible = false
     const mark = () => {
-      if (!visible || document.hidden || scroll.current !== node || !node.clientHeight ||
+      if (!visible || document.hidden || !document.hasFocus() || scroll.current !== node || !node.clientHeight ||
         node.scrollHeight - node.scrollTop - node.clientHeight > 4) return
       if (manuallyUnread(id)) toggleUnread(id)
       if (latest <= Math.max(stored(id), seen.current.get(id) ?? 0)) return
@@ -65,17 +65,21 @@ export function useReadReceipts(
     })
     observer.observe(node)
     node.addEventListener('scroll', mark)
+    window.addEventListener('focus', mark)
     document.addEventListener('visibilitychange', mark)
     return () => {
       visible = false
       observer.disconnect()
       node.removeEventListener('scroll', mark)
+      window.removeEventListener('focus', mark)
       document.removeEventListener('visibilitychange', mark)
     }
   }, [id, latest, reading, scroll])
 
-  return (bot: { id: string; messageCount?: number; lastMessageAtMs?: number }) => {
-    const last = bot.lastMessageAtMs ?? 0
-    return manuallyUnread(bot.id) || (bot.messageCount ?? 0) > 0 && last > Math.max(seen.current.get(bot.id) ?? 0, stored(bot.id))
+  return (item: { id: string; messageCount?: number; lastMessageAtMs?: number; replyTimes?: number[]; since?: number }) => {
+    const at = Math.max(seen.current.get(item.id) ?? 0, stored(item.id), item.since ?? 0)
+    const count = item.replyTimes?.filter(time => time > at).length ??
+      Number((item.messageCount ?? 0) > 0 && (item.lastMessageAtMs ?? 0) > at)
+    return count || Number(manuallyUnread(item.id))
   }
 }

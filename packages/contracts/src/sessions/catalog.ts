@@ -30,6 +30,8 @@ export type HistoryTarget = string | SessionRef
 
 export interface SessionListItem extends SessionRecord {
   messageCount: number
+  /** Last 100 public room replies, newest first. Read positions stay on the device. */
+  replyTimes?: number[]
   lastPreview?: string
   lastAtMs?: number
 }

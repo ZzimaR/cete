@@ -84,6 +84,13 @@ export function isCoordinatorAssignment(text: string, lead: BotRecord, members: 
   const mentions = extractExplicitRoomMentions(text, members)
   if (mentions[0]?.id !== lead.id || !isDirectAssignment(text, mentions)) return false
   const task = maskQuotedText(text.trimStart().slice(lead.name.length + 1))
+  // Match the roster name itself, including long names. Scheduling a meeting is still a personal task.
+  const arranged = /^[\s,，:：]*(?:(?:请|帮我|给我|麻烦你?|明确)\s*)*安排\s*/u.exec(task)
+  if (arranged) {
+    const rest = task.slice(arranged[0].length).toLowerCase()
+    if (members.some(member => member.id !== lead.id && rest.startsWith(member.name.toLowerCase()) &&
+      /^(?:\s|[、,，]|和|与|及|负责|完成|实现|开发|测试|审查|去)/u.test(rest.slice(member.name.length)))) return false
+  }
   const dispatch = /^[\s,，:：]*(?:(?:请|帮我|给我|麻烦你?)\s*)*(?:派工|派发|分工|分配给|安排.{0,12}(?:人|成员|团队|去做)|委托|让(?:团队|成员|其他人)|(?:please\s+)?(?:delegate|assign|coordinate the team|ask the team)\b)/iu
   return !dispatch.test(task)
 }
