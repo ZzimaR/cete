@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- 自动改文件模式下，常见的 `rg`、`grep`、`Select-String` 和部分 `git grep` 搜索直接返回结果。修正只读目录影响联网审批的问题，扩大敏感文件保护范围，并收紧外部助手的授权判断。
+- 总管统筹模式下，开头只点名总管时由本人处理，明确要求派工时仍可分工。会话菜单可直接选颜色，输入框下方只保留上下文和草稿用量。从收件箱返回时恢复网页面板和浏览历史。
+- Windows 便携版不再接管安装版的快捷方式。
+
 - 单聊和群聊都可以在同一个会话里设置主目录，添加只读或可修改的文件夹。输入 @ 可为本条消息指定目录。回复中也能调整目录和权限，本地智能体下一步会读取新设置。文件变更和撤销按所属目录区分。
 - 完成提示音默认使用「珍珠落水」，可在「设置 → 通知与声音」试听和选择全部五款音效，包括原版气泡音。
 - 群聊可为每位成员单独调节推理强度。连接或刷新模型时读取服务商提供的档位，并补充 OpenAI 和 Gemini 各型号的支持。
@@ -130,6 +134,10 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Auto-edit answers common `rg`, `grep`, `Select-String` and some `git grep` searches directly. Read-only folders no longer change web approvals. More sensitive files are protected and external agent requests are checked more strictly.
+- In coordinator mode, address only the lead at the start of a message for a direct response, or explicitly ask for delegation. Pick colors directly in the session menu. Only context and draft usage stay below the composer. Returning from the Inbox restores the browser panel and its history.
+- On Windows, portable builds preserve the installed app’s shortcut.
 
 - Set a primary folder and add read-only or editable folders to a room or direct chat session. Type @ to target a folder for one message. Change folders and permissions during a reply and local agents pick them up at the next step. File changes and undo distinguish files by folder.
 - Pearl drop is the default completion sound. Preview and choose from all five sounds, including the original bubbles, in Settings → Notifications & sound.

@@ -79,7 +79,7 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 
 ## 命令、联网和子智能体
 
-点输入框旁的盾牌切换当前私聊的权限。新打开的项目只读。群聊沿用成员权限，不能解除成员的只读限制。
+点输入框旁的盾牌切换当前私聊的权限。附加目录默认只读。群聊沿用成员权限，不能解除成员的只读限制。
 
 | 权限 | 写入已授权目录 | 运行命令 | 联网 |
 | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ Agent 可以在它的多个目录中列出、读取和搜索 UTF-8 文本。新�
 
 - **默认权限。** 没有单独设置过的智能体按「设置 → 智能体默认值 → 默认权限」执行，可选「自动改文件」或「每次询问」。
 - **只看不改的命令不询问。** 包括 `git status`、`diff`、`log`、`show`、`branch` 等查看命令，以及列目录和读文件，可以接 `head`、`tail`、`Select-Object -First` 截取。Cete 用文件工具和隔离的 Git 直接给出结果，不启动你的终端，仍遵守路径保护、工具禁用和密钥打码。受保护文件的内容不会出现在差异里。带变量、通配符、重定向或其他程序的命令照常询问。仓库自己配置了过滤器或签名程序，或使用 Git LFS 时，也会询问。
+- **搜索。** 常用的 `rg`、`rg --files`、`grep`、指定文件的 `Select-String` 和指定提交或文件的 `git grep` 也可免问。可用 `rg -g '*.ts' login src` 限定文件名。只读和计划模式可以用内置文件工具搜索。
 - **运行命令。** Windows 上使用 PowerShell，macOS 和 Linux 使用 bash 或 zsh。只读、计划模式和只读子智能体不能运行命令。扩展和修改名单每次都要单独批准。
 - **没有沙箱。** 命令使用你的系统账户权限，批准后可以读写工作目录以外的文件，也能联网。拿不准的命令请拒绝。
 - **本会话都允许。** 只对同一智能体、同一会话和同一目录有效，重启后失效。常见的测试、构建、检查，以及 `git add` 和 `git commit`，按种类记住，按钮上会写明，例如 `pnpm test …`，之后换参数不再询问。这类命令会运行项目里的脚本，智能体改过的脚本也算在内。其他命令要一字不差才算同一条。删除、推送、发布、改写 Git 历史和 `node -e` 这类直接带代码的命令每次都问。
@@ -240,7 +241,7 @@ An agent can list, read and search UTF-8 text in its folders. Newly added folder
 
 ### Commands, web access and subagents
 
-Use the shield by the message box to change access for a direct chat. Newly opened projects start read-only. Rooms respect individual member permissions, including read-only restrictions.
+Use the shield by the message box to change access for a direct chat. Additional folders start read-only. Rooms respect individual member permissions, including read-only restrictions.
 
 | Access | Write in authorized folders | Run commands | Web access |
 | --- | --- | --- | --- |
@@ -250,6 +251,7 @@ Use the shield by the message box to change access for a direct chat. Newly open
 | Full access (confirm first) | Allow | Allow | Allow |
 
 - **Default access.** Agents without a setting of their own follow Settings → Agent defaults → Default access, either Auto-edit or Always ask.
+- **Searches.** Common forms of `rg`, `rg --files`, `grep`, `Select-String` on a named file and `git grep` on a commit or named files can also run without a prompt. Filter filenames with `rg -g '*.ts' login src`. Read-only and plan mode can search through built-in file tools.
 - **Commands that only look need no prompt.** These are `git status`, `diff`, `log`, `show`, `branch` and similar, plus listing and printing files, optionally cut with `head`, `tail` or `Select-Object -First`. Cete answers them with its file tools and an isolated Git, without starting your terminal. Path protection, tool restrictions and secret redaction still apply, and protected files are left out of diffs. Variables, wildcards, redirections and any other program ask as usual. So does a repository that sets its own filter or signature program, or uses Git LFS.
 - **Running commands.** Windows uses PowerShell. macOS and Linux use bash or zsh. Read-only agents, plan mode and explorers cannot run commands. Extensions and roster changes always need separate approval.
 - **No sandbox.** Commands run with your system account. Once approved, they can read and write outside the workspace and use the network. Decline a command you are unsure about.

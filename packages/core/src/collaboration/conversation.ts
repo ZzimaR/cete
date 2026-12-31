@@ -17,7 +17,7 @@ import { MAX_DM_CALLS_PER_RUN, type CollaborationContext } from '../tasks/execut
 import { executeSpeakerTurn, type SpeakerRun, type SpeakerServices } from '../turns/speaker.ts'
 import type { ToolCatalog } from '../turns/tool-catalog.ts'
 import { openingTurns, planRoomContinuation, takeTurns, type QueuedTurn } from './room-queue.ts'
-import { extractExplicitRoomMentions, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
+import { extractExplicitRoomMentions, isCoordinatorAssignment, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
 import type { CollaborationService } from './service.ts'
 
 interface ActiveRun {
@@ -451,8 +451,15 @@ export class ConversationRuns {
       members: request.members.filter(member => !excluded.has(member)),
       coordinator: request.coordinator && excluded.has(request.coordinator) ? undefined : request.coordinator,
     }
-    const { runId, target, roomMode, coordinator, options, cfg, signal, emit } = request
+    const { runId, target, options, cfg, signal, emit } = request
     const { userMessage, speakers, queue, resume } = opening
+    const direct = request.dispatch === 'chat' && !!request.coordinator && speakers.length === 1 &&
+      speakers[0]?.id === request.coordinator.id && isCoordinatorAssignment(userMessage.text, request.coordinator, request.members)
+    const roomMode = direct ? 'once' : request.roomMode
+    const coordinator = direct ? undefined : request.coordinator
+    // A direct reply has no other member eligible for consultation, handoff or background dispatch.
+    const collabContext = this.collaborationContext(direct ? { ...request, members: speakers } : request, cleanContext)
+    if (direct) collabContext.directAssignment = true
     const room = target.kind === 'room'
     const maxTurns = room ? withinLimits(options.maxTurns ?? target.maxTurns, roomTurns) : 1
     const replies: MessageRecord[] = []
@@ -460,12 +467,12 @@ export class ConversationRuns {
       runId, target, userMessage, originalTaskContent: opening.taskContent, options, cfg, signal, emit,
       turnTimeoutSec: withinLimits(options.timeoutSec || target.timeoutSec || cfg.defaultTimeoutSec, settings.defaultTimeoutSec),
       roomMode, initialSpeakers: speakers, maxTurns, coordinatorBot: coordinator,
-      collabContext: this.collaborationContext(request, cleanContext),
+      collabContext,
       hostToolNames: new Set(this.host.catalog.list().map(t => t.name)), replies,
       resumeHistory: resume?.history, removePassedReply,
       resumeContext: resume?.context ?? { userMessageId: userMessage.id, beforeSeq: userMessage.seq + 1 },
     }
-    let pendingSynthesis = opening.pendingSynthesis
+    let pendingSynthesis = !direct && opening.pendingSynthesis
     let turnsExecuted = 0
     let consecutivePasses = 0
 

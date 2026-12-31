@@ -16,6 +16,7 @@ const installed = join(process.env.LOCALAPPDATA, 'Programs', 'Cete')
 const executable = join(installed, 'Cete.exe')
 const uninstaller = join(installed, 'unins000.exe')
 const expectedProfile = join(await realpath(process.env.APPDATA), 'Cete')
+const shortcut = join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Cete.lnk')
 const workspace = await mkdtemp(join(process.env.RUNNER_TEMP, 'cete-workspace-'))
 const workspaceFile = join(workspace, 'project.txt')
 await writeFile(workspaceFile, 'Workspace data')
@@ -24,7 +25,7 @@ const exec = promisify(execFile)
 const silent = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']
 const install = () => exec(setup, silent, { windowsHide: true, timeout: 120000 })
 
-async function openApp(executablePath) {
+async function openApp(executablePath, checkShortcut = false) {
   const env = { ...process.env, DEEPSEEK_API_KEY: '' }
   delete env.CETE_DESKTOP_PROFILE
   const app = await launch({ executablePath, env, args: ['--lang=en'], timeout: 30000 })
@@ -32,6 +33,12 @@ async function openApp(executablePath) {
     const page = await app.firstWindow({ timeout: 20000 })
     await page.locator('.cete_connect').waitFor({ timeout: 20000 })
     assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), expectedProfile)
+    if (checkShortcut) {
+      const link = await app.evaluate(({ shell }, file) => shell.readShortcutLink(file), shortcut)
+      assert.equal(link.appUserModelId, 'org.cete.desktop')
+      assert.equal(await realpath(link.target), await realpath(executable))
+      assert.equal(await page.evaluate(async () => (await window.ceteDesktop.getSettings()).closeToTray), true)
+    }
   } finally {
     await app.close()
   }
@@ -42,7 +49,8 @@ const profileFile = join(expectedProfile, 'installer-test.txt')
 await writeFile(profileFile, 'Existing desktop profile')
 
 await install()
-await openApp(executable)
+await openApp(executable, true)
+await openApp(resolve(unpackedPath), true)
 assert.equal(await readFile(profileFile, 'utf8'), 'Existing desktop profile')
 
 await install()

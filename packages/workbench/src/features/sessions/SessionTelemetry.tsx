@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { generationRate, summarizeUsage } from '@cete/contracts/sessions/telemetry.ts'
+import { summarizeUsage } from '@cete/contracts/sessions/telemetry.ts'
 import { countTokens } from '@cete/contracts/token-count.ts'
 import { t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -49,8 +49,6 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   ] as const : []
   const windowSize = usage?.contextWindow
   const fraction = context !== undefined && windowSize ? context / windowSize : undefined
-  const hits = totals.cacheInput > 0 ? percentage(totals.cached / totals.cacheInput) : undefined
-  const rate = generationRate(usage)
   const total = totals.inputReported || totals.outputReported ? totals.input + totals.output : undefined
   const verdict = fraction === undefined ? t("Last model input")
     : fraction >= .8 ? t("Almost full") : fraction >= .5 ? t("Filling up") : t("Plenty of room")
@@ -121,9 +119,5 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
       </div>}
     </div>
     {draft > 0 && <span className="cete_meter_draft">{t("Draft ≈ {count} tokens", { count: compact(draft) })}</span>}
-    <span className="cete_meter_space" />
-    {total !== undefined && <span><Icon name="layers" size={12} />{compact(total)} tokens</span>}
-    {hits && <span className="cete_meter_cache">{t("Cache {percent}", { percent: hits })}</span>}
-    {rate !== undefined && <span>≈ {number(rate)} t/s</span>}
   </div>
 }

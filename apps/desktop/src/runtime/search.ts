@@ -68,73 +68,98 @@ function globExpression(glob: string) {
   return `^${body}$`
 }
 
+interface SearchPattern {
+  pattern: string
+  literal?: boolean
+  ignoreCase?: boolean
+  smartCase?: boolean
+}
+
+function matchArgs({ pattern, literal, ignoreCase, smartCase }: SearchPattern) {
+  return ['--regexp=' + pattern, ...(literal ? ['--fixed-strings'] : []),
+    ...(ignoreCase ? ['--ignore-case'] : smartCase ? ['--smart-case'] : [])]
+}
+
+export async function findFiles(scope: WorkspaceScope, rg: string, target: unknown, pattern: string, signal: AbortSignal,
+  filter?: SearchPattern, ignoreCase = true) {
+  const { path: cwd } = scope.resolveFile(target)
+  if (!lstatSync(cwd).isDirectory()) throw Error('path 需要是一个目录。')
+  const expression = globExpression(pattern)
+  const files = await Array.fromAsync(ripgrep(rg, ['--files', '--glob=!.git', '--sort=path'], cwd, signal))
+  // Apply a piped filename search before the display limit, even in large workspaces.
+  const names = filter ? await Array.fromAsync(ripgrep(rg, [...matchArgs(filter), '-'], cwd, signal, files.join('\n'))) : files
+  const found: string[] = []
+  let partial = false
+  for await (const file of ripgrep(rg, [...matchArgs({ pattern: expression, ignoreCase }), '-'], cwd, signal, names.join('\n'))) {
+    if (found.length === MAX_FILES) { partial = true; break }
+    try { found.push(scope.displayPath(scope.resolveFile(join(cwd, file)).path)) } catch { /* Protected or linked. */ }
+  }
+  scope.resolveFile(cwd)
+  if (partial) found.push(`[Stopped at ${MAX_FILES} files. Narrow the pattern or path.]`)
+  return found
+}
+
 function globTool(scope: WorkspaceScope, rg: string): Tool {
   return tool('glob', 'Find files by name, for example **/*.ts or docs/*.md. Skips files ignored by Git. ' +
     'Searches the primary folder unless path names another one.', ['pattern'], async (args, run) => {
-    const { path: cwd } = scope.resolveFile(args.path ?? '.')
-    if (!lstatSync(cwd).isDirectory()) throw Error('path 需要是一个目录。')
-    const expression = globExpression(String(args.pattern))
-    const files = await Array.fromAsync(ripgrep(rg, ['--files', '--glob=!.git', '--sort=path'], cwd, run.signal))
-    const found: string[] = []
-    let partial = false
-    for await (const file of ripgrep(rg, ['--ignore-case', '--regexp=' + expression, '-'], cwd, run.signal, files.join('\n'))) {
-      if (found.length === MAX_FILES) { partial = true; break }
-      try { found.push(scope.displayPath(scope.resolveFile(join(cwd, file)).path)) } catch { /* Protected or linked. */ }
-    }
-    scope.resolveFile(cwd)
-    if (partial) found.push(`[Stopped at ${MAX_FILES} files. Narrow the pattern or path.]`)
+    const found = await findFiles(scope, rg, args.path ?? '.', String(args.pattern), run.signal)
     return found.join('\n') || 'No files found'
   }, { path: { type: 'string', description: 'Folder to search.' } })
 }
 
+export async function searchText(scope: WorkspaceScope, rg: string, query: SearchPattern & {
+  path?: unknown; include?: string
+}, signal: AbortSignal) {
+  const { path: target, include } = query
+  const { path } = scope.resolveFile(target ?? '.')
+  const folder = lstatSync(path).isDirectory()
+  const cwd = folder ? path : dirname(path)
+  if (include && /[\\/]/.test(include)) throw Error('include 只匹配文件名，目录请写在 path 里。')
+  // Matched text is read from the redacted file below. Only line numbers are taken from ripgrep.
+  const match = ['--line-number', '--max-columns=1', '--crlf', `--max-count=${MAX_MATCHES + 1}`, ...matchArgs(query)]
+  const hits = new Map<string, number[]>()
+  let raw = 0
+  // A type filter keeps .gitignore in force. A glob filter would override it.
+  for await (const line of ripgrep(rg, [...match, '--with-filename', '--null', '--sort=path', '--glob=!.git',
+    `--max-filesize=${READ_LIMIT}`, ...(include ? ['--type-add=include:' + include, '--type=include'] : []),
+    '--', folder ? './' : './' + basename(path)], cwd, signal)) {
+    const [, file, number] = /^(.*)\0(\d+):/.exec(line) ?? []
+    if (!file) continue
+    hits.set(file, [...hits.get(file) ?? [], Number(number)])
+    if (++raw === MAX_RAW_MATCHES) break
+  }
+  const sections: string[] = []
+  let shown = 0
+  let skipped = 0
+  for (const [file, found] of hits) {
+    if (shown === MAX_MATCHES) break
+    let actual: string
+    try { actual = scope.resolveFile(join(cwd, file)).path } catch { continue }
+    let text: string
+    try { text = lineView(textFile(actual, READ_LIMIT)) } catch { skipped++; continue }
+    const safe = redactSecrets(text)
+    // Match a file with secrets again after redaction. Otherwise a pattern could reveal a secret piece by piece.
+    const numbers = safe === text ? found
+      : (await Array.fromAsync(ripgrep(rg, [...match, '-'], cwd, signal, safe))).map(line => parseInt(line))
+    const lines = safe.split('\n')
+    const visible = numbers.slice(0, MAX_MATCHES - shown).map(number => {
+      const line = lines[number - 1] ?? ''
+      return `${number}: ${line.length > LINE_LENGTH ? line.slice(0, LINE_LENGTH) + ' [cut]' : line}`
+    })
+    if (!visible.length) continue
+    shown += visible.length
+    sections.push([scope.displayPath(actual), ...visible].join('\n'))
+  }
+  scope.resolveFile(path)
+  if (shown === MAX_MATCHES) sections.push(`[Stopped at ${MAX_MATCHES} matches. Narrow the pattern, path or include.]`)
+  if (skipped) sections.push(`[Skipped ${skipped} matching files that are not UTF-8 text.]`)
+  return { text: sections.join('\n\n') || 'No matches found', matched: shown > 0 }
+}
+
 function grepTool(scope: WorkspaceScope, rg: string): Tool {
   return tool('grep', 'Search file contents with a regular expression (Rust syntax) and return line numbers. Skips binary files and files ' +
-    'ignored by Git. Searches the primary folder unless path names another folder or a file.', ['pattern'], async (args, run) => {
-    const { path } = scope.resolveFile(args.path ?? '.')
-    const folder = lstatSync(path).isDirectory()
-    const cwd = folder ? path : dirname(path)
-    const include = args.include as string | undefined
-    if (include && /[\\/]/.test(include)) throw Error('include 只匹配文件名，目录请写在 path 里。')
-    // Matched text is read from the redacted file below. Only line numbers are taken from ripgrep.
-    const match = ['--line-number', '--max-columns=1', '--crlf', `--max-count=${MAX_MATCHES + 1}`, '--regexp=' + String(args.pattern)]
-    const hits = new Map<string, number[]>()
-    let raw = 0
-    // A type filter keeps .gitignore in force. A glob filter would override it.
-    for await (const line of ripgrep(rg, [...match, '--with-filename', '--null', '--sort=path', '--glob=!.git',
-      `--max-filesize=${READ_LIMIT}`, ...(include ? ['--type-add=include:' + include, '--type=include'] : []),
-      '--', folder ? './' : './' + basename(path)], cwd, run.signal)) {
-      const [, file, number] = /^(.*)\0(\d+):/.exec(line) ?? []
-      if (!file) continue
-      hits.set(file, [...hits.get(file) ?? [], Number(number)])
-      if (++raw === MAX_RAW_MATCHES) break
-    }
-    const sections: string[] = []
-    let shown = 0
-    let skipped = 0
-    for (const [file, found] of hits) {
-      if (shown === MAX_MATCHES) break
-      let actual: string
-      try { actual = scope.resolveFile(join(cwd, file)).path } catch { continue }
-      let text: string
-      try { text = lineView(textFile(actual, READ_LIMIT)) } catch { skipped++; continue }
-      const safe = redactSecrets(text)
-      // Match a file with secrets again after redaction. Otherwise a pattern could reveal a secret piece by piece.
-      const numbers = safe === text ? found
-        : (await Array.fromAsync(ripgrep(rg, [...match, '-'], cwd, run.signal, safe))).map(line => parseInt(line))
-      const lines = safe.split('\n')
-      const visible = numbers.slice(0, MAX_MATCHES - shown).map(number => {
-        const line = lines[number - 1] ?? ''
-        return `${number}: ${line.length > LINE_LENGTH ? line.slice(0, LINE_LENGTH) + ' [cut]' : line}`
-      })
-      if (!visible.length) continue
-      shown += visible.length
-      sections.push([scope.displayPath(actual), ...visible].join('\n'))
-    }
-    scope.resolveFile(path)
-    if (shown === MAX_MATCHES) sections.push(`[Stopped at ${MAX_MATCHES} matches. Narrow the pattern, path or include.]`)
-    if (skipped) sections.push(`[Skipped ${skipped} matching files that are not UTF-8 text.]`)
-    return sections.join('\n\n') || 'No matches found'
-  }, {
+    'ignored by Git. Searches the primary folder unless path names another folder or a file.', ['pattern'], async (args, run) =>
+    (await searchText(scope, rg, { pattern: String(args.pattern), path: args.path, include: args.include as string | undefined }, run.signal)).text, {
     path: { type: 'string', description: 'Folder or file to search.' },
     include: { type: 'string', description: 'File name filter, for example *.{ts,tsx}.' },
   })

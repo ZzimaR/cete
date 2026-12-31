@@ -84,6 +84,11 @@ export function textView(stage: readonly string[], shell: ShellName): TextView |
     return view(files, change)
   }
   if (shell === 'pwsh' && (name === 'select-object' || name === 'select')) {
+    if (args.length === 4 && /^-skip$/i.test(args[0]!) && /^-first$/i.test(args[2]!) &&
+      /^\d+$/.test(args[1]!) && /^\d+$/.test(args[3]!)) {
+      const start = Number(args[1])
+      return view([], onLines(lines => lines.slice(start, start + Number(args[3]))))
+    }
     if (args.length !== 2 || !/^\d+$/.test(args[1]!)) return
     if (/^-first$/i.test(args[0]!)) return view([], first(Number(args[1])))
     if (/^-last$/i.test(args[0]!)) return view([], last(Number(args[1])))

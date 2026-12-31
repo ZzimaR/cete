@@ -22,6 +22,7 @@ export const teams = [
   {
     id: 'software-delivery', category: 'engineering', icon: 'layers',
     ids: ['coordinator', 'tester', 'developer', 'reviewer'], mode: 'coordinator',
+    roleModes: { coordinator: 'agent' },
     title: '软件开发组',
     goal: '开发功能、修复缺陷、测试与审查',
     agreement: '总管明确范围与验收条件，只分派本次需要的工作。测试负责最小复现、回归用例和修复前后对照。开发负责实现、修复和自测。复核人独立验证原始需求和改动，只报告问题，交回开发修复。总管汇总实测结果与未验证项。',
@@ -127,6 +128,7 @@ export const teams = [
   mode: RoomMode
   en: TeamText
   briefs?: TeamBriefs
+  roleModes?: Partial<Record<RoleId, 'agent' | 'chat'>>
 })[]
 
 export type TeamPreset = typeof teams[number]

@@ -32,11 +32,21 @@ const fixed = 'module.exports = (a, b) => a + b\n'
 writeFileSync(join(work, 'sum.cjs'), broken)
 const { store, runtime } = createDeliveryHost(native, join(profile, 'data'), async () => '')
 const bot = store.saveBot({ name: 'Moby', mode: 'agent', cwd: work, workspaceWriteCwds: [work] })
+const worker = store.saveBot({ name: 'Worker', mode: 'agent', cwd: work, workspaceWriteCwds: [work] })
+store.saveBot({ name: 'Delivery', kind: 'room', roomMode: 'coordinator', memberIds: [bot.id, worker.id] })
 execFileSync('git', ['init', '-q'], { cwd: work })
+execFileSync('git', ['add', '--', 'sum.cjs'], { cwd: work })
+execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+  '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Initial sum'], { cwd: work })
 await runtime.dispose()
 
 let outcomes = []
+let directTools
 const server = createServer(async (req, res) => {
+  if (req.url === '/first' || req.url === '/second') {
+    const label = req.url.slice(1)
+    return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<title>${label}</title><h1>${label}</h1>`)
+  }
   let raw = ''
   for await (const part of req) raw += part
   if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
@@ -45,6 +55,11 @@ const server = createServer(async (req, res) => {
   const end = reason => { send({}, reason); res.end('data: [DONE]\n\n') }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const asked = JSON.stringify(messages.findLast(m => m.role === 'user')?.content ?? '')
+  if (/@Moby Check this directly/.test(asked)) {
+    directTools = tools.map(tool => tool.function.name)
+    send({ content: 'Handled by Moby' })
+    return end('stop')
+  }
   if (/Inspect only/.test(asked) && !/Fix the sum/.test(asked)) {
     const names = tools.map(tool => tool.function.name)
     assert.ok(names.includes('read') && names.includes('edit'))
@@ -72,18 +87,20 @@ const server = createServer(async (req, res) => {
     const terminal = process.platform === 'win32' ? 'pwsh' : 'bash'
     const step = [
       [terminal, { command: 'git status --short; git diff' }],
-      ['write', { file_path: 'sum.test.js', content: "require('node:test')('sum', () => require('node:assert/strict').equal(require('./sum.cjs')(7, 2), 9))\n" }],
+      ['write', { file_path: 'sum.test.cjs', content: "require('node:test')('sum', () => require('node:assert/strict').equal(require('./sum.cjs')(7, 2), 9))\n" }],
       [terminal, { command: 'node --test' }],
       ['read', { file_path: 'sum.cjs' }],
       ['write', { file_path: 'sum.cjs', content: fixed }],
-      [terminal, { command: 'node --test sum.test.js' }],
+      [terminal, { command: 'node --test sum.test.cjs' }],
       [terminal, { command: 'node --test' }],
+      [terminal, { command: "rg -n 'module.exports' sum.cjs" }],
+      [terminal, { command: "git grep -n -E 'exports|unused' HEAD -- sum.cjs" }],
     ][messages.slice(messages.findLastIndex(m => m.role === 'user')).filter(m => m.role === 'tool').length]
     if (step) {
       send({ tool_calls: [{ id: 'fix-' + messages.length, index: 0, type: 'function', function: { name: step[0], arguments: JSON.stringify(step[1]) } }] })
       return end('tool_calls')
     }
-    outcomes = messages.filter(m => m.role === 'tool').slice(-7).map(m => m.content)
+    outcomes = messages.filter(m => m.role === 'tool').slice(-9).map(m => m.content)
     send({ content: 'The sum is fixed' })
     return end('stop')
   }
@@ -275,10 +292,49 @@ try {
     await say('Inspect only. Do not use the shell.')
     await page.locator('.cete_turn_body').getByText('File tools only', { exact: true }).waitFor()
     assert.equal(await page.evaluate(() => window.asked.size), 0)
+    assert.doesNotMatch(await page.locator('.cete_telemetry').innerText(), /缓存|\bt\/s\b|tokens/)
+    if (!await panel.isVisible()) await toggle.click()
+    await openSection(page, '浏览器')
+    const origin = 'http://127.0.0.1:' + server.address().port
+    const browserAddress = panel.getByRole('textbox', { name: '网址', exact: true })
+    const webview = panel.locator('.cete_preview_pane:not([hidden]) webview')
+    const browse = async route => {
+      await browserAddress.fill(origin + route)
+      await browserAddress.press('Enter')
+      await page.waitForFunction(url => document.querySelector('.cete_preview_pane:not([hidden]) webview')?.getURL() === url, origin + route)
+    }
+    await browse('/first')
+    await browse('/second')
+    const browserId = await webview.evaluate(view => view.getWebContentsId())
+    const grip = panel.locator('.cete_preview_grip')
+    await grip.press('ArrowLeft')
+    const browserWidth = await grip.getAttribute('aria-valuenow')
+    await panel.getByRole('button', { name: '放大面板', exact: true }).click()
+    const currentSession = page.locator('.cete_session_row[aria-current=true]').first()
+    const currentTitle = await currentSession.getAttribute('title')
+    await page.locator('.cete_nav_inbox_btn').click()
+    await panel.waitFor({ state: 'hidden' })
+    await page.locator('.cete_session_row').filter({ hasText: currentTitle.split('\n')[0] }).first().click()
+    await panel.waitFor()
+    assert.equal(await panel.getAttribute('data-wide'), 'true')
+    assert.equal(await grip.getAttribute('aria-valuenow'), browserWidth)
+    assert.equal(await webview.evaluate(view => view.getWebContentsId()), browserId)
+    assert.equal(await webview.evaluate(view => view.getURL()), origin + '/second')
+    assert.equal(await webview.evaluate(view => view.canGoBack()), true)
+    await webview.evaluate(view => view.goBack())
+    await page.waitForFunction(url => document.querySelector('.cete_preview_pane:not([hidden]) webview')?.getURL() === url, origin + '/first')
+    await shot('browser-restored')
+    await panel.getByRole('button', { name: '关闭侧栏', exact: true }).click()
+    await panel.waitFor({ state: 'hidden' })
+    await page.locator('.cete_nav_inbox_btn').click()
+    await page.locator('.cete_session_row').filter({ hasText: currentTitle.split('\n')[0] }).first().click()
+    await page.locator('.cete_composer_input').waitFor()
+    assert.equal(await panel.isVisible(), false)
+    console.log('Inbox navigation preserves the browser and its history')
     await say('Fix the sum')
     const always = page.getByRole('button', { name: '本会话都允许 node --test …', exact: true })
     await always.waitFor()
-    assert.ok(existsSync(join(work, 'sum.test.js')), 'The file was written without asking')
+    assert.ok(existsSync(join(work, 'sum.test.cjs')), 'The file was written without asking')
     await shot('approval')
     await always.click()
     await page.locator('.cete_turn_body').getByText('The sum is fixed', { exact: true }).waitFor({ timeout: 30000 })
@@ -287,8 +343,17 @@ try {
     assert.match(outcomes[2], /fail 1[\s\S]*exit code 1/)
     assert.ok(outcomes[3].includes(broken.trim()))
     assert.equal(readFileSync(join(work, 'sum.cjs'), 'utf8'), fixed)
-    for (const outcome of outcomes.slice(5)) assert.match(outcome, /pass 1[\s\S]*exit code 0/)
-    console.log('A whole small task asks once')
+    for (const outcome of outcomes.slice(5, 7)) assert.match(outcome, /pass 1[\s\S]*exit code 0/)
+    assert.match(outcomes[7], /module\.exports = \(a, b\) => a \+ b/)
+    assert.match(outcomes[8], /HEAD:sum\.cjs:1:module\.exports = \(a, b\) => a - b/)
+    console.log('Only the tests request approval, and both shell searches run without a prompt')
+    await page.locator('.cete_item').filter({ hasText: 'Delivery' }).first().click()
+    await say('@Moby Check this directly')
+    await page.locator('.cete_turn_body').getByText('Handled by Moby', { exact: true }).waitFor()
+    assert.ok(directTools.includes('read'))
+    assert.ok(!directTools.some(tool => ['cete_delegate_async', 'cete_handoff', 'cete_dm', 'subagent'].includes(tool)))
+    await moby.click()
+    console.log('An addressed coordinator runs with workspace tools and without dispatch tools')
     await page.waitForTimeout(1200)
     heard = await chimes()
     await say('Stop me')

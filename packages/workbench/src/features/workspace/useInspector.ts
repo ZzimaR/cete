@@ -1,4 +1,4 @@
-import { createContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useMemo, useState } from 'react'
 import type { Icon } from '../../components/ui/icons.tsx'
 import type { Selection } from '../../components/markdown/WorkspaceLink.tsx'
 import { t } from '../../i18n/index.ts'
@@ -31,6 +31,7 @@ export interface PanelTab {
 interface PanelState {
   open: boolean
   wide: boolean
+  width?: number
   tabs: PanelTab[]
   /** Tabs in the order they were last looked at. The last one is showing. */
   recent: string[]
@@ -65,26 +66,23 @@ const sameFile = (a: Selection, b: Selection) => a.room === b.room && a.taskId =
   && a.sessionId === b.sessionId && a.root === b.root && a.file === b.file
 
 /** The panel beside a conversation. Every conversation keeps its own tabs while Cete is open. */
-export function useInspector(sessionKey: string, room: boolean) {
-  const key = (room ? 'room:' : 'bot:') + sessionKey
-  const kept = useRef(new Map<string, PanelState>())
-  const [saved, setState] = useState(empty)
-  const owner = useRef(key)
-  // A switch renders before layout effects run. Never mount the old tabs against the new target.
-  const state = owner.current === key ? saved : empty
-  useLayoutEffect(() => {
-    if (owner.current === key) return
-    kept.current.set(owner.current, saved)
-    owner.current = key
-    setState({ ...(kept.current.get(key) ?? empty), open: false, wide: false })
-  }, [key, saved])
+export function useInspector(key: string, room: boolean, visible: boolean) {
+  // A room-only tab must never render against a direct chat's section list, even for one frame.
+  const [panels, setPanels] = useState(() => new Map<string, PanelState>())
+  const owner = (room ? 'room:' : 'bot:') + key
+  const state = panels.get(owner) ?? empty
 
   const current = state.tabs.find(tab => tab.id === state.recent.at(-1))
   /** Undefined while closed. An open panel without a tab shows the list. */
-  const section: Section | 'list' | undefined = state.open ? current?.section ?? 'list' : undefined
+  const section: Section | 'list' | undefined = visible && state.open ? current?.section ?? 'list' : undefined
   const roomTab = state.recent.findLast(id => isRoomView(state.tabs.find(tab => tab.id === id)?.section))
 
   const actions = useMemo(() => {
+    const setState = (update: (previous: PanelState) => PanelState) => setPanels(all => {
+      const previous = all.get(owner) ?? empty
+      const next = update(previous)
+      return next === previous ? all : new Map(all).set(owner, next)
+    })
     const show = (previous: PanelState, tab: PanelTab): PanelState => ({
       ...previous, open: true, recent: [...previous.recent.filter(id => id !== tab.id), tab.id],
       tabs: previous.tabs.some(item => item.id === tab.id) ? previous.tabs.map(item => item.id === tab.id ? tab : item) : [...previous.tabs, tab],
@@ -94,6 +92,7 @@ export function useInspector(sessionKey: string, room: boolean) {
       toggle: () => setState(previous => previous.open ? { ...previous, open: false, wide: false, listed: false }
         : { ...previous, open: true, listed: !previous.tabs.length }),
       setWide: (wide: boolean) => setState(previous => ({ ...previous, wide })),
+      setWidth: (width: number) => setState(previous => ({ ...previous, width })),
       activate: (id: string) => setState(previous => ({ ...previous, recent: [...previous.recent.filter(item => item !== id), id] })),
       /** Opens a section, or shows it when it is open already. Another terminal or page is asked for with `more`. */
       select: (next: Exclude<Section, 'preview' | 'app'>, more = false) => setState(previous => {
@@ -118,10 +117,10 @@ export function useInspector(sessionKey: string, room: boolean) {
         return { ...previous, tabs, recent: previous.recent.filter(item => item !== id), open, wide: open && previous.wide }
       }),
     }
-  }, [room])
+  }, [owner, room])
 
-  const layout = !state.open ? 'closed' as const : state.wide ? 'wide' as const : 'split' as const
+  const layout = !section ? 'closed' as const : state.wide ? 'wide' as const : 'split' as const
   return { ...actions, ...state, current, section, room, layout,
     /** The room section to keep ready behind a file or another tab. */
-    roomView: state.open ? state.tabs.find(tab => tab.id === roomTab)?.section as RoomView | undefined : undefined }
+    roomView: section ? state.tabs.find(tab => tab.id === roomTab)?.section as RoomView | undefined : undefined }
 }

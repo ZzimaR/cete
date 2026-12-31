@@ -1,3 +1,4 @@
+import type { DesktopPolicy } from '@cete/contracts/desktop.ts'
 import { folderReference } from '@cete/contracts/sessions/workspace.ts'
 import { lstatSync, realpathSync } from 'node:fs'
 import { relative, resolve, isAbsolute, sep } from 'node:path'
@@ -7,6 +8,7 @@ export interface FolderGrants {
   extraCwds: string[]
   writeCwds: string[]
   managed?: boolean
+  webPermission?: DesktopPolicy | 'default'
   role?: string
   roleId?: string
   room?: string
@@ -16,6 +18,7 @@ export interface FolderGrants {
 const unsafe = /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/
 /** Names that hold keys or repository data. No tool may open them, whatever the folder grants say. */
 export const protectedGlobs = ['.git', '.ssh', '.aws', '.gnupg', '.kube', '.env', '.env.*', '.npmrc', '.netrc', 'credentials', 'credentials.*',
+  '.envrc', '.git-credentials', '.pypirc', '.authinfo', '.htpasswd', 'secrets.json', 'secrets.yaml', 'secrets.yml', '*.jks', '*.kdbx',
   'id_rsa', 'id_ed25519', 'id_dsa', 'id_ecdsa', '*.pfx', '*.pem', '*.key', '*.p12']
 const protectedPattern = new RegExp(`^(?:${protectedGlobs.map(glob => glob.replaceAll('.', '\\.').replaceAll('*', '.*')).join('|')})$`, 'i')
 const protectedName = (name: string) => unsafe.test(name) || protectedPattern.test(name)

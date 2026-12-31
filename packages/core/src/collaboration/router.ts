@@ -79,6 +79,15 @@ export function forbidsPublicHandoff(text: string): boolean {
   return /(?:^|[。！；，,.!;\n]|^@[^\s]+\s+)\s*(?:请)?(?:不要|禁止|别)(?:公开)?接力(?=\s*(?:$|[。！；，,.!;\n]))/u.test(maskQuotedText(text))
 }
 
+/** A single leading address gives the lead the job unless the user asks for delegation. */
+export function isCoordinatorAssignment(text: string, lead: BotRecord, members: BotRecord[]): boolean {
+  const mentions = extractExplicitRoomMentions(text, members)
+  if (mentions[0]?.id !== lead.id || !isDirectAssignment(text, mentions)) return false
+  const task = maskQuotedText(text.trimStart().slice(lead.name.length + 1))
+  const dispatch = /^[\s,，:：]*(?:(?:请|帮我|给我|麻烦你?)\s*)*(?:派工|派发|分工|分配给|安排.{0,12}(?:人|成员|团队|去做)|委托|让(?:团队|成员|其他人)|(?:please\s+)?(?:delegate|assign|coordinate the team|ask the team)\b)/iu
+  return !dispatch.test(task)
+}
+
 // Distinguish "let X look up ..." from "let X ask Y ...". Only restrict
 // unambiguous personal lookups. Delegations and follow-ups keep their tools.
 export function isPersonalLookup(text: string, speaker: BotRecord, members: BotRecord[]): boolean {

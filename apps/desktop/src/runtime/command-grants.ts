@@ -73,7 +73,7 @@ function gitChange([action, ...args]: string[]) {
 function kindOf([program, ...args]: string[]): string | undefined {
   if (!program) return
   const view = gitView([program, ...args])
-  if (view) return contained([...view.operands, ...view.paths]) ? `git ${view.command}` : undefined
+  if (view) return view.command !== 'grep' && contained([...view.operands, ...view.paths]) ? `git ${view.command}` : undefined
   if (program === 'git') return gitChange(args)
   if (/^(?:npm|pnpm|yarn|bun)$/.test(program)) return packageManager(program, args)
   if (program === 'npx') {

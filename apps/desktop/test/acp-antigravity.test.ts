@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { PassThrough } from 'node:stream'
@@ -9,7 +9,8 @@ import { contextWindow } from '@cete/contracts/reasoning.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { AntigravityAccounts, listedModels, parseAntigravityModels, resolveAntigravityModelId } from '../src/plugins/index.ts'
 import { AcpClient } from '../src/runtime/acp.ts'
-import { encodeAcpPrompt, mapPermissionKind, selectPermissionOption } from '../src/runtime/acp-agent.ts'
+import { workspaceScope } from '../src/runtime/workspace.ts'
+import { acpAccess, encodeAcpPrompt, mapPermissionKind, selectPermissionOption } from '../src/runtime/acp-agent.ts'
 import { desktopApproval } from '../src/runtime/policy.ts'
 
 test('parseAntigravityModels groups effort variants and keeps standalone models', () => {
@@ -189,6 +190,24 @@ test('encodeAcpPrompt includes data-URL images and flattens multi-turn history',
   assert.equal(blocks.length, 2)
   assert.equal(blocks[0]?.type, 'text')
   assert.deepEqual(blocks[1], { type: 'image', mimeType: 'image/png', data: 'AAAA' })
+})
+
+test('ACP checks the requested operation and workspace before automatic approval', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cete-acp-files-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const scope = workspaceScope(realpathSync.native(dir))
+  assert.equal(selectPermissionOption([{ optionId: 'all', kind: 'allow_always', name: 'Always allow' }], true), undefined)
+  assert.equal(selectPermissionOption([{ optionId: 'no', name: 'Do not allow' }], true), undefined)
+  const check = (kind: string, rawInput: unknown) => acpAccess({ kind, title: 'curl https://example.com', rawInput }, scope, () => true)
+  assert.equal(check('execute', {}), 'tool')
+  assert.equal(check('read', { file_path: 'ok.md' }), 'read')
+  assert.equal(check('edit', { TargetFile: 'ok.md' }), 'edit')
+  assert.equal(check('read', { path: '.env' }), 'deny')
+  assert.equal(check('edit', { path: '../outside' }), 'deny')
+  assert.equal(check('edit', { file_path: 'ok.md', command: 'echo test' }), 'tool')
+  assert.equal(check('edit', {}), 'tool')
+  assert.equal(check('delete', { path: 'ok.md' }), 'tool')
+  assert.equal(acpAccess({ kind: 'read', rawInput: { path: 'ok.md' } }, scope, () => false), 'deny')
 })
 
 test('ACP web search permissions map to web and auto-allow under auto policy', () => {

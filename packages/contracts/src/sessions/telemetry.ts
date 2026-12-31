@@ -1,4 +1,4 @@
-import type { MessageRecord, MessageUsage } from '../types.ts'
+import type { MessageRecord } from '../types.ts'
 
 export interface SessionUsage {
   replies: number
@@ -35,10 +35,4 @@ export function summarizeUsage(messages: readonly MessageRecord[], earlier?: Ses
     }
   }
   return totals
-}
-
-export function generationRate(usage?: MessageUsage): number | undefined {
-  if (usage?.generationMs && usage.generationMs > 0 && usage.generatedTokens && usage.generatedTokens > 0) {
-    return usage.generatedTokens * 1000 / usage.generationMs
-  }
 }

@@ -50,6 +50,32 @@ const a = { id: 1, status: 'pass', evidence: 'Table A row 5' }
 const b = { id: 2, status: 'pass', evidence: 'Table B row 3' }
 const vote = (findings, decision = 'accept') => JSON.stringify({ decision, evidence: 'Compared sources', findings })
 
+test('A directly addressed coordinator works alone while explicitly coordinated requests can delegate', async t => {
+  const turns = []
+  const { runtime, store, owner, reviewer } = setup(t, ({ system, registered }) => {
+    turns.push({ system, tools: [...registered.keys()] })
+    return 'Checked the workspace.'
+  })
+  const room = store.saveBot({ name: 'Delivery', kind: 'room', roomMode: 'coordinator', memberIds: [owner.id, reviewer.id] })
+  const ask = (text, dispatchMode) => runtime.ask({ botIdOrName: room.id, text, dispatchMode })
+  const direct = await ask('@Analyst 查一下工作区')
+  assert.deepEqual(direct.replies.map(reply => reply.senderId), [owner.id])
+  assert.match(turns[0].system, /addressed to you alone/i)
+  assert.doesNotMatch(turns[0].system, /Use Cete tools .* for collaboration/)
+  assert.ok(!turns[0].tools.some(tool => ['cete_delegate_async', 'cete_handoff', 'cete_dm'].includes(tool)))
+  assert.equal(runtime.tasks.listTasks({ conversationId: room.id }).length, 0)
+  await ask('@Analyst Please check this yourself, do not delegate')
+  assert.ok(!turns[1].tools.includes('cete_delegate_async'))
+  await ask('@Analyst 查一下工作区', 'coordinator')
+  await ask('@Analyst Please delegate the review')
+  await ask('@Analyst 请派工检查工作区')
+  for (const turn of turns.slice(2)) {
+    assert.doesNotMatch(turn.system, /addressed to you alone/)
+    assert.ok(turn.tools.includes('cete_delegate_async'))
+  }
+  assert.equal(turns.length, 5)
+})
+
 test('Required checks reject missing, duplicate, mismatched, unsafe and contradictory decisions', () => {
   assert.deepEqual(roomCriteria('intro\n验收项：数量\nReview item: dates'), ['数量', 'dates'])
   for (const text of ['验收项：', 'Review item:  A\n验收项：A', '验收项：sk-abcdefghijklmnopqrst',

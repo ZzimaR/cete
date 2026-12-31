@@ -7,6 +7,12 @@ import { teamAliases } from '../packages/contracts/src/teams.ts'
 import { installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teams } from '../packages/workbench/src/features/teams/role-library.ts'
 
+function standaloneRoles(team: typeof teams[number]) {
+  const roles = team.ids.map(makeRole)
+  if (team.id === 'software-delivery') roles[0]!.mode = 'agent'
+  return roles
+}
+
 test('Every role library category has usable individual and team templates', () => {
   assert.equal(new Set(ROLE_TEMPLATES.map(item => item.id)).size, ROLE_TEMPLATES.length)
   assert.equal(new Set(teams.map(item => item.id)).size, teams.length)
@@ -28,7 +34,7 @@ test('Every role library category has usable individual and team templates', () 
       assert.deepEqual(Object.keys(team.briefs), [...team.ids])
       assert.deepEqual(draft.roles.map(role => role.systemPrompt), Object.values(team.briefs).map(b => b.prompt))
       assert.deepEqual(draft.roles.map(role => role.description), Object.values(team.briefs).map(b => b.description))
-    } else assert.deepEqual(draft.roles, team.ids.map(makeRole))
+    } else assert.deepEqual(draft.roles, standaloneRoles(team))
   }
   assert.match(makeRole('video-editor').systemPrompt, /时间码.*不声称.*渲染/)
   assert.equal(makeRole('video-editor').mode, 'chat')
@@ -62,7 +68,7 @@ test('Changing locale translates the draft itself without mutating existing role
           english(role.systemPrompt)
           english(role.description)
         }
-      } else assert.deepEqual(draft.roles, team.ids.map(makeRole))
+      } else assert.deepEqual(draft.roles, standaloneRoles(team))
     }
     assert.match(makeRole('video-editor').systemPrompt, /timecodes.*rendered/i)
     assert.equal(original.name, '剪辑鱼')

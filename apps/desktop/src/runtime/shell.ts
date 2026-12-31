@@ -103,6 +103,7 @@ export interface TurnWork {
 
 interface ShellTools {
   shell: Shell
+  ripgrep?: string
   commands: Commands
   scope: WorkspaceScope
   permits(name: string): boolean
@@ -112,7 +113,7 @@ interface ShellTools {
   finished(run: CommandRun): void
 }
 
-export function shellTools({ shell, commands, scope, permits, approve, work, finished }: ShellTools): Tool[] {
+export function shellTools({ shell, ripgrep, commands, scope, permits, approve, work, finished }: ShellTools): Tool[] {
   const approved = new Map<string, { request: string; view?: Awaited<ReturnType<typeof inspect>> }>()
   const folder = (args: Record<string, unknown>, write = true) => {
     const { path } = scope.resolveFile(args.workdir ?? '.', write)
@@ -124,7 +125,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
   const run = tool(shell.name, [
     `Run a command in the workspace. ${shell.notes} Use workdir instead of changing directory. `,
     'Use read, glob, grep, write and edit for files. Use this for tests, builds, git and other programs. If the user rules out shell commands, do not call this tool, even for inspection.',
-    'Looking runs at once, without asking: git status, diff, log, show and branch, and listing or printing workspace files, optionally cut with head, tail or Select-Object. Protected files are left out of it. Variables, wildcards, scripts and redirections make a command need approval, so leave them out when you only look.',
+    'Looking runs at once, without asking: git status, diff, log, show, branch and git grep at a commit or on named files, simple rg, rg --files and grep searches, and listing or printing workspace files, optionally cut with head, tail or Select-Object. Use the grep tool to search the current workspace. Protected files are left out. Variables, wildcards, scripts and redirections make a command need approval, so leave them out when you only look.',
     'Run one program per call and keep it short, so the user can approve each operation separately. The user can allow a kind of command, such as pnpm test, for the session, so call it the same plain way each time. Never put a secret in it. Nothing can answer a prompt, so pass flags such as --yes.',
     `A command that passes its timeout (${DEFAULT_TIMEOUT / 1000}s unless set, at most ${MAX_TIMEOUT / 1000}s) moves to the background and you are told when it ends.`,
     'Set run_in_background for servers, watchers and anything that should go on after your reply. The user sees these and can stop them, so never detach a process yourself with Start-Process, nohup or &.',
@@ -195,7 +196,7 @@ export function shellTools({ shell, commands, scope, permits, approve, work, fin
     const command = String(args.command)
     if (!command.trim()) throw Error('命令不能为空。')
     const wanted = request(args)
-    const view = await inspect(command, shell.name, { scope, permits, cwd: folder(args, false), signal: exec.signal })
+    const view = await inspect(command, shell.name, { scope, permits, cwd: folder(args, false), signal: exec.signal, ripgrep })
     if (view) {
       approved.set(exec.callId, { request: wanted, view })
       return

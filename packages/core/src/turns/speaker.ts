@@ -150,7 +150,10 @@ async function runModel(
   }, signal)
   collabContext.decisionRefs = builtContext.decisionRefs
   const nativeAgent = speaker.mode === 'agent' && route.source === 'dsh'
-  const effectiveSystem = builtContext.systemPrompt.trim() + currentDateHint() + (personalLookup
+  const directAssignment = collabContext.directAssignment
+    ? '\nThis turn is addressed to you alone. Do the work yourself using the available tools. If you lack a necessary capability, explain what access is missing. Do not delegate.'
+    : ''
+  const effectiveSystem = builtContext.systemPrompt.trim() + currentDateHint() + directAssignment + (personalLookup
     ? '\nThis lookup was assigned directly to you. Explain your tool permissions and recommend an eligible teammate if you cannot perform it. Wait for the user to authorize contact.'
     : '')
 

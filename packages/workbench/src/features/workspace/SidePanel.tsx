@@ -33,11 +33,9 @@ function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Reco
 }
 
 /** The conversation and the panel beside it: files, terminals, pages and everything else about the work. */
-export function SidePanel({ children, sessionId, target, view, panel, prepare, counts = {}, content }: {
+export function SidePanel({ children, sessionId, target, panel, prepare, counts = {}, content }: {
   target: string
   sessionId?: string
-  /** Changes when another conversation or page is shown. */
-  view: string
   panel: Inspector
   counts?: Partial<Record<Section, number>>
   children: ReactNode
@@ -45,15 +43,11 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
   content: ReactNode
 }) {
   const { tabs, current, section, wide } = panel
-  const [width, setWidth] = useState(readPanelWidth)
+  const [defaultWidth] = useState(readPanelWidth)
+  const width = panel.width ?? defaultWidth
   const host = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const id = useId()
-  const shown = useRef(view)
-  useLayoutEffect(() => {
-    if (shown.current !== view) panel.close()
-    shown.current = view
-  }, [view])
   // A new tab may start outside the visible part of a full row.
   useLayoutEffect(() => {
     const row = strip.current
@@ -90,7 +84,7 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
   const close = () => { panel.close(); giveBack(current?.file?.trigger) }
   const resize = (n: number) => {
     const clamped = Math.max(32, Math.min(68, Math.round(n)))
-    setWidth(clamped)
+    panel.setWidth(clamped)
     try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
   }
   const expand = wide ? t("Restore split view") : t("Expand panel")
@@ -99,8 +93,8 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
     <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
     <div className="cete_inspect" ref={host}>
       {children}
-      {section && <aside className={'cete_file_preview' + (panel.roomView && section === panel.roomView ? ' cete_proj_drawer' : '')}
-        data-view={section} data-wide={wide} style={{ '--preview-width': width + '%' } as React.CSSProperties} aria-label={title}
+      {(section || (panel.open && tabs.some(tab => tab.section === 'browser'))) && <aside className={'cete_file_preview' + (panel.roomView && section === panel.roomView ? ' cete_proj_drawer' : '')}
+        hidden={!section} data-view={section} data-wide={wide} style={{ '--preview-width': width + '%' } as React.CSSProperties} aria-label={title}
         onKeyDown={event => {
           // Programs in a terminal and pages use Escape themselves.
           if (event.key !== 'Escape' || event.nativeEvent.isComposing || (event.target as HTMLElement).closest('[data-own-keys]')) return
@@ -165,9 +159,9 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
         <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>
           {section === 'list' && <SectionList panel={panel} counts={counts} />}
           <div className="cete_inspector_content" hidden={section === 'list' || (current && isPane(current))}>{prepare && (section === 'files' || section === 'review') ? prepare : content}</div>
-          {tabs.filter(isPane).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={tab !== current}>
+          {tabs.filter(tab => tab.section === 'browser' || (section && isPane(tab))).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={!section || tab !== current}>
             {tab.section === 'terminal' ? prepare ?? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
-              : tab.section === 'browser' ? <BrowserPane url={tab.url} active={tab === current} onPage={page => panel.update(tab.id, page)} />
+              : tab.section === 'browser' ? <BrowserPane url={tab.url} active={!!section && tab === current} onPage={page => panel.update(tab.id, page)} />
               : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
               : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}
           </div>)}

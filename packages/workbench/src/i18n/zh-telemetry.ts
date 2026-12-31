@@ -18,5 +18,4 @@ export const zhTelemetry: Record<string, string> = {
   "{count} tokens in this session": "本会话共 {count} tokens",
   "Usage": "用量明细",
   "Draft ≈ {count} tokens": "草稿约 {count} tokens",
-  "Cache {percent}": "缓存 {percent}",
 }
