@@ -107,10 +107,10 @@ export function EffortDial<T extends string>({ config, busy, held = false, stayO
   const dragged = held || pointer.current !== null
   const typing = !busy && preview !== undefined && !dragged
   return <>
-    <div className="cete_effort_head">
+    {stayOpen && <div className="cete_effort_head">
       <span>{typing ? t("Enter to apply, Esc to cancel") : t("Reasoning effort")}</span>
       <strong title={current.name}><ReasoningWaves level={current.id} levels={levels} />{current.name}</strong>
-    </div>
+    </div>}
     <div className="cete_effort_track" data-drag={dragged}>
       <div className="cete_effort_rail" aria-hidden="true">
         <EffortWater strength={position / Math.max(1, last)} />

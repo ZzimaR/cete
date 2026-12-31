@@ -110,6 +110,8 @@ export const modelStyles = `
 
 /* ── Reasoning strength ─────────────────────────────────────────────────────── */
 .cete_popover.cete_effort_menu { width: min(320px, 100vw - 16px); padding: 12px; }
+.cete_popover.cete_effort_menu:has(> .cete_effort_track:first-child) { padding-block: 4px 8px; }
+.cete_effort_track:first-child { margin-top: 0; }
 .cete_effort_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 24px; padding: 0 4px; font-size: 13px; color: var(--cete-fg-2); }
 .cete_effort_head strong { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: var(--cete-fg); white-space: nowrap; }
 .cete_effort_track { position: relative; height: 40px; margin-top: 4px; }

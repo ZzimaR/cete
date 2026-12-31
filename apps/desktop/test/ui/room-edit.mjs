@@ -20,7 +20,8 @@ const calls = []
 const tool = (id, name, args = {}) => ({ tool_calls: [{ index: 0, id, type: 'function',
   function: { name, arguments: JSON.stringify({ file_path: file, ...args }) } }] })
 
-function reply({ model, messages, tools = [] }) {
+function reply({ model, messages, tools = [], reasoning_effort }) {
+  assert.equal(reasoning_effort, model === models[0] ? 'low' : 'max')
   const names = tools.map(t => t.function.name)
   const last = messages.at(-1)
   calls.push(model)
@@ -53,6 +54,12 @@ function reply({ model, messages, tools = [] }) {
 
 let failure
 const server = createServer(async (req, res) => {
+  if (req.url === '/v1/models') {
+    return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ data: [
+      { id: models[0], supported_reasoning_efforts: ['low', 'medium', 'high'] },
+      { id: models[1], supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }, { effort: 'max' }] },
+    ] }))
+  }
   if (req.url !== '/v1/chat/completions') return res.writeHead(404).end()
   let delta
   try {
@@ -77,6 +84,9 @@ try {
   try {
     const { provider } = await connect('http://127.0.0.1:' + server.address().port, models)
     await page.evaluate(async ({ cwd, provider, models }) => {
+      const { effortCatalog } = await window.ceteDesktop.testConnection({ provider })
+      if (!effortCatalog) throw Error('Missing model capabilities')
+      await window.ceteDesktop.saveSettings({ updateProvider: { id: provider, models, effortCatalog } })
       const add = async body => {
         const response = await fetch('/api/cete/bots-save', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ memoryWritePolicy: 'manual', ...body }) })
@@ -96,19 +106,37 @@ try {
     await settings.click()
     const editor = page.locator('#cete-editor')
     const picker = editor.getByRole('button', { name: 'Model for Reviewer' })
+    const dial = page.locator('.cete_effort_menu:popover-open')
+    const level = name => editor.getByRole('button', { name: new RegExp('Reasoning effort of ' + name + ':') })
+    await level('Coder').click()
+    await dial.getByRole('button', { name: 'Low', exact: true }).click()
+    await level('Coder').locator('.cete_depth[data-level=low]').waitFor()
     await picker.click()
     await page.getByRole('option', { name: /fixture-reviewer/ }).click()
+    await level('Reviewer').click()
+    await dial.locator('.cete_effort_water svg').waitFor()
+    assert.equal(await dial.locator('.cete_effort_head, .cete_effort_reset').count(), 0)
+    assert.ok((await dial.boundingBox()).height < 90)
+    assert.deepEqual(await dial.locator('.cete_effort_stops button').allTextContents(), ['Low', 'High', 'Max'])
+    await dial.getByRole('button', { name: 'Max', exact: true }).click()
     await page.getByRole('button', { name: 'Save', exact: true }).click()
     await editor.waitFor({ state: 'hidden' })
     await page.reload()
     await settings.click()
     await picker.filter({ hasText: models[1] }).waitFor()
+    await level('Reviewer').locator('.cete_depth[data-level=max]').waitFor()
+    await editor.getByRole('button', { name: 'Use the default · High' }).click()
+    await level('Reviewer').locator('.cete_depth[data-level=high]').waitFor()
+    await picker.filter({ hasText: models[1] }).waitFor()
+    await level('Reviewer').click()
+    await dial.getByRole('button', { name: 'Max', exact: true }).click()
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
     const reviewer = bots.find(bot => bot.name === 'Reviewer')
     assert.equal(reviewer.modelConfig.model, models[0])
     assert.deepEqual(bots.find(bot => bot.name === 'Invoice team').memberModels, {
-      [reviewer.id]: { provider, model: models[1] },
+      [bots.find(bot => bot.name === 'Coder').id]: { reasoningEffort: 'low' },
+      [reviewer.id]: { provider, model: models[1], reasoningEffort: 'max' },
     })
     const input = page.locator('.cete_composer_input')
     await input.fill('@Coder fix charge.mjs to subtract credit, then @Reviewer read the file and check the total for 17 units at 13 with 9 credit.')

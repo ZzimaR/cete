@@ -135,7 +135,7 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
   // name connected models only and never mutate the member's own configuration.
   const override = room?.kind === 'room' && bot.id && room.memberIds.includes(bot.id) && bot.modelConfig.source !== 'custom'
     ? room.memberModels?.[bot.id] : undefined
-  const mc = override ? { ...bot.modelConfig, provider: override.provider, model: override.model } : bot.modelConfig
+  const mc = override?.provider ? { ...bot.modelConfig, provider: override.provider, model: override.model } : bot.modelConfig
   if (mc.source === 'custom') {
     const baseUrl = customModelEndpoint(mc.baseUrl)
     const model = (mc.model || '').trim()
@@ -185,13 +185,14 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
   }
 
   const selected = models.find(m => m.provider === provider && m.id === model)
-  if (override && !selected?.available) {
+  if (override?.provider && !selected?.available) {
     throw new CeteError('Room model unavailable. Choose another model in the room panel.', 'CETE_MODEL_UNAVAILABLE')
   }
   // Keep the short routing budget available for the actual JSON response.
   const levels = selected?.reasoning?.efforts.map(level => level.id) ?? []
   const effort = purpose === 'routing' && levels.includes('off') ? 'off'
-    : nearestEffort(levels, chosen) ?? nearestEffort(levels, mc.reasoningEffort) ?? (override ? undefined : mc.reasoningEffort)
+    : nearestEffort(levels, chosen) ?? nearestEffort(levels, override?.reasoningEffort)
+      ?? nearestEffort(levels, mc.reasoningEffort) ?? (override ? undefined : mc.reasoningEffort)
   return {
     source: 'dsh',
     provider,

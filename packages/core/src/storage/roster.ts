@@ -1,3 +1,4 @@
+import { effortNames } from '@cete/contracts/reasoning.ts'
 import {
   BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION, BUTLER_SYSTEM_PROMPT,
   LEGACY_BUTLER_DESCRIPTION, LEGACY_BUTLER_PROMPT,
@@ -60,13 +61,25 @@ export function normalizeAvatarPreset(raw: unknown): string {
   return /^[a-z0-9-]{1,32}$/.test(v) ? v : ''
 }
 
-/** Retain routes only for current members. Never copy arbitrary model fields into the roster. */
+type MemberRoute = NonNullable<BotRecord['memberModels']>[string]
+
+/** Keep strength independent so a member can follow the agent's model without pinning it. */
+function memberRoute(route: MemberRoute): MemberRoute | undefined {
+  if (!route || typeof route !== 'object' || Array.isArray(route) ||
+    Object.keys(route).some(key => !['provider', 'model', 'reasoningEffort'].includes(key))) return
+  const { provider, model, reasoningEffort } = route
+  if (reasoningEffort !== undefined && (typeof reasoningEffort !== 'string' || !Object.hasOwn(effortNames, reasoningEffort))) return
+  if (provider === undefined && model === undefined && reasoningEffort) return { reasoningEffort }
+  if (typeof provider === 'string' && provider.trim() && typeof model === 'string' && model.trim()) {
+    return { provider: provider.trim(), model: model.trim(), ...(reasoningEffort && { reasoningEffort }) }
+  }
+}
+
 export function roomModels(ids: string[], routes: BotRecord['memberModels']) {
   if (!routes) return undefined
   const entries = ids.flatMap(id => {
-    const route = Object.hasOwn(routes, id) && routes[id]
-    return route && typeof route.provider === 'string' && typeof route.model === 'string'
-      ? [[id, { provider: route.provider.trim(), model: route.model.trim() }] as const] : []
+    const route = Object.hasOwn(routes, id) && memberRoute(routes[id]!)
+    return route ? [[id, route] as const] : []
   })
   return entries.length ? Object.fromEntries(entries) : undefined
 }
@@ -217,9 +230,7 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
 
   const routes = input.memberModels
   if (routes !== undefined && (kind !== 'room' || !routes || typeof routes !== 'object' || Array.isArray(routes)
-    || Object.entries(routes).some(([id, route]) => !memberIds.includes(id) || !route ||
-      typeof route.provider !== 'string' || !route.provider.trim() || typeof route.model !== 'string' || !route.model.trim() ||
-      Object.keys(route).some(key => key !== 'provider' && key !== 'model')))) {
+    || Object.entries(routes).some(([id, route]) => !memberIds.includes(id) || !memberRoute(route)))) {
     throw new CeteError('Invalid room member model.', 'CETE_INVALID_ARGS')
   }
   const memberModels = roomModels(memberIds, routes ?? existing?.memberModels)

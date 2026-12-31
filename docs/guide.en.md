@@ -62,7 +62,7 @@ In **Crew Dock → Team templates → Data & research**, choose **Research Studi
 
 Open **Room panel** at the top right to edit the room. Expand **Shared folders** to check the current session path. A folder switch takes effect immediately and opens a new session if the current one is saved. Room defaults apply to sessions without their own folder.
 
-Under **Member models**, choose a model and click **Save**. This choice applies across sessions in this room. Direct chats, other rooms, memory and permissions stay unchanged. Choose **Use agent model** to reset it. Legacy custom endpoints remain under agent control. The **Side panel** icon beside Room panel opens Overview, Files, Tasks and Results.
+Under **Member models**, choose a model. Where supported, click the effort level beside it, then drag the wave slider or select a level. You can keep **Use agent model** and change only the effort. The **Use the default** arrow beside the level resets just the effort. Click **Save**. This choice applies across sessions in this room. Direct chats, other rooms, memory and permissions stay unchanged. Choosing a different model clears the previous effort override. Legacy custom endpoints remain under agent control. The **Side panel** icon beside Room panel opens Overview, Files, Tasks and Results.
 
 ![Working folder and member models in Room panel](screenshots/en/room-settings.png)
 
@@ -275,7 +275,7 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 **Connect ChatGPT**  In Settings → Models → Add provider, choose ChatGPT, then Continue with ChatGPT. Authorize in your system browser, then choose a default model. You can cancel while Cete waits. Each account and workspace has its own grant. Your ChatGPT plan sets usage limits. Refresh the catalog or sign out from the same panel. Cete keeps the registration for future sign-ins. Secure system storage is required.
 
-Select the model name in the message box to open the model list. Icons on the left switch providers, and the field above searches. Select a model to use it. Select the reasoning effort on its right to open a slider, or keep it pressed and drag to choose the model and the level together. Available levels depend on the model. When the list is long, star the models you use most to find them under **Starred**.
+Select the model name in the message box to open the model list. Icons on the left switch providers, and the field above searches. Select a model to use it. Select the reasoning effort on its right to open a slider, or keep it pressed and drag to choose the model and the level together. Connecting or refreshing models reads the levels listed by the provider. If none are given, Cete checks the API and model against known levels. You can set the range manually for unknown models on compatible endpoints. When the list is long, star the models you use most to find them under **Starred**.
 
 **Adjust a model**  In Settings → Models, choose a provider and select a model in its list. You can change its default reasoning effort, context limit, when earlier messages are summarized, display name, image input and price. Some ChatGPT models can also use fast mode by default. If the provider does not state the context size, or the model accepts a reasoning effort that is not offered, enter it here. A level chosen for an agent or session comes first. Pick the model for tidying memories and similar work under **Background learning model** on the same page.
 

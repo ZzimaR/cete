@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { describeModel, readModelOptions, type ModelOptions } from '@cete/contracts/model-options.ts'
 import type { ProviderId } from '@cete/contracts/providers.ts'
-import { ModelClient } from '../src/runtime/providers.ts'
+import { listedModels } from '../src/plugins/chatgpt/index.ts'
+import { checkConnection, ModelClient } from '../src/runtime/providers.ts'
 import { preferenceClass } from './preferences-fixture.ts'
 
 async function saved(t: TestContext) {
@@ -85,6 +86,14 @@ test('Requests follow the options of their model', async t => {
   assert.equal(await send({ levels: 'xhigh', effort: 'xhigh' }, { reasoningEffort: 'low' }), 'low')
   assert.equal(await send({ levels: 'none', effort: 'high' }), undefined)
 
+  for (const [model, reasoningEffort, expected] of [
+    ['gemini-3-flash', 'minimal', 'minimal'], ['gemini-2.5-flash', 'off', 'none'],
+    ['gemini-3-pro-preview', 'medium', 'high'], ['unknown', 'max', undefined],
+  ] as const) {
+    await Array.fromAsync(client({}, 'gemini', model).stream({ messages: [], provider: 'gemini', model, reasoningEffort }))
+    assert.equal(bodies.pop()!.reasoning_effort, expected)
+  }
+
   const tuned = client({ name: 'Mine', contextWindow: 64_000, compactAt: 80, images: false })
   assert.deepEqual(tuned.resolveModelInfo('openrouter', 'maker/a'), { context: { contextWindow: 64_000, compactAt: 80 } })
   assert.deepEqual(tuned.listModels('openrouter'), [{ id: 'maker/a', name: 'Mine', provider: 'openrouter', inputModalities: ['text'] }])
@@ -104,4 +113,64 @@ test('Desktop keeps the saving policy and ignores retired Coda settings on upgra
   assert.deepEqual(preferences.publicSettings().config, config)
   preferences.save({ notifications: false })
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).config, config)
+})
+
+test('model lists provide exact levels and defaults without generation or arbitrary metadata', async t => {
+  const { load } = await saved(t)
+  const entry = { id: 'test-engine', supported_reasoning_levels: [{ effort: 'high' }, { effort: 'none' },
+    { effort: 'low' }, { effort: 'high' }, { effort: 'secret' }], default_reasoning_level: 'high' }
+  const expected = { efforts: ['off', 'low', 'high'], defaultEffort: 'high' }
+  const models = listedModels({ models: [{ ...entry, slug: entry.id, visibility: 'list' }] })
+  assert.deepEqual(models, [{ slug: entry.id, name: entry.id, ...expected }])
+  const prefs = load()
+  prefs.chatGPT = () => ({ accounts: [], active: 'fixture', models })
+  const active = prefs.save({ provider: 'chatgpt', model: entry.id })
+  assert.equal(active.reasoningEffort, 'high')
+  assert.deepEqual(describeModel(active, 'chatgpt', entry.id).levels, expected.efforts)
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://example.org/v1/models')
+    assert.equal(init.body, undefined)
+    return Response.json({ data: [entry, { id: 'flag', reasoning: true }, { id: 'broken', reasoning_efforts: ['bogus'] }] })
+  })
+  const result = await checkConnection('', entry.id, 'custom:fixture', 'https://example.org/v1')
+  assert.ok('effortCatalog' in result)
+  assert.deepEqual({ ...result.effortCatalog }, { [entry.id]: expected })
+  const custom = { name: 'Gateway', baseUrl: 'https://example.org/v1', model: entry.id }
+  const created = prefs.save({ upsertCustomProvider: { ...custom, models: result.models, effortCatalog: result.effortCatalog } })
+  const id = created.customProviders[0]!.id
+  const reloaded = load()
+  const describe = () => describeModel(reloaded.publicSettings(), id, entry.id)
+  assert.equal(describe().effort, 'high')
+  assert.deepEqual(describe().levels, expected.efforts)
+  reloaded.save({ updateProvider: { id, options: { [entry.id]: { levels: 'none' } } } })
+  assert.deepEqual(describe().levels, [])
+  reloaded.save({ updateProvider: { id, options: { [entry.id]: null } } })
+  assert.deepEqual(describe().levels, expected.efforts)
+  reloaded.save({ upsertCustomProvider: { ...custom, id, baseUrl: 'https://other.example.org/v1' } })
+  assert.deepEqual(describe().levels, [])
+})
+
+test('DeepSeek discovery uses the nested effort list, keeps Off and replaces stale levels on refresh', async t => {
+  const { load } = await saved(t)
+  const id = 'deepseek-official'
+  const model = 'deepseek-flash'
+  let supported = ['low', 'high']
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, 'https://api.deepseek.com/models')
+    assert.equal(init.body, undefined)
+    return Response.json({ data: [{ id: model, effort: { supported_levels: supported, default_level: 'high' } }] })
+  })
+  const refresh = async () => {
+    const result = await checkConnection('fixture', model, id)
+    assert.ok('effortCatalog' in result)
+    assert.equal(result.effortCatalog?.[model]?.defaultEffort, 'high')
+    return load().save({ updateProvider: { id, models: result.models, effortCatalog: result.effortCatalog } })
+  }
+  load().save({ provider: id, model, reasoningEffort: 'off' })
+  const first = describeModel(await refresh(), id, model)
+  assert.deepEqual(first.levels, ['off', 'low', 'high'])
+  assert.equal(first.effort, 'off')
+  supported = ['low', 'high', 'max']
+  await refresh()
+  assert.deepEqual(describeModel(load().publicSettings(), id, model).levels, ['off', 'low', 'high', 'max'])
 })

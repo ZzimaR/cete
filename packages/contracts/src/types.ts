@@ -230,7 +230,7 @@ export interface BotRecord {
   /** Member bot IDs when kind === 'room'. */
   memberIds: string[]
   /** Connected model routes for this room only. Never includes endpoint credentials. */
-  memberModels?: Record<string, Pick<ModelSelection, 'provider' | 'model'>>
+  memberModels?: Record<string, ModelSelection | { provider?: never; model?: never; reasoningEffort: string }>
   /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only, kept in sync with skillBindings). */
   skillIds?: string[]
   /** Per-skill loading strategy bindings (always / auto / manual, bots only). */

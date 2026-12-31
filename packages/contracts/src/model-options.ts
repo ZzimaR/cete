@@ -1,7 +1,7 @@
 import type { AntigravityState, ChatGPTState } from './desktop.ts'
 import { harnessIdOf, type PluginHarnessState } from './plugins.ts'
 import { isPluginProviderId, official, supportsImages, type ProviderId } from './providers.ts'
-import { contextWindow, defaultEffort, effortNames, nearestEffort, supportedEfforts, type Effort, type LevelRange } from './reasoning.ts'
+import { contextWindow, defaultEffort, effortNames, nearestEffort, readEffortInfo, supportedEfforts, type Effort, type EffortCatalog, type LevelRange } from './reasoning.ts'
 
 /** What the user changed about one model. Everything left out follows what is known about it. */
 export interface ModelOptions {
@@ -48,12 +48,16 @@ export interface KnownModels {
   chatGPT?: ChatGPTState
   antigravity?: AntigravityState
   pluginHarnesses?: PluginHarnessState[]
+  providerEfforts?: Record<string, EffortCatalog>
   modelOptions?: Record<string, Record<string, ModelOptions>>
 }
 
-/** Everything known about a model, with the user's changes on top. Requests and the settings page both read this. */
-export function describeModel(settings: KnownModels, id: ProviderId, model: string) {
-  const own = settings.modelOptions?.[id]?.[model] ?? {}
+type Catalogs = Pick<KnownModels, 'chatGPT' | 'antigravity' | 'providerEfforts'> & {
+  pluginHarnesses?: readonly PluginHarnessState[]
+}
+
+/** The same catalog, user override and fallback apply when saving settings and sending a request. */
+export function modelReasoning(settings: Catalogs, id: ProviderId, model: string, range?: LevelRange) {
   const chatGPTListed = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model) : undefined
   const harnessId = isPluginProviderId(id) ? harnessIdOf(id) : undefined
   const acpListed = id === 'antigravity'
@@ -66,14 +70,24 @@ export function describeModel(settings: KnownModels, id: ProviderId, model: stri
     name: acpListed.name,
     ...(acpListed.contextWindow ? { contextWindow: acpListed.contextWindow } : {}),
   } : undefined)
+  const advertised = id === 'chatgpt' ? readEffortInfo(chatGPTListed) : readEffortInfo(settings.providerEfforts?.[id]?.[model])
   const levels: Effort[] = (id === 'antigravity' || isPluginProviderId(id))
     ? [...(acpListed?.efforts ?? [])]
-    : supportedEfforts(id, model, own.levels)
+    : supportedEfforts(id, model, range, advertised)
+  const standard = acpListed?.defaultEffort ?? advertised?.defaultEffort
+  const resolve = (wanted?: string) => nearestEffort(levels, wanted)
+    ?? (standard && levels.includes(standard) ? standard : defaultEffort(levels, id, model))
+  return { levels, listed, resolve }
+}
+
+/** Everything known about a model, with the user's changes on top. Requests and the settings page both read this. */
+export function describeModel(settings: KnownModels, id: ProviderId, model: string) {
+  const own = settings.modelOptions?.[id]?.[model] ?? {}
+  const { listed, levels, resolve } = modelReasoning(settings, id, model, own.levels)
   // Other models of the default provider start with the strength chosen for the default model.
-  const inherits = id === (settings.provider ?? official) && (id !== 'chatgpt' || supportedEfforts(id, settings.model).length > 0)
-  const standard = nearestEffort(levels, inherits ? settings.reasoningEffort : undefined)
-    ?? (acpListed?.defaultEffort && levels.includes(acpListed.defaultEffort) ? acpListed.defaultEffort : undefined)
-    ?? defaultEffort(levels, id, model)
+  const inherits = id === (settings.provider ?? official) && (id !== 'chatgpt' || model === settings.model
+    || modelReasoning(settings, id, settings.model).levels.length > 0)
+  const standard = resolve(inherits ? settings.reasoningEffort : undefined)
   const known = { window: listed?.contextWindow ?? contextWindow(id, model), images: supportsImages(id, model) }
   return {
     own, listed, levels, known,
@@ -83,6 +97,6 @@ export function describeModel(settings: KnownModels, id: ProviderId, model: stri
     window: own.contextWindow ?? known.window,
     images: own.images ?? known.images,
     /** Only an account can offer the quicker service. */
-    fast: Boolean(chatGPTListed?.fast),
+    fast: Boolean(listed && 'fast' in listed && listed.fast),
   }
 }

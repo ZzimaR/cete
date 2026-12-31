@@ -81,7 +81,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await dial.locator('.cete_effort_water svg').waitFor()
     await page.mouse.move(level.x + 40 + 54, level.y + 15, { steps: 4 })
     assert.match(await terra.locator('.cete_model_level').innerText(), /High/)
-    assert.match(await dial.locator('.cete_effort_head strong').innerText(), /High/)
+    assert.match(await dial.locator('.cete_effort_stops [aria-pressed=true]').innerText(), /High/)
     await shot('drag-level')
     await page.mouse.up()
     await menu.waitFor({ state: 'hidden' })

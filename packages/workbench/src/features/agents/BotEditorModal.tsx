@@ -1,4 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
+import { nearestEffort } from '@cete/contracts/reasoning.ts'
+import { ModelLevel } from '../models/ModelBrowser.tsx'
 import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
@@ -47,7 +49,7 @@ function ModelSelect({ value, models, defaultSelection, onChange, member }: Mode
   const providers = [...new Set(shown.map(model => model.provider))]
   const keyOf = (model: AvailableModelInfo) => `${model.provider}::${model.id}`
   const selected = models.find(model => keyOf(model) === value)
-  const inherited = member?.modelConfig.model ?? defaultSelection?.model ?? t("Default desktop model")
+  const inherited = member?.modelConfig.model || defaultSelection?.model || t("Default desktop model")
   const inheritLabel = member ? t("Use agent model") : t("Use the default model")
   const label = member ? t("Model for {name}", { name: displayRosterName(member) }) : t("Model")
   const missing = member && value && !selected
@@ -87,6 +89,46 @@ function ModelSelect({ value, models, defaultSelection, onChange, member }: Mode
       })}
       {!shown.length && <Empty>{t("No matching models")}</Empty>}
     </>}</Popover>
+  </>
+}
+
+type MemberRoute = NonNullable<PublicBotRecord['memberModels']>[string]
+
+function MemberModel({ member, models, defaultSelection, route, onChange }: {
+  member: PublicBotRecord
+  models: AvailableModelInfo[]
+  defaultSelection: ModelSelection | null
+  route?: MemberRoute
+  onChange: (value?: MemberRoute) => void
+}) {
+  const config = member.modelConfig
+  const pinned = route?.provider ? { provider: route.provider, model: route.model } : undefined
+  const provider = pinned?.provider || config.provider || defaultSelection?.provider
+  const model = pinned?.model || config.model || defaultSelection?.model
+  const active = models.find(item => item.id === model && item.provider === provider && item.available)
+  const levels = active?.reasoning?.efforts ?? []
+  const ids = levels.map(level => level.id)
+  const standard = nearestEffort(ids, config.reasoningEffort) ?? active?.reasoning?.defaultEffort
+  const selected = nearestEffort(ids, route?.reasoningEffort)
+  const defaultName = levels.find(level => level.id === standard)?.name
+  const resetLabel = [t("Use the default"), defaultName].filter(Boolean).join(' · ')
+  const value = pinned ? pinned.provider + '::' + pinned.model : ''
+  return <>
+    <ModelSelect member={member} models={models} defaultSelection={defaultSelection} value={value}
+      onChange={key => {
+        if (key === value) return
+        const choice = models.find(item => item.provider + '::' + item.id === key)
+        onChange(choice ? { provider: choice.provider, model: choice.id } : undefined)
+      }} />
+    {active && levels.length > 0 && <div className="cete_member_effort">
+      <ModelLevel key={provider + '::' + model} item={active} name={displayRosterName(member)} used={!!selected}
+        choice={{ busy: false, levelOf: () => selected ?? standard ?? ids[0],
+          choose: async (_, reasoningEffort) => {
+            if (reasoningEffort) onChange(pinned ? { ...pinned, reasoningEffort } : { reasoningEffort })
+          } }} />
+      {route?.reasoningEffort && <button type="button" className="cete_icon_btn" title={resetLabel} aria-label={resetLabel}
+        onClick={() => onChange(pinned)}><Icon name="refresh" size={13} /></button>}
+    </div>}
   </>
 }
 
@@ -610,7 +652,7 @@ export function BotEditorModal({
               </details>
               <div className="cete_field">
                 <span className="cete_label">{t("Member models")}</span>
-                <div className="cete_hint">{t("Models apply only in this room. Members speak in the order you add them.")}</div>
+                <div className="cete_hint">{t("Model and reasoning effort apply only in this room. Members speak in the order you add them.")}</div>
                 {memberIds.map((id, order) => {
                   const bot = soloBots.find(item => item.id === id)
                   if (!bot) return null
@@ -620,17 +662,17 @@ export function BotEditorModal({
                     <span className="cete_hint" title={t("Speaking order: {order}", { order: order + 1 })}>{order + 1}</span>
                     <BotAvatar preset={bot.avatarPreset} seed={id} color={bot.avatarColor} letter={bot.avatarEmoji ? t(bot.avatarEmoji) : label.slice(0, 1)} size={26} />
                     <span className="cete_room_member_name" title={label}>{label}</span>
-                    {bot.modelConfig.source === 'custom'
-                      ? <span className="cete_hint" title={bot.modelConfig.model}>{t("Custom endpoint · managed by agent")}</span>
-                      : <ModelSelect member={bot} models={models} defaultSelection={defaultSelection}
-                          value={route ? route.provider + '::' + route.model : ''}
-                          onChange={key => setMemberModels(previous => {
-                            const next = { ...previous }
-                            const choice = models.find(model => model.provider + '::' + model.id === key)
-                            if (choice) next[id] = { provider: choice.provider, model: choice.id }
-                            else delete next[id]
-                            return next
-                          })} />}
+                    <div className="cete_member_controls">
+                      {bot.modelConfig.source === 'custom'
+                        ? <span className="cete_hint" title={bot.modelConfig.model}>{t("Custom endpoint · managed by agent")}</span>
+                        : <MemberModel member={bot} models={models} defaultSelection={defaultSelection} route={route}
+                            onChange={value => setMemberModels(previous => {
+                              const next = { ...previous }
+                              if (value) next[id] = value
+                              else delete next[id]
+                              return next
+                            })} />}
+                    </div>
                     <button type="button" className="cete_icon_btn" aria-label={t("Remove {name} from room", { name: label })}
                       title={t("Remove {name} from room", { name: label })} onClick={() => toggleMember(id)}><Icon name="close" size={14} /></button>
                   </div>
