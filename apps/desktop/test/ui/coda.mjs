@@ -63,18 +63,20 @@ try {
     await page.locator('.cete_composer_input').fill(text)
     await page.locator('.cete_composer_input').press('Enter')
   }
+  // The sidebar can show the latest reply at the same time as the conversation.
+  const thread = page.locator('.cete_thread')
   await send('记住，蓝鲸仓库的提货编号是 CX-7409。')
   const receipt = page.getByText('已保存到记忆', { exact: true })
   await receipt.waitFor()
   await send('蓝鲸仓库的提货编号是什么？')
-  await page.getByText('Fixture 2', { exact: true }).waitFor()
+  await thread.getByText('Fixture 2', { exact: true }).waitFor()
   await receipt.waitFor({ state: 'detached' })
   assert.equal(turns.length, 2)
   assert.match(JSON.stringify(turns[1].filter(m => m.role === 'system')), /CX-7409/)
   await send('我周一到周五搭渡轮去公司。')
   await page.getByText('可在本会话中回忆', { exact: true }).waitFor()
   await send('我怎么去公司？')
-  await page.getByText('Fixture 4', { exact: true }).waitFor()
+  await thread.getByText('Fixture 4', { exact: true }).waitFor()
   assert.match(JSON.stringify(turns[3].filter(m => m.role === 'system')), /搭渡轮/)
 } finally {
   server.close()
