@@ -22,17 +22,21 @@ A fresh profile starts with **Cete Butler**. Connect a model when asked, then ty
 
 Every empty session offers a few starter prompts like these, chosen for the agent or room. Select **Show others** for more or **Hide these** to put them away. Bring them back under **Settings → Input & notifications**.
 
-**Crew Dock** opens on the agents you have, with their state and last work. Select one to open its page. Find new ones under **Hire** and **Team templates**. Every entry previews first: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add**. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
+**Crew Dock** opens on the agents you have, with their state and last work. Select one to open its page. Find new ones under **Hire** and **Team templates**. Every entry previews first: what it does, what it can touch and which agents it adds. Nothing is created until you select **Add** or **Create room**. Existing agents retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council template also creates any missing members among Moby, Orca and Lumi.
 
 1. Ask **Cete Butler** to set up a room or start from blank in **Crew Dock**.
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs tools or workspace files.
-3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. Sessions are listed below, under their projects. In rooms, use `@name` to choose the first teammate or let Cete route the request.
+3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. Sessions appear directly underneath. Click **New session** to choose a working folder or **Start from scratch**. You can type right away to keep using the current folder. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
 Settings, the light and dark switch and the guide are in the profile menu at the bottom left. `Ctrl+,` opens Settings directly. **Usage and budgets** in that menu opens the section of the same name in Settings. Under **Settings → Appearance**, **Theme** offers **Sea mist** (default) and **Warm white**, and **Mode** sets light or dark.
 
 Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar, which can be an uploaded photo, and nickname are in the same menu and stay on this device.
 
 ### Choose agents and teams
+
+In **Team templates**, pick a team by the kind of work you do. Use **Software development** for features, regressions and fixes. The lead assigns work, the tester reproduces issues, the developer implements changes and the reviewer checks them independently. For a smaller team, remove members before creating the room. Searching for **Fix and verify** or **Regression team** finds the same team.
+
+Use **Research Studio** to check sources or **Data Analysis Studio** to clean tables and verify metrics. Both offer a sample draft you can edit before sending. Existing rooms keep their members and responsibilities.
 
 ![Team templates in Crew Dock](screenshots/en/templates.png)
 
@@ -52,9 +56,13 @@ For example, give an analyst ongoing responsibility for checking denominators an
 
 The agent page distinguishes changes to identically named files in different projects. It samples recent replies and lists up to five files. If a source is unavailable, you can still inspect the rest and retry.
 
-### Run a studio
+### Create a studio room
 
-In **Crew Dock → Team templates**, choose a studio under **Data & research**. Open the member count to see responsibilities or name the room. **Create and start** adds a new room and new agents, then immediately sends work to your default model. Use material you can share with that provider.
+In **Crew Dock → Team templates → Data & research**, choose **Research Studio** or **Data Analysis Studio**, review the members and click **Create room**. Start in the managed workspace or use the folder button below the message box to open an existing project. Send a question or task in chat when ready. You can use the same team across projects and sessions. Creating the room does not call a model.
+
+#### Optional guided reports
+
+For a report with reviews at each stage, choose **Set up a separate guided report…** at the bottom of the template preview. Supply the question and materials there. **Create and start** adds a separate room with chat-only members and immediately sends work to your default model. Use material you can share with that provider.
 
 - **Research Studio** accepts abstracts, excerpts and selected PDF pages. Give each source a distinct title. Use PDFs with selectable text and list up to eight page numbers per file. Five members work through eight stages, including screening, evidence extraction and peer review. The limit is 20 turns.
 - **Data Analysis Studio** accepts CSV or XLSX. Use a header row and replace formulas with values. Enter the exact column names. For example, paste the table below, use `Shop` as the label and `Orders` as the value, then ask for the mean and range. Expect 12 and 6. Three members work through five stages with a limit of 14 turns.

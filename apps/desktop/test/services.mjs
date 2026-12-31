@@ -75,7 +75,7 @@ try {
     await page.locator('.cete_viewer').click()
     await page.locator('.cete_viewer_options button:has(kbd)').click()
     await page.getByRole('searchbox', { name: '搜索设置' }).fill('MCP')
-    await page.locator('.cete_set_tabs').getByRole('tab', { name: '插件', exact: true }).click()
+    await page.locator('.cete_set_tabs').getByRole('tab', { name: '插件与服务', exact: true }).click()
     await panel.getByText('还没有安装插件').waitFor()
     assert.deepEqual(await heads(), pages)
     await page.locator('.cete_set_back').click()

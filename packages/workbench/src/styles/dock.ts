@@ -79,6 +79,8 @@ dialog.cete_wizard[data-browse=true] {
   border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised); line-height: 1.45;
   transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
+.cete_wizard_cards[data-teams=true] { gap: 8px; }
+.cete_wizard .cete_wizard_cards[data-teams=true] button { padding-block: 8px; }
 .cete_wizard .cete_wizard_cards button:is(:hover,:focus-visible) {
   background: var(--cete-hover); border-color: var(--cete-line-strong); box-shadow: var(--cete-shadow-raised);
 }
@@ -97,14 +99,10 @@ dialog.cete_wizard[data-browse=true] {
 .cete_dock_pair { display: grid; width: 40px; height: 42px; flex: none; }
 .cete_dock_pair > * { grid-area: 1/1; }
 .cete_dock_pair > :last-child { align-self: end; justify-self: end; }
-.cete_studio_symbol {
-  flex: none; width: 40px; height: 40px; display: grid; place-items: center;
-  background: var(--cete-subtle); color: var(--cete-fg-2); border-radius: 10px;
-}
 .cete_studio_form > * { flex: none; }
 .cete_studio_form summary { font-size: 13px; line-height: 1.6; color: var(--cete-fg-2); cursor: pointer; }
 .cete_studio_form dl { font-size: 13px; line-height: 1.6; display: grid; gap: 8px; }
-.cete_studio_form dt { font-weight: 600; }
+.cete_studio_form dt { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .cete_studio_form dd { margin: 0; color: var(--cete-fg-2); }
 .cete_studio_source { margin: 0; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; border: 1px solid var(--cete-line); border-radius: 10px; }
 .cete_studio_source legend { padding: 0 6px; font-size: 13px; font-weight: 600; }

@@ -7,6 +7,7 @@ const parts = (path: string) => path.split(/[\\/]/).filter(Boolean)
 
 /** Windows spells the same folder in several ways. */
 export function folderKey(path = '') {
+  if (path === '/') return path
   const key = path.replace(/[\\/]+$/, '')
   return /^([a-z]:|\\\\)/i.test(key) ? key.replaceAll('/', '\\').toLowerCase() : key
 }

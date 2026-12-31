@@ -8,13 +8,13 @@ import { useShellDialog } from '../../components/ui/useShellDialog.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
-import { displayBotDescription, displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, getLocale, t } from '../../i18n/index.ts'
 import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
 import { makeRole, type Role } from '../teams/role-library.ts'
 import { CrewDock, MyCrew, type Specialty } from '../teams/CrewDock.tsx'
 import { starters, type StarterId } from '@cete/contracts/starters.ts'
-import type { StudioKind } from '@cete/contracts/studios.ts'
+import { studioCatalog, studioDraft, type StudioKind } from '@cete/contracts/studios.ts'
 import { StudioForm } from '../teams/StudioForm.tsx'
 import { permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
 
@@ -85,7 +85,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
   const [draft, setDraft] = useState<TeamDraft>()
   // An untouched template can be picked again. Generated or edited text cannot.
   const [pristine, setPristine] = useState<string>()
-  const guard = useDiscardGuard(studio ? studioDirty : draft ? JSON.stringify(draft) !== pristine : Boolean(prompt.trim()))
+  const guard = useDiscardGuard(draft ? JSON.stringify(draft) !== pristine : studio ? studioDirty : Boolean(prompt.trim()))
   const [index, setIndex] = useState(-1)
   const expanded = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -121,6 +121,12 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
 
   const sources = !draft && !single ? bots.filter(b => b.kind === 'room' && b.memberIds.length >= 2 &&
     b.memberIds.length <= 8 && b.memberIds.every(id => bots.some(m => m.kind === 'bot' && m.id === id))) : []
+
+  function previewStudio(kind: StudioKind) {
+    const language = getLocale()
+    preview(studioDraft(kind, language), false, false, undefined, studioCatalog[kind][language].example)
+    setStudio(kind)
+  }
 
   function preview(next: TeamDraft, reuse = false, generated = false, result = '', sample = '') {
     setOutput(result)
@@ -193,10 +199,10 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
     : !preset ? [] : ('members' in preset ? preset.members : [preset.id]).map(id => {
       const item = starters.find(entry => entry.id === id)!
       const existing = bots.find(bot => bot.id === id)
-      return { id, name: existing?.name ?? t(item.name), note: existing ? displayBotDescription(existing) : t(item.description), avatar: existing?.avatarPreset ?? item.avatar,
+      return { id, name: existing ? displayRosterName(existing) : displayBotName(item.id, item.name), note: existing ? displayBotDescription(existing) : t(item.description), avatar: existing?.avatarPreset ?? item.avatar,
         mode: existing?.mode ?? ('mode' in item ? item.mode : 'chat'), existing }
     })
-  const presetTitle = starter === 'butler' ? t(BUTLER_NAME) : preset ? t(preset.name) : ''
+  const presetTitle = starter === 'butler' ? t(BUTLER_NAME) : preset ? displayBotName(preset.id, preset.name) : ''
   const fields = role && <>
     <div className="cete_wizard_row">
       <label>{t('Agent name')}<input autoFocus={single} className="cete_input" maxLength={80} value={role.name} onChange={e => update({ name: e.target.value })} /></label>
@@ -217,8 +223,8 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
         if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose)
       }} className="cete_modal cete_wizard" data-browse={!draft && !starter && !studio} aria-labelledby="cete-wizard-title"
       onCancel={e => { e.preventDefault(); if (!((studio || draft) && busy) && !guard.asking) guard.leave(onClose) }}>
-      {studio ? <StudioForm kind={studio} disconnected={disconnected} busy={busy} setBusy={setBusy} onDirty={() => setStudioDirty(true)}
-        back={() => guard.leave(() => { setStudio(undefined); setStudioDirty(false) })}
+      {studio && !draft ? <StudioForm kind={studio} disconnected={disconnected} busy={busy} setBusy={setBusy} onDirty={() => setStudioDirty(true)}
+        back={() => guard.leave(() => { previewStudio(studio); setStudioDirty(false) })}
         close={() => guard.leave(onClose)} created={onCreated} /> : starter ? <>
         <div className="cete_modal_head">
           {preset && 'members' in preset ? <Icon name="users" size={22} />
@@ -228,7 +234,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
         </div>
         <div className="cete_modal_body">
           <HirePreview does={t(preset ? preset.description : BUTLER_DESCRIPTION)} members={presetMembers}
-            room={preset && 'members' in preset ? t(preset.name) : undefined} />
+            room={preset && 'members' in preset ? presetTitle : undefined} />
         </div>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="cete_modal_foot">
@@ -248,7 +254,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
           <input type="search" aria-label={t('Search Crew Dock')} placeholder={tab === 'mine' ? t('Search') : t('Search by job')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} openStudio={setStudio} single={single} disabled={busy}
+        <CrewDock onButler={onButler && (() => setStarter('butler'))} bots={bots} stateFor={botStateFor} openStarter={setStarter} openStudio={previewStudio} single={single} disabled={busy}
           category={category} select={next => { setCategory(next); if (tab === 'mine') setTab('single') }}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={(next, result, sample) => preview(next, false, false, result, sample)}
           mine={tab === 'mine' && <MyCrew bots={bots} query={query} stateFor={botStateFor} open={onOpenAgent} hire={() => setTab('single')} />} />
@@ -316,6 +322,9 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
           </> : <>
             <HirePreview does={draft.description || t('Work together on what you send to the room')} room={draft.name}
               members={draft.roles.map((r, i) => ({ ...r, id: String(i), avatar: r.avatarPreset }))}>
+              {studio && draft.roles.some(r => r.mode === 'agent') && <div className="cete_hint">
+                {t('Start from scratch or pick a project folder below the chat box. Send a message to start work.')}
+              </div>}
               <div className="cete_wizard_section">
                 {t('Member jobs')}
                 {draft.roles.length < 8 && <select className="cete_input" value="" aria-label={t('Add member')} onChange={e => {
@@ -361,7 +370,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
             {example && <div className="cete_team_example">
               <label><input type="checkbox" checked={useExample} disabled={busy}
                 onChange={e => setUseExample(e.target.checked)} /> {t('Fill in a sample draft after adding')}</label>
-              <div className="cete_hint">{example}</div>
+              {(!studio || useExample) && <div className="cete_hint">{example}</div>}
               {useExample && <small>{t('Edit and send when ready')}</small>}
             </div>}
             <details className="cete_agreement" open={adjust} onToggle={e => {
@@ -398,13 +407,17 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
                   onChange={e => setDraft({ ...draft, channelMemory: e.target.value })} /></label>
               </div>
             </details>
+            {studio && <button className="cete_text_action" disabled={busy}
+              onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>
+              {t('Set up a separate guided report…')}
+            </button>}
           </>}
         </div>
       </>}
       {draft && (issue || error) && <Notice tone="error">{issue || error}</Notice>}
       {draft && <div className="cete_modal_foot">
-        <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setError('') })}>{t('Back')}</button>
-        <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('Adding…') : t('Add')}</button>
+        <button className="cete_btn" disabled={busy} onClick={() => guard.leave(() => { setDraft(undefined); setStudio(undefined); setError('') })}>{t('Back')}</button>
+        <button className="cete_btn cete_btn_primary" disabled={busy || !!issue} onClick={save}>{busy ? t('Adding…') : studio ? t('Create room') : t('Add')}</button>
       </div>}
       {guard.prompt}
     </dialog>

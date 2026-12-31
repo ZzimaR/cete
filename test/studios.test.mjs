@@ -5,9 +5,36 @@ import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { checkReportLength, goalPrompt } from '../packages/core/src/tasks/goal-plan.ts'
 import { studioTurnsLeft, studioTurnsNeeded } from '../packages/contracts/src/goals.ts'
-import { studioCatalog, studioStages } from '../packages/contracts/src/studios.ts'
+import { SEA_CREATURE_PRESETS } from '../packages/contracts/src/avatars.ts'
+import { studioAvatars, studioCatalog, studioDraft, studioStages } from '../packages/contracts/src/studios.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
+
+test('studio teams use normal project access and only guided reports follow stages', () => {
+  for (const kind of ['research', 'analysis']) {
+    for (const language of ['zh', 'en']) {
+      const team = studioDraft(kind, language)
+      const spec = studioCatalog[kind][language]
+      assert.equal(team.name, spec.name)
+      assert.deepEqual(team.roles.map(r => r.avatarPreset), studioAvatars[kind])
+      assert.equal(new Set(studioAvatars[kind]).size, spec.roles.length)
+      assert.ok(studioAvatars[kind].every(id => Object.hasOwn(SEA_CREATURE_PRESETS, id)))
+      assert.equal(team.roomMode, 'coordinator')
+      assert.deepEqual(team.roles.map(r => [r.name, r.description]), spec.roles)
+      for (const [i, role] of team.roles.entries()) {
+        assert.equal(role.mode, 'agent')
+        assert.equal(role.permissionPreset, undefined)
+        assert.equal(role.cwd, undefined)
+        assert.ok(role.systemPrompt.includes(studioCatalog[kind].en.roles[i][1]))
+        assert.doesNotMatch(role.systemPrompt, /current stage|assigned a verdict/)
+      }
+      const report = studioDraft(kind, language, { name: 'Report' })
+      assert.equal(report.name, 'Report')
+      assert.deepEqual(report.roles.map(r => r.avatarPreset), studioAvatars[kind])
+      assert.ok(report.roles.every(r => r.mode === 'chat' && r.systemPrompt.includes('Follow the current stage')))
+    }
+  }
+})
 
 function host(t, work, credentials) {
   const dir = testTempDir(t, 'cete-studios-')

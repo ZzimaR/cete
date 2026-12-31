@@ -136,7 +136,7 @@ function Review({ query, children }: { query: string; children: ReactNode }) {
 export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, stop, edit, children, bot }: Props) {
   const { messages, drafts } = conversation
   const session = sessions.active
-  const sessionId = session?.projectSource ?? sessions.scope.sessionId
+  const sessionId = sessions.workspaceId
   const query = new URLSearchParams({ target, session: sessionId ?? '' }).toString()
   const lastUserIdx = messages.findLastIndex(m => m.role === 'user')
   const turn = lastUserIdx >= 0 ? messages.slice(lastUserIdx) : []

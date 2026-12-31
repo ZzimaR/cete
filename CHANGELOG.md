@@ -6,7 +6,7 @@
 
 ### 简体中文
 
-- 项目切换菜单按智能体和群聊显示各自的项目。在一个菜单里移除最近项目不会影响其他菜单。
+- 私聊和群聊新建会话时可以选择工作文件夹或从零开始。草稿可直接换目录，已保存的会话换目录会另开新会话。侧栏默认在会话旁显示文件夹，也可按文件夹分组。各智能体和群聊的最近文件夹独立管理。
 - 切换智能体或群聊时复用已加载的会话目录，只刷新当前目标的会话。
 
 - 鲸语在本机检索中英文私聊原话，无需额外配置。新用户默认开启自动回忆，另存记忆时显示轻提示。已有用户保留原设置。
@@ -31,7 +31,10 @@
 - 从设置新建会话后可直接输入。重建管家后，消息中的默认姓名跟随界面语言。工作室会为复核保留回合，暂停时可从进度中查看此前的成果和未验收草稿。群聊点名后明确禁止命令时，同轮也会禁用异步委派。
 - 在团队模板中选择「推理挑战组」，让三名成员依次提出假设、寻找反例和裁定。工作室暂停后可补充要求再恢复，也能看到剩余回合。报告返工时会提示作者精简超长正文。
 - 招募预览显示当前默认权限与已有成员的实际权限。更新新建角色的交付和复核分工，工作室会退回超过明确字数上限的报告。重复测试 MCP 服务时保留本次令牌和工具选择。
-- 在鱼才码头的团队模板中启动科研或数据分析工作室。提交摘录、指定 PDF 页或表格前可查看成员和回合上限，在群里跟踪复核、暂停或取消，完成后阅读报告并下载包含依据的 ZIP。
+- 科研和数据分析工作室在团队模板中显示成员头像，与预览及新建群聊保持一致。
+- 鱼才码头的团队模板从 22 个精简到 9 个。软件开发组统一负责新功能、修复和回归测试。旧名称仍可搜索，已有群聊不变。
+- 科研工作室和数据分析工作室可直接创建群聊，在托管工作区开始或选择已有项目文件夹。需要逐阶段复核时，可在模板预览底部单独创建报告，跟踪进度并下载含依据的 ZIP。
+- Windows 和 Linux 上，侧面板的展开、关闭按钮会避开系统窗口按钮。
 - 对话头像与输入框内的文字左对齐，宽屏下名字、正文和文件卡片另起一列。群聊切换回复顺序时不再叫回明确排除的成员，重试前会检查发言人是否仍在群内。
 - 使用 Chat Completions 时，工具失败会明确告知模型。单独写一句「不要执行命令。」可在当前轮次隐藏终端工具，保留已授权的文件工具。
 - 修复侧栏长名称与置顶按钮重叠、点击个人头像时菜单缩动的问题。管家的默认名称和简介跟随界面语言，删除智能体移到概览。托盘的概览窗口会贴着图标正上方打开，图标收在 Windows 隐藏区域时也一样。
@@ -123,7 +126,7 @@
 
 ### English
 
-- Each agent and room has its own project switcher history. Removing a recent project from one switcher leaves the others intact.
+- Choose a working folder or start from scratch in new direct chats and room sessions. Drafts keep their text when changing folders. Switching folders in a saved conversation starts a new session. The sidebar shows folder names alongside sessions, with optional grouping by folder. Each agent and room keeps its own recent folders.
 - Switching agents or rooms reuses the loaded session catalog and refreshes only the current target.
 
 - Cete Coda searches original Chinese and English messages in direct chats on this device without extra setup. New profiles enable automatic recall and show a quiet confirmation for saved notes. Existing preferences are preserved.
@@ -148,7 +151,10 @@
 - Type immediately after starting a session from Settings. Messages from a restored Butler show its default name in the interface language. Studios reserve turns for review and let you open earlier work and unapproved drafts from the paused plan. An explicit instruction against commands after a mention also disables background delegation for that turn.
 - Try Logic challenge in Team templates. Three agents propose a hypothesis, test it against counterexamples and reach a verdict in turn. Paused studios show the remaining turns and accept new instructions on resume. Authors get more specific guidance when shortening a rejected report.
 - Hiring previews show default access and each returning agent’s access. New roles have clearer delivery and review duties. Studios send overlong reports back for revision when they recognize an explicit limit. Retesting an MCP service preserves the current token and tool choices.
-- Start a research or data analysis studio from Team templates in Crew Dock. Check the roster and turn limit before sharing excerpts, PDF pages or a table. Track reviews, pause or cancel in the room, then read the report and download the ZIP with supporting evidence.
+- Research Studio and Data Analysis Studio show the same member avatars in Crew Dock, the preview and newly created rooms.
+- Crew Dock now offers nine team templates, down from 22. Software development covers features, fixes and regression testing. Former names remain searchable and existing rooms are unchanged.
+- Create a Research Studio or Data Analysis Studio room and start in the managed workspace or choose an existing project folder. For reviews at each stage, start a separate guided report from the bottom of the template preview, track progress and download the ZIP with supporting evidence.
+- Side panel controls now stay clear of the native window buttons on Windows and Linux.
 - Portraits align with the composer text. Names, replies and file cards share a second column on wide screens. Changing reply order keeps explicitly excluded members out, and retry checks that the speaker still belongs to the room.
 - Chat Completions now marks failed tool results. A standalone “Do not use the shell.” hides shell tools for that turn while keeping permitted file tools available.
 - Long sidebar names now leave room for the pin button, and profile pictures stay still when pressed. The Butler’s default name and description follow the interface language. Delete agent moved to Overview. The tray preview opens right above its icon, also among the hidden icons of Windows.

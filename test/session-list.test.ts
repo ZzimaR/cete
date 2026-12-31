@@ -74,6 +74,11 @@ test('sessions sit under their project, and each project keeps its own limit', (
   const at = (id: string, cwd?: string) => row(id, 1, cwd === undefined ? {} : { project: { cwd, grants: [] } })
   const ordered = [at('a1', 'D:\\Alpha'), at('b1', 'D:/beta'), at('managed', ''), at('a2', 'd:/alpha/'), at('a3', 'D:/alpha')]
   const shape = (home: string, selected = '') => groupByProject(ordered, home, selected, 2).map(group => [group.cwd, group.shown.map(r => r.id), group.rows.length])
+  const flat = groupByProject(ordered, '', 'a3', 2, false)
+  assert.equal(flat.length, 1)
+  assert.deepEqual(flat[0]?.shown.map(item => item.id), ['a1', 'a3'])
+  assert.deepEqual(flat[0]?.rows, ordered)
+  assert.deepEqual(groupByProject([], '', '', 3, false), [])
   // Different spellings of one folder are one project. Sessions without a project come first.
   assert.deepEqual(shape(''), [['', ['managed'], 1], ['D:\\Alpha', ['a1', 'a2'], 3], ['D:/beta', ['b1'], 1]])
   assert.deepEqual(shape('', 'a3')[1], ['D:\\Alpha', ['a1', 'a3'], 3])

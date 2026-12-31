@@ -72,6 +72,7 @@ export interface WorkbenchPreferences {
   sessionScope: typeof sessionScopes[number][0]
   sessionSort: typeof sessionSorts[number][0]
   rosterSort: typeof rosterSorts[number][0]
+  groupByFolder: boolean
   sessionPreview: boolean
   showUnread: boolean
   startNewSession: boolean
@@ -89,7 +90,7 @@ export const defaults: WorkbenchPreferences = {
   antigravity: false, starredModels: [],
   navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
-  previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
+  previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', groupByFolder: false, sessionPreview: false,
   sound: true, soundVolume: 60, startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', busySendBehavior: 'queue', portrait: '',
 }
 
@@ -103,7 +104,7 @@ function read(): WorkbenchPreferences {
     // Earlier versions only had a switch for its limits.
     values.antigravity = (stored.antigravity ?? stored.antigravityUsage) === true
     if (Array.isArray(stored.starredModels)) values.starredModels = stored.starredModels.filter((key: unknown) => typeof key === 'string')
-    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'sessionPreview', 'sound'] as const) {
+    for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'groupByFolder', 'sessionPreview', 'sound'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]
     }
     if (['light', 'dark'].includes(stored.theme)) values.theme = stored.theme

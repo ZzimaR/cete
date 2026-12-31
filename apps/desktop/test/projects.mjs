@@ -2,7 +2,7 @@ import { executablePath } from './packed.mjs'
 // Exercise the packaged renderer, preload, worker routes and real on-disk versions.
 import { launch } from './launch.mjs'
 import { openSection } from './ui/navigation.mjs'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { createDeliveryHost } from '../../../test/fixtures/delivery-runtime.mjs'
 import * as native from '../lib/test-runtime.mjs'
 
-const sandbox = mkdtempSync(join(tmpdir(), 'cete-ui-projects-'))
+const sandbox = mkdtempSync(join(realpathSync.native(tmpdir()), 'cete-ui-projects-'))
 const profile = join(sandbox, 'profile')
 const alpha = join(sandbox, 'alpha')
 const beta = join(sandbox, 'beta')
@@ -55,7 +55,7 @@ try {
     await app.evaluate(({ dialog }, dir) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
     }, beta)
-    await page.locator('.cete_item').filter({ hasText: 'Project tester' }).first().click()
+    await page.locator('.cete_item_name').getByText('Project tester', { exact: true }).click()
     await page.mouse.move(750, 380)
     for (const title of ['新建智能体', '新建群聊']) {
       const create = page.locator('.cete_sidebar').getByRole('button', { name: title, exact: true })
@@ -72,8 +72,8 @@ try {
     const popup = page.locator('.cete_model_menu:popover-open')
     const preview = page.locator('.cete_file_preview')
     const change = page.locator('.cete_change_entry')
-    await folder.click()
-    await popup.locator('.cete_project_choice button[aria-pressed]').filter({ hasText: 'alpha' }).click()
+    const original = page.locator('[data-session-row="' + session.id + '"]')
+    await original.click()
     await change.waitFor()
     await change.click()
     await preview.getByText('+ after', { exact: true }).waitFor()
@@ -153,6 +153,10 @@ try {
     await folder.click()
     await shot('projects')
     await popup.locator('.cete_project_choice button[aria-pressed]').filter({ hasText: 'alpha' }).click()
+    await folder.getByText('alpha').waitFor()
+    await page.locator('.cete_session_folders').waitFor()
+    assert.equal(await change.count(), 0, 'Choosing a folder must not open the last conversation there')
+    await original.click()
     await change.waitFor()
     await page.reload()
     await change.waitFor()
@@ -169,7 +173,7 @@ try {
     let fullCatalogRequests = 0
     const trackCatalog = request => { if (request.url().includes('/api/cete/sessions?scope=all')) fullCatalogRequests++ }
     page.on('request', trackCatalog)
-    await page.locator('.cete_item').filter({ hasText: 'Project team' }).first().click()
+    await page.locator('.cete_item_name').getByText('Project team', { exact: true }).click()
     await page.getByRole('button', { name: '本条安排' }).click()
     await page.getByText('交付验收', { exact: true }).waitFor()
     await shot('dispatch')
@@ -233,7 +237,7 @@ try {
     await menu('复制会话')
     await page.locator('.cete_session_select').getByText('First project 副本').waitFor()
     await shot('session-copy')
-    await page.locator('.cete_item').filter({ hasText: 'Project team' }).first().click()
+    await page.locator('.cete_item_name').getByText('Project team', { exact: true }).click()
     await preview.waitFor({ state: 'hidden' })
     await page.locator('.cete_proj_drawer_toggle').click()
     await section('概览')

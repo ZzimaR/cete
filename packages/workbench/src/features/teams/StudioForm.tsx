@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { studioCatalog, studioStages, type ResearchSource, type StudioKind } from '@cete/contracts/studios.ts'
+import { BotAvatar } from '../../components/avatars/avatars.tsx'
+import { studioAvatars, studioCatalog, studioStages, type ResearchSource, type StudioKind } from '@cete/contracts/studios.ts'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
@@ -124,7 +125,10 @@ export function StudioForm({ kind, disconnected, busy, setBusy, onDirty, back, c
       onSubmit={e => e.preventDefault()} inert={busy}>
       <details>
         <summary>{t('New room · {count} agents · {steps} stages, each independently reviewed', { count: spec.roles.length, steps: studioStages[kind] })}</summary>
-        <dl>{spec.roles.map(([name, job]) => <div key={name}><dt>{name}</dt><dd>{job}</dd></div>)}</dl>
+        <dl>{spec.roles.map(([name, job], i) => <div key={name}>
+          <dt><BotAvatar seed={name} preset={studioAvatars[kind][i]} letter={name[0]!} size={23} />{name}</dt>
+          <dd>{job}</dd>
+        </div>)}</dl>
         <label>{t('Room name')}<input name="room" className="cete_input" maxLength={60} placeholder={t('Leave blank to name automatically')} /></label>
       </details>
       <label>{research ? t('Research question') : t('Analysis question')}

@@ -4,9 +4,10 @@ import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
 import type { Submission } from '../conversation/useOutbox.ts'
 import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
-import { folderKey } from '../workspace/projects.ts'
+import type { ProjectRecord } from '@cete/contracts/projects.ts'
+import { projectAt, projectName } from '../workspace/projects.ts'
 
-export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolean; confirmedId?: string; projectSource?: string }
+export type WorkSession = SessionListItem & { draft?: boolean; hasDraft?: boolean; confirmedId?: string; projectSource?: string; folderId?: string }
 export type WorkSessions = ReturnType<typeof useWorkSessions>
 
 export function sessionTitle(row: WorkSession) {
@@ -36,10 +37,21 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const [catalog, setCatalog] = useState(new Map<string, WorkSession[]>())
   const [selections, setSelections] = useState(lastSelection)
   const [drafts, setDrafts] = useState<WorkSession[]>([])
+  const [folders, setFolders] = useState(new Map<string, ProjectRecord[]>())
+  const folderRequests = useRef(new Map<string, number>())
+  const loadFolders = useCallback(async (id: string, action?: Parameters<typeof ceteApi.listProjects>[0]) => {
+    const revision = (folderRequests.current.get(id) ?? 0) + 1
+    folderRequests.current.set(id, revision)
+    const rows = await ceteApi.listProjects(action, id)
+    if (folderRequests.current.get(id) === revision) setFolders(prev => new Map(prev).set(id, rows))
+    return rows
+  }, [])
   const [failed, setFailed] = useState('')
   const [browser, setBrowserState] = useState(false)
   const [browserScope, setBrowserScope] = useState('')
   const [allLoaded, setAllLoaded] = useState(false)
+  const picking = useRef(false)
+  const [switching, setSwitching] = useState(false)
   const [pending, setPending] = useState(new Set<string>())
   const creating = useRef(new Set<string>())
   const revisions = useRef(new Map<string, number>())
@@ -133,16 +145,22 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     setSelections(prev => new Map(prev).set(id, sessionId))
     setBrowser(false)
   }, [])
-  const start = useCallback((id: string, mode: SessionContextMode = prefs.defaultContextMode, projectSource?: string) => {
+  const start = useCallback((id: string, mode: SessionContextMode = prefs.defaultContextMode, source?: string | null, folderId?: string, readOnly = false) => {
+    const previousId = source === undefined ? selections.get(id) : source
+    const previous = previousId && folderId === undefined
+      ? drafts.find(row => row.targetId === id && row.id === previousId) ?? catalog.get(id)?.find(row => row.id === previousId)
+      : undefined
+    const projectSource = previous?.draft ? previous.projectSource : previous?.project ? previous.id : undefined
     const draftId = 'draft:' + requestId()
     const now = Date.now()
     setDrafts(prev => [{
-      targetId: id, id: draftId, title: '', projectSource, contextMode: mode, legacy: false, draft: true,
+      targetId: id, id: draftId, title: '', projectSource, folderId: folderId ?? previous?.folderId,
+      ...((previous?.permission === 'read-only' || readOnly) && { permission: 'read-only' as const }), contextMode: mode, legacy: false, draft: true,
       messageCount: 0, createdAtMs: now, updatedAtMs: now,
     }, ...prev])
     choose(id, draftId)
     return draftId
-  }, [choose, prefs.defaultContextMode])
+  }, [choose, prefs.defaultContextMode, selections, drafts, catalog])
 
   const key = selections.get(targetId) ?? legacySessionId(targetId)
   const discardEmpty = useCallback((id: string, target: string) => {
@@ -156,33 +174,44 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     })
   }, [])
   const selected = [...drafts, ...(catalog.get(targetId) ?? [])].find(row => row.targetId === targetId && row.id === key)
+  const projects = folders.get(targetId) ?? []
+  useEffect(() => {
+    if (!selected?.draft && !(selected?.legacy && !selected.messageCount)) return
+    void loadFolders(targetId).catch(() => {})
+  }, [targetId, selected?.draft, selected?.legacy, selected?.messageCount, key, loadFolders])
+  const folderFor = (row: WorkSession): WorkSession['project'] => {
+    if (row.folderId === '') return { cwd: '' }
+    const folder = folders.get(row.targetId)?.find(item => item.id === row.folderId)
+    return folder && { id: folder.id, cwd: folder.cwd }
+  }
   const source = selected?.projectSource && catalog.get(targetId)?.find(row => row.id === selected.projectSource)
   const confirmed = selected?.confirmedId && catalog.get(targetId)?.find(row => row.id === selected.confirmedId)
-  const active = confirmed && selected ? {
-    ...selected, project: confirmed.project, permission: confirmed.permission,
-  } : source && selected ? {
-    ...selected, project: selected.project ?? source.project,
-    permission: Object.hasOwn(selected, 'permission') ? selected.permission : source.permission === 'read-only' ? 'read-only' as const : undefined,
-  } : selected
+  const active: WorkSession | undefined = confirmed && selected ? {
+    ...selected, project: confirmed.project, permission: confirmed.permission, memberPermissions: confirmed.memberPermissions,
+  } : selected?.folderId !== undefined ? { ...selected, project: folderFor(selected) }
+    : source && selected ? {
+      ...selected, project: selected.project ?? source.project,
+      permission: Object.hasOwn(selected, 'permission') ? selected.permission : source.permission === 'read-only' ? 'read-only' as const : undefined,
+    } : selected
   const started = useRef(false)
   useEffect(() => {
     if (!targetId || started.current || !catalog.has(targetId)) return
     started.current = true
-    if (prefs.startNewSession) start(targetId, undefined, active?.project ? active.projectSource ?? active.id : undefined)
-  }, [targetId, catalog, active, prefs.startNewSession, start])
+    if (prefs.startNewSession) start(targetId)
+  }, [targetId, catalog, prefs.startNewSession, start])
 
   const sessionId = key === legacySessionId(targetId) || active?.draft ? undefined : key
   const unavailable = Boolean(sessionId && !active || selected?.projectSource && (!source || !source.project))
   const configure = async (access: SessionAccess) => {
-    if (!active || active.confirmedId || creating.current.has(key)) throw new Error(t("Settings not saved"))
-    if (active.draft) {
+    if (!active || creating.current.has(key) || picking.current) throw new Error(t("Settings not saved"))
+    if (active.draft && !active.confirmedId) {
       setDrafts(prev => prev.map(row => row.id === key ? { ...row, ...access } : row))
       return
     }
-    const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: key, ...access })
+    const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: active.confirmedId ?? key, ...access })
     revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
     setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
-      row.id === key ? { ...row, ...saved, permission: saved.permission, memberPermissions: saved.memberPermissions } : row)))
+      row.id === saved.id ? { ...row, ...saved, permission: saved.permission, memberPermissions: saved.memberPermissions } : row)))
   }
   /** Preferences of the open session, which also exist before its first message. */
   const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'fast' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
@@ -209,13 +238,35 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       action: 'create', botId, title, project: { cwd }, permission,
       clientRequestId: requestId(), contextMode: prefs.defaultContextMode,
     })
-  const openProject = async (cwd: string, title: string, permission?: SessionAccess['permission']) => {
-    const rows = await ceteApi.listSessions(targetId)
-    const existing = rows.find(row => row.archivedAtMs === undefined && row.project && folderKey(row.project.cwd) === folderKey(cwd))
-    const chosen = existing ?? await createProject(targetId, cwd, title, permission)
-      if (chosen.project?.cwd) await ceteApi.listProjects({ action: 'open', cwd: chosen.project.cwd, targetId }).catch(() => undefined)
-    await refresh(targetId)
-    choose(targetId, chosen.id)
+  const currentKey = useRef(key)
+  currentKey.current = key
+  const missingFolder = active?.folderId !== undefined && !active.project
+  // Directory selection never resumes another conversation. Resolve paths through the host
+  // and keep only the registered id in recoverable drafts.
+  const openProject = async (path?: string): Promise<string | undefined> => {
+    if (picking.current || creating.current.has(key)) return
+    picking.current = true
+    setSwitching(true)
+    try {
+      const cwd = path ?? await window.ceteDesktop.chooseFolder()
+      if (cwd == null || (path === undefined && !cwd) || key !== currentKey.current) return
+      const folder = cwd ? projectAt(await loadFolders(targetId, { action: 'open', cwd, targetId }), cwd) : undefined
+      if (cwd && !folder) throw new Error(t("Folder unavailable. Choose another folder."))
+      if (key !== currentKey.current) return
+      const folderId = folder?.id ?? ''
+      if (active?.draft && !active.confirmedId) {
+        // Switching folders keeps restrictions but must never transfer a temporary grant.
+        const restrictions = Object.entries(active.memberPermissions ?? {}).filter(([, value]) => value === 'read-only')
+        setDrafts(prev => prev.map(row => row.id !== key ? row : {
+          ...row, projectSource: undefined, project: undefined, folderId,
+          permission: active.permission === 'read-only' ? active.permission : undefined,
+          memberPermissions: restrictions.length ? Object.fromEntries(restrictions) : undefined,
+        }))
+      } else return start(targetId, undefined, null, folderId, active?.permission === 'read-only')
+    } finally {
+      picking.current = false
+      setSwitching(false)
+    }
   }
   const setMode = (mode: SessionContextMode) => {
     if (!active?.confirmedId && !creating.current.has(key)) setDrafts(prev => prev.map(row => row.id === key ? { ...row, contextMode: mode } : row))
@@ -237,12 +288,16 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
 
   // Reuse both request IDs on an ambiguous network retry. Never resolve an in-flight
   // request from the currently displayed session, which may have changed meanwhile.
-  const sendDraft = active?.draft ? async (submission: Submission) => {
+  const commitDraft = async (submission?: Submission) => {
+    if (!active?.draft) return
+    if (missingFolder || picking.current) throw new Error(t("Folder unavailable. Choose another folder."))
     if (creating.current.has(key)) throw new Error(t("Confirming the previous message. Send again in a moment."))
     creating.current.add(key)
     setPending(new Set(creating.current))
     try {
-      const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("New session")
+      const title = active.title || (submission
+        ? (prefs.previewDraftTitle && draftTitle(submission.text)) || t("New session")
+        : projectName(active.project?.cwd).slice(0, 160))
       const session = await ceteApi.changeSession({
         project: active.project, permission: active.permission, memberPermissions: active.memberPermissions,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
@@ -252,6 +307,10 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       // The server has fixed the mode even if submission fails and the draft must be retried.
       if (active.confirmedId && active.confirmedId !== session.id) throw new Error(t("Could not create the session"))
       setDrafts(prev => prev.map(row => row.id === key ? { ...row, confirmedId: session.id } : row))
+      if (!submission) {
+        setCatalog(prev => new Map(prev).set(targetId, [{ ...session, messageCount: 0 }, ...(prev.get(targetId) ?? []).filter(item => item.id !== session.id)]))
+        return
+      }
       await ceteApi.outbox(targetId, { ...submission, action: 'submit', id: key.slice(6) }, session.id)
       setCatalog(prev => new Map(prev).set(targetId, [
         { ...session, messageCount: 1 }, ...(prev.get(targetId) ?? []).filter(item => item.id !== session.id),
@@ -263,7 +322,10 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       creating.current.delete(key)
       setPending(new Set(creating.current))
     }
-  } : undefined
+  }
+  const sendDraft = active?.draft ? (submission: Submission) => commitDraft(submission) : undefined
+  const workspaceId = active?.confirmedId ?? active?.projectSource ?? sessionId
+  const needsWorkspace = active?.draft && active.folderId !== undefined && !workspaceId
 
   const [composing, setComposing] = useState<{ id: string; title: string }>()
   const titleFor = (row: WorkSession, text: string) => {
@@ -271,12 +333,14 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     return (composing?.id === row.id ? composing.title : draftTitle(text)) || t("New session")
   }
   const pendingIds = new Set(drafts.map(row => row.confirmedId).filter(Boolean))
-  const all = [...drafts.map(row => row.projectSource ? {
+  const all = [...drafts.map(row => row.folderId !== undefined ? { ...row, project: folderFor(row) } : row.projectSource ? {
     ...row, project: catalog.get(row.targetId)?.find(item => item.id === row.projectSource)?.project,
   } : row), ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
+    workspaceId, prepareWorkspace: needsWorkspace ? () => commitDraft() : undefined,
+    projects, loadFolders, missingFolder, switching,
     operation, setOperation, drafts, selections, catalog, allLoaded, restoreDrafts, configure, setEffort, setFast, setPlanMode, openProject, createProject,
     key, active, discardEmpty, sorted, refresh, refreshAll, start, choose, setMode, save, pin, pins,
     browser, browserScope, setBrowser, openBrowser, titleFor,

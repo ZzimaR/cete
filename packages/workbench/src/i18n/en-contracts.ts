@@ -1,8 +1,9 @@
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
-import { teams } from '@cete/contracts/teams.ts'
+import { teamAliases, teams } from '@cete/contracts/teams.ts'
 
 /** English translations for built-in Chinese labels from contracts, core, runtime, and persisted data. */
 export const enContracts: Record<string, string> = {
+  ...Object.fromEntries(Object.values(teamAliases).flatMap(names => Object.entries(names))),
   ...Object.fromEntries(teams.flatMap(team => [
     [team.title, team.en.title], [team.goal, team.en.goal], [team.agreement, team.en.agreement],
     ...('example' in team ? [[team.example, team.en.example]] : []),
@@ -79,9 +80,6 @@ export const enContracts: Record<string, string> = {
   "阿里云百炼（北京）": "Alibaba Cloud (Beijing)",
   "智谱 AI": "Zhipu AI",
   "硅基流动": "SiliconFlow",
-  "看板开发": "Board development",
-  "验收记录": "Acceptance log",
-  "自由讨论": "Open discussion",
   "鲸群议会": "Whale Council",
   "抹香鲸 · 深潜代码评审与架构权衡": "Sperm whale · Code reviews and architecture trade-offs",
   "虎鲸 · 能调用 DSH 工具的执行助手": "Orca · Runs tasks with DSH tools",

@@ -90,7 +90,7 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
 test('Recent projects are scoped to the agent or room and hiding one does not remove a shared folder', async t => {
   const { store, bot, a, b, sid, request } = fixture(t, () => 'ok')
   const peer = store.saveBot({ name: 'Peer', mode: 'agent' })
-  const room = store.saveBot({ name: 'Team', kind: 'room', roomMode: 'once', memberIds: [bot.id, peer.id] })
+  const room = store.openStarter('room-council')
   const alpha = store.getSession(bot.id, sid).project.id
   const listed = async targetId => (await (await request('projects?targetId=' + targetId)).json()).projects
   const recent = async id => (await listed(id)).filter(project => project.openedAtMs !== undefined).map(project => project.cwd)
@@ -99,6 +99,20 @@ test('Recent projects are scoped to the agent or room and hiding one does not re
   assert.deepEqual(await listed(peer.id), [])
   assert.deepEqual(await listed(room.id), [])
   assert.equal((await request('projects', { action: 'hide', id: alpha, targetId: peer.id })).status, 404)
+  const opened = await request('projects', { action: 'open', cwd: b, targetId: room.id })
+  assert.equal(opened.status, 200)
+  const draftProject = (await opened.json()).projects[0]
+  assert.equal(draftProject.cwd, b)
+  assert.deepEqual(await recent(room.id), [b])
+  assert.deepEqual(await recent(bot.id), [a])
+  assert.deepEqual(await recent(peer.id), [])
+  assert.equal((await request('projects', { action: 'hide', id: draftProject.id, targetId: room.id })).status, 200)
+  assert.deepEqual(await recent(room.id), [])
+  assert.equal((await listed(room.id))[0].id, draftProject.id, 'Hiding a folder must not break existing drafts')
+  store.deleteBot(room.id)
+  const replacement = store.openStarter(room.id)
+  assert.equal(replacement.id, room.id)
+  assert.deepEqual(await listed(replacement.id), [], 'Recreating a room must not expose the previous room’s draft folders')
   const peerSession = store.createSession(peer.id, { title: 'Also alpha', project: { cwd: a, extraCwds: [b] } })
   assert.deepEqual(await recent(peer.id), [a])
   assert.deepEqual((await listed(peer.id)).map(project => project.cwd), [a])

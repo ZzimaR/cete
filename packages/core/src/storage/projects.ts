@@ -9,7 +9,11 @@ import { atomicWriteJson, fileRevision, readJsonFile } from '../persistence.ts'
 import { openCatalog, rejectLinks, sessionDirectory } from '../session-files.ts'
 import { readRepairable } from './damaged.ts'
 
-type StoredProject = ProjectRecord & ProjectNotes & { recentByTarget?: Record<string, number | null> }
+type StoredProject = ProjectRecord & ProjectNotes & {
+  recentByTarget?: Record<string, number | null>
+  /** Match the owner of local drafts, even if a built-in room is later recreated with the same id. */
+  draftOwners?: Record<string, number>
+}
 interface ProjectFile { version: 1; projects: StoredProject[] }
 
 const samePath = (a: string, b: string) => relative(a, b) === ''
@@ -39,12 +43,15 @@ export class ProjectStore {
     }
   }
 
-  list(scope?: { targetId: string; projects: ReadonlyMap<string, number>; cwd?: string }): ProjectRecord[] {
-    return this.read().flatMap(({ id, cwd, createdAtMs, openedAtMs, recentByTarget }) => {
+  list(scope?: { targetId: string; createdAtMs: number; projects: ReadonlyMap<string, number>; cwd?: string }): ProjectRecord[] {
+    return this.read().flatMap(({ id, cwd, createdAtMs, openedAtMs, recentByTarget, draftOwners }) => {
       if (scope) {
         const sessionTime = scope.projects.get(id)
-        if (sessionTime === undefined && !(scope.cwd && samePath(scope.cwd, cwd))) return []
-        const recent = recentByTarget && Object.hasOwn(recentByTarget, scope.targetId) ? recentByTarget[scope.targetId] : undefined
+        const owner = draftOwners?.[scope.targetId]
+        // A folder chosen for a draft can be restored before the first session exists.
+        if (sessionTime === undefined && owner !== scope.createdAtMs && !(scope.cwd && samePath(scope.cwd, cwd))) return []
+        const recent = recentByTarget && Object.hasOwn(recentByTarget, scope.targetId) &&
+          (owner === undefined || owner === scope.createdAtMs) ? recentByTarget[scope.targetId] : undefined
         openedAtMs = recent === null ? undefined : recent ?? sessionTime
       }
       return [{ id, cwd, createdAtMs, ...(openedAtMs !== undefined && { openedAtMs }) }]
@@ -79,9 +86,9 @@ export class ProjectStore {
     return project
   }
 
-  open(cwd: string, targetId?: string) {
+  open(cwd: string, target?: Pick<BotRecord, 'id' | 'createdAtMs'>) {
     const { id } = this.ensure(cwd)
-    if (targetId !== undefined) this.setRecent(id, targetId, Date.now())
+    if (target) this.setRecent(id, target.id, Date.now(), target.createdAtMs)
     else this.change(id, project => ({ ...project, openedAtMs: Date.now() }))
   }
 
@@ -90,8 +97,11 @@ export class ProjectStore {
     else this.change(id, ({ openedAtMs: _, ...project }) => project)
   }
 
-  private setRecent(id: string, targetId: string, openedAtMs: number | null) {
-    this.change(id, project => ({ ...project, recentByTarget: { ...project.recentByTarget, [targetId]: openedAtMs } }))
+  private setRecent(id: string, targetId: string, openedAtMs: number | null, owner?: number) {
+    this.change(id, project => ({
+      ...project, recentByTarget: { ...project.recentByTarget, [targetId]: openedAtMs },
+      ...(owner !== undefined && { draftOwners: { ...project.draftOwners, [targetId]: owner } }),
+    }))
   }
 
   move(id: string, cwd: string) {

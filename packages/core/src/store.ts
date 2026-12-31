@@ -550,7 +550,7 @@ export class CeteStore {
       if (!id || row.archivedAtMs !== undefined) continue
       projects.set(id, Math.max(projects.get(id) ?? 0, row.updatedAtMs))
     }
-    return this.projects.list({ targetId, cwd: target.cwd, projects })
+    return this.projects.list({ targetId, createdAtMs: target.createdAtMs, cwd: target.cwd, projects })
   }
 
   requireProject(id: string): ProjectRecord {
@@ -564,10 +564,10 @@ export class CeteStore {
   }
 
   openProject(cwd: string, targetId?: string) {
-    if (targetId !== undefined) this.requireSessionTarget(targetId)
+    const target = targetId === undefined ? undefined : this.requireSessionTarget(targetId)
     const project = this.checkedProject({ cwd })
     if (!project.cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
-    withStoreLock(this.dir, () => this.projects.open(project.cwd, targetId))
+    withStoreLock(this.dir, () => this.projects.open(project.cwd, target))
   }
 
   hideProject(id: string, targetId?: string) {

@@ -34,7 +34,33 @@ try {
   await button('团队模板').click()
   const cards = wizard.locator('.cete_wizard_cards button:not([data-starter],[data-studio])')
   const titles = await cards.locator('strong').allTextContents()
-  const direct = titles.includes('修复搭档')
+  const catalog = wizard.locator('.cete_wizard_cards button')
+  assert.equal(await catalog.count(), 9)
+  const search = wizard.getByRole('searchbox')
+  for (const [term, target] of [
+    ['修复搭档', '软件开发组'], ['regression', '软件开发组'], ['Fix and verify', '软件开发组'],
+    ['Software delivery', '软件开发组'], ['看板开发', '软件开发组'], ['需求评审组', '产品设计组'],
+    ['文档验收组', '写作与文档组'], ['指标复算搭档', '数据分析工作室'], ['Research and analysis', '科研工作室'],
+    ['访谈剪辑组', '视频创作组'], ['日程搭档', '生活规划组'], ['自由讨论', '鲸群议会'],
+  ]) {
+    await search.fill(term)
+    assert.equal(await catalog.count(), 1, term)
+    assert.ok((await catalog.locator('strong').innerText()).includes(target), term)
+  }
+  await search.fill('')
+  await button('工程开发').click()
+  assert.equal(await catalog.count(), 1)
+  await button('全部').click()
+  const software = cards.getByText('软件开发组', { exact: true })
+  const engineeringTeam = async () => {
+    await software.click()
+    assert.equal(await wizard.locator('.cete_role_toggle').count(), 4)
+    assert.equal(await wizard.getByLabel('协作模式').inputValue(), 'coordinator')
+    await wizard.locator('.cete_agreement summary').click()
+    await wizard.getByLabel('协作模式').selectOption('relay')
+    await wizard.locator('.cete_role_toggle').first().click()
+    await button('移除此成员').click()
+  }
   const widths = []
   const check = async stage => {
     for (const width of [320, 390, 1360]) {
@@ -61,18 +87,14 @@ try {
       await open()
       await button('团队模板').click()
     }
-    await cards.getByText(direct ? '修复搭档' : '软件交付组', { exact: true }).click()
-    const actions = ['choose']
-    if (!direct) {
-      await wizard.getByLabel('协作模式').selectOption('relay')
-      actions.push('change mode')
-      await button('移除此成员').click()
-      actions.push('remove lead')
-    }
+    await engineeringTeam()
+    await wizard.locator('.cete_role_toggle').first().click()
+    await button('移除此成员').click()
+    const actions = ['choose', 'change mode', 'remove lead and tester']
     if (!i) await check('preview')
     const name = await wizard.getByLabel('群聊名称').inputValue()
     const field = wizard.getByLabel('群聊约定')
-    if (direct) assert.match(await field.inputValue(), /独立验证/)
+    assert.match(await field.inputValue(), /独立验证/)
     if (i) {
       if (!await field.isVisible()) await wizard.locator('.cete_agreement summary').click()
       await field.fill('独立核对，记录结果。')
@@ -98,10 +120,10 @@ try {
     }
     created.push({ id: room.id, ids: room.memberIds, agreement, actions })
   }
-  if (titles.includes('回归排查组')) {
+  {
     await open()
     await button('团队模板').click()
-    await cards.getByText('回归排查组', { exact: true }).click()
+    await engineeringTeam()
     const name = await wizard.getByLabel('群聊名称').inputValue()
     await button('添加').click()
     await wizard.waitFor({ state: 'hidden' })
@@ -167,7 +189,7 @@ try {
   console.log(JSON.stringify({ presets, widths, actions: created[0].actions, twice: true, drafts, pageErrors }))
   assert.equal(drafts, 0)
   assert.deepEqual(pageErrors, [])
-  if (direct) assert.ok(presets.every(p => p.agreement) && widths.every(w => !w.overflow))
+  assert.ok(presets.every(p => p.agreement) && widths.every(w => !w.overflow))
 } finally {
   await close()
 }

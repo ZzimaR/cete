@@ -82,6 +82,10 @@ export function SessionListMenu({ tag, setTag, inbox, switchList, filter, setFil
           options={preferenceChoices(sidebarLayouts)}
           onChange={sidebarLayout => updatePreferences({ sidebarLayout })} />
       </div>
+      {!inbox && prefs.sessionScope !== 'all' && <div><Icon name="folder" size={15} />
+        <Options label={t("Working folder")} value={Number(prefs.groupByFolder)} options={[[0, t("Show on sessions")], [1, t("Group by folder")]]}
+          onChange={value => updatePreferences({ groupByFolder: Boolean(value) })} />
+      </div>}
       <div><Icon name="layers" size={15} />
         <Options label={t("sessions::Display")} value={Number(prefs.sessionPreview)} options={[[0, t("Title only")], [1, t("With preview")]]}
           onChange={value => updatePreferences({ sessionPreview: Boolean(value) })} />

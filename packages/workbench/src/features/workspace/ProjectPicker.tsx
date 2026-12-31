@@ -9,9 +9,50 @@ import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { PickerMenu, ProjectAccess } from '../conversation/ComposerControls.tsx'
-import type { ProjectNotes, ProjectRecord } from '@cete/contracts/projects.ts'
+import type { ProjectNotes } from '@cete/contracts/projects.ts'
 import type { WorkSessions } from '../sessions/useWorkSessions.ts'
 import { folderKey, projectAt, projectName } from './projects.ts'
+
+type FolderProps = { bot: PublicBotRecord; sessions: WorkSessions }
+
+function folderOptions({ bot, sessions }: FolderProps) {
+  const { projects, active } = sessions
+  const cwd = (active?.project ?? bot).cwd ?? ''
+  const recent = projects.filter(item => item.openedAtMs).sort((a, b) => b.openedAtMs! - a.openedAtMs!).slice(0, 24)
+  const paths = [cwd, ...recent.map(item => item.cwd), bot.cwd ?? '', '']
+    .filter((path, i, all) => all.findIndex(other => folderKey(other) === folderKey(path)) === i)
+  const selected = (path: string) => !sessions.missingFolder && folderKey(cwd) === folderKey(path)
+  const open = async (path?: string) => {
+    if (path === undefined || !selected(path)) await sessions.openProject(path)
+  }
+  return { cwd, recent, paths, selected, open }
+}
+
+export function SessionFolders({ bot, sessions }: FolderProps) {
+  const { paths, selected, open } = folderOptions({ bot, sessions })
+  const [error, setError] = useState('')
+  const pick = (path?: string) => {
+    setError('')
+    void open(path).catch(e => setError(e instanceof Error ? e.message : t("Settings not saved")))
+  }
+  const disabled = sessions.pending || sessions.switching
+  return <section className="cete_session_folders" aria-label={t("Working folder")}>
+    <header><strong>{t("Working folder")}</strong>
+      <button type="button" className="cete_text_action" disabled={disabled} onClick={() => pick()}>
+        <Icon name="plus" size={14} />{t("Choose folder…")}
+      </button>
+    </header>
+    {[...paths.filter(Boolean).slice(0, 3), ''].map(path =>
+      <button type="button" className="cete_menu_row" key={path} aria-pressed={selected(path)}
+        title={path || projectName()} disabled={disabled} onClick={() => pick(path)}>
+        <Icon name={path ? 'folder' : 'layers'} size={18} />
+        <span>{path ? projectName(path, paths) : t("Start from scratch")}
+          <small dir={path ? 'rtl' : undefined}><bdi dir="ltr">{path || t("Use the workspace managed by Cete")}</bdi></small></span>
+        {selected(path) && <Icon name="check" size={16} />}
+      </button>)}
+    {(error || sessions.missingFolder) && <Notice tone="error">{error || t("Folder unavailable. Choose another folder.")}</Notice>}
+  </section>
+}
 
 export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   bot: PublicBotRecord
@@ -22,8 +63,9 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
 }) {
   const id = useId()
   const accessId = id + '-access'
-  const [projects, setProjects] = useState<ProjectRecord[]>([])
-  const [busy, setBusy] = useState(false)
+  const { projects, loadFolders } = sessions
+  const [saving, setSaving] = useState(false)
+  const busy = saving || sessions.switching
   const [error, setError] = useState('')
   const [panel, setPanel] = useState<'recent' | 'notes' | 'extra'>('recent')
   const [value, setValue] = useState('')
@@ -31,9 +73,8 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const [warning, setWarning] = useState<{ preset: AgentPermissionPreset; memberId?: string }>()
   const row = sessions.active
   const project = row?.project
-  const cwd = (project ?? bot).cwd ?? ''
-  const current = projectAt(projects, cwd)
-  const recent = projects.filter(item => item.openedAtMs).sort((a, b) => b.openedAtMs! - a.openedAtMs!).slice(0, 24)
+  const { cwd, recent, paths, selected, open: selectFolder } = folderOptions({ bot, sessions })
+  const current = sessions.missingFolder ? undefined : projectAt(projects, cwd)
   const known = projects.map(item => item.cwd)
   const standing = useStandingPolicy()
   const room = bot.kind === 'room'
@@ -55,13 +96,13 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const run = async (fn: () => Promise<void>) => {
     if (busy) return
     setError('')
-    setBusy(true)
+    setSaving(true)
     try { await fn() }
     catch (e) { setError(e instanceof Error ? e.message : t("Settings not saved")) }
-    finally { setBusy(false) }
+    finally { setSaving(false) }
   }
-  const open = async (path: string) => {
-    await sessions.openProject(path, projectName(path).slice(0, 160))
+  const open = async (path?: string) => {
+    await selectFolder(path)
     close()
   }
   const apply = (permission?: AgentPermissionPreset, memberPermissions?: Record<string, AgentPermissionPreset>, keepOpen = false) => run(async () => {
@@ -77,10 +118,6 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     void apply(undefined, next, true)
   }
   const back = () => { setPanel('recent'); setError(''); setValue(''); setWarning(undefined) }
-  const chooseFolder = () => run(async () => {
-    const dir = await window.ceteDesktop.chooseFolder()
-    if (dir) await open(dir)
-  })
   const notes = () => run(async () => {
     if (!current) return
     const result = await ceteApi.projectNotes({ id: current.id, targetId: bot.id })
@@ -91,7 +128,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
   const chooseMoved = () => run(async () => {
     const dir = await window.ceteDesktop.chooseFolder()
     if (!dir || !current) return
-    setProjects(await ceteApi.listProjects({ action: 'move', id: current.id, cwd: dir }, bot.id))
+    await loadFolders(bot.id, { action: 'move', id: current.id, cwd: dir })
     onMoved()
     close()
   })
@@ -107,43 +144,41 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
     }
     close()
   })
-  const paths = [cwd, ...recent.map(item => item.cwd), bot.cwd ?? '', '']
-    .filter((path, i, all) => all.findIndex(other => folderKey(other) === folderKey(path)) === i)
   const others = saved.copies?.filter(copy => copy.targetId !== bot.id) ?? []
-  const settings = <button type="button" className="cete_menu_row cete_model_settings" onClick={() => {
+  const settings = (label: string) => <button type="button" className="cete_menu_row cete_model_settings" onClick={() => {
     close(); close(accessId); edit()
-  }}><Icon name="settings" size={15} />{t("Advanced")}</button>
+  }}><Icon name="settings" size={15} />{label}</button>
   const warnedMember = warning?.memberId ? agentMembers.find(item => item.id === warning.memberId) : undefined
   return <>
     <button type="button" className="cete_project_access cete_folder_switch" popoverTarget={id}
-      title={cwd || projectName()} aria-label={t("Switch project") + ' · ' + projectName(cwd)}
-      onClick={() => { back(); void ceteApi.listProjects(undefined, bot.id).then(setProjects).catch(() => setProjects([])) }}>
+      title={cwd || projectName()} aria-label={t("Working folder") + ' · ' + projectName(cwd)}
+      onClick={() => { back(); void loadFolders(bot.id).catch(() => setError(t("Unable to load folders"))) }}>
       <Icon name="folder" size={15} /><span>{projectName(cwd, known)}</span><Icon name="chevronDown" size={11} />
     </button>
-    <PickerMenu id={id} label={panel === 'notes' ? t("Project conventions") : panel === 'extra' ? t("Extra") : t("Switch project")}
+    <PickerMenu id={id} label={panel === 'notes' ? t("Project conventions") : panel === 'extra' ? t("Additional folders") : t("Working folder")}
       align="start" onDismiss={back}>
       <div className="cete_project_choices">
         {panel === 'recent' ? <>
-          <button type="button" className="cete_menu_row" disabled={busy} onClick={chooseFolder}><Icon name="plus" size={15} />{t("Open folder…")}</button>
+          <button type="button" className="cete_menu_row" disabled={busy} onClick={() => void run(() => open())}><Icon name="plus" size={15} />{t("Open folder…")}</button>
           {paths.map(path => <div className="cete_project_choice" key={path}>
-            <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={!!project && path === cwd} onClick={() => void run(() => open(path))}>
+            <button type="button" className="cete_menu_row" disabled={busy} aria-pressed={selected(path)} onClick={() => void run(() => open(path))}>
               <Icon name="folder" size={15} /><span>{projectName(path, known)}<small>{path || t("Default Cete-managed folder")}</small></span>
-              {!!project && path === cwd && <Icon name="check" size={14} />}
+              {selected(path) && <Icon name="check" size={14} />}
             </button>
-            {path !== cwd && projectAt(recent, path) && <button type="button" className="cete_menu_row" aria-label={t("Remove from recent projects") + ' · ' + path}
-              onClick={() => void run(async () => setProjects(await ceteApi.listProjects({ action: 'hide', id: projectAt(recent, path)!.id, targetId: bot.id })))}>
+            {!selected(path) && projectAt(recent, path) && <button type="button" className="cete_menu_row" aria-label={t("Remove from recent folders") + ' · ' + path}
+              onClick={() => void run(async () => { await loadFolders(bot.id, { action: 'hide', id: projectAt(recent, path)!.id, targetId: bot.id }) })}>
               <Icon name="close" size={13} /></button>}
           </div>)}
           {current && row?.contextMode !== 'clean' && <button type="button" className="cete_menu_row" onClick={notes} disabled={busy}>
             <Icon name="book" size={15} />{t("Project conventions")}</button>}
           {current && <button type="button" className="cete_menu_row" onClick={chooseMoved} disabled={busy}>
             <Icon name="arrowRight" size={15} />{t("The folder has moved…")}</button>}
-          {project && !row?.draft && <button type="button" className="cete_menu_row" disabled={busy} onClick={() => {
+          {project && (!row?.draft || row.confirmedId) && <button type="button" className="cete_menu_row" disabled={busy} onClick={() => {
             setValue(project.extraCwds?.join('\n') ?? '')
             setPanel('extra')
-          }}><Icon name="folder" size={15} />{t("Extra")}</button>}
-          {!project && <small>{t("Choose a folder to open a separate project session.")}</small>}
-          {settings}
+          }}><Icon name="folder" size={15} />{t("Additional folders")}</button>}
+          {(!row?.draft || row.confirmedId) && <small>{t("Choosing another folder starts a new session.")}</small>}
+          {settings(t("Folder permissions"))}
         </> : <>
           <small>{panel === 'notes' ? t("Shared by every agent and room that works in this project. Does not change access.")
             : t("One absolute path per line. Additional folders are read-only.")}</small>
@@ -251,7 +286,7 @@ export function ProjectPicker({ bot, bots, sessions, edit, onMoved }: {
           })}
         </>}
         {error && <Notice tone="error">{error}</Notice>}
-        {settings}
+        {settings(t("Advanced"))}
       </div>
     </PickerMenu>
   </>

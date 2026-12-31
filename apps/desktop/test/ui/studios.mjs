@@ -1,10 +1,13 @@
 // Drive the real studio workflow with a loopback model. Only the model's replies are scripted.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdir, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { realpathSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { strFromU8, unzipSync } from 'fflate'
+import { studioAvatars } from '@cete/contracts/studios.ts'
 import { openApp } from './app.mjs'
 import { openDock } from './navigation.mjs'
 
@@ -15,12 +18,14 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
   const excerpt = zh ? '同一街区的两支温度计在下午两点分别记录到 28°C 和 31°C。'
     : 'At 2 pm two thermometers on the same block recorded 28°C and 31°C.'
   const report = zh ? '三个门店日订单量均值为 12 单 [D1]。' : 'The three stores averaged 12 orders per day [D1].'
+  let requests = 0
   const phases = []
   const capped = zh ? '比较日订单量。最终报告不超过 8 字。' : 'Compare daily orders. Limit the report to 4 words.'
   let attempts = 0
   const research = []
   const errors = []
   const model = createServer(async (req, res) => {
+    requests++
     const chunks = []
     for await (const chunk of req) chunks.push(chunk)
     const { messages } = JSON.parse(Buffer.concat(chunks))
@@ -78,16 +83,87 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
         await page.setViewportSize({ width: 1360, height: 850 })
       }
     }
-    const start = async (kind, fields) => {
+    const sprites = region => region.locator('.cete_av .cete_px').evaluateAll(nodes => nodes.map(svg => svg.innerHTML))
+    const openStudio = async kind => {
       await shell.locator('.cete_item').first().waitFor()
       await openDock(shell, zh ? '团队模板' : 'Team templates')
-      if (kind === 'analysis') await shot('dock')
-      await wizard.locator('button[data-studio="' + kind + '"]').click()
+      if (kind === 'research' && !requests) {
+        await shot('dock')
+        const search = wizard.getByRole('searchbox')
+        for (const [term, match] of [['Research and analysis', 'research'], ['数据', 'analysis'], ['research', 'research']]) {
+          await search.fill(term)
+          const cards = wizard.locator('.cete_wizard_cards button')
+          assert.equal(await cards.count(), 1, term)
+          assert.equal(await cards.getAttribute('data-studio'), match)
+        }
+        await search.fill('')
+      }
+      const card = wizard.locator('button[data-studio="' + kind + '"]')
+      const pair = await sprites(card)
+      assert.equal(pair.length, 2)
+      assert.notEqual(pair[0], pair[1])
+      await card.click()
+      await wizard.getByRole('button', { name: zh ? '创建群聊' : 'Create room', exact: true }).waitFor()
+      assert.equal(await form.count(), 0)
+      assert.equal(await wizard.locator('.cete_role_toggle').count(), kind === 'research' ? 5 : 3)
+      const members = await sprites(wizard.locator('.cete_role_toggle'))
+      assert.equal(new Set(members).size, studioAvatars[kind].length)
+      assert.ok(pair.every((avatar, i) => avatar === members[i]), 'Card avatars match the first two members')
+      return members
+    }
+    const guided = wizard.getByRole('button', { name: zh ? '单独创建分阶段报告…' : 'Set up a separate guided report…' })
+    const start = async (kind, fields) => {
+      const members = await openStudio(kind)
+      await guided.click()
+      await form.locator('summary').click()
+      assert.deepEqual(await sprites(form.locator('dl')), members)
+      await form.locator('summary').click()
       for (const [name, value] of Object.entries(fields)) await form.locator('[name="' + name + '"]').fill(value)
       await shot(kind)
       await checkNarrow(form, kind)
       await wizard.locator('.cete_btn_primary').click()
       await wizard.waitFor({ state: 'detached' })
+    }
+    const folder = shell.locator('.cete_folder_switch')
+    const project = await mkdtemp(join(realpathSync.native(tmpdir()), 'cete-studio-project-'))
+    try {
+      await app.evaluate(({ dialog }, dir) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+      }, project)
+      for (const kind of ['research', 'analysis']) {
+        await openStudio(kind)
+        if (kind === 'research') {
+          await guided.click()
+          await wizard.getByRole('button', { name: zh ? '返回' : 'Back', exact: true }).click()
+          await guided.waitFor()
+        }
+        await shot(kind + '-team')
+        await checkNarrow(wizard, kind + '-team')
+        const name = await wizard.locator('#cete-wizard-title').innerText()
+        await wizard.locator('.cete_btn_primary').click()
+        await wizard.waitFor({ state: 'detached' })
+        await folder.getByText(zh ? '托管工作区' : 'Managed workspace').waitFor()
+        assert.equal(await progress.count(), 0)
+        const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
+        const room = bots.find(bot => bot.kind === 'room' && bot.name === name)
+        assert.equal(room.roomMode, 'coordinator')
+        assert.equal(room.memberIds.length, kind === 'research' ? 5 : 3)
+        assert.deepEqual(room.memberIds.map(id => bots.find(bot => bot.id === id)?.avatarPreset), studioAvatars[kind])
+        assert.ok(room.memberIds.every(id => bots.find(bot => bot.id === id)?.mode === 'agent'))
+        if (kind === 'research') {
+          await folder.click()
+          await page.getByRole('button', { name: zh ? '打开文件夹…' : 'Open folder…', exact: true }).click()
+          await shell.locator('.cete_folder_switch').and(page.getByTitle(project, { exact: true })).waitFor()
+          await shell.locator('.cete_proj_drawer_toggle').click()
+          const panel = shell.locator('.cete_file_preview')
+          await panel.locator('.cete_panel_title').waitFor()
+          await shot('room')
+          await panel.locator('.cete_preview_bar > .cete_icon_btn').last().click()
+        }
+      }
+      assert.equal(requests, 0, 'Creating rooms and choosing a folder must not call the model')
+    } finally {
+      await rm(project, { recursive: true, force: true })
     }
     await start('analysis', { objective, csv: 'store,orders\nEast,9\nWest,12\nNorth,15', label: 'store', value: 'orders' })
     await state('completed')

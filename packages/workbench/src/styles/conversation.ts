@@ -34,6 +34,7 @@ export const conversationStyles = `
 :root[data-cete-desktop='true']:has(dialog:modal, .cete_backdrop) [data-window-drag] {
   -webkit-app-region: no-drag;
 }
+:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_file_preview > .cete_preview_bar,
 :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview)) .cete_header {
   padding-right: 148px;
 }

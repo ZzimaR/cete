@@ -234,7 +234,7 @@ export function ConversationSidebar({
   const globalRecent = prefs.sessionScope === 'all'
   const visible = sorted.filter(row => botMap.has(row.targetId) && (tag < 0 || row.tags?.some(item => item.color === tag)))
   const listed = (target: string) => orderedSessions(visible, target, sessions.key, sessions.pins, status, prefs, titleFor)
-  const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) => groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit)
+  const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) => groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit, prefs.groupByFolder)
   const selected = bots.find(bot => bot.id === selectedId)
   const recentProjects = treeMode || globalRecent || !selected ? [] : projectsOf(selected, listed(selected.id))
   const recent = globalRecent ? limitSessions(listed('*'), sessions.key, prefs.recentLimit) : recentProjects.flatMap(group => group.shown)
@@ -294,7 +294,7 @@ export function ConversationSidebar({
     const key = (folder: string) => bot.id + '\n' + folder
     return <ProjectSessions bindings={bindings} openMenu={openMenu} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
       titleFor={titleFor} isUnread={isSessionUnread} mark={statusIcon} open={openSession}
-      start={group => startSession(bot.id, group.rows.find(row => row.project && !row.draft)?.id ?? null)}
+      start={group => startSession(bot.id, group.rows.find(row => row.project)?.id ?? null)}
       isFolded={folder => treeExpanded[key(folder)] === false}
       toggle={folder => toggleTreeExpanded(key(folder), treeExpanded[key(folder)] !== false)} />
   }

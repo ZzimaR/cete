@@ -1,5 +1,7 @@
 export const zhAgent: Record<string, string> = {
-  "{count} stages": "{count} 个阶段",
+  "Discuss ideas with Moby, Orca and Lumi": "和 Moby、Orca、Lumi 讨论想法",
+  "Start from scratch or pick a project folder below the chat box. Send a message to start work.": "可以从零开始，也可以在群聊输入框下方选择项目文件夹。发消息后团队才开始工作。",
+  "Set up a separate guided report…": "单独创建分阶段报告…",
   "Choose a file up to 12 MB.": "文件不能超过 12 MB。",
   "Couldn’t read the file. Choose it again.": "无法读取文件，请重新选择。",
   "Source {number}": "资料 {number}",

@@ -65,7 +65,8 @@ export interface SessionProjectGroup {
 }
 
 /** Sessions without a project come first. Projects follow in the order of their first session. */
-export function groupByProject(ordered: readonly WorkSession[], home: string, selected: string, limit: number): SessionProjectGroup[] {
+export function groupByProject(ordered: readonly WorkSession[], home: string, selected: string, limit: number, grouped = true): SessionProjectGroup[] {
+  if (!grouped) return ordered.length ? [{ key: '', cwd: home, rows: [...ordered], shown: limitSessions(ordered, selected, limit) }] : []
   const groups = new Map<string, { cwd: string; rows: WorkSession[] }>()
   for (const row of ordered) {
     const cwd = row.project ? row.project.cwd : home

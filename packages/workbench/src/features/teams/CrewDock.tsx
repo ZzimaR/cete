@@ -1,7 +1,8 @@
 import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { starters, type StarterId } from '@cete/contracts/starters.ts'
-import { studioCatalog, studioStages, type StudioKind } from '@cete/contracts/studios.ts'
+import { teamAliases } from '@cete/contracts/teams.ts'
+import { studioAvatars, studioCatalog, type StudioKind } from '@cete/contracts/studios.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import type { CollabTaskRecord, PublicBotRecord, TeamDraft } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -11,7 +12,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
-import { displayBotDescription, displayRosterName, displayTaskMessage, displayTaskObjective, getLocale, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, displayTaskMessage, displayTaskObjective, getLocale, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teamBrief, teams, type CategoryId, type RoleId } from './role-library.ts'
 
 // Show a mix of specialties before the full catalog, preserving order within filters.
@@ -43,6 +44,13 @@ function Pier({ bots, stateFor }: { bots: PublicBotRecord[]; stateFor: BotStateF
       <PixelSprite presetId={spriteFor(bot.avatarPreset, bot.id)!} size={24} state={stateFor(bot.id).state} animate={working(bot)} />
     </span>)}
   </div>
+}
+
+function TeamAvatars({ presets }: { presets: readonly string[] }) {
+  return <span className="cete_dock_pair" aria-hidden="true">
+    {presets.slice(0, 2).map((preset, index) =>
+      <BotAvatar key={index} seed={preset} preset={preset} letter="" size={23} />)}
+  </span>
 }
 
 function roleIndex(id: RoleId) {
@@ -108,32 +116,36 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { list.current?.scrollTo(0, 0) }, [category, query, single, Boolean(mine)])
   const words = query.trim().toLowerCase().split(/\s+/)
-  const matches = (id: CategoryId, values: string[]) => {
+  const matches = (id: CategoryId, values: string[], team?: keyof typeof teamAliases) => {
     if (category !== 'all' && category !== id) return false
     const label = categories.find(entry => entry.id === id)!.label
-    const text = [label, ...values].flatMap(value => [value, t(value)]).join(' ').toLowerCase()
+    const names = team ? Object.entries(teamAliases[team] ?? {}).flat() : []
+    // A shared category such as Data & research must not make both studios match every research query.
+    if ([label, t(label)].some(value => value.toLowerCase() === query.trim().toLowerCase())) return true
+    const text = [...(single ? [label] : []), ...names, ...values].flatMap(value => [value, t(value)]).join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
   const studios = single ? [] : (Object.keys(studioCatalog) as StudioKind[]).filter(kind =>
-    matches('research', Object.values(studioCatalog[kind]).flatMap(spec => [spec.name, spec.description, ...spec.roles.map(([name]) => name)]))
+    matches('research', Object.values(studioCatalog[kind]).flatMap(spec => [spec.name, spec.description, ...spec.roles.map(([name]) => name)]), kind)
   ).map(kind => {
     const spec = studioCatalog[kind][getLocale()]
-    return <button key={kind} type="button" data-studio={kind} disabled={disabled} onClick={() => openStudio(kind)}>
-      <span className="cete_studio_symbol"><Icon name={kind === 'research' ? 'book' : 'chart'} size={21} /></span>
+    return <button key={kind} type="button" data-studio={kind} title={spec.roles.map(([name]) => name).join(' · ')}
+      disabled={disabled} onClick={() => openStudio(kind)}>
+      <TeamAvatars presets={studioAvatars[kind]} />
       <span className="cete_dock_copy"><strong>{spec.name}</strong><span>{spec.description}</span></span>
-      <small>{t('{count} stages', { count: studioStages[kind] })}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   })
-  // What was added already is under the user's own agents.
-  const presets = starters.filter(item => single === !('members' in item) && !bots.some(bot => bot.id === item.id) &&
-    matches(item.category, [item.name, item.description, item.label])).map(item => {
-    const access = 'mode' in item ? item.mode === 'agent' ? t('Tool access') : t('Chat only') : t('{count} agents', { count: item.members.length })
+  // Keep the shared council here. Older starter IDs still open from history and onboarding.
+  const presets = starters.filter(item => (single ? !('members' in item) : item.id === 'room-council') &&
+    !bots.some(bot => bot.id === item.id) &&
+    matches(item.category, [item.name, item.description, item.label], item.id === 'room-council' ? item.id : undefined)).map(item => {
+    const agent = 'mode' in item
     return <button key={item.id} type="button" data-starter={item.id} disabled={disabled} onClick={() => openStarter(item.id)}>
       <BotAvatar seed={item.id} preset={item.avatar} letter={item.name[0]!} size={40} />
-      <span className="cete_dock_copy"><strong>{t(item.name)}<i>{t(item.label)}</i></strong>
-        <span>{t(item.description)}</span></span>
-      <small>{access}</small>
+      <span className="cete_dock_copy"><strong>{displayBotName(item.id, item.name)}{agent && <i>{t(item.label)}</i>}</strong>
+        <span>{agent ? t(item.description) : t('Discuss ideas with Moby, Orca and Lumi')}</span></span>
+      {agent && <small>{item.mode === 'agent' ? t('Tool access') : t('Chat only')}</small>}
       <Icon name="chevronRight" size={15} />
     </button>
   })
@@ -149,18 +161,17 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       <Icon name="chevronRight" size={15} />
     </button>
   }) : teams.filter(team => matches(team.category,
-    [team.title, team.goal, team.agreement, ...team.ids.flatMap(id => {
+    [team.title, team.en.title, team.goal, team.en.goal, ...team.ids.flatMap(id => {
       const brief = teamBrief(team, id)
-      return brief?.name ? [brief.name, brief.description] : roleIndex(id)
-    })])).map(team => {
+      if (brief?.name) return [brief.name, brief.description]
+      // Supporting roles are shared across teams, e.g. a researcher also checks video scripts.
+      return specialties[id].category === team.category ? roleIndex(id) : []
+    })], team.id)).map(team => {
     const members = team.ids.map(id => t(teamBrief(team, id)?.name ?? ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
-    return <button key={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
+    return <button key={team.id} data-team={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
       onClick={() => preview(makeTeam(team), undefined, 'example' in team ? t(team.example) : undefined)}>
-      <span className="cete_dock_pair" aria-hidden="true">
-        {team.ids.slice(0, 2).map(id => <BotAvatar key={id} seed={id} preset={specialties[id].avatar} letter="" size={23} />)}
-      </span>
+      <TeamAvatars presets={team.ids.map(id => specialties[id].avatar)} />
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
-      <small>{t('{count} agents', { count: team.ids.length })}</small>
       <Icon name="chevronRight" size={15} />
     </button>
   })
@@ -188,7 +199,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       </select>
     </div>
     <div className="cete_dock_list" ref={list}>
-      {mine || <div className="cete_wizard_cards">{butler}{studios}{presets}{results}</div>}
+      {mine || <div className="cete_wizard_cards" data-teams={!single}>{butler}{single && presets}{results}{studios}{!single && presets}</div>}
       {!mine && !butler && !presets.length && !studios.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
         {single ? t('No matching agents') : t('No matching teams')}
