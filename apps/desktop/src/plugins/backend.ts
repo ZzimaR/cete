@@ -79,7 +79,12 @@ export async function startBackend(entry: string, installed: Omit<Installed, 'vi
   function request(method: string, ...args: unknown[]) {
     if (stopped) throw Error('Plugin stopped')
     const { port1, port2 } = new MessageChannel()
-    worker.postMessage({ port: port2, method, args }, [port2])
+    try { worker.postMessage({ port: port2, method, args }, [port2]) }
+    catch (error) {
+      port1.close()
+      port2.close()
+      throw error
+    }
     return port1
   }
   async function call<M extends keyof BackendCalls>(method: M, ...args: Parameters<BackendCalls[M]>): Promise<ReturnType<BackendCalls[M]>> {
@@ -118,8 +123,10 @@ export async function startBackend(entry: string, installed: Omit<Installed, 'vi
   else pkg.transport = {
     path: path!,
     checkSession: session => session.controller.signal.throwIfAborted(),
-    async *stream({ signal, ...input }, model, send, _parse, session, options) {
+    async *stream({ signal, tools, ...rest }, model, send, _parse, session, options) {
       signal?.throwIfAborted()
+      // The local tool registry also stores executors and renderers. Only send model-facing data.
+      const input = { ...rest, tools: tools?.map(({ name, description, parameters }) => ({ name, description, parameters })) }
       const port = request('stream', { input, model, options, retryAt: session.retryAt })
       const queue: StreamEvent[] = []
       let next = Promise.withResolvers<void>()
