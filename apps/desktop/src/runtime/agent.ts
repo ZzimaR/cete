@@ -97,7 +97,7 @@ export function builtInTools(cwd: string, shell: Shell, ripgrep: string) {
   const work = { owner: { targetId: '', botId: '', resumable: false }, hold() {}, keepAlive: <T>(value: Promise<T>) => value }
   return [
     ...workspaceTools(scope, never, () => false), ...searchTools(scope, ripgrep),
-    ...shellTools({ shell, commands: new Commands(), scope, permits: () => false, approve: never, work, finished() {} }), ...webTools(never),
+    ...shellTools({ shell, ripgrep, commands: new Commands(), scope, permits: () => false, approve: never, work, finished() {} }), ...webTools(never),
     subagentTool({ hold() {}, emit() {}, signal: AbortSignal.abort(), open() { throw Error('Not available') } }),
   ].map(({ name, description }) => ({ name, description }))
 }
@@ -106,7 +106,8 @@ export function builtInTools(cwd: string, shell: Shell, ripgrep: string) {
 export function localAgents(llm: ModelStream, approve: Approve, limit: () => number, options: LocalAgentOptions = {}) {
   return { async create({ sessionId, meta, agentOptions, signal, setup }: AgentOptions) {
     signal.throwIfAborted()
-    const session: { policy: DesktopPolicy } = { policy: meta.cetePermission ?? options.defaultPolicy?.() ?? defaultDesktopPolicy }
+    const standingPolicy = () => options.defaultPolicy?.() ?? defaultDesktopPolicy
+    const session: { policy: DesktopPolicy } = { policy: meta.cetePermission ?? standingPolicy() }
     const abort = new AbortController()
     const active = AbortSignal.any([signal, abort.signal])
     const events = new EventEmitter()
@@ -117,11 +118,12 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     const { terminal } = options
     const owner = meta.ceteTurn ?? { targetId: sessionId, botId: '', resumable: false }
     const canChange = () => scope.canWrite && grantsWrite(session.policy)
+    const webPolicy = () => grants?.webPermission === 'default' ? standingPolicy() : grants?.webPermission ?? session.policy
     const authorize: Approve = async (request, signal) => {
       signal.throwIfAborted()
       const requested = grants
       if (requested?.current && !requested.current()) throw Error('工作区权限已变动，请重新发起操作。')
-      const action = desktopApproval(session.policy, request)
+      const action = desktopApproval(request.kind === 'web' ? webPolicy() : session.policy, request)
       if (action !== 'ask') return action === 'allow'
       const allowed = await approve(request, signal)
       return allowed && requested === grants && (requested?.current?.() ?? true)
@@ -176,7 +178,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     let instructions = projectInstructions(scope)
     const background = (explore = false) => [
       '[Workspace folders] Follow explicit folder references in this message first, then clear task context. Otherwise default to Primary. If multiple projects fit a specific request, inspect them and ask only if the target is still ambiguous. A reference does not change permissions. Relative paths use the primary folder. For other folders use absolute paths. The most specific folder controls access. Never bypass approval or role restrictions.\n' + scope.description,
-      permissionHint(session.policy, explore),
+      permissionHint(session.policy, explore, webPolicy()),
       instructions,
     ].filter(Boolean)
 
@@ -205,7 +207,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
         return [
           ...workspaceTools(scope, authorize, canChange),
           ...(options.ripgrep ? searchTools(scope, options.ripgrep) : []),
-          ...(terminal ? shellTools({ ...terminal, scope, permits: registry.permits, approve: authorize, work, finished }) : []),
+          ...(terminal ? shellTools({ ...terminal, ripgrep: options.ripgrep, scope, permits: registry.permits, approve: authorize, work, finished }) : []),
         ].map(registry.register)
       }
       // A running tool keeps its original scope until it settles, including time spent awaiting approval.
@@ -218,7 +220,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
         for (const remove of unbind) remove()
         scope = updated
         grants = next
-        session.policy = next.permission ?? options.defaultPolicy?.() ?? defaultDesktopPolicy
+        session.policy = next.permission ?? standingPolicy()
         instructions = projectInstructions(scope)
         unbind = bindFolders()
       }
@@ -268,6 +270,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
           harness: acpHarness,
           modelId,
           cwd: scope.folders[0]!,
+          scope, permits: tools.permits,
           sessionId,
           policy: session.policy,
           signal: active,

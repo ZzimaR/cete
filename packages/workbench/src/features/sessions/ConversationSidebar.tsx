@@ -254,7 +254,9 @@ export function ConversationSidebar({
   const agentTile = botMap.get(lastAgent) ?? soloBots[0]
   // After the title, so titles start on the same line. A draft says so where the time would be.
   const statusIcon = (row: WorkSession, size: number) => row.archivedAtMs !== undefined ? <Icon name="archive" size={size} />
-    : sessions.pins.has(row.id) ? <Icon name="pin" size={size} /> : null
+    : sessions.pins.has(row.id) ? <span className="cete_session_pin" title={t("Pinned session")} role="img" aria-label={t("Pinned session")}>
+      <Icon name="pin" size={size} />
+    </span> : null
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
   const dragProps = (bot: PublicBotRecord): React.HTMLAttributes<HTMLElement> & { 'data-drop'?: string } => {
     const position = (e: React.DragEvent) => {

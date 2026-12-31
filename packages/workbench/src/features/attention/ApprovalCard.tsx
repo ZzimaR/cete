@@ -85,7 +85,8 @@ export function ApprovalCard({ item, bot, here, more = 0, onOpen, decide }: {
         {more > 0 && <small>{t("Waiting behind this: {count}", { count: more })}</small>}
         <button type="button" className="cete_btn cete_btn_sm cete_btn_subtle" disabled={busy} onClick={() => void answer('deny')}>{t("Deny")}</button>
         {item.canRemember && <button type="button" className="cete_btn cete_btn_sm" disabled={busy} title={rememberTitle}
-          onClick={() => void answer('allow-session')}>{item.rememberFor === undefined || item.rememberFor.length > 40 ? t("Allow for this session")
+          onClick={() => void answer('allow-session')}>{item.rememberFor === undefined ? t("Allow for this session")
+            : item.rememberFor === item.detail ? t("Allow this exact command in this session")
             : t("Allow {command} in this session", { command: item.rememberFor })}</button>}
         <button type="button" className={item.truncated ? 'cete_btn cete_btn_sm cete_btn_danger' : 'cete_btn cete_btn_sm cete_btn_primary'} disabled={busy} onClick={() => void answer('allow')}>
           {item.truncated ? t("Allow anyway") : t("Allow once")}

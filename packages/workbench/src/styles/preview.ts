@@ -6,6 +6,7 @@ export const previewStyles = `
   background: var(--cete-canvas); border-left: 1px solid var(--cete-line);
   container: preview / inline-size;
 }
+.cete_file_preview[hidden] { display: none; }
 .cete_inspector_content:not([hidden]) { display: contents; }
 .cete_file_preview > .cete_preview_bar { flex: none; }
 /* Every section starts with the same quiet row, and headings inside it look like those in the sidebar. */
@@ -169,10 +170,10 @@ export const previewStyles = `
 .cete_file_doc .cete_md :is(ul,ol) { padding-left: 22px; }
 .cete_file_preview[data-wide=true] { position: absolute; inset: 0; width: 100%; z-index: 31; }
 .cete_file_preview[data-wide=true] .cete_preview_grip { display: none; }
-.cete_main:has(+ .cete_file_preview[data-wide=true]) { visibility: hidden; }
+.cete_main:has(+ .cete_file_preview:not([hidden])[data-wide=true]) { visibility: hidden; }
 /* Too narrow for two columns, so the panel takes the place of the conversation until it is closed. */
 @container inspect (max-width: 790px) {
-  .cete_main:has(+ .cete_file_preview) { visibility: hidden; }
+  .cete_main:has(+ .cete_file_preview:not([hidden])) { visibility: hidden; }
   .cete_file_preview .cete_preview_grip { display: none; }
   .cete_file_preview, .cete_file_preview[data-wide=true] { position: absolute; inset: 0; width: 100%; border-left: 0; z-index: 31; }
   .cete_file_preview .cete_file_expand { display: none; }

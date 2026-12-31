@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore, registerCeteTools } from '../lib/test-runtime.mjs'
 import { testTempDir, trackDisposable } from '../../../test/fixtures/cleanup.ts'
@@ -158,6 +158,35 @@ for (const permission of desktopPolicies) test(`desktop project grants and restr
   assert.deepEqual(f.approvals, permission === 'workspace-write' ? ['create'] : [])
   const reply = f.store.readAllMessages({ targetId: f.bot.id, sessionId: session.id }).at(-1)!
   assert.deepEqual(reply.steps!.map(step => step.status), [permission === 'read-only' ? 'error' : 'done', 'error', 'error', 'error'])
+})
+
+test('Auto room members can read references and edit writable roots without approval', async t => {
+  const other = realpathSync.native(testTempDir(t, 'cete-reference-'))
+  const f = scripted(t, (_input, index) => index ? { text: 'done' } : { calls: [
+    ['read', { file_path: join(other, 'notes.md') }],
+    ['write', { file_path: 'result.md', content: 'done' }],
+    ['write', { file_path: join(other, 'notes.md'), content: 'blocked' }],
+    ['read', { file_path: join(other, '.env') }],
+  ] })
+  writeFileSync(join(other, 'notes.md'), 'ref')
+  writeFileSync(join(other, '.env'), 'private')
+  const room = f.store.saveBot({ name: 'Team', kind: 'room', memberIds: [f.bot.id], roomMode: 'once' })
+  const session = f.store.createSession(room.id, { title: 'Task', workspace: { cwd: f.cwd, extraCwds: [other], writeCwds: [f.cwd] },
+    memberPermissions: { [f.bot.id]: 'auto' } })
+  const run = () => f.runtime.ask({ botIdOrName: room.id, sessionId: session.id, text: '@Worker Check' })
+  await run()
+  const reply = f.store.readAllMessages({ targetId: room.id, sessionId: session.id }).at(-1)!
+  assert.deepEqual(reply.steps!.map(step => step.status), ['done', 'done', 'error', 'error'])
+  assert.deepEqual(f.approvals, [])
+  assert.equal(readFileSync(join(f.cwd, 'result.md'), 'utf8'), 'done')
+  assert.equal(readFileSync(join(other, 'notes.md'), 'utf8'), 'ref')
+  f.store.configureSession(room.id, session.id, { workspace: { cwd: f.cwd, extraCwds: [other], writeCwds: [] } })
+  await run()
+  assert.match(f.inputs.at(-1)!.system!, /Web tools: allow/)
+  assert.ok(!f.inputs.at(-1)!.tools?.some(tool => tool.name === 'write'))
+  f.store.configureSession(room.id, session.id, { permission: 'read-only' })
+  await run()
+  assert.match(f.inputs.at(-1)!.system!, /Web tools: ask/)
 })
 
 test('an agent without a choice of its own follows the default permission', async t => {

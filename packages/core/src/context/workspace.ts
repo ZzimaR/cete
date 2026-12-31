@@ -66,6 +66,8 @@ export function folderGrants(store: CeteStore, workspace: ReturnType<typeof reso
   const writeCwds = effective === 'read-only' ? [] : managed ? [workspace.cwd, ...folders.writeCwds] : folders.writeCwds
   return {
     permission: writeCwds.length ? effective : 'read-only' as const,
+    // Read-only folders restrict local changes, not an Auto member's public web searches.
+    webPermission: effective ?? 'default' as const,
     role: speaker.name, roleId: speaker.id, room: room?.name, managed, cwd: workspace.cwd,
     extraCwds: workspace.extraCwds,
     writeCwds,

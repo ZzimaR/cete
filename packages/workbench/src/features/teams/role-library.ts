@@ -45,10 +45,12 @@ export function teamBrief(team: TeamPreset, id: RoleId) {
 }
 
 export function makeTeam(team: TeamPreset): TeamDraft {
+  const modes: Partial<Record<RoleId, Role['mode']>> | undefined = 'roleModes' in team ? team.roleModes : undefined
   return {
     name: t(team.title), description: t(team.goal), channelMemory: t(team.agreement),
     roles: team.ids.map(id => {
       const role = makeRole(id)
+      role.mode = modes?.[id] ?? role.mode
       const brief = teamBrief(team, id)
       return brief ? { ...role, name: brief.name ? t(brief.name) : role.name,
         description: t(brief.description), systemPrompt: t(brief.prompt) } : role

@@ -739,7 +739,7 @@ async function start() {
   refreshSystemMenus()
   const settings = preferences.publicSettings()
   if (settings.startAtLogin && !unseen) openAtLogin(true, false)
-  if (!developmentProfile) claimShortcut()
+  claimShortcut(!!developmentProfile)
   memory = new WindowMemory(app.getPath('userData'))
   const main = screen.getPrimaryDisplay()
   const { maximized, ...bounds } = placeWindow(memory.value,

@@ -35,12 +35,12 @@ export const conversationStyles = `
   -webkit-app-region: no-drag;
 }
 :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_file_preview > .cete_preview_bar,
-:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview)) .cete_header {
+:root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview:not([hidden]))) .cete_header {
   padding-right: 148px;
 }
 /* Keep all conversation actions reachable below the native window buttons. */
 @container conversation (max-width: 450px) {
-  :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview)) .cete_header:has(> .cete_session_strip) {
+  :root[data-cete-desktop='true']:not([data-cete-mac='true']) .cete_inspect:not(:has(> .cete_file_preview:not([hidden]))) .cete_header:has(> .cete_session_strip) {
     flex-direction: column;
     align-items: stretch;
     gap: 0;

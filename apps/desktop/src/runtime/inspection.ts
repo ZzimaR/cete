@@ -4,6 +4,7 @@ import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { parseCommand, textView, type ShellName } from './command-line.ts'
 import { listFolder, READ_LIMIT, textFile } from './files.ts'
 import { gitView, prepareGit } from './git-view.ts'
+import { findFiles, searchText } from './search.ts'
 import type { WorkspaceScope } from './workspace.ts'
 
 interface InspectionContext {
@@ -11,9 +12,10 @@ interface InspectionContext {
   permits(name: string): boolean
   cwd: string
   signal: AbortSignal
+  ripgrep?: string
 }
 
-type Source = () => Promise<string>
+type Source = () => Promise<string | { text: string; exitCode: number }>
 
 function listing(stage: readonly string[], shell: ShellName) {
   const name = shell === 'pwsh' ? stage[0]!.toLowerCase() : stage[0]!
@@ -32,32 +34,129 @@ function listing(stage: readonly string[], shell: ShellName) {
 const changesFolder = (stage: readonly string[], shell: ShellName) => stage.length === 2 && !stage[1]!.startsWith('-') &&
   (stage[0] === 'cd' || (shell === 'pwsh' && /^set-location$/i.test(stage[0]!)))
 
+function selectString(args: string[]) {
+  let path: string | undefined
+  let pattern: string | undefined
+  let literal = false
+  let ignoreCase = true
+  while (args.length) {
+    const option = args.shift()!.toLowerCase()
+    if (option === '-simplematch') literal = true
+    else if (option === '-casesensitive') ignoreCase = false
+    else if (!args[0] || args[0].startsWith('-')) return
+    else if ((option === '-path' || option === '-literalpath') && !path) path = args.shift()
+    else if (option === '-pattern' && !pattern) pattern = args.shift()
+    else return
+  }
+  if (!pattern || !path || /[*?\[\]]/.test(path)) return
+  return { kind: 'text' as const, pattern, paths: [path], literal, ignoreCase }
+}
+
+function textSearch([name, ...args]: string[], shell: ShellName) {
+  if (shell === 'pwsh' && name?.toLowerCase() === 'select-string') return selectString(args)
+  if (name === 'find' && shell === 'bash') {
+    const path = args[0]?.startsWith('-') ? '.' : args.shift()
+    if (!path || args.shift() !== '-type' || args.shift() !== 'f') return
+    if (args.length && (args.length !== 2 || !['-name', '-iname'].includes(args[0]!) || !args[1] || /[\\/]/.test(args[1]))) return
+    return { kind: 'files' as const, path, pattern: args[1] ?? '**/*', ignoreCase: args[0] === '-iname' }
+  }
+  if (name !== 'rg' && name !== 'grep') return
+  const flags = new Set<string>()
+  const supported = name === 'rg' ? /^-[nFiSH]+$/ : /^-[nFirREHI]+$/
+  const paths: string[] = []
+  let files = false
+  let include: string | undefined
+  let pattern: string | undefined
+  let positional = false
+  while (args.length) {
+    const arg = args.shift()!
+    if (positional || !arg.startsWith('-')) {
+      if (arg.startsWith('-') && (files || pattern !== undefined)) return
+      if (files || pattern !== undefined) paths.push(arg)
+      else pattern = arg
+    } else if (arg === '--') positional = true
+    else if (arg === '-e' && pattern === undefined && args.length) pattern = args.shift()
+    else if (name === 'rg' && arg === '--files') files = true
+    else if (name === 'rg' && (arg === '-g' || arg === '--glob' || arg.startsWith('--glob='))) {
+      if (include) return
+      include = arg === '--glob' || arg === '-g' ? args.shift() : arg.slice(7)
+      if (!include || /^[!-]/.test(include)) return
+    } else if (supported.test(arg)) {
+      for (const flag of arg.slice(1)) flags.add(flag)
+    } else if (arg === '--ignore-case') flags.add('i')
+    else if (arg === '--fixed-strings') flags.add('F')
+    else if (name === 'rg' && arg === '--smart-case') flags.add('S')
+    else if (name === 'rg' && (arg === '--hidden' || arg === '--no-heading')) continue
+    else if (name === 'grep' && arg === '--recursive') continue
+    else if (arg !== '--line-number' && arg !== '--with-filename') return
+  }
+  if (files) {
+    if (flags.size || pattern !== undefined || paths.length > 1) return
+    return { kind: 'files' as const, pattern: include ?? '**/*', path: paths[0] ?? '.', ignoreCase: false }
+  }
+  if (!pattern || (include && /[\\/]/.test(include)) || paths.length > 20 || (flags.has('S') && flags.has('i'))) return
+  return { kind: 'text' as const, pattern, include, paths,
+    literal: flags.has('F'), ignoreCase: flags.has('i'), smartCase: flags.has('S') }
+}
+
 /**
  * Work out a command that only looks at the workspace, and answer it with the file tools and Git. The user's
  * shell never sees it, so it needs no approval. Gives nothing for every other command, which then has to ask.
  */
-export async function inspect(command: string, shell: ShellName, { scope, permits, cwd, signal }: InspectionContext) {
+export async function inspect(command: string, shell: ShellName, { scope, permits, cwd, signal, ripgrep }: InspectionContext) {
   const pipelines = parseCommand(command, shell)
   if (!pipelines) return
   const allow = (tool: string) => {
     if (!permits(tool)) throw Error('未授权的工具。')
   }
 
-  const source = async (stage: string[]): Promise<Source | undefined> => {
+  const source = async (stage: string[], rest: string[][]): Promise<Source | undefined> => {
     const folder = cwd
     const git = gitView(stage)
     if (git) {
+      if (git.command === 'grep') {
+        allow('read')
+        allow('grep')
+      }
       // Without the reading tool this stays an ordinary command that the user may still approve.
       const run = permits('read') ? await prepareGit(git, scope, folder, signal).catch(() => undefined) : undefined
       signal.throwIfAborted()
       return run && (async () => {
         const output = await run().catch(error => {
-          if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return { stdout: error.stdout as Buffer }
-          throw Error(error.stderr?.toString().trim() || 'Git 没有完成。请缩小范围后再试。')
+          if (git.command === 'grep' && error.code === 1 && !error.stderr?.length) return { stdout: Buffer.alloc(0) }
+          if (git.command === 'grep' || error.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+            throw Error(error.stderr?.toString().trim() || 'Git 没有完成。请缩小范围后再试。')
+          }
+          return { stdout: error.stdout as Buffer }
         })
         const text = output.stdout.toString('utf8')
+        if (git.command === 'grep') return { text, exitCode: text ? 0 : 1 }
         return git.command === 'remote' ? text.replace(/:\/\/[^/@\s]+@/g, '://[REDACTED]@') : text
       })
+    }
+    const search = textSearch(stage, shell)
+    if (search?.kind === 'files' && ripgrep) {
+      const filter = rest[0] && textSearch(rest[0], shell)
+      if (filter) {
+        if (filter.kind !== 'text' || filter.paths.length || ('include' in filter && filter.include)) return
+        rest.shift()
+      }
+      return async () => {
+        allow('glob')
+        if (filter) allow('grep')
+        const files = await findFiles(scope, ripgrep, resolve(folder, search.path), search.pattern, signal, filter, search.ignoreCase)
+        return { text: files.join('\n'), exitCode: files.length ? 0 : 1 }
+      }
+    }
+    if (search?.kind === 'text' && ripgrep) return async () => {
+      allow('grep')
+      allow('read')
+      const results = []
+      for (const path of search.paths.length ? search.paths : ['.']) {
+        results.push(await searchText(scope, ripgrep, { ...search, path: resolve(folder, path) }, signal))
+      }
+      const hits = results.filter(result => result.matched)
+      return { text: hits.map(hit => hit.text).join('\n\n'), exitCode: hits.length ? 0 : 1 }
     }
     const list = listing(stage, shell)
     if (list) return async () => {
@@ -86,11 +185,16 @@ export async function inspect(command: string, shell: ShellName, { scope, permit
       steps.push({ after, run: async () => '' })
       continue
     }
+    const read = await source(first!, rest)
+    if (!read) return
     const filters = rest.map(stage => textView(stage, shell))
     if (filters.some(filter => !filter || filter.files.length)) return
-    const read = await source(first!)
-    if (!read) return
-    steps.push({ after, run: async () => filters.reduce((text, filter) => filter!.change(text), redactSecrets(await read())) })
+    steps.push({ after, run: async () => {
+      const result = await read()
+      const text = typeof result === 'string' ? result : result.text
+      return { text: filters.reduce((value, filter) => filter!.change(value), redactSecrets(text)),
+        exitCode: typeof result === 'string' || filters.length ? 0 : result.exitCode }
+    } })
   }
 
   return async () => {
@@ -99,8 +203,9 @@ export async function inspect(command: string, shell: ShellName, { scope, permit
     for (const { after, run } of steps) {
       if (failed && after === '&&') continue
       try {
-        output.push((await run()).replace(/\n$/, ''))
-        failed = false
+        const result = await run()
+        output.push((typeof result === 'string' ? result : result.text).replace(/\n$/, ''))
+        failed = typeof result !== 'string' && result.exitCode !== 0
       } catch (error) {
         signal.throwIfAborted()
         if (steps.length === 1) throw error

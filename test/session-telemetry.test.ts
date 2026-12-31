@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ReplyTelemetry, providerUsage } from '../packages/core/src/turns/telemetry.ts'
 import { SessionHistory, type HistoryIO } from '../packages/core/src/sessions/history.ts'
-import { generationRate, summarizeUsage } from '../packages/contracts/src/sessions/telemetry.ts'
+import { summarizeUsage } from '../packages/contracts/src/sessions/telemetry.ts'
 import type { MessageRecord } from '../packages/contracts/src/types.ts'
 import { CeteStore, CeteRuntime, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
@@ -29,7 +29,6 @@ test('tool loops sum usage while measuring the last prompt and only observed gen
   const usage = turn.result(4096)
   assert.deepEqual(usage, { inputTokens: 141, cacheReadTokens: 104, cacheWriteTokens: 7, outputTokens: 32,
     contextTokens: 77, contextWindow: 4096, generatedTokens: 20, generationMs: 500 })
-  assert.equal(generationRate(usage), 40)
 })
 
 test('missing counters and buffered streams stay unknown', () => {
@@ -37,10 +36,10 @@ test('missing counters and buffered streams stay unknown', () => {
   assert.equal(turn.result(), undefined)
   turn.delta(1)
   turn.finish({ inputTokens: 40, cacheReadTokens: 15, outputTokens: 2 })
-  assert.equal(generationRate(turn.result()), undefined)
+  assert.equal(turn.result()?.generationMs, undefined)
   turn.delta(500); turn.delta(501)
   turn.finish({ inputTokens: 20, outputTokens: 5 })
-  assert.equal(generationRate(turn.result()), undefined)
+  assert.equal(turn.result()?.generatedTokens, undefined)
   assert.equal(turn.result()?.cacheReadTokens, undefined)
   turn.finish()
   assert.equal(turn.result()?.contextTokens, undefined)

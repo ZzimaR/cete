@@ -28,13 +28,24 @@ export function SessionActions({ row, sessions, rename, busy }: {
   row: WorkSession; sessions: WorkSessions; rename?: () => void; busy?: boolean
 }) {
   const id = row.legacy ? row.targetId : row.id
+  const pinned = sessions.pins.has(row.id)
   const request = (kind: NonNullable<WorkSessions['operation']>['kind']) => () => sessions.setOperation({ row, kind })
   return <div role="group">
-    {!row.draft && <MenuItem icon="pin" onClick={() => sessions.pin(row.id)}>
-      {sessions.pins.has(row.id) ? t("Unpin") : t("Pin")}</MenuItem>}
+    {!row.draft && <MenuItem icon="pin" hint={pinned ? undefined : t("Keep this session at the top of its list.")}
+      onClick={() => sessions.pin(row.id)}>{pinned ? t("Unpin session") : t("Pin session")}</MenuItem>}
     <MenuItem icon="edit" disabled={row.id === sessions.key && sessions.pending} onClick={rename ?? request('rename')}>{t("Rename session")}</MenuItem>
     {!row.draft && <>
-      <MenuItem icon="grid" onClick={request('tags')}>{t("Color tags")}</MenuItem>
+      <div className="cete_session_tag_choices" role="group" aria-label={t("Color tags")}>
+        {colorNames.map((color, index) => {
+          const tag = row.tags?.find(item => item.color === index)
+          const label = tag?.name || t(color)
+          return <button type="button" className="cete_icon_btn" key={color} role="menuitemcheckbox" aria-checked={!!tag}
+            aria-label={label} title={label} disabled={busy} onClick={() => sessions.setOperation({ row, kind: 'tags', color: index })}>
+            <span aria-hidden="true"><Dot color={index} title={label} /></span>
+          </button>
+        })}
+      </div>
+      <MenuItem icon="edit" onClick={request('tags')}>{t("Edit tag names…")}</MenuItem>
       {!!row.messageCount && !row.archivedAtMs && <MenuItem icon="mail" onClick={() => toggleUnread(id)}>
         {manuallyUnread(id) ? t("Mark read") : t("Mark as unread")}</MenuItem>}
       <MenuItem icon="moon" onClick={request('mute')}>{row.muted ? t("Unmute") : t("Mute notifications")}</MenuItem>
@@ -72,18 +83,22 @@ async function exportSession(row: WorkSession, format: 'md' | 'json', reasoning:
 export function SessionOperation({ sessions, open, error }: {
   sessions: WorkSessions; open: (row: WorkSession) => void; error: (text: string) => void
 }) {
-  const { kind, row } = sessions.operation!
+  const { kind, row, color } = sessions.operation!
   const close = () => sessions.setOperation(undefined)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [name, setName] = useState(sessionTitle(row))
-  const [tags, setTags] = useState(() => new Map(row.tags?.map(tag => [tag.color, tag.name])))
+  const [tags, setTags] = useState(() => {
+    const selected = new Map(row.tags?.map(tag => [tag.color, tag.name]))
+    if (color !== undefined && !selected.delete(color)) selected.set(color, '')
+    return selected
+  })
   const [format, setFormat] = useState<'md' | 'json'>('md')
   const [reasoning, setReasoning] = useState(false)
   const [tools, setTools] = useState(false)
   const once = useRef(false)
   const title = kind === 'rename' ? t("Rename session") : kind === 'tags' ? t("Color tags") : t("Export session")
-  const immediate = kind === 'mute' || kind === 'copy' || kind === 'archive'
+  const immediate = kind === 'mute' || kind === 'copy' || kind === 'archive' || color !== undefined
   async function run() {
     setBusy(true)
     try {

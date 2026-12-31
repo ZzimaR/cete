@@ -233,6 +233,8 @@ While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `
 
 ## Collaboration modes
 
+In coordinator mode, start with just the lead’s mention, such as `@Lead Fix the login page`, for the lead to handle it personally. Use `@Lead Please delegate the login review` or send an unaddressed task for the lead to coordinate.
+
 | Mode | When to use it |
 | --- | --- |
 | **Coordinator** | Give a request to the first member. They delegate through `cete_handoff` and synthesize the specialists’ replies. |
@@ -263,13 +265,16 @@ An agent's **Messages** and **Room activity** tabs show its direct messages and 
 - **Follow the steps.** In direct chats, select the current step above the message box to see the checklist. Steps are checked off as they finish. Review the list in the final reply. In rooms each list stays with its author.
 - **Approve commands.** Use the shield to choose Read-only, Always ask, Auto-edit or Full access. The default is Auto-edit: changes in authorized folders happen directly, and you can review the diff after the reply. Reading files and commands that only look, such as `git status` and `git diff`, need no prompt. Before tests or a build you see the full command. Allow it for this session and the same kind of command no longer asks. Deleting and pushing ask every time. Change the default in **Settings → Agent defaults**. Commands are not sandboxed, so decline when unsure.
 - **Background commands.** Ask it to start the development server in the background. It is shown above the message box, and **Stop** ends it.
-- **Web access.** Ask it to look something up online. By default it asks first, then searches, reads pages and gives its sources.
+- **File searches.** In Auto-edit, built-in tools answer common searches such as `rg -n login src`, `rg --files -g '*.ts'`, `grep -RIn login src` and `Select-String -Path app.ts -Pattern login` without a prompt. Searches stay inside authorized folders and skip protected files. Commands that launch other programs still need approval.
+- **Web access.** Auto-edit allows built-in tools to search and read public pages directly. Read-only and Always ask require approval first.
 - **Subagents.** When a task has independent parts, ask it to send several subagents. Each reply runs up to 3 at once by default. Choose 1–8 in Settings. Select the line above the reply to see progress and queued tasks. Stopping the reply cancels queued work.
 - **Project rules.** Put build commands and code conventions in `AGENTS.md` at the project root. Agents read it every time.
 
 See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents) for permissions and limits.
 
 ## Day-to-day use
+
+Open the [session menu](screenshots/en/session-menu.png) in the sidebar and click a color to tag the session. Check context usage below the message box.
 
 **Import and desktop tools**  Open Settings → Data → Import chats. Select Codex or Claude Code, scan manually, pick chats and an agent, and confirm. Text is redacted for recognized secrets. Duplicate sessions are skipped. Load older entries as needed. Files over 32 MiB are skipped. Originals stay untouched and new chats use clean context and read-only permissions. In Message tools → Window screenshot, drag a region or attach the whole window. Remove it before sending if needed. Reorder, hide or reset top-left buttons in Appearance. Open the guide from your avatar for the handbook and shortcuts. Settings → About shows the version, checks for updates on request and takes feedback. Updates open a download page without installing. Review version and OS details before submitting a GitHub issue.
 

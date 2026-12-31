@@ -1,7 +1,8 @@
 import { app, clipboard, Menu, shell, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import type { WindowCommand } from '@cete/contracts/desktop.ts'
 import { autostartEntry, commandArguments, hiddenArgument } from './launch.ts'
 
@@ -32,18 +33,44 @@ export function openAtLogin(enabled: boolean, asked: boolean) {
   app.setLoginItemSettings({ openAtLogin: enabled, args, enabled: !off })
 }
 
-/**
- * Electron adds Cete to the Start menu with its first notification, which Windows requires. It never
- * updates that entry, so a copy that was moved or replaced has to point it back at itself.
- */
-export function claimShortcut() {
+/** The per-user installer owns the Start menu entry, even when a portable copy is running. */
+function installedShortcutTarget() {
+  const registry = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe')
+  try {
+    const entry = execFileSync(registry, ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\org.cete.desktop_is1',
+      '/v', 'InstallLocation'], { encoding: 'utf8', windowsHide: true, timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'] })
+    const folder = /^[\t ]*InstallLocation[\t ]+REG_SZ[\t ]+([^\r\n]+)$/im.exec(entry)?.[1]?.trim()
+    if (!folder || !isAbsolute(folder)) return
+    const target = join(folder, 'Cete.exe')
+    if (existsSync(target)) return target
+  } catch { /* A portable copy may have no installer registration. */ }
+}
+
+/** Repair a relocated portable shortcut or point it back to the registered installation. */
+export function claimShortcut(temporaryProfile: boolean) {
   if (process.platform !== 'win32' || !app.isPackaged) return
   const link = join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Cete.lnk')
+  const target = installedShortcutTarget() ?? process.execPath
+  const portable = target.toLowerCase() !== process.execPath.toLowerCase()
+  const repair = (onlyThisCopy: boolean) => {
+    try {
+      const current = shell.readShortcutLink(link)
+      if (current.appUserModelId !== 'org.cete.desktop' || current.target.toLowerCase() === target.toLowerCase()) return
+      if (onlyThisCopy && current.target.toLowerCase() !== process.execPath.toLowerCase()) return
+      if (existsSync(target)) shell.writeShortcutLink(link, 'update', { target, cwd: dirname(target), icon: target, iconIndex: 0 })
+    } catch { /* Missing or being replaced. */ }
+  }
+  if (!temporaryProfile) repair(false)
+  if (!portable) return
+  // Even Notification.isSupported() can asynchronously replace the link on Windows.
+  // Only undo a change to this executable. Leave other targets and deleted links alone.
   try {
-    const current = shell.readShortcutLink(link)
-    if (current.appUserModelId !== 'org.cete.desktop' || current.target === process.execPath) return
-    shell.writeShortcutLink(link, 'update', { target: process.execPath, cwd: dirname(process.execPath), icon: process.execPath, iconIndex: 0 })
-  } catch { /* There is no entry yet. */ }
+    const watcher = watch(dirname(link), { persistent: false }, (_, name) => {
+      if (name?.toLowerCase() === 'cete.lnk') repair(true)
+    })
+    watcher.on('error', () => watcher.close())
+    app.once('will-quit', () => { watcher.close(); repair(true) })
+  } catch { /* Start menu unavailable. */ }
 }
 
 /** The tasks on a right click of the taskbar or Dock icon. */

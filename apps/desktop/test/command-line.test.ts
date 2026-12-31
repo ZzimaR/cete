@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import { rgPath } from '@vscode/ripgrep'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 import { rememberFor } from '../src/runtime/command-grants.ts'
 import { parseCommand } from '../src/runtime/command-line.ts'
@@ -23,7 +24,7 @@ function workspace(t: TestContext, denied: string[] = []) {
     writeFileSync(join(cwd, name), text)
   }
   const look = async (command: string, shell: typeof shells[number] = 'bash', folder = cwd) => {
-    const view = await inspect(command, shell, { scope, cwd: folder, permits: name => !denied.includes(name), signal: new AbortController().signal })
+    const view = await inspect(command, shell, { scope, cwd: folder, permits: name => !denied.includes(name), signal: new AbortController().signal, ripgrep: rgPath })
     return view && view()
   }
   return { cwd, git, file, look }
@@ -81,6 +82,62 @@ test('only Git commands that print are known, with flags that cannot start or wr
     'git config -l', 'git fetch', 'git commit -m x', 'git grep -O x', 'git constructor', 'git']) {
     assert.equal(gitView(parseCommand(command, 'bash')![0]!.stages[0]!), undefined, command)
   }
+})
+
+test('shell searches use scoped file tools and the isolated Git runner', async t => {
+  const { file, git, look } = workspace(t)
+  git('init', '-q', '-b', 'main')
+  file('src/a.txt', 'define\nroute\n')
+  file('src/.env', 'define hidden\n')
+  file('src/.git-credentials', 'define hidden\n')
+  file('src/secrets.json', 'define hidden\n')
+  file('src/b.txt', `define ${secret}\n`)
+  file('src/c.txt', '-----BEGIN PRIVATE KEY-----\ndefine secret-body\n-----END PRIVATE KEY-----\n')
+  git('add', '-f', '.')
+  git('commit', '-qm', 'search fixture')
+  const commit = git('rev-parse', '--short', 'HEAD').trim()
+  const historical = `git grep -n -E 'define|route' ${commit} -- src/a.txt src`
+  for (const shell of shells) {
+    const hit = await look(historical, shell)
+    assert.deepEqual(hit, { text: `${commit}:src/a.txt:1:define\n${commit}:src/a.txt:2:route`, exitCode: 0 })
+    assert.deepEqual(await look(`git grep nope ${commit} -- src && echo unexpected`, shell), { text: '', exitCode: 1 })
+    assert.match((await look("rg -ni 'ROUTE' src/a.txt", shell))!.text, /2: route/)
+    assert.match((await look("grep -nE 'define|route' src/a.txt", shell))!.text, /1: define/)
+    assert.deepEqual(await look('rg hidden src', shell), { text: '', exitCode: 1 })
+    assert.match((await look("rg -g '*.txt' --ignore-case ROUTE src", shell))!.text, /2: route/)
+    assert.match((await look("rg -nS route -g '*.txt' src --no-heading", shell))!.text, /2: route/)
+    assert.equal((await look('rg --smart-case ROUTE src', shell))!.exitCode, 1)
+    assert.match((await look("grep -RIn route src", shell))!.text, /2: route/)
+    assert.match((await look("rg --files src --glob='*.txt'", shell))!.text, /src\/a.txt/)
+    assert.equal(await look('rg route src --pre process', shell), undefined)
+    const list = await look('rg --files src', shell)
+    assert.match(list!.text, /src\/a.txt/)
+    assert.doesNotMatch(list!.text, /\.env|credentials|secrets/)
+    await assert.rejects(look('rg hidden src/.git-credentials', shell), /受保护/)
+    assert.deepEqual(await look("rg --files | rg -i 'A[.]TXT'", shell), { text: 'src/a.txt', exitCode: 0 })
+    assert.equal((await look('rg --files | grep hidden', shell))!.exitCode, 1)
+    assert.equal(await look('rg --files | rg --pre process x', shell), undefined)
+    assert.equal(await look('rg --files | rg route src', shell), undefined)
+    assert.equal(await look('rg --files | sh', shell), undefined)
+    assert.equal(await look('rg word src && echo x > output.txt', shell), undefined)
+    assert.equal(await look('rg --pre process word src', shell), undefined)
+    assert.equal(await look('rg -r replacement search src', shell), undefined)
+    assert.equal(await look(`git grep --textconv define ${commit}`, shell), undefined)
+    assert.equal(await look(`git grep -E define ${commit} -- src/.env`, shell), undefined)
+  }
+  assert.deepEqual(await look("find src -type f -name 'a.*'", 'bash'), { text: 'src/a.txt', exitCode: 0 })
+  assert.equal(await look('find . -type f -delete', 'bash'), undefined)
+  assert.equal(await look('find . -type f -exec echo', 'bash'), undefined)
+  assert.match((await look('Select-String -Path src/a.txt -Pattern ROUTE -SimpleMatch', 'pwsh'))!.text, /2: route/)
+  assert.equal((await look('Select-String -Pattern ROUTE -LiteralPath src/a.txt -CaseSensitive', 'pwsh'))!.exitCode, 1)
+  await assert.rejects(look('Select-String -Path src/.env -Pattern hidden', 'pwsh'), /受保护/)
+  assert.equal(await look('Select-String -Path src/a.txt -Pattern route | Invoke-Expression', 'pwsh'), undefined)
+  assert.equal((await look('Get-Content src/a.txt | Select-Object -Skip 1 -First 1', 'pwsh'))!.text, 'route')
+  await assert.rejects(workspace(t, ['glob']).look('rg --files'), /未授权/)
+  const denied = workspace(t, ['grep'])
+  await assert.rejects(denied.look('git grep anything HEAD'), /未授权/)
+  await assert.rejects(denied.look('rg anything .'), /未授权/)
+  await assert.rejects(denied.look('rg --files | rg anything'), /未授权/)
 })
 
 test('Git answers without a prompt and leaves protected files out', async t => {

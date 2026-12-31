@@ -8,7 +8,7 @@ import type { AgentTab } from '../features/agents/AgentPage.tsx'
 import type { EditorMode } from '../features/agents/BotEditorModal.tsx'
 
 /** Keep return destinations and unsaved-edit guards on every page transition. */
-export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePanels: () => void) {
+export function useNavigation(shell: RefObject<HTMLDivElement | null>) {
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
   const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
   const [mainView, changeView] = useState<MainView>('chat')
@@ -29,11 +29,7 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
   const [settingsSection, setSettingsSection] = useState<SettingsSection>()
 
   // Every full page opens the same way. Leaving is the sidebar's job, or Escape.
-  const openPage = useCallback((view: MainView): boolean => {
-    if (!setMainView(view)) return false
-    closePanels()
-    return true
-  }, [setMainView, closePanels])
+  const openPage = setMainView
   const [pluginTab, setPluginTab] = useState<{ tab: PluginTab; revision: number }>({ tab: 'installed', revision: 0 })
   const openPlugins = useCallback((tab: PluginTab = 'installed') => {
     if (openPage('plugins')) setPluginTab(previous => ({ tab, revision: previous.revision + 1 }))
@@ -42,11 +38,10 @@ export function useNavigation(shell: RefObject<HTMLDivElement | null>, closePane
     if (mainView === 'agent' && agentPage?.id === id) return setAgentPage({ ...agentPage, tab })
     const show = () => {
       if (!setMainView('agent', show)) return
-      closePanels()
       setAgentPage(previous => ({ id, tab, revision: 0, from: mainView === 'agent' ? previous?.from ?? 'chat' : mainView }))
     }
     show()
-  }, [mainView, agentPage, setMainView, closePanels])
+  }, [mainView, agentPage, setMainView])
   const setEditorMode = useCallback((next: EditorMode) => {
     if (!next.open || next.target?.kind !== 'bot') return openEditor(next)
     openAgent(next.target.id, next.memory ? 'memory' : next.permissions || next.workspace ? 'files' : 'overview')

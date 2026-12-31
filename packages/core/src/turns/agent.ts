@@ -178,7 +178,9 @@ export class AgentTurnRunner {
           } | undefined
           // Live registries check the current write policy at dispatch. Explicit denials remain fixed.
           const preset = agentCtx.get('liveAccess') ? undefined : permission
-          tools?.restrict?.({ deny: getDeniedAgentTools({ ...bot, permissionPreset: preset }, collabContext?.noShell) })
+          const deny = getDeniedAgentTools({ ...bot, permissionPreset: preset }, collabContext?.noShell)
+          if (collabContext?.directAssignment) deny.push('subagent')
+          tools?.restrict?.({ deny })
           const registerTool = tools?.register
 
           // Mount scoped native memory & on-demand skill reader tools on every Agent session
@@ -392,7 +394,7 @@ export class AgentTurnRunner {
             } catch {}
           }
 
-          const subagentHint = executionHint(process.platform) + (planning ? planPrompt : '')
+          const subagentHint = executionHint(process.platform, collabContext?.directAssignment) + (planning ? planPrompt : '')
           const dmHint = dmEnabled
             ? (collabContext!.room
                 ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`

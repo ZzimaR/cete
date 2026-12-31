@@ -26,6 +26,7 @@ export const zhAttention: Record<string, string> = {
   "Some of this request is not shown. If you are unsure, deny it and ask the agent to explain step by step.": "内容没有完整显示。拿不准时请拒绝，再让智能体分步说明。",
   "Deny": "拒绝",
   "Allow for this session": "本会话都允许",
+  "Allow this exact command in this session": "本会话允许这条完整命令",
   "{name} can edit the granted folders in this session without asking. This ends when Cete restarts.": "{name} 在本会话中修改已授权目录时不再询问。重启后失效。",
   "Allow once": "允许这一次",
   "This request was already answered or canceled.": "这次请求已处理或已取消。",

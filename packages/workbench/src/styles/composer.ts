@@ -12,7 +12,6 @@ export const composerStyles = `
   display: flex; align-items: center; gap: clamp(4px, 1.5vw, 12px); min-height: 30px; padding: 3px 9px 0 3px; white-space: nowrap;
 }
 .cete_telemetry > span, .cete_meter span { display: inline-flex; gap: 5px; align-items: center; }
-.cete_telemetry .cete_meter_space { flex: 1; }
 .cete_meter {
   display: flex; align-items: center; padding: 4px 6px; min-height: 24px;
   border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; font: inherit;
@@ -49,15 +48,6 @@ export const composerStyles = `
   .cete_meter { transition: color var(--cete-fast), background var(--cete-fast); }
 }
 @keyframes cete-meter-open { from { opacity: .2; transform: translateY(4px); } }
-@container (max-width: 570px) {
-  .cete_telemetry:has(.cete_meter_cache) .cete_meter_draft { display: none; }
-}
-@container (max-width: 450px) {
-  .cete_telemetry .cete_meter_cache, .cete_telemetry .cete_meter_draft:not(:nth-last-child(2)) { display: none; }
-}
-@container (max-width: 350px) {
-  .cete_telemetry .cete_meter_space ~ span:not(:last-child) { display: none; }
-}
 @container (max-width: 240px) {
   .cete_telemetry > span { display: none; }
 }

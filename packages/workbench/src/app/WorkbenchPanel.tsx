@@ -118,10 +118,17 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const shell = useRef<HTMLDivElement>(null)
+  const {
+    mainView, setMainView, openPage, memoryCloseGuard,
+    agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,
+    settingsSection, openSettings, closeSettings, pluginTab, openPlugins,
+    taskView, inboxRequest, setInboxRequest, openTasks,
+  } = useNavigation(shell)
   const draftFolder = sessionState.active?.folderId
-  const panel = useInspector(sessionState.key + (draftFolder === undefined ? '' : '/' + draftFolder), selectedBot?.kind === 'room')
+  const panel = useInspector(sessionState.key + (draftFolder === undefined ? '' : '/' + draftFolder), selectedBot?.kind === 'room', mainView === 'chat')
   const side = useSideQuestion(sessionState.key, sessionState.refresh)
   const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, panel.layout)
+  useLayoutEffect(() => { if (narrow && mainView !== 'chat') setSidebarOpen(false) }, [mainView, narrow, setSidebarOpen])
   const botTab = panel.section === 'activity' ? 'activity' : 'messages'
   const { activeTeamActivity, activityLoading, activityError, loadTeamActivity, refreshAfterRoomRun } =
     useTeamActivity(selectedId, selectedBot, botTab)
@@ -132,16 +139,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     else panel.close()
   }, [panel.select, panel.close])
   const [taskFocus, setTaskFocus] = useState<Pick<TaskIssue, 'conversationId' | 'taskId'>>()
-  const closePanels = useCallback(() => {
-    setProjectDrawerOpen(false)
-    if (narrow) setSidebarOpen(false)
-  }, [narrow, setProjectDrawerOpen, setSidebarOpen])
-  const {
-    mainView, setMainView, openPage, memoryCloseGuard,
-    agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,
-    settingsSection, openSettings, closeSettings, pluginTab, openPlugins,
-    taskView, inboxRequest, setInboxRequest, openTasks,
-  } = useNavigation(shell, closePanels)
+
 
   const [wizard, setWizard] = useState<'mine' | 'single' | 'team' | null>(null)
   const [memoryNotice, setMemoryNotice] = useState('')
@@ -162,7 +160,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     if (!setMainView('chat', () => selectItem(id))) return
     setJump(undefined)
     setAtBottom(true)
-    panel.close()
     setSelectedId(id)
     if (narrow) setSidebarOpen(false)
     return true
@@ -392,7 +389,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lightboxUrl, mainView, setMainView, closeSettings])
+  }, [lightboxUrl, mainView, setMainView, closeSettings, panel.close])
 
   useEffect(() => {
     setProjectDrawerOpen(false)
@@ -560,7 +557,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {!narrow && <SidebarResize split={!!panel.section} />}
 
       {/* ── Main ── */}
-      <SidePanel target={selectedId} sessionId={sessions.workspaceId} view={mainView + sessions.key} panel={panel}
+      <SidePanel target={selectedId} sessionId={sessions.workspaceId} panel={panel}
         prepare={sessions.prepareWorkspace && <div className="cete_hero">
           <div className="cete_hero_desc">{primary || t("Managed workspace")}</div>
           <button type="button" className="cete_btn" disabled={sessions.pending || sessions.missingFolder || sessions.switching}

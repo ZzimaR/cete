@@ -4,6 +4,8 @@ import type { Block, Chunk, Input, Message } from '@cete/core/runtime/model.ts'
 import type { ProviderUsage } from '@cete/core/turns/telemetry.ts'
 import { AcpClient, type AcpContentBlock, type AcpHarnessSpec, type AcpPermissionOption, type AcpPermissionRequest } from './acp.ts'
 import type { Approve } from './files.ts'
+import type { WorkspaceScope } from './workspace.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 
 const DATA_IMAGE = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i
 
@@ -60,36 +62,44 @@ export function encodeAcpPrompt(messages: readonly Message[], system?: string, i
 
 /** Pick the best ACP permission option matching an allow or deny decision. */
 export function selectPermissionOption(options: readonly AcpPermissionOption[], allow: boolean): string | undefined {
-  if (allow) {
-    return (
-      options.find(opt => opt.kind === 'allow_once')?.optionId
-      ?? options.find(opt => /allow|approve|yes|accept/i.test(opt.kind ?? '') || /allow|approve|yes|accept/i.test(opt.name))?.optionId
-      ?? options[0]?.optionId
-    )
-  }
-  return (
-    options.find(opt => opt.kind === 'reject_once')?.optionId
-    ?? options.find(opt => /reject|deny|cancel|no/i.test(opt.kind ?? '') || /reject|deny|cancel|no/i.test(opt.name))?.optionId
-  )
+  // A per-operation decision must never grant future requests.
+  const kind = allow ? 'allow_once' : 'reject_once'
+  const label = allow ? /^(?:allow|approve|accept|yes)(?: once)?$/i : /^(?:reject|deny|cancel|no)(?: once)?$/i
+  return options.find(option => option.kind === kind)?.optionId
+    ?? options.find(option => !option.kind && label.test(option.name))?.optionId
 }
 
-function isWebPermission(rawKind?: string, title?: string): boolean {
-  const text = `${rawKind ?? ''} ${title ?? ''}`.toLowerCase()
-  return ['fetch', 'web', 'http', 'browser', 'search_web', 'web_search', 'google_search'].some(k => text.includes(k))
-}
-
+/** Titles can include commands or URLs. Never treat their contents as a permission grant. */
 export function mapPermissionKind(rawKind?: string, title?: string): 'create' | 'edit' | 'web' | 'tool' {
-  const kind = (rawKind ?? '').toLowerCase()
-  if (isWebPermission(rawKind, title)) return 'web'
-  if (kind.includes('create')) return 'create'
-  if (['edit', 'write', 'delete', 'move'].some(k => kind.includes(k))) return 'edit'
-  if (kind === 'search') return 'web'
+  const kind = rawKind?.toLowerCase()
+  if (kind === 'create') return 'create'
+  if (kind === 'edit' || kind === 'write') return 'edit'
+  if (kind === 'web' || kind === 'fetch' || kind === 'web_search') return 'web'
+  if ((kind === 'search' || kind === 'tool') && /^(?:web_search|search_web|google_search|web_fetch|fetch_url)$/i.test(title ?? '')) return 'web'
   return 'tool'
 }
 
-function isReadOnlyKind(rawKind?: string): boolean {
-  const kind = (rawKind ?? '').toLowerCase()
-  return ['read', 'search', 'list', 'glob', 'grep', 'think', 'plan'].some(k => kind.includes(k))
+/** Only an unambiguous local operation can inherit the corresponding built-in tool's grant. */
+export function acpAccess(call: AcpPermissionRequest['toolCall'], scope: WorkspaceScope, permits: (tool: string) => boolean) {
+  const kind = mapPermissionKind(call?.kind, call?.title)
+  if (kind === 'web') {
+    const fetch = call?.kind?.toLowerCase() === 'fetch' || /^(?:web_fetch|fetch_url)$/i.test(call?.title ?? '')
+    return permits(fetch ? 'web_fetch' : 'web_search') ? kind : 'deny'
+  }
+  const write = kind === 'create' || kind === 'edit'
+  const op = call?.kind?.toLowerCase()
+  const tool = kind === 'create' || op === 'write' ? 'write' : kind === 'edit' ? 'edit'
+    : op === 'search' || op === 'grep' ? 'grep' : op === 'read' || op === 'list' || op === 'glob' ? op : undefined
+  if (!tool) return 'tool'
+  if (!permits(tool)) return 'deny'
+  const args = call?.rawInput
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return 'tool'
+  const entries = Object.entries(args)
+  if (entries.some(([key]) => /^(?:command|script|patch|edits|files|paths|operations)$/i.test(key))) return 'tool'
+  const paths = entries.filter(([key]) => /(?:path|file|directory|folder|cwd)$/i.test(key))
+  if (paths.length !== 1 || typeof paths[0]![1] !== 'string') return 'tool'
+  try { scope.resolveFile(paths[0]![1], write) } catch { return 'deny' }
+  return write ? kind : 'read'
 }
 
 /** Stateless ACP model stream for Chat mode, room replies, and background tasks (tools disabled). */
@@ -178,6 +188,8 @@ export async function* acpModelStream(
 export interface AcpTurnOptions {
   harness: AcpHarnessSpec
   modelId: string
+  scope: WorkspaceScope
+  permits: (tool: string) => boolean
   cwd: string
   sessionId: string
   policy: DesktopPolicy
@@ -269,15 +281,10 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
           onPermission: async (req: AcpPermissionRequest) => {
             const rawKind = req.toolCall?.kind
             const toolName = req.toolCall?.title || rawKind || 'acp_tool'
-            if (policy === 'danger-full-access') return selectPermissionOption(req.options, true)
-            if (policy === 'read-only') {
-              return selectPermissionOption(req.options, isReadOnlyKind(rawKind) && !isWebPermission(rawKind, toolName))
-            }
-            // Local read/search inspection never needs an interactive prompt under writable policies.
-            if (isReadOnlyKind(rawKind) && !isWebPermission(rawKind, toolName)) {
-              return selectPermissionOption(req.options, true)
-            }
-            const kind = mapPermissionKind(rawKind, toolName)
+            const kind = acpAccess(req.toolCall, options.scope, options.permits)
+            if (kind === 'deny') return selectPermissionOption(req.options, false)
+            if (kind === 'read' || policy === 'danger-full-access') return selectPermissionOption(req.options, true)
+            if (policy === 'read-only' && kind !== 'web') return selectPermissionOption(req.options, false)
             const detail = req.toolCall?.rawInput !== undefined
               ? (typeof req.toolCall.rawInput === 'string' ? req.toolCall.rawInput : JSON.stringify(req.toolCall.rawInput, null, 2))
               : toolName
@@ -286,7 +293,7 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
               callId: req.toolCall?.toolCallId || `acp-perm-${Date.now()}`,
               tool: toolName,
               kind,
-              detail: detail.slice(0, 2400),
+              detail: redactSecrets(detail).slice(0, 2400),
             }, signal).catch(() => false)
             return selectPermissionOption(req.options, allowed)
           },
