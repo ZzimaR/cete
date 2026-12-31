@@ -78,6 +78,7 @@ export interface MemoryAudience {
   privateSession?: string
   atlasSession?: string
   omitCommitments?: boolean
+  excludedIds?: readonly string[]
   /** Background edits may target only records owned by this conversation. */
   localOnly?: boolean
   botId: string

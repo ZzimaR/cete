@@ -72,7 +72,7 @@ export class CeteRuntime {
     this.ctx = ctx
     this.store = store
     this.rawConfig = rawConfig
-    this.memory = new CeteMemoryService(this.store.dataDir, () => this.getConfig().memoryAtlas)
+    this.memory = new CeteMemoryService(this.store.dataDir)
     this.tasks = new CeteTaskInboxService(this.store.dataDir,
       (room, refs) => this.memory.revisedRoomDecisions(room, refs))
     this.usage = new UsageLedger(this.tasks)

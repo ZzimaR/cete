@@ -183,7 +183,20 @@ export interface ContextTraceSkillItem {
   truncated?: boolean
 }
 
+export interface CodaTrace {
+  route: 'lexical' | 'closed' | 'empty'
+  lexical: number
+  duplicates: number
+  filtered: number
+  filters?: { held: number; sensitive: number; source: number }
+  truncated: number
+  tokens: number
+  elapsedMs: number
+  fallback?: 'changed' | 'restricted' | 'disabled'
+}
+
 export interface ContextTrace {
+  coda?: CodaTrace
   atlas?: 'closed' | 'background' | 'requested' | 'connected' | 'due' | 'unavailable'
   /** Why saved memories were left out of this turn. Recent conversation is not affected unless noted. */
   atlasReason?: 'current_only' | 'asked' | 'sharing' | 'sensitive' | 'long' | 'changed'

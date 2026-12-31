@@ -31,8 +31,8 @@ export class Agreements {
     const previous = db.prepare(`
       SELECT content FROM memories WHERE scope=? AND scope_id=? AND dm_only=?
       AND status IN ('active','pending') AND (expires_at_ms IS NULL OR expires_at_ms>?)
-      AND lesson_kind IS NULL AND coalesce(source_session_id,'')=? ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
-    `).get(scope, scopeId, Number(scope === 'bot'), Date.now(), sourceSessionId ?? '')
+      AND lesson_kind IS NULL AND project_id IS ? AND coalesce(source_session_id,'')=? ORDER BY created_at_ms DESC, rowid DESC LIMIT 1
+    `).get(scope, scopeId, Number(scope === 'bot'), Date.now(), projectId ?? null, sourceSessionId ?? '')
     if (previous?.content === content || db.prepare(`
       SELECT 1 FROM memories WHERE scope=? AND scope_id=? AND source_conversation_id=? AND source_message_id=? LIMIT 1
     `).get(scope, scopeId, scopeId, sourceMessageId)) return 0
@@ -148,8 +148,10 @@ export class Agreements {
     return rows.map(row => ({ record: rowToRecord(row), starts: row.starts }))
   }
 
-  nextCommitment(botId: string, history: () => MessageRecord[], now: number) {
-    const open = this.commitments(botId).filter(c => c.starts <= now)
+  nextCommitment(botId: string, history: () => MessageRecord[], now: number, projectId?: string, session?: string) {
+    const open = this.commitments(botId).filter(c => c.starts <= now &&
+      (!c.record.projectId || c.record.projectId === projectId) &&
+      (session === undefined || (c.record.sourceSessionId ?? '') === session))
     if (!open.length) return
     const held = this.service.pendingChangeIds(open.map(c => c.record))
     const sources = new Map(open.map(c => [c.record.sourceMessageId, c.record]))

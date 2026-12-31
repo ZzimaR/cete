@@ -4,7 +4,7 @@
 
 How memories are saved, when they are used and how to correct them. For everyday use, start with the [user guide](guide.en.md#4-check-which-memories-reached-a-reply).
 
-[Saving and using](#saving-and-using) · [Atlas trial](#trying-atlas-quote-recall) · [Semantic recall](#semantic-recall-and-retention) · [Lessons](#review-lessons-in-the-memory-page)
+[Saving and using](#saving-and-using) · [Cete Coda](#cete-coda) · [Semantic recall](#semantic-recall-and-retention) · [Lessons](#review-lessons-in-the-memory-page)
 
 ## Saving and using
 
@@ -26,19 +26,17 @@ A room decision saved from a project session applies to that project only and do
 - When editing a memory, change its reach under **Projects**. Memories saved before the upgrade still apply to every project.
 - If a new decision in a project differs from an older one for the whole room, it is saved separately and the older one is left alone. Inside the project, the project's own decision wins.
 
-## Trying Atlas quote recall
+## Cete Coda
 
-Open **More → Memory**, then **⋯ → Memory settings** at the top right. Under **How to remember what you say**, choose **Remember automatically and quote me in Chinese direct chats (trial)**. The background model it needs turns on with it. Choose **Ask me first** or **I save things myself** to stop. The default is **Ask me first**. To remember automatically without quoting, turn off **Quote me in Chinese direct chats** under **Advanced**. Checking short messages with the background model consumes model quota. Atlas selects evidence locally. Your chosen model still generates the reply.
+Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall statements in this chat**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
 
-In a Chinese DM, try “我买的海岛套票实付320元。入场要走西门。” followed by “更正，我买的海岛套票实付230元。” Once both quotes are saved, ask “我的海岛套票实付多少，走哪个门？” Open **Used things you said** below the reply to check the excerpts and dates. The arrow after a quote (**View original**) jumps to the message and loads earlier chat as needed. You will see a notice if the message was deleted. In **More → Memory**, quotes are grouped by session. After a correction, only the outdated sentence is struck through, with the newer wording below it. A loaded quote cannot establish that the answer is correct. Use **Manage memory** to edit, archive or delete an incorrect entry.
+After you enable local recall, Coda keeps up to 2,048 recent references per direct chat session and project. It records the location and checksum of short statements and verifies the originals on recall. Ordinary references have no separate copy in Memory. Say “Forget” followed by the original statement to withdraw it. No confirmation or background chat model is needed. Chinese, English and mixed input are supported. Your selected chat model still receives permitted evidence with the prompt and generates the answer. Choose **I save things myself** to stop automatic writes. Learning with a model uses background model quota.
 
-- **Mention plans during chat** allows the agent to mention today's plans during a suitable pause. You can still ask about plans when it is off. Dates use the host's local day. Similar events may be confused or missed. Use **Scheduled tasks** for timed delivery.
-- Quote memories are left out of content meant for other people, messages with credentials, messages over 1,600 characters, and turns where you ask not to bring up the past. Recent chat is kept. If you ask to use only the current message, both are left out. A note below the reply gives the reason.
-- Atlas draws evidence from authorized quotes in this session. The live conversation still has short-term context. This path skips older compressed summaries. Standing notes, pinned preferences and independent notes retain their own scopes. Clean sessions omit long-term memory.
-- Mixed input containing Han characters also takes this path. English-only requests, rooms, teammate consultations and background tasks keep their existing retrieval. Room sharing follows room settings.
-- Turn off **Quote me in Chinese direct chats** to restore the previous retrieval path and keep saved data. To stop automatic saving, choose **I save things myself**. Existing conversations and the sources below replies remain available.
+- **Check sources.** Expand the references below a reply and choose **View original**. Dates indicate when the message was sent. Agent, session, project and room permissions still apply. Clean sessions omit long-term memory. “Use only this message” also excludes recent conversation.
+- **Correct or withdraw.** Try “Project Iris deadline is June 2; Project Iris owner is Lin.” Then send “Correction: Project Iris deadline is June 9.” A clear match hides only the outdated date. Try “Forget Project Iris owner” to retract a field. Several possible matches go on hold for confirmation. Check Memory if nothing matches. Deleting a memory leaves the original chat intact.
+- **Reminders.** Enable **Mention today's plans while chatting** separately. Try “Remind me today to collect the parcel.” Reminders use the local day and appear during pauses. Use scheduled tasks for exact times.
 
-![Remembering and quoting selected, with mentions of today's plans off](screenshots/en/atlas-settings.png)
+To roll back the reader, exit fully, set `CETE_CODA=0` and restart. Saving settings, records and withdrawal protections remain in place. Remove the variable and restart to restore Coda.
 
 ## Semantic recall and retention
 

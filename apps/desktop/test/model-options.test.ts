@@ -92,3 +92,16 @@ test('Requests follow the options of their model', async t => {
   await assert.rejects(Array.fromAsync(tuned.stream({ messages: picture as never, provider: 'openrouter', model: 'maker/a' })), /不接收图片/)
   assert.equal(bodies.length, 0)
 })
+
+test('Desktop keeps the saving policy and ignores retired Coda settings on upgrade', async t => {
+  const { load, file } = await saved(t)
+  assert.deepEqual(load().publicSettings().config, {
+    memoryWritePolicy: 'local', memoryAtlas: true, backgroundModelMode: 'off',
+  })
+  const config = { memoryWritePolicy: 'manual', backgroundModelMode: 'follow_bot', memoryAtlas: false }
+  writeFileSync(file, JSON.stringify({ config: { ...config, codaMode: 'enhanced', codaPort: 8089, codaChannel: 'auto' } }))
+  const preferences = load()
+  assert.deepEqual(preferences.publicSettings().config, config)
+  preferences.save({ notifications: false })
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).config, config)
+})

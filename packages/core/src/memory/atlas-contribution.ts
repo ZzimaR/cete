@@ -5,9 +5,12 @@ import type { AtlasQuery, Passage } from './atlas.ts'
 // Interruptibility is determined without access to the recalled fact. A
 // retrieved task is never itself evidence that the user is available.
 export function opportunity(text: string) {
+  if (/\b(?:busy|driving|in a meeting|do not disturb|no reminders?)\b/i.test(text)) return 'blocked'
+  if (/\b(?:remind me|today.s (?:schedule|plans)|what.s due)\b/i.test(text)) return 'asked'
   if (/别打扰|在开车|开车中|正在驾驶|忙得|没空|晚点再聊|回头再聊|等.{0,5}再聊|正在.{0,5}(?:开会|上课|汇报|考试)|考场|急诊|抢救|出事了|崩溃|很难过|伤心|先不聊|先别|只想|别提醒|不要提醒/u.test(text)) return 'blocked'
   if (/提醒|今天.{0,10}(?:安排|有事|该做|要做|有什么|到期|忘了)|日程|待办/u.test(text)) return 'asked'
   if (/怎么|什么|哪[个天位]|谁|多少|几[次个点]|推荐|能不能|是不是|[?？]|帮我|给我|翻译|写一|继续|接着|只聊/u.test(text) || text.length>90) return 'focused'
+  if (/^(?:good morning|morning|hello|hi there)\b/i.test(text)) return 'break'
   if (/^早|早安|起床|睡醒|刚醒|出门|出发|上班|下班|到家|刚到|到了|休息|歇|闲|喝茶|喝咖啡|坐下|喘口气|吃完|收拾好|回来了/u.test(text)) return 'break'
   return 'social'
 }
@@ -15,6 +18,7 @@ export function opportunity(text: string) {
 // A recall request is different from a request for advice. A punctuation
 // mark alone does not authorize a personal assertion.
 export function purpose(text:string) {
+  if (!/\p{Script=Han}/u.test(text) && /[a-z0-9]/i.test(text)) return 'recall'
   if(/之前|过去|说过|记得|上次|上回|前几|原来|还记|到底|当时|最[早后新]|后来|以前|第一次|多少|几[件次笔年天月号]|是什么|哪[一天个里家位]|来着|记不清|有没有|我.{0,9}(?:改了|喜欢|决定了|选了|买的|用的)/u.test(text))return 'recall'
   if(/该|想|打算|准备|要|考虑|建议|决定|约|选|买|带|送|安排|计划|犹豫|推荐|继续|试试|检查|纠结|合适|拿不准|能不能|是不是|帮|提醒|担心|答应/u.test(text))return 'decision'
   return 'social'

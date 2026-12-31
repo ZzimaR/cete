@@ -8,6 +8,7 @@ export interface CandidateFact {
   lexical: boolean
   due: boolean
   retired?: boolean
+  corrected?: boolean
 }
 
 const generic = /东西|这里|那里|怎么样|时候|原来|好久|回家|现在|还是|还有|事情|上次|每次|终于|回来|出来|以后|要是|这个|今天|后来|应该|之前|上回|不知道|名字|想起|不能|时间|问题|好像|当时|先去|怎么|想想|下班|记得|有点|真的|一下|最近|最后|感觉|明天|下个月|周末|朋友|昨天|妈妈|爸爸/u
@@ -53,7 +54,7 @@ function qualifier(text:string) {
 export function assessFacts(text:string, query:Set<string>, candidates:CandidateFact[],
   df:ReadonlyMap<string,number>, count:number, assistantRequest:boolean, aggregate:boolean) {
   const reasons = new Map<Claim,Benefit>()
-  const lookup=ask.test(text)||aggregate||assistantRequest
+  const lookup=ask.test(text)||(!/\p{Script=Han}/u.test(text)&&query.size>0)||aggregate||assistantRequest
   const asksPrice=amount.test(text)
   const pertains=lookup&&!aggregate?qualifier(text):undefined
   const quantityOnly=!assistantRequest && !/哪[里个位]|哪天|什么时候|几点|地址|怎么去|时间/u.test(text) && asksPrice && /实付|花了多少|多少钱|确切金额|支付了|金额是/u.test(text) && !aggregate
@@ -92,6 +93,7 @@ export function assessFacts(text:string, query:Set<string>, candidates:Candidate
     bySeq.set(c.seq,parts)
     if(supportOnly)continue
     const overlap=[...tokens].filter(k=>query.has(k)&&uncommon(k))
+    if (row.corrected) sameEvent.add(c.seq)
     if(!overlap.length)continue
     const best=Math.max(...overlap.map(weight))
     const phrase=overlap.some(k=>k.length>=3)

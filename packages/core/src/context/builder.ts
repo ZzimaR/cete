@@ -33,6 +33,7 @@ export interface BuildTurnContextInput {
   readLocalHistory?: () => MessageRecord[]
   includeLocalAgreements?: boolean
   privateSession?: string
+  coda?: import('../memory/coda.ts').CodaRequest
   journalRead?: RecallMemoriesOptions['journalRead']
   beforeSeq?: number
   personalTurn?: boolean
@@ -159,6 +160,7 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     holdPendingChanges: true,
     includeLocalAgreements: input.includeLocalAgreements,
     privateSession: input.privateSession,
+    coda: input.coda,
     journalRead: input.journalRead,
     reminderHistory: input.personalTurn && input.includeLocalAgreements && !input.currentTaskId &&
       !input.memoryQueries && !input.room && !input.inspectOnly && !input.independentReview
@@ -205,11 +207,9 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
   }
 
   // 3. Structured memory recall (scope-filtered + hybrid FTS5/short-word + strict token budget)
+  const structuredStart = parts.length
   const { selected, excluded, needsCurrent, single, reason, source } = selectForTurn(recalled?.items ?? [], input.judgments, input.history, input.answeredRefs)
-  if (selected.length) {
-    parts.push(formatStructuredMemories(selected, input))
-    memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
-  }
+  if (selected.length) parts.push(formatStructuredMemories(selected, input))
   const reference = (item: RecalledMemoryItem): JudgmentRef | undefined => {
     const { record } = item
     const vote = input.judgments?.get(record.id)
@@ -249,6 +249,26 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
         : 'briefly ask for it in this conversation. ') +
       'Respect a request not to be questioned, reveal nothing private, and never ask for credentials or permissions.')
   }
+
+  // Recheck the exact rendered section, including safety and source labels.
+  // Drop whole bundles instead of clipping an exception or a reminder chain.
+  if (input.coda) {
+    const limit = Math.max(0, input.memoryTokenBudget ?? 1500)
+    const size = () => estimateTokens(parts.slice(structuredStart).join(''))
+    while (selected.length && size() > limit) {
+      const last = selected.pop()!
+      if (last.bundle) {
+        for (let i = selected.length - 1; i >= 0; i--) {
+          if (selected[i]!.bundle === last.bundle) selected.splice(i, 1)
+        }
+      }
+      parts[structuredStart] = formatStructuredMemories(selected, input)
+    }
+    if (size() > limit) parts.splice(structuredStart)
+    input.coda.trace.truncated += Math.max(0, (recalled?.items.length ?? 0) - selected.length)
+    input.coda.trace.tokens = size()
+  }
+  if (selected.length) memoryService?.markUsed(selected.filter(item => !item.sourceIds).map(item => item.record.id))
 
   // 4. Progressive skill resolution (always / explicit / auto-matched) with strict token budget
   const skillsStart = parts.length
