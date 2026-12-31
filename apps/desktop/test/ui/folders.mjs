@@ -71,6 +71,25 @@ for (const zh of [true, false]) {
     await current.filter({ hasText: first }).waitFor()
     await shell.locator('.cete_session_folder').getByText('Cete Desktop').waitFor()
     await shot('new-session')
+    if (zh) {
+      const settings = shell.getByRole('button', { name: '群聊面板', exact: true })
+      await settings.click()
+      const modal = page.locator('#cete-editor')
+      const shared = modal.locator('.cete_room_directory')
+      await modal.locator('.cete_room_path').filter({ hasText: 'Cete Desktop' }).click()
+      await shared.filter({ hasText: first }).waitFor()
+      assert.equal(await shell.locator('.cete_file_preview').count(), 0)
+      await modal.locator('.cete_menu_row').filter({ hasText: second }).click()
+      await shared.filter({ hasText: second }).waitFor()
+      assert.equal(await folder.getAttribute('title'), second)
+      await modal.locator('.cete_menu_row').filter({ hasText: first }).click()
+      await shared.filter({ hasText: first }).waitFor()
+      await page.getByRole('button', { name: '保存', exact: true }).click()
+      await modal.waitFor({ state: 'hidden' })
+      const room = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots.find(bot => bot.id === 'room-council'))
+      assert.ok(!room.cwd, 'The selected session folder must not become a grant for every session')
+      assert.equal(await editor.inputValue(), text)
+    }
     for (const width of [1280, 880, 360, 320]) {
       await page.setViewportSize({ width, height: width > 880 ? 860 : 740 })
       const layout = await picker.evaluate(node => {
@@ -98,7 +117,7 @@ for (const zh of [true, false]) {
     assert.equal(await editor.inputValue(), text)
     assert.deepEqual(sends, [])
     if (zh) {
-      await shell.locator('.cete_proj_drawer_toggle').click()
+      await shell.locator('.cete_activity_toggle').click()
       await openSection(page, '文件')
       await page.getByRole('button', { name: '在此文件夹启动会话' }).click()
       await page.locator('.cete_file_preview').getByText('notes.md', { exact: true }).waitFor()

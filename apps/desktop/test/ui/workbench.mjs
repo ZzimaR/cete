@@ -430,7 +430,7 @@ try {
   await select(dm.name)
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
   await select(room.name)
-  const panel = shell.getByRole('button', { name: '群聊面板', exact: true })
+  const panel = shell.getByRole('button', { name: '侧面板', exact: true })
   await shell.getByRole('button', { name: '本条安排' }).click()
   await shell.getByText('后台并行', { exact: true }).click()
   await shell.getByTitle('取消本次安排，恢复群聊默认').click()

@@ -14,7 +14,7 @@ export const projectStyles = `
   display: flex;
   flex-direction: column;
 }
-.cete_proj_drawer_toggle {
+.cete_room_settings {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -30,13 +30,8 @@ export const projectStyles = `
   cursor: pointer;
   transition: background var(--cete-fast) ease, color var(--cete-fast) ease, border-color var(--cete-fast) ease;
 }
-.cete_proj_drawer_toggle:hover {
+.cete_room_settings:hover {
   background: var(--cete-hover);
-  color: var(--cete-fg);
-}
-.cete_proj_drawer_toggle[data-active="true"] {
-  background: none;
-  border-color: var(--cete-line-strong);
   color: var(--cete-fg);
 }
 .cete_header_cwd_pill {

@@ -294,7 +294,7 @@ export async function executeSpeakerTurn(
     }
     // A session has its own strength and speed only in a direct chat. Room members and consulted teammates use their default.
     const session = target.kind === 'bot' && !run.options.dmFrom ? services.store.getSession(target.id, collabContext.sessionId) : undefined
-    const route = await resolveModelRoute(services.ctx, speaker, cfg, { effort: session?.reasoningEffort, fast: session?.fast })
+    const route = await resolveModelRoute(services.ctx, speaker, cfg, { room: collabContext.room, effort: session?.reasoningEffort, fast: session?.fast })
     route.meter = services.usage.meter(route, {
       session: collabContext.sessionId ?? legacySessionId(collabContext.conversationId),
       bot: speaker.id, room: collabContext.room?.id, task: publicTask?.id, kind: speaker.mode,

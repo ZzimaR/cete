@@ -154,7 +154,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
           await folder.click()
           await page.getByRole('button', { name: zh ? '打开文件夹…' : 'Open folder…', exact: true }).click()
           await shell.locator('.cete_folder_switch').and(page.getByTitle(project, { exact: true })).waitFor()
-          await shell.locator('.cete_proj_drawer_toggle').click()
+          await shell.locator('.cete_activity_toggle').click()
           const panel = shell.locator('.cete_file_preview')
           await panel.locator('.cete_panel_title').waitFor()
           await shot('room')

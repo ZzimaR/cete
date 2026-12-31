@@ -841,7 +841,7 @@ export class ConversationMaintenance {
     const routeBot = target.kind === 'room'
       ? (this.store.getBot(target.memberIds[0] ?? '') ?? target)
       : target
-    const route = await resolveModelRoute(this.ctx, routeBot, cfg)
+    const route = await resolveModelRoute(this.ctx, routeBot, cfg, { room: target })
     const available = textBudget(route)
     const previous = redactSecrets(existing?.summary ?? '')
     const transcriptBudget = available === undefined ? 24_000
