@@ -14,7 +14,7 @@ pnpm run desktop:dev
 
 ## Desktop plugins
 
-The Git submodule at `apps/desktop/official` pins [cete-plugins](https://github.com/ZzimaR/cete-plugins). After switching branches, update the checkout with the command above. Submit template and adapter changes to that repository. Run `pnpm run market:build` there for manifest changes. Its main branch serves templates directly. The root `market/` here is a frozen snapshot for older clients.
+The Git submodule at `apps/desktop/official` pins [cete-plugins](https://github.com/ZzimaR/cete-plugins). After switching branches, update the checkout with the command above. Submit template and adapter changes to that repository. After changing manifests, run `pnpm run market:build` and `pnpm run market:check` in the plugin repository. Its main branch serves the official catalog.
 
 The submodule provides integration fixtures only. A desktop build includes the publisher public key and generic runtime. It does not include an index, plan backend or view. On Marketplace refresh, Cete checks the signed release list. On Install, it downloads the selected content hash and verifies the size and SHA-256 before bounded decompression. Every restart rechecks the stored signature and payload offline. Keep signing keys out of the checkout. See the [SDK and release guide](https://github.com/ZzimaR/cete-plugins/tree/main/plans).
 

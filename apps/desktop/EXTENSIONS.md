@@ -21,15 +21,15 @@
 - `services`：MCP 服务（stdio 或远程 Streamable HTTP）。若工具在 `tools/list` 中通过 `_meta.ui.resourceUri` 声明了 `ui://...` 资源（标准 MCP Apps 协议），Cete 会通过 `resources/read` 读取受大小限制的 HTML，并在严格沙箱 `<iframe sandbox="allow-scripts">`（无 `allow-same-origin`、严格 CSP、仅允许白名单 `postMessage`）中渲染于**对话工具结果卡片**与**右侧 `SidePanel` 标签页**，所有来自界面的 `tools/call` 仍需用户逐次确认。参考[交互示例](examples/mcp-app-demo.mjs)。
 - `skills` / `agents` / `commands`（`/name` 斜杠命令）/ `themes`（纯 JSON 明暗配色令牌）
 
-市场支持多个来源：除 [cete-plugins 官方索引](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json) 外，还可在「插件市场 → 市场源」添加第三方 HTTPS 索引或本机插件目录。每次下载均核对版本与 SHA-256，安装前展示改动项并由用户核对确认。维护官方市场时可运行 `pnpm run market:build` 自动校验所有清单并重新生成 `market/index.json`（`pnpm run market:check` 用于检查同步状态）。安装只保存模板；服务和模型引擎需另行测试并启用，技能和智能体分别创建独立副本，卸载模板不影响这些副本。用「导出清单」分享，不含服务授权和令牌。
+市场支持多个来源：除 [cete-plugins 官方索引](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json) 外，还可在「插件市场 → 市场源」添加第三方 HTTPS 索引或本机插件目录。每次下载均核对版本与 SHA-256，安装前展示改动项并由用户核对确认。安装只保存模板；服务和模型引擎需另行测试并启用，技能和智能体分别创建独立副本，卸载模板不影响这些副本。用「导出清单」分享，不含服务授权和令牌。
 
 ### 订阅插件和市场更新
 
-在「插件 → 插件市场」打开 [ChatGPT 或 Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans)，确认安装后再登录或连接。从内置版本升级后也要先安装，插件会识别已有的账号或连接文件。要卸载，先断开连接或退出全部账号，然后在「已安装」的插件详情中选择「卸载」。卸载删除本机插件包，保留账号标识和模型偏好。重新安装后可以再连接。
+在「插件 → 插件市场」打开 [ChatGPT 或 Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans)，确认安装。插件会识别已有的账号或连接文件，首次使用时需要登录或连接。要卸载，先断开连接或退出全部账号，然后在「已安装」的插件详情中选择「卸载」。卸载删除本机插件包，保留账号标识和模型偏好。重新安装后可以再连接。
 
 桌面安装包只带通用运行时和发布公钥。打开市场会验证签名目录，确认安装后才下载后台和界面。每次加载都验证目录签名和包摘要。插件页面、侧栏和弹窗在沙箱中运行，只获得当前插件的展示数据。原生后台仅接受官方签名，具有运行本机程序的权限。第三方目录和本机文件夹仍限声明式模板。
 
-市场模板可以独立更新。安装后，Cete 按清单地址识别更新来源。若要换源，先卸载同名模板。旧版未记录来源的模板在下一次确认安装时绑定来源。旧版桌面客户端仍可访问原仓库的五份兼容清单。
+市场模板可以独立更新。安装后，Cete 按清单地址识别更新来源。若要换源，先卸载同名模板。
 
 ## 手动配置旧版扩展
 
@@ -115,15 +115,15 @@ Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected fo
 - `services`: MCP services (local stdio or remote Streamable HTTP). When a tool declares `_meta.ui.resourceUri` (`ui://...`) under the standard MCP Apps protocol, Cete fetches its bounded HTML via `resources/read` and renders it inside a strict `<iframe sandbox="allow-scripts">` (opaque origin, strict CSP, allowlisted `postMessage` bridge) in both the **inline chat tool result card** and the **right `SidePanel` tab**, gating every app-initiated `tools/call` behind explicit user confirmation. See the [interactive demo](examples/mcp-app-demo.mjs).
 - `skills`, `agents`, `commands` (`/name` slash commands), and `themes` (pure-JSON light/dark color token pairs)
 
-The marketplace supports multiple sources: in addition to the [official cete-plugins index](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json), you can add third-party HTTPS indexes or local plugin folders under Market → Market sources. Downloads are verified by version and SHA-256, and every install or update requires manifest review. Run `pnpm run market:build` to validate all manifests and regenerate `market/index.json` (`pnpm run market:check` verifies it is up to date). Installation stores templates only; services and harnesses require separate testing and approval, and skills/agents create independent copies. Export a manifest to share it without grants or tokens.
+The marketplace supports multiple sources: in addition to the [official cete-plugins index](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json), you can add third-party HTTPS indexes or local plugin folders under Market → Market sources. Downloads are verified by version and SHA-256, and every install or update requires manifest review. Installation stores templates only; services and harnesses require separate testing and approval, and skills/agents create independent copies. Export a manifest to share it without grants or tokens.
 
 ### Plan packages and marketplace updates
 
-Open [ChatGPT or Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans) under Plugins → Marketplace, confirm installation, then sign in or connect. After an upgrade, install once to recognize existing account or connection files. To uninstall, disconnect or sign out of all accounts, then choose Uninstall under Installed. Removal deletes the downloaded package and preserves account identifiers and model preferences. Reinstall to reconnect.
+Open [ChatGPT or Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans) under Plugins → Marketplace, then confirm installation. The plugin recognizes existing accounts and connections. Sign in or connect on first use. To uninstall, disconnect or sign out of all accounts, then choose Uninstall under Installed. Removal deletes the downloaded package and preserves account identifiers and model preferences. Reinstall to reconnect.
 
 Desktop ships the generic runtime and publisher public key. Browsing verifies a signed catalog. The backend and views download after confirmation. Each load checks the catalog signature and package digest. Pages, panels and dialogs run in a sandbox with only the current plugin’s display data. Native workers require an official signature and can run local programs. Third-party sources and local folders remain limited to declarative templates.
 
-Marketplace templates update independently. After installation, Cete identifies the update source by the manifest address. Uninstall the template before switching sources. Legacy templates without an origin bind to one on the next confirmed install. Older desktop clients can still use the five compatibility manifests in the original repository.
+Marketplace templates update independently. After installation, Cete identifies the update source by the manifest address. Uninstall the template before switching sources.
 
 ### Legacy configuration
 

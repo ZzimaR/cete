@@ -12,7 +12,7 @@ import { ExtensionRegistry } from '../src/extensions/registry.ts'
 
 const root = join(import.meta.dirname, '../official/market')
 
-test('the official source uses the new repository and preserves old template IDs', async t => {
+test('the official market verifies every template against the cete-plugins index', async t => {
   const url = 'https://raw.githubusercontent.com/ZzimaR/cete-plugins/main/market/'
   assert.equal(officialMarketSource.url, url + 'index.json')
   t.mock.method(globalThis, 'fetch', async (address: string, init: RequestInit) => {
@@ -21,14 +21,14 @@ test('the official source uses the new repository and preserves old template IDs
     return new Response(readFileSync(join(root, address.slice(url.length))))
   })
   const items = await marketIndex()
-  const legacy = JSON.parse(readFileSync(join(import.meta.dirname, '../../../market/index.json'), 'utf8'))
-  for (const row of legacy) assert.ok(items.some(item => item.id === row.id))
+  assert.ok(items.length > 0)
   for (const item of items) {
     assert.equal(item.sourceId, 'official')
     assert.ok(!planList().some(plan => plan.id === item.id))
     const plugin = await marketDownload(item)
     assert.equal(plugin.id, item.id)
     assert.equal(plugin.version, item.version)
+    assert.deepEqual(plugin.locales, item.locales)
   }
 })
 

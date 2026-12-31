@@ -32,21 +32,16 @@ function harnessCommand(item: HarnessDraft) {
   return [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
 }
 
-// Older Cete templates paired translations in a single display field.
-function templateLabel(name: string, author?: string) {
+// Skill, agent and theme names can pair translations in a single label.
+function contributionLabel(name: string, author?: string) {
   if (author !== 'Cete') return name
   const parts = name.split(' · ')
   if (parts.length !== 2 || parts.filter(part => /\p{Script=Han}/u.test(part)).length !== 1) return name
   return parts.find(part => /\p{Script=Han}/u.test(part) === (getLocale() === 'zh')) ?? name
 }
 
-function templateText(item: Pick<PluginBundle, 'name' | 'description' | 'locales' | 'author'>) {
-  const language = getLocale()
-  const text = item.locales?.[language]
-  if (!item.locales && item.author === 'Cete') {
-    const pair = item.description?.match(/^([^\p{Script=Han}]+[.!?]) (\p{Script=Han}.+[。！？])$/u)
-    return { name: templateLabel(item.name, item.author), description: pair ? pair[language === 'zh' ? 2 : 1] : item.description }
-  }
+function templateText(item: Pick<PluginBundle, 'name' | 'description' | 'locales'>) {
+  const text = item.locales?.[getLocale()]
   return { name: text?.name ?? item.name, description: text?.description ?? item.description }
 }
 
@@ -216,9 +211,9 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
         `${item.protocol === 'anthropic' ? 'Anthropic' : 'OpenAI'} · ${t("{count} models", { count: item.models.length })} · ${item.baseUrl}`,
         mark('providers', item), t("Connect provider"), () => setPreset(item)))}</SettingGroup>}
     {plugin.skills.length > 0 && <SettingGroup title={t("Skills")}>{plugin.skills.map(skill =>
-      row(skill.name, templateLabel(skill.name, plugin.author), skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
+      row(skill.name, contributionLabel(skill.name, plugin.author), skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
     {plugin.agents.length > 0 && <SettingGroup title={t("Agent")}>{plugin.agents.map(bot =>
-      row(bot.name, templateLabel(bot.name, plugin.author), bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
+      row(bot.name, contributionLabel(bot.name, plugin.author), bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
     {plugin.services.length > 0 && <SettingGroup title={t("MCP services")}>{plugin.services.map(item =>
       row(item.id, item.id, endpoint(item), mark('services', item), t("Configure service"), () => connect(item)))}</SettingGroup>}
     {commands.length > 0 && <SettingGroup title={t("Slash commands")}>{commands.map(cmd =>
@@ -226,14 +221,14 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
     {themes.length > 0 && <SettingGroup title={t("Themes")}>{themes.map(theme => {
       const paletteKey = pluginThemeKey(plugin.id, theme.id)
       const active = prefs.palette === paletteKey
-      return <SettingRow key={theme.id} label={<>{templateLabel(theme.name, plugin.author)}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
+      return <SettingRow key={theme.id} label={<>{contributionLabel(theme.name, plugin.author)}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span style={{ display: 'inline-flex', gap: 4 }}>
             {Object.values(theme.colors).slice(0, 4).map(([light], i) =>
               <span key={i} style={{ width: 14, height: 14, borderRadius: 4, background: light, border: '1px solid var(--cete-line)' }} />)}
           </span>
           {!approve && <button type="button" className="cete_btn cete_btn_sm" disabled={active}
-            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: templateLabel(theme.name, plugin.author) })) }}>
+            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: contributionLabel(theme.name, plugin.author) })) }}>
             {active ? t("plugin::Active") : t("Apply theme")}
           </button>}
         </span>

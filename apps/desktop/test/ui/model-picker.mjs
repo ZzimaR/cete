@@ -52,7 +52,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
           const base = { version: '1.0.0', sha256: 'a'.repeat(64), author: 'Cete' }
           return Response.json([
             { ...base, id: 'notes', name: 'Notes', description: 'Collect notes.', locales: { zh: { name: '笔记', description: '收集笔记。' } } },
-            { ...base, id: 'legacy', name: 'Forest · 松林', description: 'A forest theme. 松林主题。' },
+            { ...base, id: 'forest', name: 'Forest', description: 'A forest theme.', locales: { zh: { description: '松林主题。' } } },
           ])
         }
         if (url !== 'https://api.deepseek.com/user/balance') return request(url, options)
@@ -173,7 +173,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await card(zh ? '笔记' : 'Notes').waitFor()
       assert.equal(await panel.locator('.cete_plugin_grid').count(), 1)
       assert.equal(await card(zh ? '笔记' : 'Notes').locator('.cete_plugin_copy > span').innerText(), zh ? '收集笔记。' : 'Collect notes.')
-      assert.equal(await card(zh ? '松林' : 'Forest').locator('.cete_plugin_copy > span').innerText(), zh ? '松林主题。' : 'A forest theme.')
+      assert.equal(await card('Forest').locator('.cete_plugin_copy > span').innerText(), zh ? '松林主题。' : 'A forest theme.')
       assert.doesNotMatch(await entry.innerText(), /\d+\.\d+\.\d+/)
       await shot('plugin-market')
       // Hold the mouse down so the shared press animation has time to affect hit testing.
