@@ -1,5 +1,7 @@
+import { isPlan, localPlan, registerManifest, type PlanId, type PlanManifest } from './plans.ts'
+
 /** Built-in desktop endpoints are fixed in the application, never read from a profile or model output. Names go through `t()`. */
-export const providers = {
+const endpoints = {
   'deepseek-official': { name: 'DeepSeek', url: 'https://api.deepseek.com', model: 'deepseek-flash' },
   moonshot: { name: 'Moonshot AI', url: 'https://api.moonshot.cn/v1', model: 'kimi-k3.1-pro' },
   qwen: { name: '阿里云百炼（北京）', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
@@ -7,15 +9,21 @@ export const providers = {
   minimax: { name: 'MiniMax', url: 'https://api.minimax.cn/v1', model: 'MiniMax-M4' },
   siliconflow: { name: '硅基流动', url: 'https://api.siliconflow.cn/v1', model: 'Qwen/Qwen3-32B' },
   anthropic: { name: 'Anthropic', url: 'https://api.anthropic.com/v1', model: 'claude-opus-5-6' },
-  chatgpt: { name: 'ChatGPT', url: 'https://api.openai.com/v1', model: '' },
-  antigravity: { name: 'Antigravity', url: '', model: '' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', model: 'gpt-4.1-mini' },
   gemini: { name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-helium' },
   groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b' },
   openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4.1-mini' },
 } as const
 
-export type BuiltInProviderId = keyof typeof providers
+export type BuiltInProviderId = keyof typeof endpoints | PlanId
+export const providers = endpoints as typeof endpoints & Record<PlanId, { name: string; url: string; model: string }>
+
+export function registerPlan(manifest: PlanManifest) {
+  const { id, name, url } = manifest
+  if (Object.hasOwn(providers, id)) throw Error('Provider already registered')
+  registerManifest(manifest)
+  providers[id] = { name, url, model: '' }
+}
 export type CustomProviderId = `custom:${string}`
 export type PluginProviderId = `plugin:${string}`
 export type ProviderId = BuiltInProviderId | CustomProviderId | PluginProviderId
@@ -49,7 +57,7 @@ export const officialModels = [
   { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inputModalities: ['text'] },
 ]
 
-export const official: BuiltInProviderId = 'deepseek-official'
+export const official = 'deepseek-official' as const
 
 export function isBuiltInProvider(value: unknown): value is BuiltInProviderId {
   return typeof value === 'string' && Object.hasOwn(providers, value)
@@ -100,8 +108,8 @@ export function normalizeProviderBaseUrl(raw: unknown): string | undefined {
 /** Resolve either a saved or draft endpoint. Built-in origins and protocols are fixed. */
 export function resolveProviderEndpoint(id: ProviderId, customUrl?: unknown, customProtocol?: unknown): ProviderEndpoint | undefined {
   if (isBuiltInProvider(id)) {
-    const protocol: Protocol = id === 'anthropic' ? 'anthropic' : id === 'antigravity' ? 'acp' : 'openai'
-    return { url: providers[id].url, protocol, isCustom: false }
+    const protocol: Protocol = id === 'anthropic' ? 'anthropic' : localPlan(id) ? 'acp' : 'openai'
+    return { url: providers[id]!.url, protocol, isCustom: false }
   }
   if (isPluginProviderId(id)) {
     return { url: '', protocol: 'acp', isCustom: false }
@@ -131,7 +139,7 @@ export function resolveProviderInfo(
 
 /** Check the shape of a key before it is sent anywhere. An empty key means none. */
 export function validKey(id: ProviderId, key: string) {
-  if (id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id)) return false
+  if (isPlan(id) || isPluginProviderId(id)) return false
   if (!key) return true
   if (id === official) return /^sk-[a-zA-Z0-9_-]{12,256}$/.test(key)
   if (isCustomProviderId(id)) return /^[!-~]{1,512}$/.test(key)
@@ -162,6 +170,6 @@ export function suggestedModels(listed: readonly string[], recommended?: string)
 /** Models that can read pictures. Undefined means the provider does not say, and the request is allowed. */
 export function supportsImages(provider: ProviderId, model: string): boolean | undefined {
   if (provider === official) return officialModels.find(item => item.id === model)?.inputModalities.includes('image')
-  if (provider === 'antigravity' || isPluginProviderId(provider)) return true
+  if (localPlan(provider) || isPluginProviderId(provider)) return true
   return /claude-|gpt-4o|gpt-4\.1|gpt-[56]|gemini|(?:^|[^a-z])vl(?:[^a-z]|$)|vision|llava|kimi-k[2-9]\.\d|qwen[\d.]*-omni|glm-[\d.]+v/i.test(model) || undefined
 }

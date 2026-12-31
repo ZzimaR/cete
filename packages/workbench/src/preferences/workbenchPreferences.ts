@@ -52,8 +52,6 @@ function orderedButtons<T extends string>(value: unknown, ids: T[]): T[] {
 }
 
 export interface WorkbenchPreferences {
-  /** Whether the local Antigravity is connected. ChatGPT keeps its own accounts. */
-  antigravity: boolean
   /** Models kept at hand in the model list, as provider/model. */
   starredModels: string[]
   buttonOrder: SidebarButton[]
@@ -92,7 +90,7 @@ export interface WorkbenchPreferences {
 
 export const defaults: WorkbenchPreferences = {
   buttonOrder: Object.keys(sidebarButtons) as SidebarButton[], hiddenButtons: [],
-  antigravity: false, starredModels: [],
+  starredModels: [],
   navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', groupByFolder: false, sessionPreview: false,
@@ -107,7 +105,6 @@ function read(): WorkbenchPreferences {
     const stored = JSON.parse(localStorage.getItem(storageKey) || '{}')
     const values = { ...defaults }
     // Earlier versions only had a switch for its limits.
-    values.antigravity = (stored.antigravity ?? stored.antigravityUsage) === true
     if (Array.isArray(stored.starredModels)) values.starredModels = stored.starredModels.filter((key: unknown) => typeof key === 'string')
     for (const key of ['compact', 'reduceMotion', 'previewDraftTitle', 'showUnread', 'startNewSession', 'showStarters', 'groupByFolder', 'sessionPreview', 'sound'] as const) {
       if (typeof stored[key] === 'boolean') values[key] = stored[key]

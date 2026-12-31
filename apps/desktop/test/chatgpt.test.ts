@@ -1,10 +1,11 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { ChatGPTAccounts } from '../src/plugins/chatgpt/accounts.ts'
+import { ChatGPTAccounts } from '../official/plans/chatgpt/accounts.ts'
 import { listedModels } from '../official/plans/chatgpt/index.ts'
 import { preferenceClass } from './preferences-fixture.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
@@ -211,7 +212,7 @@ test('An old model list is updated quietly, and a failure keeps the account as i
 test('Fast mode reaches Responses only for a model that offers it', async t => {
   const models = [{ slug: 'alpha', name: 'Alpha', fast: true }, { slug: 'beta', name: 'Beta' }]
   const client = new ModelClient(() => ({ provider: 'chatgpt', model: 'alpha', maxToolSteps: 4, reasoningEffort: 'off',
-    providerModels: { chatgpt: ['alpha', 'beta'] }, chatGPT: { accounts: [], active: 'one', models } }), () => 'unrelated', async () => 'test')
+    providerModels: { chatgpt: ['alpha', 'beta'] }, planStates: { chatgpt: { accounts: [], active: 'one', models } } }), () => 'unrelated', async () => 'test')
   assert.deepEqual(client.listModels('chatgpt').map(item => item.fast), [true, undefined])
   const tiers: unknown[] = []
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
@@ -227,7 +228,7 @@ test('Fast mode reaches Responses only for a model that offers it', async t => {
 
 test('ChatGPT uses stateless Responses with namespaced tools and stops at a plan limit', async t => {
   const model = 'alpha'
-  const client = new ModelClient(() => ({ provider: 'chatgpt', model, maxToolSteps: 4, reasoningEffort: 'off' }),
+  const client = new ModelClient(() => ({ provider: 'chatgpt', model, maxToolSteps: 4, reasoningEffort: 'off', planStates: { chatgpt: { active: 'test', accounts: [], models: [] } } }),
     () => 'unrelated', async () => 'test')
   let count = 0
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -281,7 +282,7 @@ test('ChatGPT models can be hidden, new ones appear, and the default stays', asy
   let slugs = ['one', 'two', 'three']
   const load = () => {
     const preferences = new Preferences(dir)
-    preferences.chatGPT = () => ({ accounts: [], active: 'fixture', models: slugs.map(slug => ({ slug, name: slug })) })
+    preferences.planStates = () => ({ chatgpt: { accounts: [], active: 'fixture', models: slugs.map(slug => ({ slug, name: slug })) } })
     return preferences
   }
   const offered = (preferences = load()) => preferences.publicSettings().enabledModels.chatgpt
@@ -314,7 +315,7 @@ test('ChatGPT catalog names, saved efforts and per-turn overrides reach Response
   const ids = models.map(m => m.slug)
   const load = () => {
     const preferences = new Preferences(dir)
-    preferences.chatGPT = () => ({ accounts: [], active: 'fixture', models })
+    preferences.planStates = () => ({ chatgpt: { accounts: [], active: 'fixture', models } })
     return preferences
   }
   let preferences = load()

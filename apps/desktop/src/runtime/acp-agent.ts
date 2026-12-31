@@ -1,3 +1,4 @@
+import { planFor } from '@cete/contracts/plans.ts'
 import { tmpdir } from 'node:os'
 import type { DesktopPolicy } from '@cete/contracts/desktop.ts'
 import type { Block, Chunk, Input, Message } from '@cete/core/runtime/model.ts'
@@ -113,11 +114,11 @@ export async function* acpModelStream(
   },
 ): AsyncGenerator<Chunk> {
   const launch = await harness.resolve()
-  if (!launch) throw Error('未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查安装和登录状态。')
+  if (!launch) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
   const client = AcpClient.spawn(launch.command, launch.args, {
     cwd: launch.cwd ?? tmpdir(),
     env: launch.env,
-    onClose: launch.release,
+    onClose: launch.release, metaKey: planFor(harness.id)?.metaKey,
   })
 
   // Simple async queue to bridge push-based ACP updates into an AsyncGenerator.
@@ -216,11 +217,11 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
   async function run() {
     signal.throwIfAborted()
     const launch = await harness.resolve()
-    if (!launch) throw Error('未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查安装和登录状态。')
+    if (!launch) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
     const client = AcpClient.spawn(launch.command, launch.args, {
       cwd,
       env: launch.env,
-      onClose: launch.release,
+      onClose: launch.release, metaKey: planFor(harness.id)?.metaKey,
     })
     try {
       await client.initialize(options.version, signal)

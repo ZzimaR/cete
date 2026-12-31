@@ -79,7 +79,7 @@ try {
     assert.equal(await overview.locator('#plans > div').count(), 0)
     await app.evaluate(({ BrowserWindow }) => {
       const page = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith('/tray.html')).webContents
-      page.send('tray:plans', { language: 'zh', theme: 'light', palette: 'mist' }, ['codex', 'antigravity'])
+      page.send('tray:plans', { language: 'zh', theme: 'light', palette: 'mist' }, [{ source: 'codex', name: 'ChatGPT' }, { source: 'antigravity', name: 'Antigravity' }])
       const resetAt = Date.now() + 3600000
       page.send('tray:limits', 'codex', [{ group: 'codex', name: '300', remaining: 64, resetAt }, { group: 'codex', name: '10080', remaining: 38, resetAt }])
       page.send('tray:limits', 'antigravity')

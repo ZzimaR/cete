@@ -16,7 +16,7 @@ pnpm run desktop:dev
 
 The Git submodule at `apps/desktop/official` pins [cete-plugins](https://github.com/ZzimaR/cete-plugins). After switching branches, update the checkout with the command above. Submit template and adapter changes to that repository. Run `pnpm run market:build` there for manifest changes. Its main branch serves templates directly. The root `market/` here is a frozen snapshot for older clients.
 
-To ship an adapter change, review the full submodule diff, stage its tested commit in Cete and run `pnpm run verify`. Keep network destinations, encrypted credentials and process verification in `apps/desktop/src/plugins/` or the desktop transport. Remote manifests never load adapter code.
+Plan packages are separate Node modules. The desktop build stages the reviewed revision in `resources/cete-plans/`. Each JSON descriptor contains a digest of its matching CommonJS file. Treat the whole directory as application code. Read the [package guide](https://github.com/ZzimaR/cete-plugins/tree/main/plans) for independent development and deployment. To change the default distribution, review the submodule diff, pin the tested commit and run `pnpm run verify`. Runtime discovery needs no registration changes. A new protocol or UI location requires an SDK change. Never load executable code from an online template, profile or project folder.
 
 ## Repository layout
 

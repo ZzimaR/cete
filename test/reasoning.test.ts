@@ -1,3 +1,4 @@
+import { registerPlan } from '../packages/contracts/src/providers.ts'
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import { nearestEffort, supportedEfforts, waveCount } from '../packages/contracts/src/reasoning.ts'
@@ -31,7 +32,9 @@ test('Another model keeps the chosen strength, or the nearest one it has', () =>
 })
 
 test('effort levels follow the model and endpoint, including dated versions and sparse choices', () => {
-  for (const provider of ['openai', 'chatgpt'] as const) {
+  registerPlan({ id: 'fixture_account', name: 'Example', mode: 'account', version: '1.0.0', apiVersion: 1,
+    url: 'https://example.invalid', link: 'https://example.invalid', quotaSource: 'fixture', copy: {} })
+  for (const provider of ['openai', 'fixture_account'] as const) {
     assert.deepEqual(supportedEfforts(provider, 'gpt-5.3-codex'), ['low', 'medium', 'high', 'xhigh'])
     assert.deepEqual(supportedEfforts(provider, 'gpt-5.4-mini-2026-04-01'), ['off', 'low', 'medium', 'high', 'xhigh'])
     assert.deepEqual(supportedEfforts(provider, 'gpt-6.3-astra'), ['low', 'medium', 'high', 'xhigh', 'max'])

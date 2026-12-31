@@ -185,6 +185,7 @@ export class AcpClient {
   private stderrTail = ''
   private capabilities: Record<string, unknown> = {}
 
+  private metaKey?: string
   private constructor(input: Writable, output: Readable, teardown: () => void, stderr?: Readable | null) {
     this.input = input
     this.teardown = teardown
@@ -205,11 +206,13 @@ export class AcpClient {
     })
   }
 
-  static fromStreams(input: Writable, output: Readable, teardown: () => void = () => {}): AcpClient {
-    return new AcpClient(input, output, teardown)
+  static fromStreams(input: Writable, output: Readable, teardown: () => void = () => {}, metaKey?: string): AcpClient {
+    const client = new AcpClient(input, output, teardown)
+    client.metaKey = metaKey
+    return client
   }
 
-  static spawn(command: string, args: string[], options: { cwd?: string; env?: Record<string, string>; onClose?: () => void } = {}): AcpClient {
+  static spawn(command: string, args: string[], options: { cwd?: string; env?: Record<string, string>; onClose?: () => void; metaKey?: string } = {}): AcpClient {
     const child: ChildProcess = spawn(command, args, {
       cwd: options.cwd,
       env: options.env,
@@ -229,6 +232,7 @@ export class AcpClient {
       setTimeout(() => { try { child.kill() } catch {} }, 1000).unref()
       done()
     }, child.stderr)
+    client.metaKey = options.metaKey
     child.once('error', error => {
       client.failAll(error instanceof Error ? error : Error('ACP 启动失败。'))
     })
@@ -400,16 +404,16 @@ export class AcpClient {
       const used = positiveInt(update.used)
       const size = positiveInt(update.size)
       const meta = asRecord(update._meta)
-      const ag = asRecord(meta?.antigravity)
-      const usage = extractAcpUsage(ag?.turnUsage ?? update.usage)
+      const extra = this.metaKey ? asRecord(meta?.[this.metaKey]) : undefined
+      const usage = extractAcpUsage(extra?.turnUsage ?? update.usage)
       this.handlers.onUsage?.({ ...(used !== undefined ? { used } : {}), ...(size !== undefined ? { size } : {}), ...(usage ? { usage } : {}) })
     }
   }
 
   get supportsSystemPromptAppend(): boolean {
     const meta = asRecord(this.capabilities._meta)
-    const ag = asRecord(meta?.antigravity)
-    const sp = asRecord(ag?.systemPrompt)
+    const extra = this.metaKey ? asRecord(meta?.[this.metaKey]) : undefined
+    const sp = asRecord(extra?.systemPrompt)
     return sp?.append === true
   }
 
@@ -425,8 +429,8 @@ export class AcpClient {
 
   async newSession(options: { cwd: string; systemPromptAppend?: string }, signal?: AbortSignal): Promise<{ sessionId: string; models?: { id: string; name: string }[] }> {
     const params: Record<string, unknown> = { cwd: options.cwd, mcpServers: [] }
-    if (options.systemPromptAppend && this.supportsSystemPromptAppend) {
-      params._meta = { antigravity: { systemPrompt: { append: options.systemPromptAppend } } }
+    if (this.metaKey && options.systemPromptAppend && this.supportsSystemPromptAppend) {
+      params._meta = { [this.metaKey]: { systemPrompt: { append: options.systemPromptAppend } } }
     }
     const result = await this.request('session/new', params, signal)
     const sessionId = typeof result?.sessionId === 'string' ? result.sessionId : ''

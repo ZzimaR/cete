@@ -15,9 +15,10 @@ for (const [language, colorScheme, width] of [['zh-CN', 'light', 900], ['en-US',
       await mkdir(dir, { recursive: true })
       await page.screenshot({ path: join(dir, 'chatgpt-' + width + '-' + name + '.png'), animations: 'disabled', scale: 'css' })
     }
+    assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'install' })), 'ok')
     await installChatGPTFixture(app, ['gpt-6.2-sol', 'gpt-6.3-astra'])
     const configure = patch => app.evaluate((_, patch) => { Object.assign(globalThis.chatGPTFixture, patch) }, patch)
-    const state = () => page.evaluate(async () => (await window.ceteDesktop.getSettings()).chatGPT)
+    const state = () => page.evaluate(async () => (await window.ceteDesktop.getSettings()).planStates.chatgpt)
     await configure({ failed: true, hold: true })
     await openSettings(page)
     await page.getByRole('tab', { name: /^(模型|Model)/ }).click()

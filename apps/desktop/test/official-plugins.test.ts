@@ -1,3 +1,6 @@
+import { PlanServices } from '../src/plugins/services.ts'
+import { planList } from '@cete/contracts/plans.ts'
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -5,7 +8,6 @@ import test from 'node:test'
 import { marketDownload, marketIndex, officialMarketSource } from '../src/extensions/packages.ts'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
 import { ExtensionRegistry } from '../src/extensions/registry.ts'
-import { plans } from '../official/plans/index.ts'
 
 const root = join(import.meta.dirname, '../official/market')
 
@@ -22,7 +24,7 @@ test('the official source uses the new repository and preserves old template IDs
   for (const row of legacy) assert.ok(items.some(item => item.id === row.id))
   for (const item of items) {
     assert.equal(item.sourceId, 'official')
-    assert.ok(!Object.hasOwn(plans, item.id))
+    assert.ok(!planList().some(plan => plan.id === item.id))
     const plugin = await marketDownload(item)
     assert.equal(plugin.id, item.id)
     assert.equal(plugin.version, item.version)
@@ -49,8 +51,7 @@ test('plan IDs are reserved and an installed template stays bound to its source 
     seal: () => undefined, open: () => assert.fail('No credentials needed'),
   }
   const registry = new ExtensionRegistry(profile, host)
-  const list = await registry.manage({ action: 'list' })
-  assert.deepEqual(list.plans, Object.values(plans).map(({ id, version }) => ({ id, version })))
+  assert.deepEqual(planList().map(plan => plan.id), ['chatgpt', 'antigravity'])
   const manifest = JSON.parse(readFileSync(join(root, 'review_notes/manifest.json'), 'utf8'))
   for (const dir of [one, two]) {
     mkdirSync(dir)
@@ -76,4 +77,20 @@ test('a failed or duplicate catalog does not hide another healthy source', async
   const items = await marketIndex([officialMarketSource, { id: 'local', name: 'Local', url: root }])
   assert.equal(items.length, rows.length)
   assert.ok(items.every(item => item.sourceId === 'local'))
+})
+
+test('existing account and CLI profiles migrate without a login or request, then respect removal', t => {
+  const profile = testTempDir(t, 'cete-existing-plans-')
+  const host = {
+    name: 'Test', development: false, open: async () => assert.fail('No external browser'),
+    seal: () => assert.fail('No write'), decrypt: () => JSON.stringify({ accounts: [{ client: 'example', name: 'User' }] }),
+  }
+  writeFileSync(join(profile, 'chatgpt.enc'), 'sealed')
+  writeFileSync(join(profile, 'antigravity.json'), JSON.stringify({ connected: true, models: [{ slug: 'test', name: 'Test' }] }))
+  const services = new PlanServices(profile, host)
+  assert.equal(services.states().chatgpt?.accounts?.[0]?.client, 'example')
+  assert.equal(services.states().antigravity?.connected, true)
+  services.setInstalled('chatgpt', false)
+  assert.equal(new PlanServices(profile, host).states().chatgpt, undefined)
+  assert.equal(readFileSync(join(profile, 'chatgpt.enc'), 'utf8'), 'sealed')
 })

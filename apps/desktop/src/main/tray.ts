@@ -1,3 +1,4 @@
+import { quotaPlan } from '@cete/contracts/plans.ts'
 import { BrowserWindow, nativeTheme, ipcMain, screen, type Menu, type Tray, type Point } from 'electron'
 import { join } from 'node:path'
 import { defaultTheme, themes } from '@cete/workbench/themes'
@@ -76,7 +77,7 @@ export function attachTray(tray: Tray, { appearance, plans, refresh, open }: {
     anchor = position ?? screen.getCursorScreenPoint()
     if (shown) return
     shown = 'peek'
-    timer = setTimeout(() => prepare('peek', panel => panel.webContents.send('tray:plans', appearance(), plans())), 280)
+    timer = setTimeout(() => prepare('peek', panel => panel.webContents.send('tray:plans', appearance(), plans().map(source => ({ source, name: quotaPlan(source)?.name ?? source })))), 280)
   })
   tray.on('mouse-leave', () => { if (shown === 'peek' && !tracking) hide() })
   tray.on('right-click', () => {

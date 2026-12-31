@@ -86,10 +86,11 @@ export async function dismissChatGPTWelcome(page) {
 }
 
 export async function connectChatGPT({ app, page }, models = ['gpt-6.2-sol', 'gpt-6.3-astra']) {
+  assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'install' })), 'ok')
   await installChatGPTFixture(app, models)
   await openSettings(page)
   await page.getByRole('tab', { name: /^(模型|Model)/ }).click()
-  assert.equal(await page.evaluate(() => window.ceteDesktop.chatGPT({ kind: 'login' })), 'ok')
+  assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'login' })), 'ok')
   await dismissChatGPTWelcome(page)
   await page.evaluate(model => window.ceteDesktop.saveSettings({ provider: 'chatgpt', model }), models[0])
   await page.reload()

@@ -20,7 +20,7 @@ import { TodoList } from './TodoList.tsx'
 import { PlanCard } from './PlanCard.tsx'
 import { SelectionQuote } from './SelectionQuote.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
-import { CHATGPT_LIMIT } from '@cete/contracts/desktop.ts'
+import { planList } from '@cete/contracts/plans.ts'
 import { ManageUsage } from '../models/ProviderUsage.tsx'
 import { failureCause, failureText } from '../attention/failure.ts'
 import { ReplyEnding } from '../attention/ReplyEnding.tsx'
@@ -374,8 +374,8 @@ export function MessageList({
             <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
               text={stopped ? (msg.abortedReason === 'user' ? t("You stopped this reply.") : t("This reply was stopped."))
                 : failureText(timedOut ? 'Timed out' : msg.error)}>
-              {!stopped && msg.error?.includes(CHATGPT_LIMIT) && <ManageUsage />}
-              {!stopped && /请重新登录 ChatGPT|Sign in to ChatGPT again/i.test(msg.error ?? '') && onConfigure && (
+              {!stopped && msg.error && <ManageUsage plan={planList().find(plan => plan.limitMessage && msg.error?.includes(plan.limitMessage))} />}
+              {!stopped && planList().some(plan => plan.loginMessage && msg.error?.includes(plan.loginMessage)) && onConfigure && (
                 <button type="button" className="cete_btn cete_btn_sm" onClick={onConfigure}>{t("Sign in again")}</button>
               )}
               {!stopped && failureCause(msg.error) === 'key' && (sender.kind === 'bot' && sender.modelConfig?.source === 'custom' ? (

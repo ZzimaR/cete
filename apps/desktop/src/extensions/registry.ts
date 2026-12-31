@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSy
 import { basename, join } from 'node:path'
 import type { ExtensionAction, ExtensionDashboard, MarketItem, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
 import { pluginProviderId, type HarnessDraft, type MarketSource, type PluginHarnessState } from '@cete/contracts/plugins.ts'
-import { plans } from '../../official/plans/index.ts'
+import { isPlan } from '@cete/contracts/plans.ts'
 import { McpPool } from './mcp.ts'
 import { probeAcpHarness } from '../runtime/acp.ts'
 import {
@@ -29,8 +29,6 @@ type Catalog = {
   /** Never taken from a manifest. Uninstalling a template releases its origin. */
   origins: Record<string, string>
 }
-
-const preinstalled = Object.values(plans).map(({ id, version }) => ({ id, version }))
 
 type Probe = { ticket: string; server: StoredServer; secret: ServiceSecret }
 type HarnessProbe = { ticket: string; harness: StoredHarness; secret: ServiceSecret }
@@ -418,7 +416,7 @@ export class ExtensionRegistry {
       } else {
         return {}
       }
-      if (Object.hasOwn(plans, plugin.id)) throw Error('Reserved plan ID')
+      if (isPlan(plugin.id)) throw Error('Reserved plan ID')
       const previous = this.records.origins[plugin.id]
       if (typeof previous === 'string' && previous !== origin) {
         throw new ServiceProblem('同名插件来自其他来源。如需切换来源，请先卸载现有插件。')
@@ -476,12 +474,11 @@ export class ExtensionRegistry {
     const state = () => ({
       servers: this.records.servers.map(summary),
       harnesses: this.records.harnesses.map(harnessSummary),
-      plans: preinstalled,
       plugins: this.records.plugins,
       sources: this.allSources(),
       market: this.market?.filter(item => {
         const origin = this.records.origins[item.id]
-        return !Object.hasOwn(plans, item.id) && (typeof origin !== 'string' || origin === item.url)
+        return !isPlan(item.id) && (typeof origin !== 'string' || origin === item.url)
       }),
     })
     const probing = input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness'

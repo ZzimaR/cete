@@ -48,6 +48,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       const request = globalThis.fetch
       globalThis.balanceCalls = 0
       globalThis.fetch = async (url, options) => {
+        if (String(url).endsWith('/market/index.json')) return Response.json([])
         if (url !== 'https://api.deepseek.com/user/balance') return request(url, options)
         globalThis.balanceCalls++
         return Response.json({ is_available: true, balance_infos: [{ currency: 'CNY', total_balance: '18.52' }] })
@@ -138,10 +139,22 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await card('ChatGPT').getByRole('button', { name: 'ChatGPT', exact: true }).click()
       await panel.getByText('alex@example.test').waitFor()
       await panel.getByText(zh ? '剩余 38%' : '38% left').waitFor()
-      await panel.getByText(zh ? /^预装 · \d/ : /^Preinstalled · \d/).waitFor()
+      await panel.getByText(/^\d+\.\d+\.\d+$/).waitFor()
       await shot('plugin-chatgpt')
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
-      await card('Antigravity').getByRole('button', { name: 'Antigravity', exact: true }).click()
+      assert.equal(await card('Antigravity').count(), 0)
+      const install = async () => {
+        await panel.getByRole('tab', { name: zh ? '插件市场' : 'Marketplace' }).click()
+        await card('Antigravity').getByRole('button', { name: 'Antigravity', exact: true }).click()
+        await panel.getByRole('button', { name: zh ? '安装' : 'Install', exact: true }).click()
+        await panel.getByRole('button', { name: zh ? '连接 Antigravity' : 'Connect Antigravity' }).waitFor()
+      }
+      await install()
+      await panel.getByRole('button', { name: zh ? '卸载' : 'Uninstall', exact: true }).click()
+      await card('ChatGPT').getByText(connected).waitFor()
+      assert.equal(await card('Antigravity').count(), 0)
+      assert.equal(await page.evaluate(async () => (await window.ceteDesktop.getSettings()).planStates.antigravity), undefined)
+      await install()
       const connect = panel.getByRole('button', { name: zh ? '连接 Antigravity' : 'Connect Antigravity' })
       await app.evaluate(() => { globalThis.signedOut = true })
       await connect.click()
@@ -150,7 +163,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await app.evaluate(() => { globalThis.signedOut = false })
       await panel.getByRole('button', { name: zh ? '重新检测并连接' : 'Retry connection' }).click()
       await panel.getByText(zh ? '剩余 12%' : '12% left').waitFor()
-      await panel.getByText(zh ? /^预装 · \d/ : /^Preinstalled · \d/).waitFor()
+      await panel.getByText(/^\d+\.\d+\.\d+$/).waitFor()
       await shot('plugin-usage')
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
       await card('Antigravity').getByText(connected).waitFor()
@@ -177,7 +190,14 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await shot('picker-' + width)
       if (process.platform === 'win32' && (width === 900 || width === 420)) {
         const agTab = menu.locator('.cete_rail_tab[data-tab="antigravity"][data-plan]')
-        await agTab.locator('.cete_plan_glass').waitFor()
+        const badge = agTab.locator('.cete_plan_badge i')
+        await badge.waitFor()
+        const mask = () => badge.evaluate(el => decodeURIComponent(getComputedStyle(el).maskImage))
+        assert.match(await mask(), /12%/)
+        assert.doesNotMatch(await mask(), /@keyframes/)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        assert.match(await mask(), /@keyframes drift/)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
         await agTab.hover()
         await menu.getByText('Gemini Models').waitFor()
         await menu.locator('.cete_plan_detail:visible').getByText('12%').waitFor()

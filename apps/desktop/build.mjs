@@ -1,3 +1,4 @@
+import { buildPlans } from './official/scripts/build.mjs'
 import { build } from 'esbuild'
 import { Resvg } from '@resvg/resvg-js'
 import { chmod, copyFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -89,7 +90,10 @@ async function copyTerminal() {
 
 await mkdir('dist', { recursive: true })
 const bundle = options => build({ ...options, bundle: true, metafile: true, define: { ...prod, ...options.define } })
+// Build independent trusted packages. Only this installation directory is searched at runtime.
+await rm('dist/cete-plans', { recursive: true, force: true })
 const bundles = await Promise.all([
+  buildPlans('dist/cete-plans'),
   bundle({
     entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts', terminal: 'src/terminal/host.ts' },
     // The terminal library loads a compiled part from its own folder, so it is copied below.
@@ -141,6 +145,7 @@ if (release || process.argv.includes('--pack')) {
     // The bundled search program only fits the computer that builds it.
     platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
     icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,
+    ignore: [/^\/cete-plans(?:\/|$)/], extraResource: [resolve('dist/cete-plans')],
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
     appBundleId: 'org.cete.desktop', appCategoryType: 'public.app-category.productivity',
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },

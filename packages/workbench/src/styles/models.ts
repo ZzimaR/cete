@@ -13,7 +13,7 @@ export const modelStyles = `
 .cete_rail_tab .cete_provider_mark[data-logo] { border: 1px solid var(--cete-line); background: var(--cete-surface); }
 .cete_model_group .cete_provider_mark[data-logo] { border: 0; background: none; }
 .cete_rail_tab .cete_provider_mark img { width: 16px; height: 16px; }
-.cete_rail_tab .cete_plan_glass { width: 28px; height: 28px; }
+.cete_rail_tab .cete_plan_badge { width: 28px; height: 28px; }
 .cete_model_main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 8px 0; }
 .cete_model_browser .cete_model_search { flex: none; height: 36px; margin: 0; }
 .cete_model_list { position: relative; min-height: 60px; margin-inline-end: -4px; padding: 4px 4px 8px 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -62,18 +62,17 @@ export const modelStyles = `
   color: var(--cete-fg-2); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .cete_usage_link:hover { color: var(--cete-fg); text-decoration: underline; }
-.cete_plan_glass {
-  --water: var(--cete-wave);
+.cete_plan_badge {
+  --badge-color: var(--cete-wave);
   position: relative; flex: none; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--water) 60%, var(--cete-line-strong)); border-radius: 8px; color: var(--cete-fg);
+  border: 1px solid color-mix(in srgb, var(--badge-color) 60%, var(--cete-line-strong)); border-radius: 8px; color: var(--cete-fg);
 }
-.cete_plan_glass[data-level=low] { --water: var(--cete-amber); }
-.cete_plan_glass[data-level=out] { --water: var(--cete-err); }
-.cete_plan_glass[data-level=unknown] { border: 1px dashed var(--cete-line-strong); color: var(--cete-fg-3); }
-.cete_plan_glass img { position: relative; width: 16px; height: 16px; }
-.cete_plan_glass svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translateY(calc((1 - var(--left)) * 100%)); }
-.cete_plan_glass path { fill: color-mix(in srgb, var(--water) 28%, transparent); }
-.cete_plan_glass:is([data-level=low], [data-level=out]) path { fill: color-mix(in srgb, var(--water) 44%, transparent); }
+.cete_plan_badge[data-level=low] { --badge-color: var(--cete-amber); }
+.cete_plan_badge[data-level=out] { --badge-color: var(--cete-err); }
+.cete_plan_badge[data-level=unknown] { border: 1px dashed var(--cete-line-strong); color: var(--cete-fg-3); }
+.cete_plan_badge img { position: relative; width: 16px; height: 16px; }
+.cete_plan_badge i { position: absolute; inset: 0; background: var(--badge-color); opacity: .28; mask: var(--badge-still) center / contain no-repeat; }
+.cete_plan_badge:is([data-level=low], [data-level=out]) i { opacity: .44; }
 .cete_plan_detail {
   position: absolute; top: 0; inset-inline-start: calc(100% + 8px); width: 276px; z-index: 3; max-height: min(400px, 56dvh); overflow-y: auto; padding: 16px;
   border: 1px solid var(--cete-line); border-radius: 10px; background: var(--cete-surface); box-shadow: var(--cete-picker-shadow);
@@ -166,9 +165,7 @@ export const modelStyles = `
   .cete_model_row:not([data-on]):is(:hover, :focus-within) { background: none; }
   .cete_effort_track:not([data-drag=true]) :is(.cete_effort_rail span, .cete_effort_water) { transition: left var(--cete-move) var(--cete-ease), width var(--cete-move) var(--cete-ease), transform var(--cete-fast); }
   .cete_model_row :is(.cete_model_star, .cete_model_level) { transition: opacity var(--cete-fast), color var(--cete-fast); }
-  .cete_plan_glass svg { transition: transform var(--cete-slow) var(--cete-ease); animation: cete-fill var(--cete-slow) var(--cete-ease) backwards; }
-  :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) .cete_plan_glass path { animation: cete-drift 2.4s linear infinite; }
-  :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) .cete_plan_glass path:last-child { animation-direction: reverse; animation-duration: 3.2s; }
+  :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) .cete_plan_badge i { mask-image: var(--badge-image); }
   .cete_quota_meter i { transition: width var(--cete-slow) var(--cete-ease); }
   .cete_shell:not([data-cete-still=true]) .cete_effort_menu:popover-open .cete_effort_water path {
     animation: cete-current 1.4s linear infinite;
@@ -178,8 +175,6 @@ export const modelStyles = `
   }
   .cete_shell:not([data-cete-still=true]) .cete_effort_head .cete_depth g { animation: cete-ripple var(--cete-slow) backwards; }
 }
-@keyframes cete-fill { from { transform: translateY(100%); } }
-@keyframes cete-drift { to { transform: translateX(14px); } }
 @keyframes cete-current { to { transform: translateX(-40px); } }
 @media (forced-colors: active) {
   .cete_effort_rail { display: none; }

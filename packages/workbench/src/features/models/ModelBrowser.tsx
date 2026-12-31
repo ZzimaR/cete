@@ -11,7 +11,7 @@ import { updatePreferences, useWorkbenchPreferences } from '../../preferences/wo
 import { EffortDial } from '../conversation/ComposerControls.tsx'
 import { ReasoningWaves } from '../conversation/ReasoningWaves.tsx'
 import { LONG_MODEL_LIST, matchesModel, modelName } from './modelLabels.ts'
-import { PlanDetailPanel, PlanGlass, planSourceOf, readsPlans, usePlans, usePlanUsage } from './PlanUsage.tsx'
+import { PlanDetailPanel, PlanBadge, planSourceOf, readsPlans, usePlans, usePlanRows } from './PlanUsage.tsx'
 import { ProviderMark } from './ProviderMark.tsx'
 import { DeepSeekBalance } from './ProviderUsage.tsx'
 
@@ -48,9 +48,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
   const columns = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const plans = usePlans()
-  const codexRows = usePlanUsage(plans.includes('codex') ? 'codex' : undefined)
-  const agRows = usePlanUsage(plans.includes('antigravity') ? 'antigravity' : undefined)
-  const planRows = (quota: QuotaSource) => quota === 'codex' ? codexRows : agRows
+  const planRows = usePlanRows(plans)
 
   useEffect(() => () => clearTimeout(hoverTimer.current), [])
   const showPlan = (quota?: QuotaSource, now?: boolean) => {
@@ -96,7 +94,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
         label: name,
         title: hasQuota ? undefined : name,
         quota: hasQuota ? quota : undefined,
-        lead: hasQuota ? <PlanGlass source={quota} rows={planRows(quota)} /> : <ProviderMark id={id} name={name} />,
+        lead: hasQuota ? <PlanBadge source={quota} rows={planRows(quota)} /> : <ProviderMark id={id} name={name} />,
       }
     }),
   ]
@@ -180,7 +178,7 @@ export function ModelBrowser({ models, current, followsDefault, fallback, fast, 
           {!shown.length && <Empty fill>{source === STARRED && !needle ? t("Star a model on its right to keep it here.") : t("No matching models")}</Empty>}
         </div>
       </div>
-      {hoveredPlan && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)} side={planSide}
+      {hoveredPlan && plans.includes(hoveredPlan) && <PlanDetailPanel source={hoveredPlan} rows={planRows(hoveredPlan)} side={planSide}
         onEnter={() => showPlan(hoveredPlan, true)} onLeave={() => showPlan()} />}
     </div>
     {failed && <Notice tone="error">{t("Settings not saved")}</Notice>}

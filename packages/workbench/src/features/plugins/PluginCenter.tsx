@@ -1,3 +1,5 @@
+import { planList } from '@cete/contracts/plans.ts'
+import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 import { useEffect, useState } from 'react'
 import type { ExtensionDashboard, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
 import type { ModelOptions } from '@cete/contracts/model-options.ts'
@@ -252,7 +254,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const [sourceUrl, setSourceUrl] = useState('')
   const [problem, setProblem] = useState('')
   const [detail, setDetail] = useState('')
-  /** The plugin whose page is open, by its id. A built-in one is named after its plan. */
+  /** The plugin whose page is open, by its id. Plan packages and JSON templates use separate namespaces. */
   const [opened, setOpened] = useState('')
   const loadBots = () => void ceteApi.listBots().then(rows => setBots(rows.filter(row => row.kind === 'bot' && row.mode === 'agent')))
     .catch(() => setProblem(t("Could not load agents.")))
@@ -298,8 +300,13 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     if (res) { setAddingSource(false); setSourceName(''); setSourceUrl('') }
   }
   const plugin = state.plugins.find(item => item.id === opened)
-  const planPlugins = state.plans ?? []
-  const plan = planPlugins.find(item => 'plan:' + item.id === opened)
+  const { settings } = useDesktopSettings()
+  const plans = planList()
+  const planPlugins = plans.filter(item => settings?.planStates?.[item.id])
+  const available = plans.filter(item => settings && !settings.planStates?.[item.id])
+  const plan = plans.find(item => 'plan:' + item.id === opened)
+  const cards = (items: typeof plans) => <PluginGrid>{items.map(plan => <PlanPluginCard key={plan.id}
+    plan={plan} state={settings?.planStates?.[plan.id]} open={() => setOpened('plan:' + plan.id)} />)}</PluginGrid>
   const sources = state.sources ?? []
   const multipleSources = sources.length > 1
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
@@ -310,7 +317,8 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("Working…")}</div>}
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
     <fieldset className="cete_extensions" disabled={busy}>
-    {state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} back={reset} approve={async () => {
+    {plan ? <PlanPluginDetail key={plan.id} plan={plan} state={settings?.planStates?.[plan.id]} back={reset} installed={() => setTab('installed')} />
+      : state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} back={reset} approve={async () => {
       const { id } = state.preview!
       if (await manage({ action: 'install', ticket: state.ticket! })) { setTab('installed'); setOpened(id) }
     }} /> : tab === 'skills' ? <SkillCenter {...props} /> : tab === 'services' ? draft ? <ServiceEditor initial={draft} bots={bots} manage={manage} close={reset}
@@ -331,11 +339,10 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       </SettingGroup> : tab === 'installed' ? harnessDraftState ? <HarnessEditor initial={harnessDraftState}
         existing={state.harnesses?.find(item => item.id === harnessDraftState.id)}
         taken={(state.harnesses ?? []).map(item => item.id)} manage={manage} close={reset} />
-        : plan ? <PlanPluginDetail {...plan} back={reset} />
         : plugin ? <Plugin key={plugin.id} {...shared} plugin={plugin} back={reset} /> : <>
-        <SettingGroup title={t("Connect a plan")}>
-          <PluginGrid>{planPlugins.map(({ id }) => <PlanPluginCard key={id} id={id} open={() => setOpened('plan:' + id)} />)}</PluginGrid>
-        </SettingGroup>
+        {!!planPlugins.length && <SettingGroup title={t("Connect a plan")}>
+          {cards(planPlugins)}
+        </SettingGroup>}
         <SettingGroup title={t("External model engines (ACP)")} note={t("Connect other local model or coding engines via the standard ACP protocol. Enabled engines appear directly in the model list.")}
           action={<button type="button" className="cete_btn" onClick={() => setHarnessDraftState({ id: '', name: '', command: '', args: ['acp'] })}>
             <Icon name="plus" size={14} />{t("Add ACP engine")}</button>}>
@@ -361,6 +368,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       </> : <>
         <SettingGroup title={t("Available plugins")} note={t("Version and SHA-256 are checked after download. Review the manifest before installing.")}
           action={<button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
+          {!!available.length && cards(available)}
           {!!state.market?.length && <PluginGrid>{state.market.map(item => {
             const current = state.plugins.find(plugin => plugin.id === item.id)?.version
             const update = current && newer(item.version, current)
@@ -370,7 +378,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
               {current && <span className="cete_chip" data-tone={update ? 'warn' : undefined}>{update ? t("Update available") : t("Installed")}</span>}
             </PluginCard>
           })}</PluginGrid>}
-          {!busy && !state.market?.length && <Empty>{t("No plugins available")}</Empty>}
+          {!busy && !available.length && !state.market?.length && <Empty>{t("No plugins available")}</Empty>}
         </SettingGroup>
         <SettingGroup title={t("Market sources")} note={t("Supports the official market, third-party HTTPS indexes, or local plugin folders.")}
           action={<div className="cete_extension_actions">

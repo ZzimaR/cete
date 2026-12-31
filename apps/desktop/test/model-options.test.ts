@@ -1,3 +1,4 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,8 +16,8 @@ async function saved(t: TestContext) {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const load = () => {
     const preferences = new Preferences(dir)
-    preferences.chatGPT = () => ({ accounts: [], active: 'one', models: [
-      { slug: 'gpt-6.1-terra', name: 'Terra', fast: true, contextWindow: 272_000 }, { slug: 'gpt-6.2-sol', name: 'Sol' }] })
+    preferences.planStates = () => ({ chatgpt: { accounts: [], active: 'one', models: [
+      { slug: 'gpt-6.1-terra', name: 'Terra', fast: true, contextWindow: 272_000 }, { slug: 'gpt-6.2-sol', name: 'Sol' }] } })
     return preferences
   }
   return { load, file: join(dir, 'settings.json') }
@@ -123,7 +124,7 @@ test('model lists provide exact levels and defaults without generation or arbitr
   const models = listedModels({ models: [{ ...entry, slug: entry.id, visibility: 'list' }] })
   assert.deepEqual(models, [{ slug: entry.id, name: entry.id, ...expected }])
   const prefs = load()
-  prefs.chatGPT = () => ({ accounts: [], active: 'fixture', models })
+  prefs.planStates = () => ({ chatgpt: { accounts: [], active: 'fixture', models } })
   const active = prefs.save({ provider: 'chatgpt', model: entry.id })
   assert.equal(active.reasoningEffort, 'high')
   assert.deepEqual(describeModel(active, 'chatgpt', entry.id).levels, expected.efforts)

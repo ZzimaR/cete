@@ -10,7 +10,7 @@ const ROOT = process.cwd()
 const HAN = /\p{Script=Han}/u
 const CONTEXT_PREFIX = /^[a-z][a-z0-9_-]*::/
 const NON_UI_LOCALIZE_KEYS = new Set(['id', 'mode', 'icon', 'tone', 'color', 'palette', 'sprite', 'background'])
-const AUTHORIZATION_FILE = join(ROOT, 'apps/desktop/src/plugins/chatgpt/authorization.ts')
+const AUTHORIZATION_FILE = join(ROOT, 'apps/desktop/official/plans/chatgpt/authorization.ts')
 
 function collectSourceFiles(dir: string): string[] {
   const files: string[] = []

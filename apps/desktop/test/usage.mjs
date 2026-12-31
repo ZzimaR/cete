@@ -72,6 +72,7 @@ try {
   await page.locator('.cete_viewer_options button:has(kbd)').click()
   await page.getByRole('tab', { name: /^模型/ }).click()
   await page.getByRole('button', { name: '添加服务商' }).click()
+  assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'install' })), 'ok')
   await page.locator('.cete_provider_tile').filter({ hasText: 'ChatGPT' }).click()
   const login = page.getByRole('button', { name: 'Continue with ChatGPT' })
   await login.waitFor()

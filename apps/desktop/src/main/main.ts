@@ -1,3 +1,4 @@
+import '../plugins/bootstrap.ts'
 import {
   app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, screen, session, shell, Tray, utilityProcess,
   type IpcMainEvent, type IpcMainInvokeEvent, type UtilityProcess,
@@ -17,9 +18,9 @@ import { guardPages } from './pages.ts'
 import { Terminals } from './terminals.ts'
 import { ExtensionRegistry } from '../extensions/registry.ts'
 import { feedbackUrl, checkRelease } from './releases.ts'
-import {
-  antigravityAccounts, type AntigravityAccounts, ChatGPTAccounts, ChatGPTError, defaultAntigravityProbe, planUsage, queryDeepSeekBalance, type AntigravityProbe,
-} from '../plugins/index.ts'
+import { PlanServices } from '../plugins/services.ts'
+import { queryDeepSeekBalance } from '../plugins/deepseek.ts'
+import { isPlan, planList, type PlanId } from '@cete/contracts/plans.ts'
 import { connectedPlans } from '@cete/contracts/plan-limits.ts'
 import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
@@ -68,11 +69,10 @@ function syncWindowChrome() {
 }
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
-let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme, antigravity: false }
+let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: defaultTheme }
 let panels: ReturnType<typeof attachTray> | undefined
 let preferences: Preferences
-let accounts: ChatGPTAccounts
-let antigravity: AntigravityAccounts
+let subscriptions: PlanServices
 let integrations: ExtensionRegistry
 let worker: UtilityProcess | undefined
 let reader: ReturnType<typeof createReader> | undefined
@@ -180,35 +180,24 @@ async function checkActivity(busy: boolean) {
   stop()
 }
 
-/** Bring the saved choices in line with the models the signed-in ChatGPT account offers now. */
-function followChatGPT(listed: boolean) {
+function followPlan(id: PlanId, listed: boolean) {
   const current = preferences.publicSettings()
-  const models = current.enabledModels.chatgpt ?? []
+  const models = current.enabledModels[id] ?? []
   if (models.length && listed) {
-    preferences.save({ updateProvider: { id: 'chatgpt', models, enabled: models } })
-  } else if (!models.length && current.provider === 'chatgpt') {
-    const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
+    preferences.save({ updateProvider: { id, models, enabled: models } })
+  } else if (!models.length && current.provider === id) {
+    const next = Object.keys(current.configuredProviders).find(key => current.configuredProviders[key])
     preferences.save({ provider: next as typeof current.provider || official })
   }
-}
-
-/** Bring the saved choices in line with the models the local Antigravity CLI offers now. */
-function followAntigravity(listed: boolean) {
-  const current = preferences.publicSettings()
-  const models = current.enabledModels.antigravity ?? []
-  if (models.length && listed) {
-    preferences.save({ updateProvider: { id: 'antigravity', models, enabled: models } })
-  } else if (!models.length && current.provider === 'antigravity') {
-    const next = Object.keys(current.configuredProviders).find(id => current.configuredProviders[id])
-    preferences.save({ provider: next as typeof current.provider || official })
-  }
+  configure()
+  window?.webContents.send('settings:changed', preferences.publicSettings())
 }
 
 function receive(message: Reply) {
   if (message.kind === 'context-window') {
     let updated = false
-    if (message.provider === 'antigravity') {
-      updated = antigravity.recordContextWindow(message.model, message.size)
+    if (isPlan(message.provider)) {
+      updated = subscriptions.service(message.provider)?.recordContextWindow?.(message.model, message.size) ?? false
     } else if (isPluginProviderId(message.provider)) {
       const harnessId = harnessIdOf(message.provider)
       if (harnessId) updated = integrations.recordHarnessContextWindow(harnessId, message.model, message.size)
@@ -221,9 +210,10 @@ function receive(message: Reply) {
   }
   if (message.kind === 'access') {
     const child = worker
-    void accounts.access(message.client, message.model).catch(() => undefined).then(token => {
+    const service = subscriptions.service(message.provider)
+    void (service?.access?.(message.client, message.model) ?? Promise.resolve(undefined)).catch(() => undefined).then(token => {
       if (child !== worker) return
-      post({ kind: 'access', id: message.id, token })
+      post({ kind: 'access', id: message.id, token: service === subscriptions.service(message.provider) ? token : undefined })
       if (!token) {
         configure()
         window?.webContents.send('settings:changed', preferences.publicSettings())
@@ -330,9 +320,7 @@ const terminals = new Terminals(process.platform === 'darwin' ? join(__dirname, 
   return response.ok ? (await response.json() as { folder?: string }).folder : undefined
 }, (channel, id, value) => { if (window && !window.isDestroyed()) window.webContents.send(channel, id, value) })
 
-const plans = () => connectedPlans({
-  chatGPT: !!accounts.status().active, antigravity: antigravity.status().connected || appearance.antigravity, windows: process.platform === 'win32',
-})
+const plans = () => connectedPlans(subscriptions.states(), process.platform === 'win32')
 
 function setTray(enabled: boolean) {
   if (!enabled) {
@@ -349,7 +337,7 @@ function setTray(enabled: boolean) {
     plans,
     refresh() {
       post({ kind: 'overview' })
-      for (const source of plans()) void planUsage(source)?.then(rows => panels?.limits(source, rows))
+      for (const source of plans()) void subscriptions.limits(source)?.then(rows => panels?.limits(source, rows))
     },
     open: settings => settings ? run('settings') : show(),
   })
@@ -416,7 +404,7 @@ function registerSettings(backups: BackupManager) {
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
     const switched = language !== appearance.language
-    appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme, antigravity: value.antigravity === true }
+    appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme }
     if (switched) configure()
     nativeTheme.themeSource = theme
     syncWindowChrome()
@@ -459,39 +447,25 @@ function registerSettings(backups: BackupManager) {
   })
   preferences.pluginHarnesses = () => integrations.harnessStates()
   ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
-  ipcMain.handle('settings:antigravity', async (event, action) => {
+  ipcMain.handle('settings:plan', async (event, id, action) => {
     trusted(event)
-    try {
-      const result = await antigravity.manage(action)
-      if (result.status === 'ok') {
-        followAntigravity(result.state.connected && result.state.models.length > 0)
-      }
-      return result
-    } catch {
-      return { status: 'failed', state: antigravity.status() }
-    } finally {
-      configure()
-      window?.webContents.send('settings:changed', preferences.publicSettings())
+    if (!isPlan(id) || !action) return 'failed'
+    const { kind, client } = action
+    if (kind === 'install' || kind === 'uninstall') {
+      try {
+        subscriptions.setInstalled(id, kind === 'install')
+        followPlan(id, false)
+        return 'ok'
+      } catch { return 'failed' }
     }
+    const refresh = kind === 'select' && client === subscriptions.service(id)?.status().active
+    if (kind === 'logout' && typeof client === 'string') post({ kind: 'plan-session', provider: id, client, action: 'logout' })
+    const result = await subscriptions.manage(id, action)
+    if (refresh && result === 'ok') post({ kind: 'plan-session', provider: id, client, action: 'refresh' })
+    followPlan(id, result === 'ok')
+    return result
   })
-  ipcMain.handle('settings:chatgpt', async (event, action) => {
-    trusted(event)
-    try {
-      const refresh = action.kind === 'select' && action.client === accounts.status().active
-      if (action.kind === 'logout' && typeof action.client === 'string') {
-        post({ kind: 'chatgpt-session', client: action.client, action: 'logout' })
-      }
-      const result = await accounts.manage(action)
-      if (refresh && result === 'ok') post({ kind: 'chatgpt-session', client: action.client, action: 'refresh' })
-      followChatGPT(result === 'ok')
-      return result
-    } catch (error) { return error instanceof ChatGPTError ? error.step : 'error' }
-    finally {
-      configure()
-      window?.webContents.send('settings:changed', preferences.publicSettings())
-    }
-  })
-  ipcMain.handle('settings:get', event => { trusted(event); return preferences.publicSettings() })
+  ipcMain.handle('settings:get', event => { trusted(event); return { ...preferences.publicSettings(), planCatalog: planList() } })
   ipcMain.handle('settings:save', (event, patch: SettingsPatch) => {
     trusted(event)
     return saveSettings(patch)
@@ -532,7 +506,7 @@ function registerSettings(backups: BackupManager) {
   })
   ipcMain.handle('settings:plan-usage', (event, source: unknown) => {
     trusted(event)
-    return planUsage(source)
+    return subscriptions.limits(source)
   })
   ipcMain.handle('settings:deepseek-balance', event => {
     trusted(event)
@@ -545,7 +519,7 @@ function registerSettings(backups: BackupManager) {
       if (input && typeof input === 'object') {
         const isTestingNewCustom = input.provider === undefined && typeof input.baseUrl === 'string'
         const targetId = input.provider ?? current.provider
-        if (!isTestingNewCustom && (targetId === 'chatgpt' || targetId === 'antigravity' || isPluginProviderId(targetId))) return { status: 'failed' }
+        if (!isTestingNewCustom && (isPlan(targetId) || isPluginProviderId(targetId))) return { status: 'failed' }
         if (!isTestingNewCustom && isBuiltInProvider(targetId)) {
           // Built-in providers always use fixed origins; never accept a caller-supplied baseUrl.
           const key = typeof input.apiKey === 'string' && input.apiKey.trim()
@@ -716,17 +690,14 @@ async function start() {
   appearance.language = languageOf(app.getLocale())
   try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
   catch { showFailure('settings'); return }
-  accounts = new ChatGPTAccounts(join(app.getPath('userData'), 'chatgpt.enc'), {
+  subscriptions = new PlanServices(app.getPath('userData'), {
     seal: value => encryptKey(value).encryptedKey,
     decrypt: value => safeStorage.decryptString(Buffer.from(value, 'base64')),
     open: url => shell.openExternal(url),
-  }, developmentProfile ? 'Cete Dev' : 'Cete')
-  antigravity = antigravityAccounts(
-    join(app.getPath('userData'), 'antigravity.json'),
-    developmentProfile ? () => (globalThis as { antigravityProbe?: AntigravityProbe }).antigravityProbe?.() ?? defaultAntigravityProbe() : undefined,
-  )
-  preferences.chatGPT = () => accounts.status()
-  preferences.antigravity = () => antigravity.status()
+    development: !!developmentProfile,
+    name: developmentProfile ? 'Cete Dev' : 'Cete',
+  })
+  preferences.planStates = () => subscriptions.states()
   protocol.handle('cete', handle)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   const backups = new BackupManager(app.getPath('userData'))
@@ -797,12 +768,11 @@ async function start() {
   })
   window.on('focus', () => {
     if (quitting || unseen) return
-    void accounts.verifyActive().then(result => {
-      if (result !== 'revoked' || quitting) return
-      followChatGPT(false)
-      configure()
-      window?.webContents.send('settings:changed', preferences.publicSettings())
-    }).catch(() => undefined)
+    for (const [id, service] of subscriptions.entries()) {
+      void service.verifyActive?.().then(result => {
+        if (result === 'revoked' && !quitting && service === subscriptions.service(id)) followPlan(id, false)
+      }).catch(() => undefined)
+    }
   })
   window.on('close', event => {
     if (!worker || quitting) return
@@ -814,18 +784,11 @@ async function start() {
   window.on('closed', () => { window = undefined; app.quit() })
   if (!unseen) setTray(true)
   launchWorker()
-  void accounts.refreshModels().then(changed => {
-    if (!changed || quitting) return
-    followChatGPT(true)
-    configure()
-    window?.webContents.send('settings:changed', preferences.publicSettings())
-  }).catch(() => undefined)
-  void antigravity.refreshModels().then(changed => {
-    if (!changed || quitting) return
-    followAntigravity(true)
-    configure()
-    window?.webContents.send('settings:changed', preferences.publicSettings())
-  }).catch(() => undefined)
+  for (const [id, service] of subscriptions.entries()) {
+    void service.refreshModels().then(changed => {
+      if (changed && !quitting && service === subscriptions.service(id)) followPlan(id, true)
+    }).catch(() => undefined)
+  }
 }
 
 if (app.requestSingleInstanceLock()) {

@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { defaultTheme } from '@cete/workbench/themes'
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
-import { limitAmount, limitLevel, planNames, tightestLimit } from '@cete/contracts/plan-limits.ts'
+import { limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import type { TrayAppearance, TraySummary } from '../transport.ts'
 import { dress, paint } from './tray-look.ts'
 
@@ -9,11 +9,11 @@ const el = (id: string) => document.getElementById(id)!
 const number = (n: number) => n.toLocaleString('en-US')
 
 /** One line for each connected plan, with the limit that runs out first. */
-function plan(source: QuotaSource) {
+function plan({ source, name: label }: { source: QuotaSource; name: string }) {
   const row = document.createElement('div')
   const [name, left, bar, fill] = ['span', 'b', 'div', 'i'].map(tag => document.createElement(tag))
   row.id = 'plan-' + source
-  name!.textContent = planNames[source]
+  name!.textContent = label
   left!.textContent = '…'
   bar!.className = 'bar'
   bar!.append(fill!)
@@ -60,7 +60,7 @@ window.addEventListener('DOMContentLoaded', () => {
     el(id).addEventListener('click', () => ipcRenderer.send('tray:action', id))
   }
   window.addEventListener('keydown', e => { if (e.key === 'Escape') ipcRenderer.send('tray:action', 'hide') })
-  ipcRenderer.on('tray:plans', (_event, appearance: TrayAppearance, sources: QuotaSource[]) => {
+  ipcRenderer.on('tray:plans', (_event, appearance: TrayAppearance, sources: { source: QuotaSource; name: string }[]) => {
     dress(appearance)
     localizeStatic(appearance.language === 'en')
     el('plans').replaceChildren(...sources.map(plan))

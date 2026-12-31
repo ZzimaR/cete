@@ -1,3 +1,4 @@
+import { quotaPlan } from '@cete/contracts/plans.ts'
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
 
 /** Unified interface implemented by any plugin that can report subscription quota windows. */
@@ -10,7 +11,7 @@ export interface QuotaProvider {
 export function quotaReader(read: (source: QuotaSource) => Promise<QuotaWindow[] | undefined>) {
   const cache = new Map<QuotaSource, { until: number; value: Promise<QuotaWindow[] | undefined> }>()
   return (source: unknown) => {
-    if (source !== 'antigravity' && source !== 'codex') return
+    if (typeof source !== 'string' || !quotaPlan(source)) return
     const previous = cache.get(source)
     if (previous && previous.until > Date.now()) return previous.value
     const value = read(source).catch(() => undefined)

@@ -70,7 +70,7 @@ interface LocalAgentOptions {
   defaultPolicy?: () => DesktopPolicy
   maxSubagents?: () => number
   subagentChanges?: EventTarget
-  /** Protocol-first ACP harnesses keyed by provider ID (built-in Antigravity now, plugin harnesses next). */
+  /** Protocol-first ACP harnesses keyed by provider ID. */
   acp?: {
     harnesses: Record<string, AcpHarnessSpec>
     resolveModelId: (provider: string, model: string, effort?: string) => string

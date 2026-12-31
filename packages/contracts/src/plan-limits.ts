@@ -1,11 +1,8 @@
-import type { QuotaSource, QuotaWindow } from './desktop.ts'
+import type { PlanStates, QuotaSource, QuotaWindow } from './desktop.ts'
+import { activePlans } from './plans.ts'
 
-/** The account behind the numbers. The local Codex app reads the plan of a ChatGPT account. */
-export const planNames: Record<QuotaSource, string> = { codex: 'ChatGPT', antigravity: 'Antigravity' }
-
-/** The plans whose limits can be shown. Reading a local client is written for Windows only. */
-export function connectedPlans({ chatGPT, antigravity, windows }: { chatGPT: boolean; antigravity: boolean; windows: boolean }): QuotaSource[] {
-  return windows ? [...(chatGPT ? ['codex'] as const : []), ...(antigravity ? ['antigravity'] as const : [])] : []
+export function connectedPlans(states: PlanStates | undefined, windows: boolean): QuotaSource[] {
+  return windows ? activePlans(states).map(plan => plan.quotaSource) : []
 }
 
 /** False once the limit has started over and the number is out of date. */

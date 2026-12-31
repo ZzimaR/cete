@@ -15,6 +15,7 @@
     "./model-options.ts": "./src/model-options.ts",
     "./permissionIssues.ts": "./src/permissionIssues.ts",
     "./plan-limits.ts": "./src/plan-limits.ts",
+    "./plans.ts": "./src/plans.ts",
     "./plan.ts": "./src/plan.ts",
     "./plugins.ts": "./src/plugins.ts",
     "./projects.ts": "./src/projects.ts",

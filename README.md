@@ -94,6 +94,8 @@ pnpm run desktop:dev
 
 Choose a provider on the first screen and select **Test and connect**. You can use a hosted model, a local server such as Ollama or LM Studio, or a compatible endpoint. Choose a model that supports tool calls for Agent mode.
 
+Install ChatGPT and Antigravity under **Plugins → Marketplace**. Existing connections carry over. Each plan supplies its own model catalog, account flow and usage badge.
+
 [Official plugins](https://github.com/ZzimaR/cete-plugins) · [Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
 
 For the **DeepSeek Harness (DSH) plugin**, install [`dsh-cete` from npm](https://www.npmjs.com/package/dsh-cete). The [plugin installation guide](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) covers DSH setup.

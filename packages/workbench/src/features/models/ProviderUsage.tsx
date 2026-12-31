@@ -2,17 +2,11 @@ import { useState } from 'react'
 import type { DeepSeekBalance as Balance } from '@cete/contracts/desktop.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
-import { keyPages } from './connection.ts'
-import { ProviderMark } from './ProviderMark.tsx'
+import type { PlanManifest } from '@cete/contracts/plans.ts'
 
-/** Only OpenAI knows what is left of the plan, so this leads to its page. */
-export function ManageUsage() {
-  return <a className="cete_usage_link" href={keyPages.chatgpt} target="_blank" rel="noreferrer">{t("Manage usage")}<Icon name="external" size={12} /></a>
-}
-
-/** Say whose allowance a request uses, as the sign-in guidelines ask. https://developers.openai.com/siwc/ui-ux-guidelines */
-export function PlanInUse() {
-  return <div className="cete_plan_in_use"><ProviderMark id="chatgpt" name="ChatGPT" /><span>{t("Using ChatGPT plan")}</span><ManageUsage /></div>
+export function ManageUsage({ plan }: { plan?: PlanManifest }) {
+  if (!plan || plan.mode !== 'account') return null
+  return <a className="cete_usage_link" href={plan.link} target="_blank" rel="noreferrer">{t("Manage usage")}<Icon name="external" size={12} /></a>
 }
 
 /** The official DeepSeek API reports a balance. It is read only when asked for. */

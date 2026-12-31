@@ -1,3 +1,4 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
@@ -7,7 +8,9 @@ import { PassThrough } from 'node:stream'
 import { createInterface } from 'node:readline'
 import { contextWindow } from '@cete/contracts/reasoning.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
-import { antigravityAccounts, parseAntigravityModels } from '../src/plugins/antigravity-cli.ts'
+import { antigravityAccounts, parseAntigravityModels as parse } from '../official/plans/antigravity/cli.ts'
+import { groupAcpModels } from '../src/runtime/acp.ts'
+const parseAntigravityModels = (text: string) => parse(text, rows => groupAcpModels(rows, 'antigravity'))
 import { listedModels } from '../official/plans/chatgpt/index.ts'
 import { AcpClient, resolveGroupedModelId } from '../src/runtime/acp.ts'
 import { workspaceScope } from '../src/runtime/workspace.ts'
@@ -79,7 +82,7 @@ test('AntigravityAccounts handles missing, unauthenticated, connect, live window
   assert.equal(service.recordContextWindow('gemini-4-neon', 2_000_000), true)
   assert.equal(service.status().models[0]?.contextWindow, 2_000_000)
 
-  const reloaded = antigravityAccounts(file)
+  const reloaded = antigravityAccounts(file, async () => ({ status: 'missing' }))
   assert.equal(reloaded.status().connected, true)
   assert.equal(reloaded.status().models[0]?.contextWindow, 2_000_000)
 
@@ -94,7 +97,7 @@ test('AcpClient handles initialize, session/new, streaming chunks, tool events, 
   const client = AcpClient.fromStreams(toServer, toClient, () => {
     toServer.end()
     toClient.end()
-  })
+  }, 'antigravity')
 
   let permissionReply: Record<string, unknown> | undefined
   let receivedSystemAppend: string | undefined
@@ -179,7 +182,7 @@ test('contextWindow fallbacks and listedModels cover ChatGPT, OpenAI, Gemini, an
     provider: 'chatgpt',
     model: 'gpt-6.2-sol',
     reasoningEffort: 'medium',
-    chatGPT: { active: 'oaiapp_1', accounts: [], models: parsed },
+    planStates: { chatgpt: { active: 'oaiapp_1', accounts: [], models: parsed } },
   }, 'chatgpt', 'gpt-6.2-sol')
   assert.equal(desc.window, 272_000)
 })

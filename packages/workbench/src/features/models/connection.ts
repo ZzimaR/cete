@@ -10,7 +10,7 @@ export function providerName(
   customProviders?: readonly CustomProvider[],
   pluginHarnesses?: readonly PluginHarnessState[],
 ) {
-  if (isBuiltInProvider(id)) return t(providers[id].name)
+  if (isBuiltInProvider(id)) return t(providers[id]!.name)
   if (isPluginProviderId(id)) {
     const harnessId = harnessIdOf(id)
     return pluginHarnesses?.find(item => item.id === harnessId)?.name ?? harnessId ?? id
@@ -46,8 +46,6 @@ export const keyPages: Record<BuiltInProviderId, string> = {
   minimax: 'https://platform.minimax.cn/user-center/basic-information/interface-key',
   siliconflow: 'https://cloud.siliconflow.cn/account/ak',
   anthropic: 'https://platform.claude.com/settings/keys',
-  chatgpt: 'https://chatgpt.com/settings/usage',
-  antigravity: 'https://antigravity.google/download',
   openai: 'https://platform.openai.com/api-keys',
   gemini: 'https://aistudio.google.com/apikey',
   groq: 'https://console.groq.com/keys',
@@ -77,7 +75,7 @@ export async function connectProvider(id: BuiltInProviderId, raw: string, force:
     effortCatalog = result.effortCatalog ?? {}
     models = result.models ?? []
   }
-  const enabled = choose ? suggestedModels(models, providers[id].model) : []
+  const enabled = choose ? suggestedModels(models, providers[id]!.model) : []
   try {
     await window.ceteDesktop.saveSettings({ updateProvider: { id, apiKey, ...(models.length ? { models, effortCatalog } : {}), ...(enabled.length ? { enabled } : {}) } })
     return {}

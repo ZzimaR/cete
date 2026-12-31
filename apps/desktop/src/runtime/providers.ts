@@ -5,7 +5,8 @@ import { effortNames, nearestEffort, readEffortInfo, type EffortCatalog } from '
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
-import { plans, type ChatGPTSession } from '../../official/plans/index.ts'
+import { planPackage, type PlanSession } from '../plugins/index.ts'
+import { accountPlan, localPlan, planFor } from '@cete/contracts/plans.ts'
 import { anthropicHeaders, anthropicRequest, anthropicUrl, readAnthropic, ThinkingStore } from './anthropic.ts'
 import { resolveGroupedModelId, type AcpHarnessSpec } from './acp.ts'
 import { acpModelStream } from './acp-agent.ts'
@@ -38,8 +39,8 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-type Access = (model: string, signal?: AbortSignal) => Promise<string | undefined>
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions' | 'providerEfforts'>> & {
+type Access = (model: string, signal: AbortSignal | undefined, provider: string) => Promise<string | undefined>
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'planStates' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions' | 'providerEfforts'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -180,7 +181,7 @@ export class ModelClient {
   private key: (id: ProviderId) => string
   private access?: Access
   private acp?: AcpClientRuntime
-  private chatGPT = new Map<string, ChatGPTSession>()
+  private sessions = new Map<string, PlanSession>()
   private thinking = new ThinkingStore()
   constructor(settings: () => ModelSettings, key: (id: ProviderId) => string, access?: Access, acp?: AcpClientRuntime) {
     this.access = access
@@ -195,7 +196,7 @@ export class ModelClient {
     const active = settings.provider ?? official
     const connected = [
       ...(Object.keys(providers) as BuiltInProviderId[]).filter(id =>
-        id === 'antigravity' ? Boolean(settings.antigravity?.connected && settings.antigravity.models.length) : Boolean(this.key(id))),
+        localPlan(id) ? Boolean(settings.planStates?.[id]?.connected && settings.planStates[id]?.models.length) : Boolean(this.key(id))),
       ...(settings.pluginHarnesses ?? []).filter(h => h.enabled && h.models.length > 0).map(h => pluginProviderId(h.id)),
       ...(settings.customProviders ?? []).map(item => item.id),
     ]
@@ -231,35 +232,38 @@ export class ModelClient {
     }
   }
 
-  resetChatGPT(client: string, action: 'refresh' | 'logout') {
-    const session = this.chatGPT.get(client)
+  resetPlan(provider: string, client: string, action: 'refresh' | 'logout') {
+    const key = JSON.stringify([provider, client])
+    const session = this.sessions.get(key)
     if (!session) return
     if (action === 'logout') {
       session.controller.abort()
-      this.chatGPT.delete(client)
+      this.sessions.delete(key)
     } else {
       // A late failure from before the refresh must not pause the new session.
-      this.chatGPT.set(client, { controller: session.controller })
+      this.sessions.set(key, { controller: session.controller })
     }
   }
 
   /** One model step. A temporary failure starts the step over and is announced as a `retry` chunk. */
   stream(input: Input): AsyncIterable<Chunk> {
     const settings = this.settings()
-    if ((input.provider || settings.provider) === 'chatgpt') {
-      const client = settings.chatGPT?.active ?? ''
-      const session = this.chatGPT.get(client) ?? { controller: new AbortController() }
-      this.chatGPT.set(client, session)
+    const provider = input.provider || settings.provider
+    if (provider && accountPlan(provider)) {
+      const client = settings.planStates?.[provider]?.active ?? ''
+      const key = JSON.stringify([provider, client])
+      const session = this.sessions.get(key) ?? { controller: new AbortController() }
+      this.sessions.set(key, session)
       const signal = input.signal ? AbortSignal.any([input.signal, session.controller.signal]) : session.controller.signal
       return retryStream(() => {
-        if ((this.settings().chatGPT?.active ?? '') !== client) throw Error('请重新登录 ChatGPT。')
-        return this.request({ ...input, provider: 'chatgpt', signal }, session)
+        if ((this.settings().planStates?.[provider]?.active ?? '') !== client) throw Error(planFor(provider)?.loginMessage ?? 'Please sign in again.')
+        return this.request({ ...input, provider, signal }, session)
       }, signal)
     }
     return retryStream(() => this.request(input), input.signal)
   }
 
-  private async *request(input: Input, session?: ChatGPTSession): AsyncGenerator<Chunk> {
+  private async *request(input: Input, session?: PlanSession): AsyncGenerator<Chunk> {
     const settings = this.settings()
     const requested = input.provider || settings.provider || official
     const target = isProvider(requested, settings.customProviders, settings.pluginHarnesses)
@@ -274,14 +278,16 @@ export class ModelClient {
     const { levels, effort: standard, ...known } = describeModel(settings, id, model)
     if (images && known.images === false) throw Error(id === official ? '图片消息请选择 DeepSeek Flash。' : '这个模型不接收图片，请换一个模型或移除图片。')
     const effort = nearestEffort(levels, input.reasoningEffort) ?? standard
-    if (id === 'chatgpt') {
-      if (!session) throw Error('请重新登录 ChatGPT。')
-      // The adapter can format a request, but cannot select a destination or read the token.
-      yield* plans.chatgpt.stream(input, model, async body => {
-        const token = await this.access?.(model, input.signal)
-        plans.chatgpt.checkSession(session)
-        if (!token) throw Error('请重新登录 ChatGPT。')
-        return fetch(providers.chatgpt.url + '/responses', {
+    if (accountPlan(id)) {
+      if (!settings.planStates?.[id]?.active) throw Error(planFor(id)?.loginMessage ?? 'Please sign in again.')
+      const transport = planPackage(id)?.transport
+      const problem = planFor(id)?.loginMessage ?? 'Please sign in again.'
+      if (!session || !transport) throw Error(problem)
+      yield* transport.stream(input, model, async body => {
+        const token = await this.access?.(model, input.signal, id)
+        transport.checkSession(session)
+        if (!token) throw Error(problem)
+        return fetch(target.url + transport.path, {
           method: 'POST', signal: input.signal, redirect: 'error',
           headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...body, model, store: false }),
@@ -294,12 +300,10 @@ export class ModelClient {
     }
     if (target.protocol === 'acp') {
       const harness = this.acp?.harnesses[id]
-      if (!harness) throw Error(id === 'antigravity'
-        ? '未检测到本机 Antigravity CLI，请在「插件 → Antigravity」中检查连接状态。'
-        : '该插件模型引擎未启用或不可用，请在「插件」中检查。')
+      if (!harness) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
       const harnessModels = isPluginProviderId(id)
         ? settings.pluginHarnesses?.find(h => h.id === harnessIdOf(id))?.models
-        : settings.antigravity?.models
+        : settings.planStates?.[id]?.models
       const resolvedModel = resolveGroupedModelId(harnessModels, model, levels.length ? effort : undefined)
       yield* acpModelStream(harness, input, {
         modelId: resolvedModel,

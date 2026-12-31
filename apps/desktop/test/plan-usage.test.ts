@@ -1,3 +1,4 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { connectedPlans, limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
@@ -50,6 +51,6 @@ test('A connected plan shows the limit that runs out first', () => {
   assert.equal(tightestLimit(null), undefined)
   assert.deepEqual([31, 30, 10, 0].map(limitLevel), [undefined, 'low', 'out', 'out'])
   assert.deepEqual([0, 0.4, 37.9].map(limitAmount), ['0%', '<1%', '37%'])
-  assert.deepEqual(connectedPlans({ chatGPT: true, antigravity: true, windows: true }), ['codex', 'antigravity'])
-  assert.deepEqual(connectedPlans({ chatGPT: true, antigravity: true, windows: false }), [])
+  assert.deepEqual(connectedPlans({ chatgpt: { active: 'one' }, antigravity: { connected: true } }, true), ['codex', 'antigravity'])
+  assert.deepEqual(connectedPlans({ chatgpt: { active: 'one' }, antigravity: { connected: true } }, false), [])
 })

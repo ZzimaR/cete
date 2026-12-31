@@ -1,61 +1,56 @@
 import { useRef, useState } from 'react'
-import type { ChatGPTAction, ChatGPTFailure, ChatGPTState } from '@cete/contracts/desktop.ts'
+import type { AccountAction, PlanResult, PlanState } from '@cete/contracts/desktop.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { Dialog } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
-import { logos } from './logos.ts'
+import type { PlanManifest } from '@cete/contracts/plans.ts'
+import { planText } from './planText.ts'
 import { ProviderMark } from './ProviderMark.tsx'
 
-const welcomeKey = 'cete.chatgpt.plan.acknowledged'
-
-export function ChatGPTWelcome() {
+export function PlanWelcome({ plan }: { plan: PlanManifest }) {
+  const welcomeKey = 'cete.' + plan.id + '.plan.acknowledged'
   const [seen, setSeen] = useState(() => localStorage.getItem(welcomeKey) === '1')
-  if (seen) return null
+  if (seen || !plan.copy.welcome) return null
   const close = () => {
     localStorage.setItem(welcomeKey, '1')
     setSeen(true)
   }
-  const title = t("You're using your ChatGPT plan")
+  const title = planText(plan, 'welcomeTitle')
   return <Dialog className="cete_provider_dialog cete_account_welcome" label={title} onClose={close}>
     <div className="cete_modal_body cete_plan_intro">
-      <ProviderMark id="chatgpt" name="ChatGPT" />
+      <ProviderMark id={plan.id} name={plan.name} />
       <strong>{title}</strong>
-      <p>{t("With a ChatGPT model, eligible requests use the usage or credits in your plan. You can manage usage in ChatGPT settings.")}</p>
+      <p>{planText(plan, 'welcome')}</p>
       <button type="button" className="cete_btn cete_btn_primary" data-autofocus onClick={close}>{t("Got it")}</button>
     </div>
   </Dialog>
 }
 
-type Problem = ChatGPTFailure | 'local' | 'disabled' | 'error'
+type Problem = Exclude<PlanResult, 'ok'>
 
-export function chatGPTNote(problem: Problem) {
-  return {
-    local: t("Signed out locally. Remote revocation was not confirmed. Disconnect in ChatGPT settings."),
+export function planNote(plan: PlanManifest | undefined, problem: Problem) {
+  return planText(plan, problem) || ({
     disabled: t("Signed in without plan access. Reauthorize or choose a different provider."),
-    storage: t("Could not read or save your ChatGPT sign-in. Check secure storage and file permissions."),
     authorization: t("Browser authorization did not complete. Sign in again and finish in your browser."),
-    exchange: t("Could not get a ChatGPT access token. Check your connection and sign in again."),
-    identity: t("Could not verify your ChatGPT account. Check your system clock and sign in again with the same account."),
     models: t("Signed in, but no models could be loaded. Check your plan access and try again."),
-    error: t("Could not finish. Please try again."),
-  }[problem]
+  } as Partial<Record<Problem, string>>)[problem] || t("Could not finish. Please try again.")
 }
 
 /** Sign in, switch and sign out. The models follow the account that is in use. */
-export function ChatGPTAccounts({ state, onManage }: { state?: ChatGPTState; onManage?: () => void }) {
-  const [pending, setPending] = useState<ChatGPTAction>()
+export function PlanAccounts({ plan, state, onManage }: { plan: PlanManifest; state?: PlanState; onManage?: () => void }) {
+  const [pending, setPending] = useState<AccountAction>()
   const [notice, setNotice] = useState<Problem>()
   /** Counts the actions, so one that was given up cannot report its end over a newer one. */
   const turn = useRef(0)
   const accounts = state?.accounts ?? []
-  async function run(action: ChatGPTAction) {
+  async function run(action: AccountAction) {
     const at = ++turn.current
     onManage?.()
     setPending(action)
     setNotice(undefined)
-    const result = await window.ceteDesktop.chatGPT(action).catch(() => 'error' as const)
+    const result = await window.ceteDesktop.plan(plan.id, action).catch(() => 'error' as const)
     if (at !== turn.current) return
     setPending(undefined)
     if (result !== 'ok') setNotice(result)
@@ -63,27 +58,28 @@ export function ChatGPTAccounts({ state, onManage }: { state?: ChatGPTState; onM
   const cancel = () => {
     turn.current++
     setPending(undefined)
-    void window.ceteDesktop.chatGPT({ kind: 'cancel' }).catch(() => {})
+    void window.ceteDesktop.plan(plan.id, { kind: 'cancel' }).catch(() => {})
   }
-  const problem = notice && <Notice tone={notice === 'local' || notice === 'disabled' ? 'warning' : 'error'}>{chatGPTNote(notice)}</Notice>
+  const problem = notice && <Notice tone={notice === 'local' || notice === 'disabled' ? 'warning' : 'error'}>{planNote(plan, notice)}</Notice>
   const waiting = pending?.kind === 'login' && <div className="cete_plan_waiting" role="status">
     <span className="cete_spinner" /><span>{t("Finish signing in in your browser…")}</span>
     <button type="button" className="cete_btn cete_btn_sm" onClick={cancel}>{t("Cancel")}</button>
   </div>
   if (!accounts.length) return <div className="cete_plan_intro">
-    <ProviderMark id="chatgpt" name="ChatGPT" />
-    <strong>{t("Use your ChatGPT plan")}</strong>
+    <ProviderMark id={plan.id} name={plan.name} />
+    <strong>{planText(plan, 'title')}</strong>
     <p>{t("Use the usage or credits in your plan with Cete. No API key needed.")}</p>
     {problem}
-    {waiting || <button type="button" className="cete_btn cete_btn_primary" data-oai-siwc-button="" onClick={() => void run({ kind: 'login' })}>
-      <img src={logos.chatgpt!.dark} alt="" data-swap="" /><img src={logos.chatgpt!.light} alt="" data-dark="" />Continue with ChatGPT</button>}
+    {waiting || <button type="button" className="cete_btn cete_btn_primary" data-plan-sign-in="" onClick={() => void run({ kind: 'login' })}>
+      {plan.logo && <><img src={plan.logo.dark ?? plan.logo.light} alt="" data-swap="" /><img src={plan.logo.light} alt="" data-dark="" /></>}
+      {planText(plan, 'button') || t("Sign in")}</button>}
     <small>{t("Your sign-in is encrypted by the system and stays on this computer.")}</small>
   </div>
   const active = state?.active
   return <div className="cete_accounts">
     <ul>{accounts.map(({ client, name, signedIn, direct }) => {
       const on = client === active && direct
-      const label = name === 'ChatGPT' || accounts.some(other => other.client !== client && other.name === name)
+      const label = name === plan.name || accounts.some(other => other.client !== client && other.name === name)
         ? name + ' · ' + client.slice(-6) : name
       const login = () => void run({ kind: 'login', client })
       const [title, act] = signedIn && direct ? [t("Switch"), () => void run({ kind: 'select', client })] as const

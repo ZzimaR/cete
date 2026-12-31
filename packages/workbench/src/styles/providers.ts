@@ -78,8 +78,8 @@ ${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border
 .cete_plan_intro > .cete_usage_link { margin-inline-start: 0; }
 .cete_modal_body.cete_plan_intro { padding-block: 32px 24px; }
 .cete_provider_panel > .cete_plan_intro { padding-block: 32px; }
-[data-oai-siwc-button] { --cete-accent: var(--cete-fg); --cete-on-accent: var(--cete-surface); }
-[data-oai-siwc-button] img { width: 18px; height: 18px; }
+[data-plan-sign-in] { --cete-accent: var(--cete-fg); --cete-on-accent: var(--cete-surface); }
+[data-plan-sign-in] img { width: 18px; height: 18px; }
 .cete_plan_waiting { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 13px; color: var(--cete-fg-2); }
 .cete_plan_waiting .cete_btn { margin-inline-start: 4px; }
 

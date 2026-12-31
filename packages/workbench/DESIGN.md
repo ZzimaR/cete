@@ -29,7 +29,7 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 | List whose highlight follows the pointer | `data-glide` on a list of `cete_menu_row` inside `Popover.tsx` |
 | Choosing a model | `ModelBrowser.tsx` |
 | Logo of a provider | `ProviderMark.tsx`. Use a logo only where its owner hands it out and does not ask for approval first |
-| What is left of a plan | `PlanUsage.tsx`: `PlanGlass` at a glance, `PlanLimits` for every limit |
+| What is left of a plan | `PlanUsage.tsx`: `PlanBadge` at a glance, `PlanLimits` for every limit |
 | Plugin card and its page | `PluginCards.tsx` |
 | Files, terminals, pages and lists beside a chat | A section of `SidePanel.tsx`, described in `useInspector.ts` |
 | Empty page | `Empty` in `ui.tsx` |

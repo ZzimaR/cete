@@ -1,3 +1,5 @@
+import '../plugins/bootstrap.ts'
+import { isPlan, planConnected, planList } from '@cete/contracts/plans.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { harnessIdOf, pluginProviderId } from '@cete/contracts/plugins.ts'
 import { isPluginProviderId, official, resolveProviderInfo } from '@cete/contracts/providers.ts'
@@ -12,7 +14,7 @@ import type { Language } from '@cete/contracts/language.ts'
 import { builtInTools, commandNotice, desktopTool, localAgents } from '../runtime/agent.ts'
 import { ModelClient } from '../runtime/providers.ts'
 import { resolveGroupedModelId, type AcpHarnessSpec } from '../runtime/acp.ts'
-import { preinstalledHarnesses } from '../plugins/index.ts'
+import { planPackage } from '../plugins/index.ts'
 import { harnessProcessEnv, type ActiveHarness } from '../extensions/services.ts'
 import type { Command, Reply } from '../transport.ts'
 import type { Approve, Tool } from '../runtime/files.ts'
@@ -42,7 +44,7 @@ let routes: ReturnType<typeof createCeteFetchRoutes>
 const config = readCeteConfig()
 let sequence = 0
 const accessRequests = new Map<number, (token?: string) => void>()
-const acpHarnesses: Record<string, AcpHarnessSpec> = { ...preinstalledHarnesses }
+const acpHarnesses: Record<string, AcpHarnessSpec> = {}
 function syncPluginHarnesses(active: ActiveHarness[]) {
   for (const key of Object.keys(acpHarnesses)) {
     if (isPluginProviderId(key)) delete acpHarnesses[key]
@@ -62,12 +64,11 @@ const reportContextWindow = (provider: string, model: string, size: number) => {
 }
 
 const llm = new ModelClient(() => settings, id =>
-  id === 'chatgpt' ? settings.chatGPT?.active ?? ''
-    : id === 'antigravity' ? (settings.antigravity?.connected ? 'connected' : '')
+  isPlan(id) ? (planConnected(settings.planStates?.[id]) ? 'connected' : '')
     : isPluginProviderId(id) ? (settings.configuredProviders[id] ? 'connected' : '')
     : keys[id] ?? '',
-  (model, signal) => new Promise(resolve => {
-    const client = settings.chatGPT?.active
+  (model, signal, provider) => new Promise(resolve => {
+    const client = settings.planStates?.[provider]?.active
     if (!client || signal?.aborted) return resolve(undefined)
     const id = ++sequence
     const cancel = () => accessRequests.get(id)?.()
@@ -77,9 +78,9 @@ const llm = new ModelClient(() => settings, id =>
       clearTimeout(timer)
       signal?.removeEventListener('abort', cancel)
       accessRequests.delete(id)
-      resolve(client === settings.chatGPT?.active ? token : undefined)
+      resolve(client === settings.planStates?.[provider]?.active ? token : undefined)
     })
-    send({ kind: 'access', id, client, model })
+    send({ kind: 'access', id, provider, client, model })
   }),
   { harnesses: acpHarnesses, onContextWindow: reportContextWindow })
 const sharedTools: Tool[] = []
@@ -106,6 +107,14 @@ const services: Record<string, unknown> = {
 function configure(data: Extract<Command, { kind: 'configure' }>) {
   const previousLimit = settings?.maxSubagents
   settings = data.settings
+  for (const { id, mode } of planList()) {
+    delete acpHarnesses[id]
+    if (mode !== 'local' || !planConnected(settings.planStates?.[id])) continue
+    try {
+      const harness = planPackage(id)?.harness
+      if (harness) acpHarnesses[id] = harness
+    } catch { console.warn('Unavailable model engine', id) }
+  }
   if (previousLimit !== settings.maxSubagents) subagentChanges.dispatchEvent(new Event('change'))
   keys = data.keys
   language = data.language
@@ -120,7 +129,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
       acp: {
         harnesses: acpHarnesses,
         resolveModelId: (provider, model, effort) => {
-          if (provider === 'antigravity') return resolveGroupedModelId(settings.antigravity?.models, model, effort)
+          if (isPlan(provider)) return resolveGroupedModelId(settings.planStates?.[provider]?.models, model, effort)
           if (isPluginProviderId(provider)) {
             const harness = settings.pluginHarnesses?.find(item => item.id === harnessIdOf(provider))
             return resolveGroupedModelId(harness?.models, model, effort)
@@ -223,7 +232,7 @@ process.parentPort.on('message', ({ data }: { data: Command }) => {
     case 'harnesses': syncPluginHarnesses(data.harnesses); break
     case 'page': browser.deliver(data.id, data.text); break
     case 'access': return accessRequests.get(data.id)?.(data.token)
-    case 'chatgpt-session': return llm.resetChatGPT(data.client, data.action)
+    case 'plan-session': return llm.resetPlan(data.provider, data.client, data.action)
     case 'configure':
       try { configure(data) }
       catch (error) {

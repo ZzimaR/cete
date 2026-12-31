@@ -1,116 +1,93 @@
 import { useState } from 'react'
-import type { AntigravityStatus, PreinstalledPlan } from '@cete/contracts/desktop.ts'
+import type { PlanState, PlanResult } from '@cete/contracts/desktop.ts'
+import { planConnected, type PlanManifest } from '@cete/contracts/plans.ts'
+import { planText } from '../models/planText.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { t } from '../../i18n/index.ts'
-import { updatePreferences } from '../../preferences/workbenchPreferences.ts'
-import { ChatGPTAccounts } from '../models/ChatGPTAccounts.tsx'
-import { keyPages } from '../models/connection.ts'
+import { PlanAccounts, planNote } from '../models/PlanAccounts.tsx'
 import { PlanLimits, readsPlans, usePlanUsage } from '../models/PlanUsage.tsx'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { SettingGroup, SettingRow } from '../settings/rows.tsx'
-import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 import { PluginCard, PluginDetail } from './PluginCards.tsx'
 
-/** The plans that come with Cete. Connecting one brings everything it offers, so nothing else has to be switched on. */
-type PlanPlugin = PreinstalledPlan['id']
-
-const nameOf = (id: PlanPlugin) => id === 'chatgpt' ? 'ChatGPT' : 'Antigravity'
-const summaryOf = (id: PlanPlugin) => id === 'antigravity'
-  ? (readsPlans ? t("Connect Antigravity on this computer to chat with Gemini models and see what is left of your quota.") : t("Connect Antigravity on this computer to chat with Gemini models."))
-  : readsPlans ? t("Chat with your ChatGPT plan and see what is left of it.") : t("Chat with your ChatGPT plan.")
-
-function useConnected(id: PlanPlugin) {
-  const { settings } = useDesktopSettings()
-  return id === 'chatgpt' ? !!settings?.chatGPT?.active : Boolean(settings?.antigravity?.connected)
+function summary(plan: PlanManifest) {
+  return planText(plan, readsPlans ? 'summary' : 'short')
 }
 
-export function PlanPluginCard({ id, open }: { id: PlanPlugin; open: () => void }) {
-  const connected = useConnected(id)
-  return <PluginCard mark={<ProviderMark id={id} name={nameOf(id)} />} name={nameOf(id)} summary={summaryOf(id)} open={open}>
-    <span className="cete_chip" data-tone={connected ? 'success' : undefined}>{connected ? t("Connected") : t("Not connected")}</span>
+type PlanProps = { plan: PlanManifest; state?: PlanState }
+
+export function PlanPluginCard({ plan, state, open }: PlanProps & { open: () => void }) {
+  const { id } = plan
+  const connected = planConnected(state)
+  return <PluginCard mark={<ProviderMark id={id} name={plan.name} />} name={plan.name} summary={summary(plan)} open={open}>
+    <span className="cete_chip" data-tone={connected ? 'success' : undefined}>{!state ? plan.version : connected ? t("Connected") : t("Not connected")}</span>
   </PluginCard>
 }
 
-export function antigravityFailureNote(status: Exclude<AntigravityStatus, 'ok'>) {
-  switch (status) {
-    case 'missing':
-      return t("Antigravity CLI (agy) was not found on this computer. Download and install Antigravity, run agy once in your terminal to sign in with Google, then try again.")
-    case 'unauthenticated':
-      return t("Antigravity CLI was found, but you are not signed in yet. Run agy once in your terminal to sign in with Google, then retry.")
-    case 'unsupported':
-      return t("Automatic Antigravity CLI detection is not supported on this platform.")
-    default:
-      return t("Could not connect. Check that the Antigravity CLI is installed and signed in to Google, then try again.")
-  }
-}
-
-/** Connects the locally installed Antigravity CLI (agy) so Cete can discover models and run ACP turns. */
-export function AntigravityConnect({ onConnected }: { onConnected?: () => void }) {
+export function LocalConnect({ plan, onConnected }: { plan: PlanManifest; onConnected?: () => void }) {
   const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<Exclude<AntigravityStatus, 'ok'>>()
+  const [problem, setProblem] = useState<Exclude<PlanResult, 'ok'>>()
   const connect = async () => {
     setBusy(true)
     setProblem(undefined)
-    const result = await window.ceteDesktop.antigravity({ kind: 'connect' }).catch(() => ({ status: 'failed' as const }))
+    const result = await window.ceteDesktop.plan(plan.id, { kind: 'connect' }).catch(() => 'failed' as const)
     setBusy(false)
-    if (result.status === 'ok') {
-      updatePreferences({ antigravity: true })
-      onConnected?.()
-    } else {
-      setProblem(result.status)
-    }
+    if (result === 'ok') onConnected?.()
+    else setProblem(result)
   }
   return <div className="cete_plan_intro">
-    <ProviderMark id="antigravity" name="Antigravity" />
-    <strong>{t("Connect Antigravity on this computer")}</strong>
-    <p>{t("Install the Antigravity CLI (agy) on this computer and run agy once in your terminal to sign in with your Google account.")}</p>
+    <ProviderMark id={plan.id} name={plan.name} />
+    <strong>{planText(plan, 'title')}</strong>
+    <p>{planText(plan, 'setup')}</p>
     {problem && <Notice tone="error"
-      actions={problem === 'missing' && <a className="cete_btn cete_btn_sm" href={keyPages.antigravity} target="_blank" rel="noreferrer">
-        {t("Download Antigravity")}<Icon name="external" size={12} /></a>}>
-      {antigravityFailureNote(problem)}
+      actions={problem === 'missing' && <a className="cete_btn cete_btn_sm" href={plan.link} target="_blank" rel="noreferrer">
+        {planText(plan, 'download')}<Icon name="external" size={12} /></a>}>
+      {planNote(plan, problem)}
     </Notice>}
     <button type="button" className="cete_btn cete_btn_primary" disabled={busy} onClick={() => void connect()}>
-      {busy && <span className="cete_spinner" />}{busy ? t("Connecting…") : problem ? t("Retry connection") : t("Connect Antigravity")}</button>
-    <a className="cete_usage_link" href={keyPages.antigravity} target="_blank" rel="noreferrer">
-      {t("Not installed yet? Download Antigravity CLI")}<Icon name="external" size={12} />
+      {busy && <span className="cete_spinner" />}{busy ? t("Connecting…") : problem ? t("Retry connection") : planText(plan, 'connect')}</button>
+    <a className="cete_usage_link" href={plan.link} target="_blank" rel="noreferrer">
+      {planText(plan, 'downloadHint')}<Icon name="external" size={12} />
     </a>
   </div>
 }
 
-function CurrentLimits({ id }: { id: PlanPlugin }) {
-  const source = id === 'chatgpt' ? 'codex' : id
+function CurrentLimits({ source }: { source: string }) {
   return <SettingGroup title={t("What is left")}><div className="cete_set_block"><PlanLimits source={source} rows={usePlanUsage(source)} /></div></SettingGroup>
 }
 
-export function PlanPluginDetail({ id, version, back }: PreinstalledPlan & { back: () => void }) {
-  const connected = useConnected(id)
-  const { settings } = useDesktopSettings()
+export function PlanPluginDetail({ plan, state, back, installed }: PlanProps & { back: () => void; installed: () => void }) {
   const [busy, setBusy] = useState(false)
-  const chatGPT = id === 'chatgpt'
-  const disconnect = async () => {
+  const [error, setError] = useState(false)
+  const { id, version } = plan
+  const connected = planConnected(state)
+  const account = plan.mode === 'account'
+  const change = async (kind: 'install' | 'uninstall' | 'disconnect') => {
     setBusy(true)
-    await window.ceteDesktop.antigravity({ kind: 'disconnect' }).catch(() => {})
-    updatePreferences({ antigravity: false })
+    const result = await window.ceteDesktop.plan(id, { kind }).catch(() => 'failed')
+    setError(result !== 'ok')
     setBusy(false)
+    if (result === 'ok' && kind === 'uninstall') back()
+    if (result === 'ok' && kind === 'install') installed()
   }
-  return <PluginDetail mark={<ProviderMark id={id} name={nameOf(id)} />} name={nameOf(id)} summary={summaryOf(id)} back={back}
-    actions={connected && !chatGPT && <button type="button" className="cete_btn cete_btn_sm" disabled={busy} onClick={() => void disconnect()}>{t("Disconnect")}</button>}
+  return <PluginDetail mark={<ProviderMark id={id} name={plan.name} />} name={plan.name} summary={summary(plan)} back={back}
+    actions={!state ? <button type="button" className="cete_btn cete_btn_sm cete_btn_primary" disabled={busy} onClick={() => void change('install')}>{t("Install")}</button>
+      : connected && !account
+      ? <button type="button" className="cete_btn cete_btn_sm" disabled={busy} onClick={() => void change('disconnect')}>{t("Disconnect")}</button>
+      : !connected && !state?.accounts?.some(item => item.signedIn) && <button type="button" className="cete_btn cete_btn_sm cete_btn_danger" disabled={busy} onClick={() => void change('uninstall')}>{t("Uninstall")}</button>}
     facts={[
-      [t("Status"), connected ? t("Connected") : t("Not connected")], [t("Source"), t("Preinstalled") + ' · ' + version],
-      [t("Sign-in"), chatGPT ? t("Browser sign-in") : t("Antigravity on this computer")], [t("System"), 'Windows · macOS · Linux'],
+      [t("Status"), !state ? t("Available") : connected ? t("Connected") : t("Not connected")], [t("Version"), version],
+      [t("Sign-in"), account ? t("Browser sign-in") : planText(plan, 'signIn')], [t("System"), 'Windows · macOS · Linux'],
     ]}>
-    {chatGPT ? <SettingGroup title={t("Account")}><ChatGPTAccounts state={settings?.chatGPT} /></SettingGroup>
-      : !connected && <SettingGroup title={t("Account")}><AntigravityConnect /></SettingGroup>}
-    {connected && readsPlans && <CurrentLimits id={id} />}
+    {error && <Notice tone="error">{t("Could not finish. Please try again.")}</Notice>}
+    {state && (account ? <SettingGroup title={t("Account")}><PlanAccounts plan={plan} state={state} /></SettingGroup>
+      : !connected && <SettingGroup title={t("Account")}><LocalConnect plan={plan} /></SettingGroup>)}
+    {connected && readsPlans && <CurrentLimits source={plan.quotaSource} />}
     <SettingGroup title={t("What you get")}>
-      <SettingRow label={t("Model")} hint={chatGPT ? t("ChatGPT models appear in the model list. Requests use the limits or credits of your plan.")
-        : t("Gemini and other models offered by Antigravity appear in the model list and run through the official local agy ACP protocol.")} />
-      {readsPlans && <SettingRow label={t("quota::Limits")} hint={t("Shown as a water level on the provider icon in the model picker, under Usage and budgets, and in the tray overview. Hover to see each group's limits.")
-        + (chatGPT ? t(" The numbers come from the Codex app on this computer, so sign in to the same account there.") : '')} />}
-      <SettingRow label={t("Privacy")} hint={chatGPT
-        ? t("Your sign-in is encrypted by the system and stays on this computer.") + (readsPlans ? t("Only the officially signed local app is run to read the limits. No conversation is sent, and its settings stay as they are.") : '')
-        : t("Only the officially signed local Antigravity CLI is run. Credentials stay in the Antigravity client and are never read or stored by Cete.")} />
+      <SettingRow label={t("Model")} hint={planText(plan, 'modelInfo')} />
+      {readsPlans && <SettingRow label={t("quota::Limits")} hint={t("View limits in the model picker, under Usage and budgets, and in the tray overview.") + planText(plan, 'limitNote')} />}
+      <SettingRow label={t("Privacy")} hint={planText(plan, 'privacy') || t("Your sign-in is encrypted by the system and stays on this computer.")} />
     </SettingGroup>
   </PluginDetail>
 }
