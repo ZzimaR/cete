@@ -1,14 +1,11 @@
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
-import { roomTurns } from '@cete/contracts/settings.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
 import React, { useState } from 'react'
-import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type RoomMode } from '@cete/contracts/types.ts'
-import { ceteApi } from '../../api/index.ts'
+import { type PublicBotRecord } from '@cete/contracts/types.ts'
 import { withKeys } from '../../components/ui/shortcuts.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
-import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
 import type { Conversation } from './useRunStream.ts'
@@ -38,7 +35,6 @@ interface Props {
   botStateFor: BotStateFor
   setEditorMode: (value: EditorMode) => void
   handleClearMessages: () => void
-  refreshAll: (id?: string) => Promise<void>
   conversation: Pick<Conversation,
     'sessionId' | 'messages' | 'loadingEarlier' | 'sending' | 'setBannerError'>
 }
@@ -46,27 +42,10 @@ interface Props {
 export function ConversationHeader({
   archived, hasUnread, sidebarOpen, panelOpen, setSidebarOpen, openFiles, selectedName, roomMembers,
   sessions, sessionTitle, onNewSession, onHandoff, activityCount, onToggleActivity, onCompact, compacting,
-  selectedBot, botStateFor, setEditorMode, handleClearMessages, refreshAll,
+  selectedBot, botStateFor, setEditorMode, handleClearMessages,
   conversation,
 }: Props) {
   const { messages, loadingEarlier, sending, setBannerError } = conversation
-  const handleQuickRoomMode = async (nextMode: RoomMode) => {
-    if (!selectedBot || selectedBot.kind !== 'room' || sending) return
-    if ((selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === nextMode) return
-    try {
-      await ceteApi.saveBot({
-        id: selectedBot.id,
-        name: selectedBot.name,
-        kind: 'room',
-        roomMode: nextMode,
-        maxTurns: selectedBot.maxTurns ?? roomTurns.default,
-      })
-      await refreshAll(selectedBot.id)
-    } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
-    }
-  }
-
   const active = sessions?.active
   const title = sessions?.unavailable ? t("Session unavailable")
     : active?.legacy && !active.title ? '' : sessionTitle
@@ -132,20 +111,7 @@ export function ConversationHeader({
                     {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
                   </button>
                 ) : null
-                if (selectedBot.kind !== 'room') return cwdPill
-                const activeMode = isRoomMode(selectedBot.roomMode) ? selectedBot.roomMode : DEFAULT_ROOM_MODE
-                const meta = ROOM_MODE_META[activeMode]
-                return (
-                  <>
-                  {cwdPill}
-                  <MenuButton label={t("Switch collaboration mode")} className="cete_mode_pill" align="start" disabled={sending}
-                    face={<><Icon name={meta.icon} size={12} /><span>{meta.short}</span><Icon name="chevronDown" size={11} /></>}>
-                    {() => ROOM_MODE_ORDER.map(mode =>
-                      <MenuItem key={mode} icon={ROOM_MODE_META[mode].icon} checked={mode === activeMode} hint={ROOM_MODE_META[mode].desc}
-                        onClick={() => void handleQuickRoomMode(mode)}>{ROOM_MODE_META[mode].label}</MenuItem>)}
-                  </MenuButton>
-                  </>
-                )
+                return cwdPill
               })()}
             </div>
           </>
@@ -154,9 +120,6 @@ export function ConversationHeader({
       {selectedBot ? (
         <div className="cete_header_actions cete_session_strip" data-window-drag-controls="">
           {sessions && <>
-            {messages.length > 0 && <button type="button" className="cete_icon_btn" title={t("New session with handoff")} onClick={onHandoff}>
-              <Icon name="relay" size={16} />
-            </button>}
             <button type="button" className="cete_icon_btn cete_quick_new" title={withKeys(t("New session"), 'new')} aria-label={t("New session")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
           </>}
           {selectedBot.kind === 'room' ? (
@@ -187,6 +150,7 @@ export function ConversationHeader({
               rename={() => { setName(sessionTitle); setEditing(true) }} />}
             <div role="group">
               <MenuItem icon="settings" onClick={() => setEditorMode({ open: true, target: selectedBot })}>{t("Edit")}</MenuItem>
+              {sessions && messages.length > 0 && <MenuItem icon="relay" onClick={onHandoff}>{t("New session with handoff")}</MenuItem>}
               <MenuItem icon="layers" disabled={!onCompact} onClick={() => onCompact?.()}>
                 {compacting ? t("Summarizing…") : t("Summarize earlier messages")}</MenuItem>
               <MenuItem icon="trash" disabled={archived || sending || loadingEarlier || messages.length === 0}

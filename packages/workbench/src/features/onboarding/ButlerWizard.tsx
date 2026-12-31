@@ -1,7 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { DEFAULT_ROOM_MODE, isRoomMode, type PublicBotRecord, type TeamDraft } from '@cete/contracts/types.ts'
+import { DEFAULT_ROOM_MODE, type PublicBotRecord, type TeamDraft } from '@cete/contracts/types.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { useShellDialog } from '../../components/ui/useShellDialog.ts'
@@ -9,7 +9,6 @@ import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { displayBotDescription, displayBotName, displayRosterName, getLocale, t } from '../../i18n/index.ts'
-import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import type { BotStateFor } from '../attention/NeedMark.tsx'
 import { makeRole, type Role } from '../teams/role-library.ts'
 import { CrewDock, MyCrew, type Specialty } from '../teams/CrewDock.tsx'
@@ -19,7 +18,6 @@ import { StudioForm } from '../teams/StudioForm.tsx'
 import { permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
 
 type DockTab = 'mine' | 'single' | 'team'
-const wizardRoomModes = ['coordinator', ...ROOM_MODE_ORDER.filter(mode => mode !== 'coordinator')] as const
 
 interface Props {
   initialMode: DockTab
@@ -139,7 +137,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
     setRenamed(name !== next.name || roles.some((r, i) => r.name !== next.roles[i]?.name))
     setError('')
     setIndex(single ? 0 : -1)
-    const shown = { ...next, name, roles }
+    const shown: TeamDraft = { ...next, name, roles, ...(!single && { roomMode: DEFAULT_ROOM_MODE }) }
     setAdjust(generated || reuse)
     setPristine(generated ? undefined : JSON.stringify(shown))
     setDraft(shown)
@@ -269,7 +267,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
                 const source = sources.find(b => b.id === e.target.value)
                 if (!source) return
                 preview({
-                  name: source.name, description: '', roomMode: source.roomMode ?? DEFAULT_ROOM_MODE,
+                  name: source.name, description: '',
                   roles: source.memberIds.map(id => {
                     const { name, description, systemPrompt, avatarPreset } = bots.find(b => b.id === id)!
                     return { name, avatarPreset, description, systemPrompt, mode: 'chat' }
@@ -357,10 +355,6 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
                           setDraft({ ...draft, roles: draft.roles.filter((_, i) => i !== index) })
                           setIndex(-1)
                         }}>{t('Remove this member')}</button>}
-                        {index > 0 && draft.roomMode === 'coordinator' && <button className="cete_btn" onClick={() => {
-                          setDraft({ ...draft, roles: [r, ...draft.roles.filter((_, i) => i !== index)] })
-                          setIndex(0)
-                        }}>{t('Make lead')}</button>}
                       </div>
                     </div>}
                   </div>
@@ -373,6 +367,8 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
               {(!studio || useExample) && <div className="cete_hint">{example}</div>}
               {useExample && <small>{t('Edit and send when ready')}</small>}
             </div>}
+            <label className="cete_field">{t('Room name')}<input className="cete_input" maxLength={80} value={draft.name}
+              onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
             <details className="cete_agreement" open={adjust} onToggle={e => {
               setAdjust(e.currentTarget.open)
               if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
@@ -384,22 +380,6 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
                 <Icon name="chevronRight" size={15} />
               </summary>
               <div className="cete_role_fields">
-            <div className="cete_wizard_row">
-              <label>{t('Room name')}<input className="cete_input" maxLength={80} value={draft.name}
-                onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-              <label>{t('Collaboration mode')}<select className="cete_input" aria-describedby="cete-creation-mode" value={draft.roomMode ?? DEFAULT_ROOM_MODE}
-                onChange={event => {
-                  const roomMode = event.target.value
-                  if (isRoomMode(roomMode)) setDraft({ ...draft, roomMode })
-                }}>
-                {wizardRoomModes.map(mode => <option key={mode} value={mode}>{ROOM_MODE_META[mode].label}</option>)}
-              </select></label>
-            </div>
-            <div className="cete_hint" id="cete-creation-mode">
-              {draft.roomMode === 'coordinator'
-                ? t('{name} assigns work and summarizes one response from each member.', { name: draft.roles[0]?.name.trim() || t('Coordinator') })
-                : ROOM_MODE_META[draft.roomMode ?? DEFAULT_ROOM_MODE].desc}
-            </div>
                 <label>{t('Room summary')}<input className="cete_input" maxLength={200} value={draft.description}
                   onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
                 <label>{t('Room agreement')}<textarea className="cete_textarea" rows={2} maxLength={8000} value={draft.channelMemory ?? ''}

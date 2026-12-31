@@ -130,7 +130,7 @@ You can also write `@Orca fix the duplicate invites, then @Lumi verify the chang
 
 ### 3. Ask a coordinator for a launch recommendation
 
-Check the collaboration mode next to the room title. The coordinator can ask the developer to confirm the scope and the reviewer to verify retries before recommending a rollout plan.
+For a fixed lead, choose Coordinator under Members and collaboration → Advanced in the room panel. The coordinator can ask the developer to confirm the scope and the reviewer to verify retries before recommending a rollout plan.
 
 <details>
 <summary>Inspect the coordinator mode and team feedback</summary>
@@ -200,7 +200,7 @@ Open **Tasks → Notifications** to inspect a proposed file change before granti
 [View still](screenshots/en/delivery-review.png)
 </details>
 
-1. In a room, choose **This message → Review delivery**, or write `@name` and a task and select **Add reviewer**.
+1. In a room, choose **+ Message tools → Review delivery**, or write `@name` and a task and select **Add reviewer**.
 2. Say what you need, e.g. `@Writer @Editor List three launch milestones with dates and owners`. The first member does the work. The second reviews it read-only and cannot edit files or run commands.
 3. Click the retry tag to allow 0 to 3 revisions. The default is one. Check the assignment above your draft, then send.
 4. The room receives the approved result. Open **Tasks → Task list → View result** for every version and the review evidence.
@@ -232,6 +232,8 @@ While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `
 [Everything about folders and permissions](workspace.en.md): several projects, undo, work across folders, execution permissions and common errors.
 
 ## Collaboration modes
+
+New rooms use Smart collaboration. Send a message directly, or mention several members and adjust their reply order above the composer. Existing rooms keep their settings.
 
 In coordinator mode, start with just the lead’s mention, such as `@Lead Fix the login page`, for the lead to handle it personally. Use `@Lead Please delegate the login review` or send an unaddressed task for the lead to coordinate.
 
@@ -307,6 +309,8 @@ Review compares a Git root with HEAD, including new files that Git does not igno
 **Sounds (Desktop).** Cete plays a sound when a reply finishes, fails or needs your approval. Under **Settings → Input & notifications** you can set the volume, turn it off, or also turn on system notifications.
 
 **Organize Desktop sessions.** Right-click a sidebar session or focus it and press `Shift+F10`. Use the sort menu to filter pinned sessions, drafts or archives. Locate expands the selected group and offers to clear filters. Backups preserve mute settings. Muted sessions skip aggregate unread indicators and completion notifications. Approval requests still appear. Manual unread markers are local and clear when you revisit the latest message.
+
+Hover over a message in a DM or room and choose **Branch from here**. Confirm to copy public text through that message. The original stays unchanged and files in the working folder remain shared. To pass work to another agent, choose **New session with handoff** in the More menu, select text and edit the draft before sending.
 
 Duplicate branches at the last message or creates a fresh empty session. Choose Markdown or JSON for export. Reasoning and saved tool output previews are opt-in. Recognized secrets are hidden. Check the contents before sharing.
 

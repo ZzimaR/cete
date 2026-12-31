@@ -55,9 +55,8 @@ try {
   const engineeringTeam = async () => {
     await software.click()
     assert.equal(await wizard.locator('.cete_role_toggle').count(), 4)
-    assert.equal(await wizard.getByLabel('协作模式').inputValue(), 'coordinator')
+    assert.equal(await wizard.getByLabel('协作模式').count(), 0)
     await wizard.locator('.cete_agreement summary').click()
-    await wizard.getByLabel('协作模式').selectOption('relay')
     await wizard.locator('.cete_role_toggle').first().click()
     await button('移除此成员').click()
   }
@@ -76,7 +75,7 @@ try {
   const presets = []
   for (const title of titles) {
     await cards.getByText(title, { exact: true }).click()
-    presets.push({ title, mode: await wizard.getByLabel('协作模式').inputValue(),
+    presets.push({ title, modeVisible: await wizard.getByLabel('协作模式').isVisible(),
       agreement: !!(await wizard.getByLabel('群聊约定').inputValue()).trim() })
     await button('返回').click()
   }
@@ -90,7 +89,7 @@ try {
     await engineeringTeam()
     await wizard.locator('.cete_role_toggle').first().click()
     await button('移除此成员').click()
-    const actions = ['choose', 'change mode', 'remove lead and tester']
+    const actions = ['choose', 'remove lead and tester']
     if (!i) await check('preview')
     const name = await wizard.getByLabel('群聊名称').inputValue()
     const field = wizard.getByLabel('群聊约定')

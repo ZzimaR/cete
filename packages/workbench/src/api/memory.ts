@@ -35,7 +35,7 @@ export const memoryApi = {
     sourceSessionId?: string
     query?: string
     limit?: number
-  }): Promise<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean; savedSources?: string[]; indexedSource?: string }> {
+  }): Promise<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean; sessionScoped?: boolean; savedSources?: string[]; indexedSource?: string }> {
     const qs = new URLSearchParams()
     if (filter?.scope) qs.set('scope', filter.scope)
     if (filter?.scopeId) qs.set('scopeId', filter.scopeId)
@@ -48,7 +48,7 @@ export const memoryApi = {
     if (filter?.query) qs.set('query', filter.query)
     if (filter?.limit) qs.set('limit', String(filter.limit))
     const queryStr = qs.toString()
-    return fetchJson<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean; savedSources?: string[]; indexedSource?: string }>(
+    return fetchJson<{ memories: MemoryRecord[]; consolidations?: Consolidation[]; findings?: Finding[]; counts: { active: number; pending: number; archived: number; expired?: number }; extracting?: boolean; sessionScoped?: boolean; savedSources?: string[]; indexedSource?: string }>(
       `${cetePaths.memories}${queryStr ? `?${queryStr}` : ''}`,
     )
   },

@@ -110,7 +110,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const roomGoal = studio && studio.conversationId === selectedId && !sessionState.active?.draft && !sessionState.unavailable &&
     (studio.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)) ? studio : undefined
   const archived = sessionState.active?.archivedAtMs !== undefined
-  const [handoff, setHandoff] = useState(false)
+  const [handoff, setHandoff] = useState<false | true | string>(false)
   const expandedReplies = useExpandedReplies()
   const [arrangement, setArrangement, , arrangeFor] = useConversationState<Arrangement>(sessionState.key, DEFAULT_ARRANGEMENT)
   const [hostTools, setHostTools] = useState(false)
@@ -180,7 +180,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
-  const { pendingSuggestions, refreshPendingSuggestions, savedSources, indexedSource } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
+  const { pendingSuggestions, refreshPendingSuggestions, sessionScoped, savedSources, indexedSource } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
 
   const conversation = useRunStream(selectedId, sessionState.scope, selectedBot, scrollRef,
     setAtBottom, !sessionState.unavailable, async (target, session, ended) => {
@@ -557,7 +557,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {!narrow && <SidebarResize split={!!panel.section} />}
 
       {/* ── Main ── */}
-      <SidePanel target={selectedId} sessionId={sessions.workspaceId} panel={panel}
+      <SidePanel root={workspace?.root ?? primary} target={selectedId} sessionId={sessions.workspaceId} panel={panel}
         prepare={sessions.prepareWorkspace && <div className="cete_hero">
           <div className="cete_hero_desc">{primary || t("Managed workspace")}</div>
           <button type="button" className="cete_btn" disabled={sessions.pending || sessions.missingFolder || sessions.switching}
@@ -608,7 +608,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           activityCount={activeTeamActivity?.total ?? 0}
           onToggleActivity={panel.toggle}
           botStateFor={botStateFor} setEditorMode={setEditorMode}
-          handleClearMessages={handleClearMessages} refreshAll={refreshAll}
+          handleClearMessages={handleClearMessages}
           conversation={conversation} />}
 
         {mainView === 'guide' ? (
@@ -817,7 +817,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 )}
               </div>
             ) : (
-              <MessageList workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList onBranch={setHandoff} workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={() => openSettings('models')}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}
@@ -913,10 +913,10 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {sessions.browser && <SessionBrowser sessions={sessions} titleFor={titleFor} bots={bots} targetId={selectedId} initialScope={sessions.browserScope} choose={openSession}
         order={sidebarTargets(shell.current)} open={id => { sessions.setBrowser(false); selectItem(id) }}
         onHistorySelect={openHistory} />}
-      {handoff && <SessionHandoff key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
+      {handoff && <SessionHandoff branchId={typeof handoff === 'string' ? handoff : undefined} key={sessions.key} sessions={sessions} bots={bots} targetId={selectedId} messages={messages} close={() => setHandoff(false)} start={startSession} />}
 
       {saveMemoryTarget && selectedBot ? (
-        <SaveMemoryModal sourceSessionId={sessionId} folder={sessions.active?.contextMode === 'clean' ? undefined : (sessions.active?.project ?? selectedBot).cwd}
+        <SaveMemoryModal sessionScoped={sessionScoped} sourceSessionId={sessionId} folder={sessions.active?.contextMode === 'clean' ? undefined : (sessions.active?.project ?? selectedBot).cwd}
           initialContent={saveMemoryTarget.text}
           conversation={selectedBot}
           sourceMessageId={saveMemoryTarget.messageId}

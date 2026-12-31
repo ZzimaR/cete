@@ -71,7 +71,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       const sessionScoped = codaEnabled() || runtime.getConfig().memoryAtlas
       return jsonResponse({
         ok: true,
-        savedSources, indexedSource,
+        savedSources, indexedSource, sessionScoped,
         memories: memories.map(m => {
           const sourceSession = messageSource(store, m)
           return { ...m,

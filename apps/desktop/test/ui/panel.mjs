@@ -139,6 +139,7 @@ try {
   await shot('files')
   await panel.locator('.cete_inspector_content:not([hidden])').getByRole('button', { name: /README\.md/ }).first().click()
   assert.match(await selected.textContent(), /README\.md/)
+  assert.equal((await selected.getAttribute('title')).replaceAll('\\', '/'), join(folder, 'README.md').replaceAll('\\', '/'))
   await shot('tabs')
   await page.keyboard.press('Escape')
   assert.equal(await selected.getAttribute('data-section'), 'files')

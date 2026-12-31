@@ -16,6 +16,7 @@ export interface SaveMemoryModalProps {
   conversation: PublicBotRecord
   /** The folder of the open session. */
   folder?: string
+  sessionScoped?: boolean
   sourceSessionId?: string
   sourceMessageId?: string
   bots: PublicBotRecord[]
@@ -23,11 +24,12 @@ export interface SaveMemoryModalProps {
   onSaved: (name: string) => void
 }
 
-export function SaveMemoryModal({ initialContent, conversation, folder, sourceSessionId, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
+export function SaveMemoryModal({ initialContent, conversation, folder, sessionScoped, sourceSessionId, sourceMessageId, bots, onClose, onSaved }: SaveMemoryModalProps) {
   const [scopeId, setScopeId] = useState(conversation.id)
   const [dmOnly, setDmOnly] = useState(true)
   const target = bots.find(b => b.id === scopeId)
   const scope: MemoryScope = target?.kind ?? 'user'
+  const localNote = scope === 'bot' && scopeId === conversation.id && dmOnly && (sourceMessageId || sourceSessionId)
   const sharing = scopeId !== conversation.id || (scope === 'bot' && !dmOnly)
   const key = JSON.stringify([scopeId, dmOnly])
   const empty = {
@@ -139,7 +141,9 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sourceSe
             <input type="checkbox" checked={onlyHere} onChange={e => edit({ onlyHere: e.target.checked })} />
             {t("Use only in the project {name}", { name: projectLabel(projects, project.id) })}
           </label>}
-          <div className="cete_audience">{scope === 'bot' && !dmOnly
+          <div className="cete_audience">{localNote && sessionScoped
+            ? t("Only this session. To reuse a note in other DMs with this agent, add it in Memory and choose DMs only.")
+            : scope === 'bot' && !dmOnly
             ? t("This agent can also use this memory in rooms and when answering other agents.") : audienceText(scope, target, dmOnly)}</div>
           <label className="cete_field">
             <span className="cete_label">{sharing ? t("Conclusion to share") : t("Memory content")}</span>

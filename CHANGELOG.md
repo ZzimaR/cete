@@ -10,11 +10,13 @@
 
 - 群聊并行和接力会参考本会话最近的公开消息，支持用「请安排」指定成员。私下咨询次数用完后停止提供该工具。主会话运行中也能从公开消息发起只读侧问。重启后等待确认的任务单独标注，汇总卡隐藏调度指令。
 
-- 官方插件市场统一由 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 提供。仍从桌面端仓库读取市场的旧版本需要升级才能继续浏览和下载插件。
+- 新群默认智能协作，其他模式收进高级设置。可以从单条消息新建分支，交接草稿移到更多菜单。区分同名文件、历史计划和记忆范围，合并重复的失败提示。
 
 - 修复插件市场和已安装列表中只有标题能点开详情的问题。现在可以点击整张卡片，包括图标、说明、状态和空白区域。插件名称和说明跟随界面语言，所有市场卡片使用相同的间距，版本号统一在详情中查看。所有官方插件从 1.0.0 开始。
 
 - 修复升级后默认模型所属的插件尚未安装时无法启动的问题。Cete 暂用 DeepSeek 自己的模型，并保留原插件的模型偏好。
+
+- 官方插件市场统一由 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 提供。仍从桌面端仓库读取市场的旧版本需要升级才能继续浏览和下载插件。
 
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) 独立提供 ChatGPT 和 Antigravity 插件。桌面安装包不再包含这两个插件。在「插件 → 插件市场」下载安装签名包，安装后读取已有账号和连接。插件自带登录、模型、用量和图标动画，断开或退出全部账号后可卸载。新增界面 SDK，支持沙箱页面、侧栏、弹窗和纯界面插件。市场新增 DeepWiki、Microsoft Learn、只读 GitHub 和只读 Linear 模板。模板更新按安装来源匹配。
 
@@ -151,11 +153,13 @@
 
 - Parallel and sequential room work can use recent public messages in the same session. Chinese requests to assign named teammates now work. Consultations stop at the limit, read-only side questions can start during a run, and task cards distinguish unconfirmed runs and hide internal summary instructions.
 
-- [cete-plugins](https://github.com/ZzimaR/cete-plugins) now serves the entire official marketplace. Upgrade older desktop versions that fetch the catalog from the desktop repository to keep browsing and downloading plugins.
+- New rooms use Smart collaboration with other modes under Advanced. Branch from a message or find handoff drafts under More. Distinguish same-name files, past plans and memory scope, and show duplicate errors only once.
 
 - Fixed plugin cards in Marketplace and Installed so clicking the icon, description, status or padding opens details just like clicking the title. Localized names and descriptions follow the interface language. All marketplace cards share one grid and show versions in the details. All official plugins start at 1.0.0.
 
 - Fixed startup after upgrading when the plugin for the default model is missing. Cete uses DeepSeek’s own model and keeps the plugin’s model preferences.
+
+- [cete-plugins](https://github.com/ZzimaR/cete-plugins) now serves the entire official marketplace. Upgrade older desktop versions that fetch the catalog from the desktop repository to keep browsing and downloading plugins.
 
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) provides separate ChatGPT and Antigravity packages. Desktop no longer bundles them. Download signed packages in Plugins → Marketplace to restore existing accounts and connections. The new UI SDK supports sandboxed pages, panels, dialogs and view-only plugins. Packages supply sign-in, models, usage and animated icons. Disconnect or sign out of all accounts to uninstall. The market adds DeepWiki, Microsoft Learn, read-only GitHub and read-only Linear templates. Template updates follow the installation source.
 

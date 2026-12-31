@@ -146,7 +146,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
         assert.equal(await progress.count(), 0)
         const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
         const room = bots.find(bot => bot.kind === 'room' && bot.name === name)
-        assert.equal(room.roomMode, 'coordinator')
+        assert.equal(room.roomMode, 'relay')
         assert.equal(room.memberIds.length, kind === 'research' ? 5 : 3)
         assert.deepEqual(room.memberIds.map(id => bots.find(bot => bot.id === id)?.avatarPreset), studioAvatars[kind])
         assert.ok(room.memberIds.every(id => bots.find(bot => bot.id === id)?.mode === 'agent'))

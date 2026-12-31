@@ -15,6 +15,9 @@ export function failureCause(error = ''): FailureCause {
 }
 
 export function failureText(error = ''): string {
+  if (error === 'ChatGPT 请求未完成，请检查模型和方案权限。' || error === 'ChatGPT request failed. Check model and plan access.') {
+    return t("ChatGPT could not finish this request. Retry first. If it keeps failing, check model and plan access.")
+  }
   switch (failureCause(error)) {
     case 'key': return t("The model key is missing or not valid. Check the model settings.")
     case 'balance': return t("The provider account is out of credit. Top it up, then retry.")

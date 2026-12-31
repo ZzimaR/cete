@@ -102,7 +102,7 @@ For the **DeepSeek Harness (DSH) plugin**, install [`dsh-cete` from npm](https:/
 
 ## Try a two-agent review
 
-Open **Crew Dock → Team templates**, pick a team and check its members and permissions. In the room, choose **This message → Review delivery**. Replace the two names below with mentions of your teammates.
+Open **Crew Dock → Team templates**, pick a team and check its members and permissions. In the room, choose **+ Message tools → Review delivery**. Replace the two names below with mentions of your teammates.
 
 > @Writer @Reviewer Write a two-sentence summary of our survey. Of 40 respondents, 12 asked for offline access. Include the percentage and avoid making claims about all users.
 
