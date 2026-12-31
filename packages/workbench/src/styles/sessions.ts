@@ -413,16 +413,7 @@ export const sessionStyles = `
 .cete_sessions_browser .cete_modal_body > .cete_segment { margin-bottom: 12px; }
 .cete_session_excerpt svg { flex: none; }
 .cete_sessions_browser textarea.cete_input { display: block; margin: 8px 0; min-height: 110px; resize: vertical; }
-.cete_session_dots { display: inline-flex; align-items: center; flex: none; gap: 3px; }
-.cete_label_dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.cete_session_tag_choices { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; }
-.cete_session_tag_choices .cete_icon_btn { width: 26px; height: 26px; }
-.cete_session_tag_choices .cete_label_dot { display: block; width: 12px; height: 12px; }
-.cete_session_tag_choices [aria-checked=true] .cete_label_dot { outline: 1px solid var(--cete-fg-2); outline-offset: 2px; }
 .cete_action_subject { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cete_session_tag_edit, .cete_session_tag_edit label { display: flex; align-items: center; gap: 8px; }
-.cete_session_tag_edit label { min-width: 96px; cursor: pointer; }
-.cete_session_tag_edit .cete_input { min-width: 0; flex: 1; }
 .cete_sidebar > .cete_sidebar_top { position: relative; }
 .cete_locate_notice { position: absolute; inset: 100% 6px auto; z-index: 5; }
 .cete_group_dialog { width: min(360px, 100%); }

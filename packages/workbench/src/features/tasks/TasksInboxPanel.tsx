@@ -25,7 +25,6 @@ export type TaskView = { tab: 'inbox' | 'tasks' | 'schedules'; filter: TaskFilte
 export function TasksInboxPanel({
   bots,
   view,
-  inboxRequest,
   approvals,
   failures,
   issues,
@@ -36,10 +35,8 @@ export function TasksInboxPanel({
   onJump,
   onSelectBot,
   schedules,
-  onUnreadChange,
 }: {
   view: React.MutableRefObject<TaskView>
-  inboxRequest?: { id?: string }
   approvals: readonly PendingApproval[]
   failures: readonly FailedConversation[]
   issues: readonly TaskIssue[]
@@ -52,12 +49,11 @@ export function TasksInboxPanel({
   onSelectBot: (id: string) => void
   /** The schedule editor, shown as the third tab. */
   schedules: React.ReactNode
-  onUnreadChange?: (unread: number, activeTasks: number) => void
 }) {
   const [tab, setTab] = useState(view.current.tab)
   const [statusFilter, setStatusFilter] = useState(view.current.filter)
   const { inbox, unreadCount, tasks, activeCount, loading, syncError, error, setError, busy, loadAll, change } =
-    useTaskCenter(statusFilter, onUnreadChange)
+    useTaskCenter(statusFilter)
   const [expanded, setExpanded] = useState(view.current.expanded)
   const [recipient, setRecipient] = useState<CollabTaskRecord>()
   const [draft, setDraft] = useState('')
@@ -74,22 +70,6 @@ export function TasksInboxPanel({
       restore.current = 0
     }
   }, [tab, statusFilter, expanded, loading, view])
-
-  // A sidebar request can arrive while the task form is already mounted.
-  const pendingInbox = useRef<string | undefined>(undefined)
-  useEffect(() => {
-    if (!inboxRequest) return
-    setTab('inbox')
-    setExpanded(inboxRequest.id)
-    pendingInbox.current = inboxRequest.id
-    if (list.current) list.current.scrollTop = 0
-  }, [inboxRequest])
-  useEffect(() => {
-    if (!pendingInbox.current || pendingInbox.current !== expanded || loading || tab !== 'inbox' || !list.current) return
-    const index = notices.findIndex(item => item.id === pendingInbox.current)
-    list.current.children[index]?.scrollIntoView({ block: 'nearest' })
-    pendingInbox.current = undefined
-  }, [inboxRequest, inbox, tab, loading, expanded])
 
   const selectTab = (next: TaskView['tab']) => {
     if (next === tab) return
@@ -172,8 +152,8 @@ export function TasksInboxPanel({
     return statusFilter === 'all' || isActiveTask(task)
   })
   const tabs = [
-    { id: 'inbox', icon: 'mail', label: t("Inbox"), count: unreadCount - repeated + needs },
-    { id: 'tasks', icon: 'check', label: t("Tasks"), count: activeCount },
+    { id: 'tasks', icon: 'check', label: t("panel::Tasks"), count: activeCount },
+    { id: 'inbox', icon: 'mail', label: t("tasks::Notifications"), count: unreadCount - repeated + needs },
     { id: 'schedules', icon: 'clock', label: t("Schedules") },
   ] as const
   const groups = [
@@ -185,14 +165,14 @@ export function TasksInboxPanel({
     onScroll: (event: React.UIEvent<HTMLDivElement>) => { view.current.scroll = event.currentTarget.scrollTop } }
 
   return (
-    <section className="cete_page" aria-label={t("Tasks and Inbox")}>
-      <PageHeader icon="mail" title={t("Tasks and Inbox")}>
+    <section className="cete_page" aria-label={t("Tasks")}>
+      <PageHeader icon="check" title={t("Tasks")}>
         {tab === 'inbox' && unreadCount > 0 && <button type="button" className="cete_btn cete_btn_sm"
           disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}>{t("Mark all read")}</button>}
       </PageHeader>
       <div className="cete_tasks_panel">
       <div className="cete_tasks_head">
-        <Tabs label={t("Tasks and Inbox")} value={tab} items={tabs} onChange={selectTab} />
+        <Tabs label={t("Tasks")} value={tab} items={tabs} onChange={selectTab} />
       </div>
 
       {(error || syncError) && <Notice tone="error">{error || syncError}</Notice>}
@@ -217,8 +197,8 @@ export function TasksInboxPanel({
       </section>}
 
       {tab === 'inbox' ? (
-        <div {...listProps} role="tabpanel" aria-label={t("Inbox")}>
-          {!notices.length && (loading || !needs) && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading inbox…") : t("Nothing here yet. Background tasks appear when they finish or fail.")}</Empty>}
+        <div {...listProps} role="tabpanel" aria-label={t("tasks::Notifications")}>
+          {!notices.length && (loading || !needs) && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading notifications…") : t("No notifications")}</Empty>}
           {notices.map(item => (
             <InboxCard key={item.id} item={item} time={relativeTime(item.createdAtMs)}
               refresh={() => void loadAll(true)}
@@ -229,8 +209,7 @@ export function TasksInboxPanel({
               onDelete={() => void change(() => ceteApi.deleteInboxItem(item.id))}
               onRead={() => void change(() => ceteApi.markInboxRead(item.id))}
               onJump={item.conversationId && botById.has(item.conversationId) ? () => {
-                if (!item.read) void ceteApi.markInboxRead(item.id)
-                  .then(res => onUnreadChange?.(res.unreadCount, activeCount)).catch(() => {})
+                if (!item.read) void ceteApi.markInboxRead(item.id).catch(() => {})
                 onJump(item)
               } : undefined}
             />

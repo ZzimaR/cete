@@ -47,6 +47,7 @@ export interface HistorySummary {
   revision: string
   count: number
   preview?: string
+  replyTimes?: number[]
   atMs?: number
   /** Set when the latest reply failed. A reply the user stopped is not a failure. */
   failure?: string
@@ -79,7 +80,7 @@ export interface HistoryIO {
   readMessages(): MessageRecord[]
   range?(after: number, before: number): MessageRecord[] | undefined
   around?(id: string, maxBefore: number): MessageRecord[] | undefined
-  indexedSummary?(): HistorySummary | undefined
+  indexedSummary?(room: boolean): HistorySummary | undefined
   page?(options: HistoryPageOptions): HistoryPage | undefined
   search?(needle: string): MessageRecord[] | undefined
   append?(message: Omit<MessageRecord, 'seq'>): MessageRecord
@@ -125,6 +126,8 @@ export class SessionHistory {
       prefix: historyPrefix(messages, this.io.cursorScope),
       lastId: last?.id,
       count: messages.length,
+      replyTimes: messages.filter(m => m.role !== 'user' && !m.dmFromBotId && !m.dmFromBotName && m.status === 'done')
+        .slice(-100).reverse().map(m => m.timestampMs),
       preview: last ? markdownPreview(last.text) : undefined,
       atMs: last?.timestampMs,
       ...(failed ? { failure: (failed.error || 'error').slice(0, 300) } : {}),
@@ -136,16 +139,16 @@ export class SessionHistory {
     return summary
   }
 
-  historySummary(): HistorySummary {
-    const indexed = this.io.indexedSummary?.()
+  historySummary(room = false): HistorySummary {
+    const indexed = this.io.indexedSummary?.(room)
     if (indexed) return indexed
     const revision = this.historyRevision()
     if (!revision) return { revision: '', count: 0 }
     const cached = this.cached
-    if (cached?.revision === revision) return cached
+    if (cached?.revision === revision && (!room || cached.replyTimes)) return cached
     let disk: HistorySummary | null = null
     try { disk = this.io.readSummary() } catch { /* Rebuild the derived index. */ }
-    if (disk?.revision === revision && disk.prefix && Number.isSafeInteger(disk.count) && disk.count >= 0 &&
+    if (disk?.revision === revision && (!room || Array.isArray(disk.replyTimes)) && disk.prefix && Number.isSafeInteger(disk.count) && disk.count >= 0 &&
         (disk.preview === undefined || typeof disk.preview === 'string') &&
         (disk.atMs === undefined || Number.isFinite(disk.atMs))) {
       this.cached = disk
