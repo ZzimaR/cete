@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 修复插件市场和已安装列表中只有标题能点开详情的问题。现在可以点击整张卡片，包括图标、说明、状态和空白区域。插件名称和说明跟随界面语言，所有市场卡片使用相同的间距，版本号统一在详情中查看。所有官方插件从 1.0.0 开始。
+
 - 修复升级后默认模型所属的插件尚未安装时无法启动的问题。Cete 暂用 DeepSeek 自己的模型，并保留原插件的模型偏好。
 
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) 独立提供 ChatGPT 和 Antigravity 插件。桌面安装包不再包含这两个插件。在「插件 → 插件市场」下载安装签名包，安装后读取已有账号和连接。插件自带登录、模型、用量和图标动画，断开或退出全部账号后可卸载。新增界面 SDK，支持沙箱页面、侧栏、弹窗和纯界面插件。市场新增 DeepWiki、Microsoft Learn、只读 GitHub 和只读 Linear 模板。模板更新按安装来源匹配。
@@ -138,6 +140,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Fixed plugin cards in Marketplace and Installed so clicking the icon, description, status or padding opens details just like clicking the title. Localized names and descriptions follow the interface language. All marketplace cards share one grid and show versions in the details. All official plugins start at 1.0.0.
 
 - Fixed startup after upgrading when the plugin for the default model is missing. Cete uses DeepSeek’s own model and keeps the plugin’s model preferences.
 

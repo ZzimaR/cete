@@ -32,6 +32,24 @@ function harnessCommand(item: HarnessDraft) {
   return [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
 }
 
+// Older Cete templates paired translations in a single display field.
+function templateLabel(name: string, author?: string) {
+  if (author !== 'Cete') return name
+  const parts = name.split(' · ')
+  if (parts.length !== 2 || parts.filter(part => /\p{Script=Han}/u.test(part)).length !== 1) return name
+  return parts.find(part => /\p{Script=Han}/u.test(part) === (getLocale() === 'zh')) ?? name
+}
+
+function templateText(item: Pick<PluginBundle, 'name' | 'description' | 'locales' | 'author'>) {
+  const language = getLocale()
+  const text = item.locales?.[language]
+  if (!item.locales && item.author === 'Cete') {
+    const pair = item.description?.match(/^([^\p{Script=Han}]+[.!?]) (\p{Script=Han}.+[。！？])$/u)
+    return { name: templateLabel(item.name, item.author), description: pair ? pair[language === 'zh' ? 2 : 1] : item.description }
+  }
+  return { name: text?.name ?? item.name, description: text?.description ?? item.description }
+}
+
 function PluginBadge({ name, icon }: { name: string; icon?: PluginIcon }) {
   if (icon?.symbol) {
     return <span className="cete_provider_mark"
@@ -172,7 +190,8 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
     ...(plugin.platforms?.length ? [[t("Platforms"), platformLabels(plugin.platforms)] as const] : []),
     ...(plugin.homepage ? [[t("Homepage"), <a key="home" href={plugin.homepage} target="_blank" rel="noreferrer">{plugin.homepage}</a>] as const] : []),
   ]
-  return <PluginDetail mark={<PluginBadge name={plugin.name} icon={plugin.icon} />} name={plugin.name} summary={plugin.description ?? contents(plugin)} back={back}
+  const { name, description } = templateText(plugin)
+  return <PluginDetail mark={<PluginBadge name={name} icon={plugin.icon} />} name={name} summary={description ?? contents(plugin)} back={back}
     facts={facts}
     actions={!approve && <>
       <button type="button" className="cete_btn cete_btn_sm" onClick={() => void manage({ action: 'export', id: plugin.id })}>{t("Export manifest")}</button>
@@ -197,9 +216,9 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
         `${item.protocol === 'anthropic' ? 'Anthropic' : 'OpenAI'} · ${t("{count} models", { count: item.models.length })} · ${item.baseUrl}`,
         mark('providers', item), t("Connect provider"), () => setPreset(item)))}</SettingGroup>}
     {plugin.skills.length > 0 && <SettingGroup title={t("Skills")}>{plugin.skills.map(skill =>
-      row(skill.name, skill.name, skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
+      row(skill.name, templateLabel(skill.name, plugin.author), skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
     {plugin.agents.length > 0 && <SettingGroup title={t("Agent")}>{plugin.agents.map(bot =>
-      row(bot.name, bot.name, bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
+      row(bot.name, templateLabel(bot.name, plugin.author), bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
     {plugin.services.length > 0 && <SettingGroup title={t("MCP services")}>{plugin.services.map(item =>
       row(item.id, item.id, endpoint(item), mark('services', item), t("Configure service"), () => connect(item)))}</SettingGroup>}
     {commands.length > 0 && <SettingGroup title={t("Slash commands")}>{commands.map(cmd =>
@@ -207,14 +226,14 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
     {themes.length > 0 && <SettingGroup title={t("Themes")}>{themes.map(theme => {
       const paletteKey = pluginThemeKey(plugin.id, theme.id)
       const active = prefs.palette === paletteKey
-      return <SettingRow key={theme.id} label={<>{theme.name}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
+      return <SettingRow key={theme.id} label={<>{templateLabel(theme.name, plugin.author)}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span style={{ display: 'inline-flex', gap: 4 }}>
             {Object.values(theme.colors).slice(0, 4).map(([light], i) =>
               <span key={i} style={{ width: 14, height: 14, borderRadius: 4, background: light, border: '1px solid var(--cete-line)' }} />)}
           </span>
           {!approve && <button type="button" className="cete_btn cete_btn_sm" disabled={active}
-            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: theme.name })) }}>
+            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: templateLabel(theme.name, plugin.author) })) }}>
             {active ? t("plugin::Active") : t("Apply theme")}
           </button>}
         </span>
@@ -318,16 +337,15 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const plugin = state.plugins.find(item => item.id === opened)
   const { settings } = useDesktopSettings()
   const view = views.find(item => 'view:' + item.manifest.id === opened)
-  const viewCards = (installed: boolean) => views.some(item => item.installed === installed) &&
-    <PluginGrid>{views.filter(item => item.installed === installed).map(({ manifest }) =>
+  const viewCards = (installed: boolean) => views.filter(item => item.installed === installed).map(({ manifest }) =>
       <PluginCard key={manifest.id} mark={<PluginBadge name={manifest.name} />} name={manifest.name}
-        summary={manifest.description[getLocale()]} open={() => setOpened('view:' + manifest.id)} />)}</PluginGrid>
+        summary={manifest.description[getLocale()]} open={() => setOpened('view:' + manifest.id)} />)
   const plans = planList()
   const planPlugins = plans.filter(item => settings?.planStates?.[item.id])
   const available = plans.filter(item => settings && !settings.planStates?.[item.id])
   const plan = plans.find(item => 'plan:' + item.id === opened)
-  const cards = (items: typeof plans) => <PluginGrid>{items.map(plan => <PlanPluginCard key={plan.id}
-    plan={plan} state={settings?.planStates?.[plan.id]} open={() => setOpened('plan:' + plan.id)} />)}</PluginGrid>
+  const cards = (items: typeof plans) => items.map(plan => <PlanPluginCard key={plan.id}
+    plan={plan} state={settings?.planStates?.[plan.id]} open={() => setOpened('plan:' + plan.id)} />)
   const sources = state.sources ?? []
   const multipleSources = sources.length > 1
   const fromFolder = <button type="button" className="cete_btn" onClick={() => void manage({ action: 'folder' })}>
@@ -373,7 +391,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
         taken={(state.harnesses ?? []).map(item => item.id)} manage={manage} close={reset} />
         : plugin ? <Plugin key={plugin.id} {...shared} plugin={plugin} back={reset} /> : <>
         {!!planPlugins.length && <SettingGroup title={t("Connect a plan")}>
-          {cards(planPlugins)}
+          <PluginGrid>{cards(planPlugins)}</PluginGrid>
         </SettingGroup>}
         <SettingGroup title={t("External model engines (ACP)")} note={t("Connect other local model or coding engines via the standard ACP protocol. Enabled engines appear directly in the model list.")}
           action={<button type="button" className="cete_btn" onClick={() => setHarnessDraftState({ id: '', name: '', command: '', args: ['acp'] })}>
@@ -388,10 +406,14 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
           </SettingRow>)}
         </SettingGroup>
         <SettingGroup title={t("Your plugins")} action={state.plugins.length > 0 && fromFolder}>
-          {viewCards(true)}
-          {state.plugins.length ? <PluginGrid>{state.plugins.map(item => <PluginCard key={item.id} mark={<PluginBadge name={item.name} icon={item.icon} />} name={item.name}
-            summary={item.description ?? contents(item)} note={item.version + (item.description ? ' · ' + contents(item) : '')} open={() => setOpened(item.id)} />)}</PluginGrid>
-            : !busy && !views.some(item => item.installed) && <div>
+          {state.plugins.length || views.some(item => item.installed) ? <PluginGrid>
+            {viewCards(true)}
+            {state.plugins.map(item => {
+              const { name, description } = templateText(item)
+              return <PluginCard key={item.id} mark={<PluginBadge name={name} icon={item.icon} />} name={name}
+                summary={description ?? contents(item)} note={description && contents(item)} open={() => setOpened(item.id)} />
+            })}
+          </PluginGrid> : !busy && <div>
               <Empty lead={<Icon name="wrench" size={21} />} title={t("No plugins yet")}>{t("Plugins can bring model engines, skills, agents and MCP services.")}</Empty>
               <div className="cete_extension_actions" data-center="">
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => open('market')}>{t("Browse marketplace")}</button>{fromFolder}
@@ -401,18 +423,21 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       </> : <>
         <SettingGroup title={t("Available plugins")} note={t("Version and SHA-256 are checked after download. Review the manifest before installing.")}
           action={<button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
-          {viewCards(false)}
-          {!!available.length && cards(available)}
-          {!!state.market?.length && <PluginGrid>{state.market.map(item => {
-            const current = state.plugins.find(plugin => plugin.id === item.id)?.version
-            const update = current && newer(item.version, current)
-            const sourceTag = multipleSources && item.sourceName ? ' · ' + (item.sourceId === 'official' ? t("Cete Official Market") : item.sourceName) : ''
-            return <PluginCard key={(item.sourceId ?? 'official') + ':' + item.id} mark={<PluginBadge name={item.name} icon={item.icon} />} name={item.name} summary={item.description ?? t("Open to see what it contains.")}
-              note={(update ? current + ' → ' + item.version : item.version) + sourceTag} open={() => void manage({ action: 'download', id: item.id, sourceId: item.sourceId })}>
-              {current && <span className="cete_chip" data-tone={update ? 'warn' : undefined}>{update ? t("Update available") : t("Installed")}</span>}
-            </PluginCard>
-          })}</PluginGrid>}
-          {!busy && !available.length && !views.some(item => !item.installed) && !state.market?.length && <Empty>{t("No plugins available")}</Empty>}
+          {available.length || state.market?.length || views.some(item => !item.installed) ? <PluginGrid>
+            {viewCards(false)}
+            {cards(available)}
+            {state.market?.map(item => {
+              const current = state.plugins.find(plugin => plugin.id === item.id)?.version
+              const update = current && newer(item.version, current)
+              const source = multipleSources && (item.sourceId === 'official' ? t("Cete Official Market") : item.sourceName)
+              const { name, description } = templateText(item)
+              return <PluginCard key={(item.sourceId ?? 'official') + ':' + item.id} mark={<PluginBadge name={name} icon={item.icon} />} name={name}
+                summary={description ?? t("Open to see what it contains.")} note={source}
+                open={() => void manage({ action: 'download', id: item.id, sourceId: item.sourceId })}>
+                {current && <span className="cete_chip" data-tone={update ? 'warn' : undefined}>{update ? t("Update available") : t("Installed")}</span>}
+              </PluginCard>
+            })}
+          </PluginGrid> : !busy && <Empty>{t("No plugins available")}</Empty>}
         </SettingGroup>
         <SettingGroup title={t("Market sources")} note={t("Supports the official market, third-party HTTPS indexes, or local plugin folders.")}
           action={<div className="cete_extension_actions">

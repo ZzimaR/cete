@@ -7,26 +7,24 @@ export const settingsStyles = `
 .cete_extensions .cete_line_tab:first-child::after { left: 0; }
 .cete_extension_actions { display: flex; justify-content: flex-end; gap: 8px; padding-block: 12px; }
 .cete_extension_actions[data-center] { justify-content: center; flex-wrap: wrap; }
-.cete_plugin_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(296px, 100%), 1fr)); gap: 12px; }
+.cete_plugin_grid { display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(auto-fill, minmax(min(296px, 100%), 1fr)); gap: 12px; }
 .cete_set_card > .cete_plugin_grid { border: 0; padding-top: 4px; }
 .cete_plugin_card {
-  position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 88px; padding: 16px;
+  display: flex; align-items: flex-start; gap: 12px; min-width: 0; min-height: 88px; padding: 16px;
+  font: inherit; color: var(--cete-fg); text-align: start; cursor: pointer;
   border: 1px solid var(--cete-line); border-radius: 8px; background: var(--cete-surface-raised);
   transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease;
 }
-.cete_plugin_card > div { flex: 1; min-width: 0; }
-.cete_plugin_card button {
-  display: block; max-width: 100%; padding: 0; border: 0; background: none; color: var(--cete-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.4; text-align: start; cursor: pointer;
+.cete_plugin_copy { flex: 1; min-width: 0; }
+.cete_plugin_copy strong {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 14px; font-weight: 600; line-height: 1.4;
 }
-/* The whole card opens the plugin. Its switch stays above. */
-.cete_plugin_card button::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
-.cete_plugin_card button:focus-visible { outline: none; }
-.cete_plugin_card button:focus-visible::after { outline: 2px solid var(--cete-focus); outline-offset: 1px; }
-.cete_plugin_card p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); overflow-wrap: anywhere; }
+.cete_plugin_card:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: 1px; }
+.cete_plugin_copy > span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--cete-fg-3); overflow-wrap: anywhere; }
 .cete_plugin_card small { display: block; margin-top: 8px; font-size: 12px; color: var(--cete-fg-3); }
 @media (hover: hover) { .cete_plugin_card:hover { border-color: var(--cete-line-strong); background: var(--cete-hover); } }
-.cete_plugin_control { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.cete_plugin_control { flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .cete_plugin_split { display: flex; flex-wrap: wrap-reverse; gap: 16px; align-items: start; }
 .cete_plugin_split > div { flex: 1 1 300px; display: grid; gap: 24px; min-width: 0; }
 .cete_plugin_split > section { flex: 1 1 220px; }

@@ -301,6 +301,8 @@ export interface PluginBundle {
   version: string
   /** One or two sentences about what it is for. */
   description?: string
+  /** Display only. The canonical name remains part of package identity. */
+  locales?: Partial<Record<Language, { name?: string; description?: string }>>
   author?: string
   homepage?: string
   platforms?: PluginPlatform[]
@@ -317,7 +319,7 @@ export interface PluginBundle {
   /** Declarative pure-JSON color themes. */
   themes?: PluginTheme[]
 }
-export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version' | 'description' | 'author' | 'platforms' | 'icon'> & {
+export type MarketItem = Pick<PluginBundle, 'id' | 'name' | 'version' | 'description' | 'locales' | 'author' | 'platforms' | 'icon'> & {
   sha256: string
   url: string
   sourceId?: string

@@ -16,18 +16,39 @@ export const officialMarketSource: MarketSource = {
   builtin: true,
 }
 
+function displayField(value: string, limit: number) {
+  if (!safe(value) || value.length > limit) throw Error('Invalid package')
+  return value
+}
+
+function localizedText(raw: PluginBundle['locales']) {
+  if (raw === undefined) return
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Invalid locales')
+  const locales: NonNullable<PluginBundle['locales']> = {}
+  for (const lang of ['en', 'zh'] as const) {
+    const entry = raw[lang]
+    if (entry === undefined) continue
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw Error('Invalid locale')
+    locales[lang] = {
+      ...(entry.name !== undefined && { name: displayField(entry.name, 80) }),
+      ...(entry.description !== undefined && { description: displayField(entry.description, 200) }),
+    }
+  }
+  return Object.keys(locales).length ? locales : undefined
+}
+
 function checkIdentity(raw: PluginBundle | MarketItem) {
-  if (!identifier(raw.id) || !safe(raw.name) || raw.name.length > 80 ||
-    !safe(raw.version) || !/^\d+\.\d+\.\d+$/.test(raw.version) ||
-    raw.description !== undefined && (!safe(raw.description) || raw.description.length > 200) ||
+  if (!identifier(raw.id) || !safe(raw.version) || !/^\d+\.\d+\.\d+$/.test(raw.version) ||
     raw.author !== undefined && (!safe(raw.author) || raw.author.length > 60)) throw Error('Invalid package')
+  const locales = localizedText(raw.locales)
   const platforms = pluginPlatforms(raw.platforms)
   const icon = pluginIcon(raw.icon)
   return {
     id: raw.id,
-    name: raw.name,
+    name: displayField(raw.name, 80),
+    ...(raw.description !== undefined && { description: displayField(raw.description, 200) }),
     version: raw.version,
-    ...(raw.description ? { description: raw.description } : {}),
+    ...(locales ? { locales } : {}),
     ...(raw.author ? { author: raw.author.trim() } : {}),
     ...(platforms ? { platforms } : {}),
     ...(icon ? { icon } : {}),
@@ -152,13 +173,7 @@ async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> 
       const plugin = bundle(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, '')))
       if (items.some(row => row.id === plugin.id)) throw Error('Duplicate plugin ID')
       items.push({
-        id: plugin.id,
-        name: plugin.name,
-        version: plugin.version,
-        ...(plugin.description ? { description: plugin.description } : {}),
-        ...(plugin.author ? { author: plugin.author } : {}),
-        ...(plugin.platforms ? { platforms: plugin.platforms } : {}),
-        ...(plugin.icon ? { icon: plugin.icon } : {}),
+        ...checkIdentity(plugin),
         sha256: createHash('sha256').update(data).digest('hex'),
         url: manifestPath,
         sourceId: source.id,

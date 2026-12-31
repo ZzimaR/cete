@@ -14,7 +14,7 @@
 
 先测试再选择工具和智能体，最后点「保存并启用」。每个服务检查前 128 个工具，显示前 32 个兼容工具，所有新服务合计最多启用 32 个（描述和参数共 64000 字符）。参数结构会先简化再交给模型：展开内部引用，正则和格式要求写进说明，由服务自己校验。引用外部地址的结构仍不接受。每次操作单独批准，空闲 60 秒断开；失败后下次调用重连，不自动重试。停用会中断现有连接，不能撤销已经发生的操作。
 
-「已安装」可读取手动选择的文件夹里的 `manifest.json`（`schemaVersion: 1`）。参考[示例](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json)与官方市场插件（`opencode_acp`、`filesystem_mcp`、`openrouter`）。一份 v1 插件清单可声明：
+「已安装」可读取手动选择的文件夹里的 `manifest.json`（`schemaVersion: 1`）。参考[示例](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json)与官方市场插件（`opencode_acp`、`filesystem_mcp`、`openrouter`）。清单和索引可以在 `locales.zh` 和 `locales.en` 中分别提供 `name` 和 `description`。缺失的字段使用顶层原文，下载校验始终使用顶层名称。一份 v1 插件清单可声明：
 - 基础元数据：`schemaVersion: 1`、`id`、`name`、`version`、可选 `description`（最多 200 字符）、`author`、`homepage`（HTTPS）、`platforms`（`win32`/`darwin`/`linux`）、`icon`（`symbol` 内置图标名 + `#rgb`/`#rrggbb` 颜色）
 - `harnesses`：标准 stdio ACP 模型引擎（`id`、`name`、`command`、`args`、可选 `env`、`description`、`installUrl`、`loginHint`）
 - `providers`：云端 OpenAI / Anthropic 兼容服务商预设（`id`、`name`、`baseUrl`、`protocol`、`models` 及上下文上限、可选 `keyUrl`）
@@ -108,7 +108,7 @@ Open Plugins in the sidebar or in Settings, then add a local stdio program or re
 
 Test the connection, select tools and agents, then save and enable. Cete inspects up to 128 tools per service and shows the first 32 compatible ones. Across new services, enable at most 32 tools and 64,000 characters of descriptions and schemas. Schemas are simplified for the model: local references are expanded, and patterns and formats move into the description for the service to check. References to outside addresses are still rejected. Each operation needs approval. Connections close after 60 idle seconds and reconnect on the next call after failure. Failed operations are never replayed. Disabling closes existing connections but cannot undo prior effects.
 
-Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected folder. See the [example](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json) and official market plugins (`opencode_acp`, `filesystem_mcp`, `openrouter`). A v1 plugin manifest can declare:
+Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected folder. See the [example](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json) and official market plugins (`opencode_acp`, `filesystem_mcp`, `openrouter`). Manifests and index entries may supply `name` and `description` under `locales.zh` and `locales.en`. Missing fields use the top-level text. Download verification always uses the top-level name. A v1 plugin manifest can declare:
 - Metadata: `schemaVersion: 1`, `id`, `name`, `version`, optional `description` (up to 200 chars), `author`, HTTPS `homepage`, `platforms` (`win32`/`darwin`/`linux`), and safe declarative `icon` (`symbol` + `#rgb`/`#rrggbb` `color`)
 - `harnesses`: standard stdio ACP (Agent Client Protocol) model engines (`id`, `name`, `command`, `args`, optional `env`, `description`, `installUrl`, `loginHint`)
 - `providers`: cloud OpenAI / Anthropic-compatible provider presets (`id`, `name`, `baseUrl`, `protocol`, `models` with optional `contextWindow`, optional `keyUrl`)

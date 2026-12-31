@@ -22,7 +22,7 @@ export function PlanPluginCard({ plan, state, open }: PlanProps & { open: () => 
   const { id } = plan
   const connected = planConnected(state)
   return <PluginCard mark={<ProviderMark id={id} name={plan.name} />} name={plan.name} summary={summary(plan)} open={open}>
-    <span className="cete_chip" data-tone={connected ? 'success' : undefined}>{!state ? plan.version : connected ? t("Connected") : t("Not connected")}</span>
+    {state && <span className="cete_chip" data-tone={connected ? 'success' : undefined}>{connected ? t("Connected") : t("Not connected")}</span>}
   </PluginCard>
 }
 
