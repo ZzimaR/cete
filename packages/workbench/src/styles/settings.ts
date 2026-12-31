@@ -117,6 +117,7 @@ export const settingsStyles = `
 .cete_set_group_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 8px; }
 .cete_set_group_head > .cete_text_action { margin: 0 -8px 0 auto; }
 .cete_set_group h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.005em; line-height: 1.4; color: var(--cete-fg); }
+.cete_coda_saved { margin: 4px auto 12px; text-align: center; font-size: 12px; color: var(--cete-fg-3); }
 .cete_set_note { max-width: 620px; margin: -4px 0 10px; font-size: 13px; line-height: 1.55; color: var(--cete-fg-3); }
 .cete_set_card {
   background: var(--cete-surface-raised); border: 1px solid var(--cete-line); border-radius: 8px; padding: 0 16px;

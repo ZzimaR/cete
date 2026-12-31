@@ -8,15 +8,19 @@ export interface Passage {
   at: number
   user: string
   assistant?: string
+  referenced?: boolean
+  correctedBy?: number
 }
 type Link = { seq: number; strength: number }
 export interface AtlasQuery {
   text: string
   now: number
+  ranked?: number[]
   dense?: number[]
   bridge?: number[]
   delivered?: Set<number>
   quiet?: boolean
+  explicitReminders?: boolean
   tail?: readonly Pick<Passage,'user'|'assistant'>[]
   top?: number
 }
@@ -86,6 +90,14 @@ export class Atlas {
     if (q.now < this.lastAt || !Number.isFinite(q.now)) throw new Error('Future history')
     const dueSpans=new Map<number,string[]>()
     const cue = this.calendar.due(q,dueSpans)
+    if (q.ranked) {
+      const lexical = q.ranked
+      const evidence = this.evidence.join(q.text, lexical, [])
+      for (const row of this.docs.values()) {
+        if (row.correctedBy !== undefined && lexical.includes(row.correctedBy) && !evidence.rank.includes(row.seq)) evidence.rank.push(row.seq)
+      }
+      return { cue, dueSpans, recent: [], lexical, ...evidence }
+    }
     const score = new Map<number, number>()
     const coarse = new Map<number, number>()
     const query = terms(q.text)

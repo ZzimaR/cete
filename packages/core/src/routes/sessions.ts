@@ -164,6 +164,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
       runtime.outbox.assertIdle(target.id, { sessionId })
       const result = store.clearMessages(historyTarget(target.id, sessionId))
+      if (target.kind === 'bot') runtime.memory.coda.prune(target.id, sessionId ?? '', [])
       return jsonResponse({ ok: true, ...result })
     }),
     defineRoute(cetePaths.messagesDelete, { methods: ['POST'] }, async req => {
@@ -181,7 +182,11 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       }
       const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
       runtime.outbox.assertIdle(target.id, { sessionId })
-      const result = store.deleteMessage(historyTarget(target.id, sessionId), body.messageId, { truncateAfter: body.truncateAfter === true })
+      const ref = historyTarget(target.id, sessionId)
+      const result = store.deleteMessage(ref, body.messageId, { truncateAfter: body.truncateAfter === true })
+      if (result.deletedCount && target.kind === 'bot') {
+        runtime.memory.coda.prune(target.id, sessionId ?? '', store.readAllMessages(ref))
+      }
       return jsonResponse({ ok: true, ...result })
     }),
   ]

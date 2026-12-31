@@ -21,7 +21,7 @@ export const settings = {
   memoryAtlas: { kind: 'switch', default: false },
   memoryAtlasProactive: { kind: 'switch', default: false },
   semanticRecall: { kind: 'switch', default: false },
-  memoryWritePolicy: { kind: 'choice', default: 'suggest', options: ['manual', 'suggest', 'auto', 'learn'] },
+  memoryWritePolicy: { kind: 'choice', default: 'suggest', options: ['manual', 'suggest', 'auto', 'learn', 'local'] },
   backgroundModelMode: { kind: 'choice', default: 'follow_bot', options: ['follow_bot', 'dsh_default', 'custom', 'off'] },
   backgroundProvider: { kind: 'text', default: '' },
   backgroundModel: { kind: 'text', default: '' },

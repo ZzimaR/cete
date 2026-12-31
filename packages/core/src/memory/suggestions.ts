@@ -243,6 +243,8 @@ export function pendingChangeIds(db: DatabaseSync, records: MemoryRecord[], incl
     ) blocked CROSS JOIN memories m ON blocked.id=m.id
     CROSS JOIN memories visible ON visible.scope=m.scope AND visible.scope_id IS m.scope_id
       AND visible.dm_only=m.dm_only AND visible.content=m.content
+        AND visible.project_id IS m.project_id
+        AND (m.dm_only=0 OR visible.source_session_id IS m.source_session_id)
       AND (m.scope <> 'bot' OR (CASE WHEN visible.lesson_kind IS NOT NULL THEN visible.source_conversation_id END)
         IS (CASE WHEN m.lesson_kind IS NOT NULL THEN m.source_conversation_id END))
     WHERE visible.id IN (SELECT value FROM json_each(?))

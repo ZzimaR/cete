@@ -180,7 +180,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
-  const { pendingSuggestions, refreshPendingSuggestions } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
+  const { pendingSuggestions, refreshPendingSuggestions, savedSources, indexedSource } = usePendingSuggestions(mainView === 'chat' && !sessionState.unavailable && sessionState.active?.contextMode !== 'clean' && !sessionState.active?.draft ? selectedId : '', sessionId)
 
   const conversation = useRunStream(selectedId, sessionState.scope, selectedBot, scrollRef,
     setAtBottom, !sessionState.unavailable, async (target, session, ended) => {
@@ -795,7 +795,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 setEditorMode={setEditorMode}
                 onResolved={() => { void refreshPendingSuggestions(selectedId); void refreshStatusAndSkills() }}
                 refreshAll={refreshAll} teammateLink={teammateLink}
-                pendingSuggestions={pendingSuggestions} setSaveSkillTarget={setSaveSkillTarget}
+                savedSources={savedSources} indexedSource={indexedSource} pendingSuggestions={pendingSuggestions} setSaveSkillTarget={setSaveSkillTarget}
                 setSaveMemoryTarget={setSaveMemoryTarget} setLightboxUrl={setLightboxUrl}
                 onOpenMessage={(id, at) => startMessage(selectedId, sessionId, id, at)}
                 openMemory={() => setMainView('memory')} openSkills={() => openPlugins('skills')} textareaRef={textareaRef} conversation={conversation} />

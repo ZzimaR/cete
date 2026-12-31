@@ -7,6 +7,7 @@ import { canBelongToProject } from '@cete/contracts/projects.ts'
 import { CeteError } from '../errors.ts'
 import { fileRevision } from '../persistence.ts'
 import { isDamagedDatabase, setDatabaseAside } from '../storage/damaged.ts'
+import { CodaIndex, installCodaIndex } from './coda-index.ts'
 import { Agreements } from './agreements.ts'
 import { Consolidations, installConsolidations } from './consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
@@ -36,17 +37,16 @@ export class CeteMemoryService {
   private disposed = false
 
   private readonly dataDir: string
-  private readonly atlasEnabled: () => boolean
 
-  constructor(dataDir: string, atlasEnabled = () => false) {
+  constructor(dataDir: string) {
     this.dataDir = dataDir
-    this.atlasEnabled = atlasEnabled
   }
 
   readonly feedback = new JudgmentFeedback(() => this.database(), this)
   readonly organization = new MemoryOrganization(() => this.database(), this)
   readonly consolidations = new Consolidations(() => this.database(), this)
   readonly agreements = new Agreements(() => this.database(), this)
+  readonly coda = new CodaIndex(() => this.database())
   readonly sources = new MemorySources(() => this.database(), this)
   readonly scoped = new ScopedMemories(() => this.database())
 
@@ -103,6 +103,7 @@ export class CeteMemoryService {
       bot TEXT NOT NULL, session TEXT NOT NULL, message TEXT NOT NULL,
       PRIMARY KEY(bot, session, message)
     ) WITHOUT ROWID`)
+    installCodaIndex(db)
   }
 
   dispose(): void {
@@ -241,6 +242,7 @@ export class CeteMemoryService {
         record.projectId ?? null,
       )
       steps.after?.(db, record)
+      this.coda.promoted(record)
       indexRecord(db, record)
       db.exec('COMMIT')
     } catch (err) {
@@ -391,12 +393,10 @@ export class CeteMemoryService {
     db.exec('BEGIN IMMEDIATE')
     try {
       db.prepare('DELETE FROM memories_fts WHERE id = ?').run(cleanId)
-      if (this.atlasEnabled()) {
-        db.prepare(`INSERT OR IGNORE INTO memory_withdrawals
+      db.prepare(`INSERT OR IGNORE INTO memory_withdrawals
           SELECT scope_id, coalesce(source_session_id,''), source_message_id FROM memories
           WHERE id=? AND scope='bot' AND dm_only=1 AND source_conversation_id=scope_id
             AND source_message_id IS NOT NULL`).run(cleanId)
-      }
       const res = db.prepare('DELETE FROM memories WHERE id = ?').run(cleanId)
       db.exec('COMMIT')
       return Number(res.changes) > 0
@@ -601,6 +601,7 @@ export class CeteMemoryService {
     const now = Date.now()
     db.exec('BEGIN IMMEDIATE')
     try {
+      if (scope === 'bot') db.prepare('DELETE FROM coda_sources WHERE bot=?').run(cleanId)
       if (scope === 'bot') db.prepare('DELETE FROM memory_withdrawals WHERE bot=?').run(cleanId)
       const condition = "(scope = ? AND scope_id = ? OR lesson_kind IS NOT NULL AND source_conversation_id = ?) AND status != 'archived'"
       const ids = db.prepare('SELECT id FROM memories WHERE ' + condition).all(scope, cleanId, cleanId) as Array<{ id: string }>

@@ -8,9 +8,9 @@ const action = /答复|回复|回话|缴费|转账|发放|报到|通知|归还|�
 const clock = /上午|中午|下午|晚上|早上|早晨|[一二三四五六七八九十两\d]点|\d+:\d+/u
 const tentative = /如果|要是|不一定|也许|可能|考虑|说不定|想不想|要不要|每周|每月|不确定|没定|本来|原来|据说|不去|算了|再说|没去|好像|万一|假如|假设|举例|梦见|梦里|不提醒|别提醒|不用提醒|不要提醒|别再提|不[能用]去|吗[？?]?$/u
 const moved = /改到|改成|改在|改期|推迟|延到|延期|提前到|挪到|换到/u
-const closed = /取消|撤销|不去了|不用了|办完|已完成|搞定|交完|交了|做完|结束了|不必了|不用提醒|别提醒|别再提|不要提醒|已经[交发做办去取领缴还送拿]|已(?:取|领|付|还|缴)[了清好完]?|已[经]?办好|作废/u
+const closed = /\b(?:cancel(?:led|ed)?|completed|finished|done)\b|取消|撤销|不去了|不用了|办完|已完成|搞定|交完|交了|做完|结束了|不必了|不用提醒|别提醒|别再提|不要提醒|已经[交发做办去取领缴还送拿]|已(?:取|领|付|还|缴)[了清好完]?|已[经]?办好|作废/iu
 const deadline = /(?:号|日|天|末|底|一|二|三|四|五|六)前|截止|到期|届时|最迟/u
-const negated = /没(?:有)?(?:取消|改期|完成|交|做完|取|领取|付款|还|缴)|是否|别取消|不要取消|还没|并未|差点|如果|要是|[？?]/u
+const negated = /\b(?:if|not|never|almost|unless|haven.t|hasn.t|don.t)\b|没(?:有)?(?:取消|改期|完成|交|做完|取|领取|付款|还|缴)|是否|别取消|不要取消|还没|并未|差点|如果|要是|[？?]/iu
 type Item = { spans:Map<number,string>; agency:ReturnType<typeof ownership>; id:number; refs:number[]; keys:Set<string>; due:number; confidence:number; state:'open'|'closed'|'moved'|'ambiguous' }
 function day(t:number, offset=0) {
   const d=new Date(t)
@@ -18,6 +18,12 @@ function day(t:number, offset=0) {
 }
 function keySet(s:string) {
   const out=new Set<string>()
+  if (!/\p{Script=Han}/u.test(s)) {
+    for (const word of s.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []) {
+      if (!/^(?:today|tomorrow|remind|please|cancel|completed|finished|done|have|this|that|already)$/.test(word)) out.add(word)
+    }
+    return out
+  }
   for(const word of s.replace(when,' ').replace(/今天|昨天|早上|下午|中午|晚上|上午|我[们要得]|已经|现在|那个|这个|时间|约好去?|约了|一起|去看|请假|提醒|改到|改成|推迟到?|取消|完成|说好|答应|记得|那[件个]|预约|不用|安排|别忘/g,' ').match(/[\p{Script=Han}a-zA-Z\d]+/gu)??[]) {
     for(let j=1;j<word.length;j++)out.add(word.slice(j-1,j+1))
   }
@@ -153,6 +159,15 @@ export class AtlasCalendar {
         if(!slots.has(due)||intent.test(local))slots.set(due,local)
       }
       const keys=keySet(text)
+      const explicit = /^(?:please )?remind me\b/i.test(text)
+      if (explicit && keys.size && /\b(?:today|tomorrow)\b/i.test(text) &&
+          !/\b(?:if|unless|maybe|might|every|weekly|monthly|not|except|cancelled)\b/i.test(text)) {
+        const due = day(at, Number(/\btomorrow\b/i.test(text)))
+        this.register({ id: ++this.next, refs: [seq], spans: new Map([[seq, text]]),
+          agency: 'personal', due, keys, confidence: 8, state: 'open' }, at)
+        continue
+      }
+      if (/今天.*提醒我|提醒我.*今天/u.test(text)) slots.set(day(at), text)
       const move=moved.exec(text)
       if(move||closed.test(text)){
         if(negated.test(text))continue
@@ -167,6 +182,7 @@ export class AtlasCalendar {
         }
         if(!move)continue
       }
+      if (row.referenced) continue
       for(const [due,local] of slots) {
         if(tentative.test(local)||/[?？]/u.test(local)&&!intent.test(local))continue
         if(/本来|计划取消|原定|暂不|不去了|还没定|没约好|不一定|没答应|^要不要/u.test(text))continue
@@ -202,7 +218,8 @@ export class AtlasCalendar {
       // Require a commitment at a conversational pause. Casual asides
       // need a stronger reason to interrupt than an explicit schedule query.
       const first=item.spans.get(item.refs[0]!)!
-      const requested=/提醒我|别让我忘|帮我记|记得叫我/u.test(first)
+      const requested=/\bremind me\b|提醒我|别让我忘|帮我记|记得叫我/iu.test(first)
+      if (q.explicitReminders && !asksSchedule && !requested) continue
       const committed=/约好|约了|说好|答应|要去|必须|约定|截止|到期|预约|得去/u.test(first)
       if(window==='social'&&!requested&&!committed&&item.confidence<9)continue
       if(!asksSchedule && window!=='break' && !requested && !committed && item.confidence<7)continue
