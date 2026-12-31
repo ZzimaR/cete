@@ -1,3 +1,4 @@
+import { BranchButton } from './chatParts.tsx'
 import { displayBotName, displayQuotePreview, displayRosterName, t } from '../../i18n/index.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
@@ -19,6 +20,7 @@ interface Props {
   selectItem: (id: string) => void
   setLightboxUrl: (url: string) => void
   sending: boolean
+  onBranch?: () => void
   onReply?: () => void
   onJumpToMessage?: (messageId: string) => void
   handleEditResend: () => Promise<void>
@@ -27,7 +29,7 @@ interface Props {
 
 export function UserMessage({
   msg, botById, editingMsg, setEditingMsg, skills, selectItem, setLightboxUrl, sending,
-  onReply, onJumpToMessage, handleEditResend, handleDeleteMessage,
+  onBranch, onReply, onJumpToMessage, handleEditResend, handleDeleteMessage,
 }: Props) {
   if (msg.finishedCommand) {
     const { command, exitCode } = msg.finishedCommand
@@ -184,6 +186,7 @@ export function UserMessage({
               <Icon name="reply" size={13} />
             </button>
           ) : null}
+          {onBranch && <BranchButton disabled={sending} onClick={onBranch} />}
           {msg.text ? (
             <button
               type="button"

@@ -10,8 +10,6 @@ export const responsiveStyles = `
   .cete_header .cete_session_select { padding-inline: 3px; gap: 5px; }
   .cete_header_actions .cete_panel_name { display: none; }
   .cete_header_actions .cete_panel_glyph { display: flex; }
-  .cete_header .cete_mode_pill > span, .cete_header .cete_mode_pill > svg:last-child { display: none; }
-  .cete_header .cete_mode_pill > svg { width: 16px; height: 16px; }
 }
 @container conversation (max-width: 500px) {
   .cete_header .cete_session_select[data-named=true] :is(.cete_crumb, .cete_header_title) { display: none; }

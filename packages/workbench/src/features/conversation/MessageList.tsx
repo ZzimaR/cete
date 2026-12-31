@@ -1,3 +1,4 @@
+import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { MemberProfile } from '../agents/MemberProfile.tsx'
@@ -35,6 +36,7 @@ import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
 
 interface Props {
+  onBranch: (id: string) => void
   archived: boolean
   clean: boolean
   planning: boolean
@@ -76,12 +78,14 @@ interface Props {
 }
 
 export function MessageList({
-  archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
+  onBranch, archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, savedSources, indexedSource, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
   openMemory, openSkills, textareaRef, conversation, onMention, workspace, waitingCalls, waitingHere, onConfigure, onOpenMessage,
 }: Props) {
   const { messages, compaction, historyError, hasEarlier, loadingEarlier, loadMessages, resetHistory, sending, run, drafts, setBannerError, quotes, setQuotes, handleSend, handleResumeFromMessage } = conversation
+  const eligible = branchableMessageIds(messages)
+  const branchAction = (id: string) => !archived && eligible.has(id) ? () => onBranch(id) : undefined
   const mcpApps = useMcpAppTools()
   const openSandboxApp = useContext(OpenSandboxApp)
   const [profileId, setProfileId] = useState('')
@@ -283,7 +287,8 @@ export function MessageList({
     const rawBody = review ? msg.text.slice(marker.length + review[0].length)
       : taskHeader ? msg.text.slice(taskHeader[0].length)
       : msg.text || ''
-    const body = displayTaskMessage(rawBody)
+    const duplicateFailure = failed && !stopped && msg.error && rawBody.trim() === msg.error.trim()
+    const body = duplicateFailure ? '' : displayTaskMessage(rawBody)
     const model = [
       msg.modelUsed?.split('/').pop(),
       msg.durationMs != null ? formatDuration(msg.durationMs) : '',
@@ -414,6 +419,7 @@ export function MessageList({
           {usage}
           <MessageActions
             messageId={msg.id}
+            onBranch={branchAction(msg.id)}
             text={msg.text}
             disabled={sending || archived}
             onReply={archived ? undefined : () => {
@@ -516,7 +522,7 @@ export function MessageList({
       inserted = true
     }
     rendered.push(msg.role === 'user' ? (
-      <UserMessage key={selectedId + ':' + msg.id} msg={msg} botById={botById}
+      <UserMessage onBranch={branchAction(msg.id)} key={selectedId + ':' + msg.id} msg={msg} botById={botById}
         editingMsg={editingMsg} setEditingMsg={setEditingMsg} skills={skills}
         selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending || archived}
         onReply={archived || msg.dmFromBotName ? undefined : () => {

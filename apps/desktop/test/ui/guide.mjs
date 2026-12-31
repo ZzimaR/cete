@@ -132,6 +132,8 @@ try {
   await editor.getByRole('button', { name: 'Create room', exact: true }).waitFor()
   await editor.getByRole('tab', { name: /Members and collaboration/ }).click()
   const modes = editor.locator('.cete_segment_4')
+  assert.equal(await modes.isVisible(), false)
+  await editor.locator('details:has(.cete_segment_4)').locator('summary').click()
   await modes.getByRole('radio', { name: 'Smart collaboration' }).waitFor()
   await page.setViewportSize({ width: 360, height: 800 })
   await page.waitForFunction(() => {

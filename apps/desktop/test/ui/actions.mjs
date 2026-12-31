@@ -89,11 +89,10 @@ try {
   await shell.getByText('Reply to: Updated prompt', { exact: true }).waitFor({ state: 'detached' })
   assert.equal(deleteCalls.at(-1).truncateAfter, false)
 
-  // 2. Switch Room Mode to Coordinator
+  // 2. Keep room configuration out of the header
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await shell.getByTitle('切换协作模式').click()
-  await shell.getByRole('menuitemradio', { name: /总管统筹/ }).click()
-  await shell.locator('.cete_mode_pill').filter({ hasText: '总管' }).waitFor()
+  assert.equal(await shell.getByTitle('切换协作模式').count(), 0)
+  assert.equal(await shell.locator('.cete_mode_pill').count(), 0)
 
   // 3. Configure per-role deniedTools on Agent bot Orca (inside folded Advanced section)
   await shell.locator('.cete_item').filter({ has: page.getByText('Orca', { exact: true }) }).click()

@@ -19,14 +19,15 @@ export function TodoList({ steps, live = false, latest = live }: {
   const items = steps.findLast(step => step.todos)?.todos
   if (!items?.length) return null
   const done = items.filter(item => item.status === 'completed').length
+  const past = !live && done < items.length
   const current = items.find(item => item.status === 'in_progress')
   const status = current?.status ?? (done === items.length ? 'completed' : 'pending')
   const progress = t("{done}/{count} complete", { done, count: items.length })
-  return <details className="cete_todo" open={latest || done < items.length}>
-    <summary data-status={status} title={current?.content}>
-      <StatusMark status={status} live={live} />
-      <span className="cete_todo_count" aria-label={progress}>{done}/{items.length} {t("Steps")}</span>
-      <span className="cete_todo_current">{current?.content}</span>
+  return <details className="cete_todo" open={!past && (latest || done < items.length)}>
+    <summary data-status={past ? undefined : status} title={past ? undefined : current?.content}>
+      {!past && <StatusMark status={status} live={live} />}
+      {!past && <span className="cete_todo_count" aria-label={progress}>{done}/{items.length} {t("Steps")}</span>}
+      <span className="cete_todo_current">{past ? t("Earlier plan · Last recorded steps") : current?.content}</span>
       <Icon name="chevronDown" size={14} />
     </summary>
     <ol>

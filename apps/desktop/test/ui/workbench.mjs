@@ -194,9 +194,7 @@ try {
     const el = document.querySelector('.cete_shell .cete_header_title')
     return el && el.clientWidth > 0 && el.scrollWidth <= el.clientWidth
   }, undefined, { timeout: 2500 })
-  const mode = shell.getByTitle('切换协作模式')
-  assert.equal(await mode.isVisible(), true)
-  assert.ok(await mode.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.cete_header').getBoundingClientRect().bottom))
+  assert.equal(await shell.getByTitle('切换协作模式').count(), 0)
   await page.unroute('**/api/cete/messages?*')
   // Exercise the real task controls with deterministic responses, without a model call.
   await page.setViewportSize({ width: 1360, height: 850 })
@@ -377,7 +375,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
   assert.equal(roomRequests[0].dispatchMode, 'parallel')
   const reviewer = bots.find(bot => room.memberIds[1] === bot.id)
-  await shell.getByRole('button', { name: '本条安排' }).click()
+  await shell.getByRole('button', { name: '消息工具' }).click()
   await shell.getByText('交付验收', { exact: true }).click()
   await shell.getByRole('button', { name: '试填一个例子' }).click()
   assert.match(await input.inputValue(), /写一份周报/)
@@ -445,7 +443,7 @@ try {
   await shell.locator('.cete_header_title').filter({ hasText: dm.name }).waitFor()
   await select(room.name)
   const panel = shell.getByRole('button', { name: '侧面板', exact: true })
-  await shell.getByRole('button', { name: '本条安排' }).click()
+  await shell.getByRole('button', { name: '消息工具' }).click()
   await shell.getByText('后台并行', { exact: true }).click()
   await shell.getByTitle('取消本次安排，恢复群聊默认').click()
   await panel.click()

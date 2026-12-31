@@ -3,7 +3,7 @@ import { Tabs } from '../../components/ui/Tabs.tsx'
 import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
-import { displayBotDescription, displayBotName, displayRosterName, getLocale, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayRosterName, getLocale, t } from '../../i18n/index.ts'
 import { shortcutKeys } from '../../components/ui/shortcuts.ts'
 import { readChannelGroups, roomsByGroup } from './channelGroups.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
@@ -175,7 +175,8 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
   </Dialog>
 }
 
-export function SessionHandoff({ bots, targetId, messages, close, start, sessions }: {
+export function SessionHandoff({ branchId, bots, targetId, messages, close, start, sessions }: {
+  branchId?: string
   sessions: WorkSessions
   bots: PublicBotRecord[]
   targetId: string
@@ -185,16 +186,15 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
 }) {
   const [target, setTarget] = useState(targetId)
   const [text, setText] = useState('')
-  const [branch, setBranch] = useState(false)
-  const [selected, setSelected] = useState('')
+  const selected = branchId ?? ''
+  const title = branchId ? t("Branch from here") : t("New session with handoff")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const requests = useRef(new Map<string, string>())
+  const request = useRef(crypto.randomUUID())
   const eligible = branchableMessageIds(messages)
   const fork = async () => {
     if (!sessions.active || !eligible.has(selected) || busy) return
-    const clientRequestId = requests.current.get(selected) ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
-    requests.current.set(selected, clientRequestId)
+    const clientRequestId = request.current
     setBusy(true)
     try {
       const next = await ceteApi.changeSession({
@@ -210,23 +210,14 @@ export function SessionHandoff({ bots, targetId, messages, close, start, session
     }
   }
   const destination = bots.find(bot => bot.id === target)
-  return <Dialog className="cete_sessions_browser" label={t("New session with handoff")} onClose={close}>
-      <DialogHead title={t("New session with handoff")} onClose={close} />
+  return <Dialog className="cete_sessions_browser" label={title} onClose={close}>
+      <DialogHead title={title} onClose={close} />
       <div className="cete_modal_body">
-        <Tabs label={t("Start from")} value={branch ? 'branch' : 'draft'} disabled={busy} onChange={view => setBranch(view === 'branch')}
-          items={[{ id: 'draft', label: t("Handoff draft") }, { id: 'branch', label: t("Branch from a message") }]} />
-        {branch ? <>
-          <p className="cete_hint">{t("Start a session with the same agent or room. Only eligible text up to the selected message is included.")}</p>
-          {eligible.size ? <div className="cete_session_excerpt" aria-label={t("Choose a branch point")}>
-            {messages.map(m => eligible.has(m.id) && <button type="button" key={m.id} aria-pressed={selected === m.id}
-              disabled={busy} title={m.text} onClick={() => setSelected(m.id)}>
-              <Icon name={m.id === selected ? 'check' : 'cornerDownRight'} size={14} />
-              <small className="cete_excerpt_sender">{m.senderName ? displayBotName(m.senderId, m.senderName, bots.find(b => b.id === m.senderId)) : (m.role === 'user' ? t("User") : '')}</small>
-              <span>{m.text}</span>
-            </button>)}
-          </div> : <p className="cete_hint">{t("No complete messages are available to branch from here.")}</p>}
+        {branchId ? <>
+          <p className="cete_hint">{t("A new session copies public text through this message. The original stays unchanged. Files are shared.")}</p>
+          <div className="cete_session_excerpt">{messages.find(m => m.id === selected)?.text}</div>
           {error && <Notice tone="error">{error}</Notice>}
-          <button type="button" className="cete_btn cete_btn_primary" disabled={!selected || busy} onClick={() => void fork()}>{t("action::New session")}</button>
+          <button type="button" className="cete_btn cete_btn_primary" disabled={!eligible.has(selected) || busy} onClick={() => void fork()}>{t("action::New session")}</button>
         </> : <>
         <label>{t("Hand off to")}<select data-autofocus className="cete_input" value={target} onChange={e => setTarget(e.target.value)}>
           {bots.map(bot => <option key={bot.id} value={bot.id}>{bot.kind === 'room' ? '# ' : '@ '}{displayRosterName(bot)}</option>)}

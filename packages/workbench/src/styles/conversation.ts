@@ -72,12 +72,6 @@ export const conversationStyles = `
 .cete_header_meta { flex: none; }
 .cete_header_meta:empty { display: none; }
 .cete_header_left > .cete_icon_btn { flex: none; }
-.cete_mode_pill {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 7px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--cete-fg-2); font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
-}
-.cete_mode_pill:is(:hover, [aria-expanded=true]):enabled { background: var(--cete-hover); }
-.cete_mode_pill:disabled { opacity: .85; cursor: not-allowed; }
 .cete_header_actions .cete_activity_toggle { position: relative; }
 .cete_activity_toggle > svg { transform: scaleX(-1); }
 .cete_archived_notice { display:flex; align-items:center; justify-content:center; gap:14px; padding:14px; }
@@ -134,7 +128,6 @@ export const conversationStyles = `
 }
 .cete_search_mark { background: color-mix(in srgb, var(--cete-amber) 24%, transparent); color: inherit; border-radius: 2px; padding: 0 2px; }
 .cete_session_date_group { font-size: 12px; font-weight: 600; color: var(--cete-fg-3); padding: 10px 6px 4px; }
-.cete_excerpt_sender { flex: none; font-size: 11px; font-weight: 600; color: var(--cete-fg-3); }
 .cete_lightbox_dialog { width: auto; max-width: min(92vw, 1120px); background: transparent; border: 0; box-shadow: none; padding: 0; overflow: visible; }
 .cete_lightbox_body { position: relative; display: grid; place-items: center; cursor: zoom-out; }
 .cete_lightbox_dialog .cete_lightbox_img { max-width: 100%; max-height: calc(100dvh - 80px); object-fit: contain; }

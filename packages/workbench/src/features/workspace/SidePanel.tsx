@@ -33,8 +33,9 @@ function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Reco
 }
 
 /** The conversation and the panel beside it: files, terminals, pages and everything else about the work. */
-export function SidePanel({ children, sessionId, target, panel, prepare, counts = {}, content }: {
+export function SidePanel({ children, root, sessionId, target, panel, prepare, counts = {}, content }: {
   target: string
+  root?: string
   sessionId?: string
   panel: Inspector
   counts?: Partial<Record<Section, number>>
@@ -63,8 +64,18 @@ export function SidePanel({ children, sessionId, target, panel, prepare, counts 
   useEffect(() => { if (previewing) focusTab() }, [previewing, current?.file])
 
   const names = new Map(sectionInfo(panel.room).map(item => [item.id as Section, item]))
+  const pathOf = (tab: PanelTab) => tab.file && [tab.file.root ?? (tab.file.taskId ? undefined : root), tab.file.file].filter(Boolean).join('/').replaceAll('\\', '/')
   const nameOf = (tab: PanelTab) => {
-    if (tab.file) return tab.file.file.split(/[\\/]/).at(-1)!
+    const path = pathOf(tab)
+    if (path) {
+      const parts = path.split('/')
+      const others = tabs.map(pathOf).filter(other => other && other !== path)
+      for (let n = 1; n < parts.length; n++) {
+        const suffix = parts.slice(-n).join('/')
+        if (!others.some(other => other === suffix || other?.endsWith('/' + suffix))) return suffix
+      }
+      return path
+    }
     if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("Plugin app")
     const alike = tabs.filter(other => other.section === tab.section)
     return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
@@ -127,7 +138,7 @@ export function SidePanel({ children, sessionId, target, panel, prepare, counts 
                 return <div key={tab.id} data-selected={selected} role="presentation"
                   onAuxClick={event => { if (event.button === 1) closeTab(tab) }}>
                   <button role="tab" type="button" id={id + tab.id} aria-controls={id + 'pane'} data-section={tab.section}
-                    tabIndex={selected ? 0 : -1} aria-selected={selected} title={tab.file?.file ?? tab.url ?? names.get(tab.section)?.hint}
+                    tabIndex={selected ? 0 : -1} aria-selected={selected} title={pathOf(tab) ?? tab.url ?? names.get(tab.section)?.hint}
                     onClick={() => panel.activate(tab.id)}
                     onKeyDown={e => {
                       const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1

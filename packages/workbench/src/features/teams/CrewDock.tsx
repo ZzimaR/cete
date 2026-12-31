@@ -10,7 +10,6 @@ import { BotAvatar, getPreset, PixelSprite, avatarFor } from '../../components/a
 import { spriteFor } from '../../components/avatars/presets.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
-import { ROOM_MODE_META } from './roomModes.ts'
 import { type BotStateFor, NeedMark } from '../attention/NeedMark.tsx'
 import { displayBotDescription, displayBotName, displayRosterName, displayTaskMessage, displayTaskObjective, getLocale, t } from '../../i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teamBrief, teams, type CategoryId, type RoleId } from './role-library.ts'
@@ -168,7 +167,7 @@ export function CrewDock({ onButler, bots, stateFor, openStarter, openStudio, si
       return specialties[id].category === team.category ? roleIndex(id) : []
     })], team.id)).map(team => {
     const members = team.ids.map(id => t(teamBrief(team, id)?.name ?? ROLE_TEMPLATES.find(item => item.id === id)!.title)).join(' · ')
-    return <button key={team.id} data-team={team.id} type="button" disabled={disabled} title={ROOM_MODE_META[team.mode].label + ' · ' + members}
+    return <button key={team.id} data-team={team.id} type="button" disabled={disabled} title={members}
       onClick={() => preview(makeTeam(team), undefined, 'example' in team ? t(team.example) : undefined)}>
       <TeamAvatars presets={team.ids.map(id => specialties[id].avatar)} />
       <span className="cete_dock_copy"><strong>{t(team.title)}</strong><span>{t(team.goal)}</span></span>
