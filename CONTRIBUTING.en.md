@@ -7,9 +7,18 @@ Develop with Node.js 24 and pnpm 11 or later.
 Run these commands at the repository root. Install the whole workspace at once, because installing a single package leaves local modules missing.
 
 ```sh
+git submodule update --init apps/desktop/official
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
 ```
+
+## Desktop plugins
+
+The Git submodule at `apps/desktop/official` pins [cete-plugins](https://github.com/ZzimaR/cete-plugins). After switching branches, update the checkout with the command above. Submit template and adapter changes to that repository. Run `pnpm run market:build` there for manifest changes. Its main branch serves templates directly. The root `market/` here is a frozen snapshot for older clients.
+
+The submodule provides integration fixtures only. A desktop build includes the publisher public key and generic runtime. It does not include an index, plan backend or view. On Marketplace refresh, Cete checks the signed release list. On Install, it downloads the selected content hash and verifies the size and SHA-256 before bounded decompression. Every restart rechecks the stored signature and payload offline. Keep signing keys out of the checkout. See the [SDK and release guide](https://github.com/ZzimaR/cete-plugins/tree/main/plans).
+
+Browser views get an opaque sandbox and a private channel for display data. UI-only packages cannot include Node modules. A native backend is reviewed publisher code with local program privileges. Each runs in a dedicated Node worker. Worker isolation limits accidental sharing and does not contain malicious native code. Never accept native releases from custom sources or local folders.
 
 ## Repository layout
 

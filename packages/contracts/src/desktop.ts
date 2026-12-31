@@ -1,3 +1,4 @@
+import type { PlanManifest, ViewItem } from './plans.ts'
 import { CETE_API_PREFIX } from './route.ts'
 import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
@@ -40,7 +41,7 @@ export function grantsWrite(permission?: AgentPermissionPreset) {
 
 export type CredentialStorage = 'system' | 'session' | 'environment' | 'none'
 
-export type QuotaSource = 'antigravity' | 'codex'
+export type QuotaSource = string
 export interface QuotaWindow {
   group: string
   name: string
@@ -52,36 +53,31 @@ export interface QuotaWindow {
 
 /** How the model catalog and a request name quicker replies. */
 export const FAST_TIER = 'priority'
-export const CHATGPT_LIMIT = 'ChatGPT 方案或此应用的用量已达上限'
-export type ChatGPTAction =
+export type AccountAction =
   /** `cancel` stops waiting for the browser. */
   | { kind: 'login'; client?: string } | { kind: 'cancel'; client?: undefined }
   | { kind: 'logout' | 'select'; client: string }
-export type ChatGPTFailure = 'storage' | 'authorization' | 'exchange' | 'identity' | 'models'
-export interface ChatGPTState {
+export type AccountFailure = 'storage' | 'authorization' | 'exchange' | 'identity' | 'models'
+export interface AccountState {
   active?: string
   accounts: { client: string; name: string; signedIn: boolean; direct: boolean }[]
   /** In the order the account lists them. */
   models: ({ slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number } & Partial<EffortInfo>)[]
 }
 
-export type AntigravityModel = HarnessModel
-
-export interface AntigravityState {
-  connected: boolean
-  models: AntigravityModel[]
+export type LocalAction = { kind: 'connect' | 'refresh' | 'disconnect' }
+export type LocalStatus = 'ok' | 'missing' | 'unauthenticated' | 'unsupported' | 'failed'
+export type PlanAction = AccountAction | LocalAction
+export type PlanResult = LocalStatus | AccountFailure | 'local' | 'disabled' | 'error'
+export type PlanState = Partial<Pick<AccountState, 'active' | 'accounts'>> & {
+  connected?: boolean
+  models: (AccountState['models'][number] & Partial<HarnessModel>)[]
 }
-
-export type AntigravityAction = { kind: 'connect' | 'refresh' | 'disconnect' }
-export type AntigravityStatus = 'ok' | 'missing' | 'unauthenticated' | 'unsupported' | 'failed'
-export interface AntigravityResult {
-  status: AntigravityStatus
-  state: AntigravityState
-}
+export type PlanStates = Record<string, PlanState>
 
 export interface DesktopSettings {
-  chatGPT?: ChatGPTState
-  antigravity?: AntigravityState
+  planStates?: PlanStates
+  planCatalog?: PlanManifest[]
   /** Configured ACP model engines contributed by installed plugins. */
   pluginHarnesses?: PluginHarnessState[]
   provider: ProviderId
@@ -163,7 +159,7 @@ export interface ProviderUpdate {
   options?: Record<string, ModelOptions | null>
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'providerEfforts' | 'modelOptions' | 'customProviders'>> & {
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'planCatalog' | 'planStates' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'providerEfforts' | 'modelOptions' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId
@@ -197,8 +193,7 @@ export interface BackupStatus {
   previous?: string
 }
 
-/** What the tray needs to know from the workbench. `antigravity` is set while that plan is connected. */
-export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string; antigravity: boolean }
+export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
 
 export interface TerminalOpen { id: string; target: string; session?: string; cols: number; rows: number }
 /** `text` is what a terminal showed before its panel was closed, `code` is set once it has ended. */
@@ -249,8 +244,9 @@ export interface DesktopBridge {
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
-  chatGPT(action: ChatGPTAction): Promise<'ok' | 'local' | 'disabled' | 'error' | ChatGPTFailure>
-  antigravity(action: AntigravityAction): Promise<AntigravityResult>
+  pluginViews(change?: { id: string; install: boolean }): Promise<ViewItem[]>
+  planCatalog(): Promise<PlanManifest[]>
+  plan(id: string, action: PlanAction | { kind: 'install' | 'uninstall' }): Promise<PlanResult>
   extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>
   saveSettings(patch: SettingsPatch): Promise<DesktopSettings>

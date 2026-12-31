@@ -89,9 +89,11 @@ async function copyTerminal() {
 
 await mkdir('dist', { recursive: true })
 const bundle = options => build({ ...options, bundle: true, metafile: true, define: { ...prod, ...options.define } })
+// Discard packages left by older builds. Only the publisher trust anchor ships.
+await rm('dist/cete-plans', { recursive: true, force: true })
 const bundles = await Promise.all([
   bundle({
-    entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts', terminal: 'src/terminal/host.ts' },
+    entryPoints: { main: 'src/main/main.ts', worker: 'src/worker/worker.ts', plugin: 'src/plugins/runner.ts', terminal: 'src/terminal/host.ts' },
     // The terminal library loads a compiled part from its own folder, so it is copied below.
     external: ['electron', 'node-pty'], platform: 'node', target: 'node22',
     format: 'cjs', outdir: 'dist', outExtension: { '.js': '.cjs' },
@@ -118,6 +120,7 @@ const bundles = await Promise.all([
   }),
 ])
 await Promise.all([
+  copyFile('src/plugins/publisher.pem', 'dist/publisher.pem'),
   copyFile('../../docs/guide.md', 'dist/guide.md'),
   copyFile('../../docs/guide.en.md', 'dist/guide.en.md'),
   copyFile('src/renderer/tray.html', 'dist/tray.html'),
@@ -140,7 +143,7 @@ if (release || process.argv.includes('--pack')) {
     dir: join(process.cwd(), 'dist'), out: release ? 'out/release' : process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
     // The bundled search program only fits the computer that builds it.
     platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
-    icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,
+    icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,plugin.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,
     ...(process.env.ELECTRON_ZIP_DIR ? { electronZipDir: process.env.ELECTRON_ZIP_DIR } : {}),
     appBundleId: 'org.cete.desktop', appCategoryType: 'public.app-category.productivity',
     win32metadata: { ProductName: 'Cete', FileDescription: manifest.description },

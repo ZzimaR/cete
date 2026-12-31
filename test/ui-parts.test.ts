@@ -57,7 +57,7 @@ test('Questions never use the browser or system prompt', () => {
 
 test('Only providers that hand out their logo show it', () => {
   // Each entry in logos.ts links to the owner's page. An icon library cannot give that permission.
-  assert.deepEqual(Object.keys(logos).sort(), ['antigravity', 'chatgpt', 'deepseek-official', 'lmstudio', 'minimax', 'moonshot', 'openrouter', 'siliconflow'])
+  assert.deepEqual(Object.keys(logos).sort(), ['deepseek-official', 'lmstudio', 'minimax', 'moonshot', 'openrouter', 'siliconflow'])
 })
 
 test('"5 minutes ago" is written in one place', () => {

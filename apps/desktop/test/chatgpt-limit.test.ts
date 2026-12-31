@@ -1,6 +1,7 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CHATGPT_LIMIT } from '@cete/contracts/desktop.ts'
+import { CHATGPT_LIMIT } from '../official/plans/chatgpt/responses.ts'
 import { ModelClient } from '../src/runtime/providers.ts'
 
 const code = 'subscription_sharing_usage_limit_exceeded'
@@ -11,7 +12,7 @@ function fixture() {
   const chatGPT = { active: 'one', accounts: [], models: [] }
   let access = 0
   const client = new ModelClient(() => ({ provider: 'chatgpt', model: 'alpha', maxToolSteps: 4, reasoningEffort: 'off',
-    enabledModels: { chatgpt: ['alpha', 'beta'] }, chatGPT }), () => assert.fail('Unexpected API key'),
+    enabledModels: { chatgpt: ['alpha', 'beta'] }, planStates: { chatgpt: chatGPT } }), () => assert.fail('Unexpected API key'),
   async () => { access++; return 'fixture-token' })
   const run = (model = 'alpha') => Array.fromAsync(client.stream({ messages: [], model }))
   return { client, chatGPT, run, accesses: () => access }
@@ -27,11 +28,11 @@ test('ChatGPT pauses all models for the limited account only until explicit refr
   assert.equal(accesses(), 1)
   chatGPT.active = 'two'
   await run()
-  client.resetChatGPT('two', 'refresh')
+  client.resetPlan('chatgpt', 'two', 'refresh')
   chatGPT.active = 'one'
   await assert.rejects(run(), limited)
   assert.equal(fetch.mock.callCount(), 2)
-  client.resetChatGPT('one', 'refresh')
+  client.resetPlan('chatgpt', 'one', 'refresh')
   await run()
   assert.equal(fetch.mock.callCount(), 3)
 })
@@ -67,11 +68,11 @@ test('ChatGPT logout cancels only that registration and clears its suspension', 
   chatGPT.active = 'two'
   fetch.mock.mockImplementation(async () => Response.json({ error: { code } }, { status: 429 }))
   await assert.rejects(run(), limited)
-  client.resetChatGPT('one', 'logout')
+  client.resetPlan('chatgpt', 'one', 'logout')
   await assert.rejects(pending, { name: 'AbortError' })
   fetch.mock.mockImplementation(completed)
   await assert.rejects(run(), limited)
-  client.resetChatGPT('two', 'logout')
+  client.resetPlan('chatgpt', 'two', 'logout')
   await run()
   assert.equal(fetch.mock.callCount(), 3)
 })
@@ -79,7 +80,7 @@ test('ChatGPT logout cancels only that registration and clears its suspension', 
 test('Concurrent ChatGPT requests recheck a new limit after waiting for credentials', async t => {
   const waiting = Promise.withResolvers<string>()
   const client = new ModelClient(() => ({ provider: 'chatgpt', model: 'alpha', maxToolSteps: 4, reasoningEffort: 'off',
-    chatGPT: { active: 'one', accounts: [], models: [] } }), () => '', async () => {
+    planStates: { chatgpt: { active: 'one', accounts: [], models: [] } } }), () => '', async () => {
     if (++count === 1) return waiting.promise
     return 'fixture-token'
   })
@@ -103,7 +104,7 @@ test('A late error from before a manual refresh cannot suspend the refreshed ses
   })
   const pending = run()
   await started.promise
-  client.resetChatGPT('one', 'refresh')
+  client.resetPlan('chatgpt', 'one', 'refresh')
   waiting.resolve(Response.json({ error: { code } }, { status: 429 }))
   await assert.rejects(pending, limited)
   fetch.mock.mockImplementation(completed)

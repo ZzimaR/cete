@@ -199,7 +199,7 @@ try {
     assert.equal((await list()).servers.length, 1)
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
-    }, resolve('market/review_notes'))
+    }, resolve('apps/desktop/official/market/review_notes'))
     await panel.getByRole('tab', { name: '已安装' }).click()
     await button('从文件夹安装')
     await panel.getByText('确认安装').waitFor()

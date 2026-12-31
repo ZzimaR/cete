@@ -1,35 +1,22 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
-import { connectedPlans, currentLimit, limitAmount, limitLevel, planNames, tightestLimit } from '@cete/contracts/plan-limits.ts'
+import { connectedPlans, currentLimit, limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import { t } from '../../i18n/index.ts'
-import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
-import { antigravityOutline, logos } from './logos.ts'
+import { planFor, quotaPlan } from '@cete/contracts/plans.ts'
+import { planText } from './planText.ts'
+import { ProviderMark } from './ProviderMark.tsx'
 import { formatTime, timeLeft } from '../../components/ui/time.ts'
 
 export const readsPlans = navigator.userAgent.includes('Windows')
+export const planSourceOf = (id: string) => planFor(id)?.quotaSource
 
-/** Map a model provider ID to its local subscription quota source, if any. */
-export function planSourceOf(providerId: string): QuotaSource | undefined {
-  if (providerId === 'chatgpt') return 'codex'
-  if (providerId === 'antigravity') return 'antigravity'
-  return undefined
-}
-
-/** The plans the user has connected. Their limits show up everywhere without another switch. */
 export function usePlans() {
-  const { antigravity } = useWorkbenchPreferences()
   const { settings } = useDesktopSettings()
-  return connectedPlans({
-    chatGPT: !!settings?.chatGPT?.active,
-    antigravity: Boolean(settings?.antigravity?.connected || antigravity),
-    windows: readsPlans,
-  })
+  return connectedPlans(settings?.planStates, readsPlans)
 }
 
-const planLogos: Record<QuotaSource, { light: string; dark?: string }> = { codex: logos.chatgpt!, antigravity: antigravityOutline }
-
-function windowName(name: string) {
+export function windowName(name: string) {
   if (name === '10080' || /^weekly\b/i.test(name)) return t("Weekly limit")
   if (name === 'primary') return t("quota::Primary")
   if (name === 'secondary') return t("Secondary")
@@ -47,20 +34,22 @@ function Meter({ value }: { value: number }) {
 }
 
 /** Undefined while the first answer is on its way, null when the local client gives none. */
-export function usePlanUsage(source: QuotaSource | undefined) {
-  const [rows, setRows] = useState<QuotaWindow[] | null>()
+export function usePlanRows(sources: string[]) {
+  const key = sources.join(',')
+  const [rows, setRows] = useState<Record<string, QuotaWindow[] | null>>({})
   useEffect(() => {
-    if (!source) {
-      setRows(undefined)
-      return
-    }
     let active = true
-    const refresh = async () => {
+    setRows({})
+    if (!key) return
+    const refresh = () => {
       if (document.hidden) return
-      const value = await window.ceteDesktop.planUsage(source).catch(() => undefined)
-      if (active) setRows(value?.length ? value : null)
+      for (const source of key.split(',')) {
+        void window.ceteDesktop.planUsage(source).catch(() => undefined).then(value => {
+          if (active) setRows(previous => ({ ...previous, [source]: value?.length ? value : null }))
+        })
+      }
     }
-    void refresh()
+    refresh()
     const timer = window.setInterval(refresh, 60_000)
     document.addEventListener('visibilitychange', refresh)
     return () => {
@@ -68,14 +57,18 @@ export function usePlanUsage(source: QuotaSource | undefined) {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [source])
-  return rows
+  }, [key])
+  return (source: string) => rows[source]
+}
+
+export function usePlanUsage(source: QuotaSource) {
+  return usePlanRows([source])(source)
 }
 
 /** Every limit with what is left of it and when it starts over. */
 export function PlanLimits({ source, rows }: { source: QuotaSource; rows: ReturnType<typeof usePlanUsage> }) {
   if (!rows) return <p className="cete_quota_empty">{rows !== null ? t("quota::Checking…")
-    : source === 'codex' ? t("Nothing to show yet. Install the Codex app and sign in to the same account to see your limits here.") : t("No limits were found. Check that the local app is installed and signed in.")}</p>
+    : planText(quotaPlan(source), 'empty') || t("No limits were found. Check that the local app is installed and signed in.")}</p>
   return <div className="cete_quota_groups">{Array.from(Map.groupBy(rows, row => row.group), ([name, list]) => <section key={name}>
     {name.toLowerCase() !== source && <h5>{name}</h5>}
     {list.map((row, index) => <div key={index} className="cete_quota_window">
@@ -88,17 +81,25 @@ export function PlanLimits({ source, rows }: { source: QuotaSource; rows: Return
   </section>)}</div>
 }
 
-/** A glass with the logo of the plan. The water goes down as the plan is used, but the last of it stays visible. An empty outline means nobody knows. */
-export function PlanGlass({ source, rows }: { source: QuotaSource; rows: ReturnType<typeof usePlanUsage> }) {
+// A plugin supplies the artwork and motion. Render it as an isolated image, never as DOM or CSS.
+export function badgeImage(image: string, remaining: number) {
+  const percent = String(Math.min(100, Math.max(0, Number.isFinite(remaining) ? remaining : 0)))
+  return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image.replaceAll('{{percent}}', percent)) + '")'
+}
+
+export function PlanBadge({ source, rows }: { source: QuotaSource; rows: ReturnType<typeof usePlanUsage> }) {
   const left = tightestLimit(rows)?.remaining
-  const logo = planLogos[source]
-  return <span className="cete_plan_glass" aria-hidden="true" data-level={left === undefined ? 'unknown' : limitLevel(left)}>
-    {left !== undefined && <svg viewBox="0 0 28 28" style={{ '--left': .16 + .84 * left / 100 } as CSSProperties}>
-      <path d="M-14 2q3.5-3 7 0t7 0 7 0 7 0 7 0 7 0 7 0 7 0V34H-14Z" />
-      <path d="M-14 3q3.5 3 7 0t7 0 7 0 7 0 7 0 7 0 7 0 7 0V34H-14Z" />
-    </svg>}
-    <img src={logo.light} alt="" data-swap={logo.dark ? '' : undefined} />
-    {logo.dark && <img src={logo.dark} alt="" data-dark="" />}
+  const plan = quotaPlan(source)
+  if (!plan?.badge) return <ProviderMark id={plan?.id} name={plan?.name ?? source} />
+  const badge = plan.badge
+  const logo = badge.logo ?? plan.logo
+  return <span className="cete_plan_badge" aria-hidden="true" data-level={left === undefined ? 'unknown' : limitLevel(left)}>
+    {left !== undefined && <i style={{
+      '--badge-image': badgeImage(badge.image, left),
+      '--badge-still': badgeImage(badge.staticImage, left),
+    } as CSSProperties} />}
+    {logo && <img src={logo.light} alt="" data-swap={logo.dark ? '' : undefined} />}
+    {logo?.dark && <img src={logo.dark} alt="" data-dark="" />}
   </span>
 }
 
@@ -111,8 +112,8 @@ export function PlanDetailPanel({ source, rows, side = 'right', onEnter, onLeave
   onLeave: () => void
 }) {
   return <div className="cete_plan_detail" data-side={side} onMouseEnter={onEnter} onMouseLeave={onLeave}>
-    <strong>{planNames[source]}</strong>
+    <strong>{quotaPlan(source)?.name}</strong>
     <PlanLimits source={source} rows={rows} />
-    {source === 'codex' && <p>{t("Read from the Codex app on this computer.")}</p>}
+    {planText(quotaPlan(source), 'source') && <p>{planText(quotaPlan(source), 'source')}</p>}
   </div>
 }

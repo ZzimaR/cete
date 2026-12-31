@@ -12,7 +12,7 @@ const limit = 256 * 1024
 export const officialMarketSource: MarketSource = {
   id: 'official',
   name: 'Cete 官方市场',
-  url: 'https://raw.githubusercontent.com/ZzimaR/cete/main/market/index.json',
+  url: 'https://raw.githubusercontent.com/ZzimaR/cete-plugins/main/market/index.json',
   builtin: true,
 }
 
@@ -87,7 +87,7 @@ export function readFolder(root: string) {
   return bundle(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')))
 }
 
-async function download(url: string) {
+export async function download(url: string, maximum = limit) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
   if (!response.ok || !response.body) throw Error('Unavailable')
   const reader = response.body.getReader()
@@ -97,7 +97,7 @@ async function download(url: string) {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) return Buffer.concat(parts)
-      if ((bytes += value.length) > limit) throw Error('Too large')
+      if ((bytes += value.length) > maximum) throw Error('Too large')
       parts.push(value)
     }
   } finally { await reader.cancel().catch(() => {}) }
@@ -116,6 +116,22 @@ function normalizeRemoteIndexUrl(url: string) {
   return parsed.href
 }
 
+function indexedItems(source: MarketSource, data: Buffer, address: (id: string) => string, local = false): MarketItem[] {
+  const rows = JSON.parse(data.toString('utf8').replace(/^\uFEFF/, ''))
+  if (!Array.isArray(rows) || rows.length > 100) throw Error('Invalid index')
+  const ids = new Set<string>()
+  return rows.map(item => {
+    const identity = checkIdentity(item)
+    if (ids.has(identity.id)) throw Error('Duplicate plugin ID')
+    ids.add(identity.id)
+    if (typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256)) throw Error('Invalid checksum')
+    return {
+      ...identity, sha256: item.sha256, url: address(identity.id),
+      sourceId: source.id, sourceName: source.name, ...(local && { local: true }),
+    }
+  })
+}
+
 async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> {
   const source = marketSource(rawSource)
   const local = !/^https:\/\//i.test(source.url) && isAbsolute(source.url)
@@ -124,20 +140,7 @@ async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> 
     const indexPath = join(source.url, 'index.json')
     const indexStat = lstatSync(indexPath, { throwIfNoEntry: false })
     if (indexStat?.isFile()) {
-      const rows = JSON.parse(readLocalFile(indexPath).toString('utf8').replace(/^\uFEFF/, ''))
-      if (!Array.isArray(rows) || rows.length > 100) throw Error('Invalid index')
-      return rows.map(item => {
-        const identity = checkIdentity(item)
-        if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw Error('Invalid checksum')
-        return {
-          ...identity,
-          sha256: item.sha256,
-          url: join(source.url, identity.id, 'manifest.json'),
-          sourceId: source.id,
-          sourceName: source.name,
-          local: true,
-        }
-      })
+      return indexedItems(source, readLocalFile(indexPath), id => join(source.url, id, 'manifest.json'), true)
     }
     const items: MarketItem[] = []
     for (const entry of readdirSync(source.url, { withFileTypes: true }).slice(0, 100)) {
@@ -147,6 +150,7 @@ async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> 
       if (!stat?.isFile() || stat.nlink !== 1 || stat.size > limit) continue
       const data = readFileSync(manifestPath)
       const plugin = bundle(JSON.parse(data.toString('utf8').replace(/^\uFEFF/, '')))
+      if (items.some(row => row.id === plugin.id)) throw Error('Duplicate plugin ID')
       items.push({
         id: plugin.id,
         name: plugin.name,
@@ -166,19 +170,7 @@ async function loadMarketSource(rawSource: MarketSource): Promise<MarketItem[]> 
   }
   const indexUrl = normalizeRemoteIndexUrl(source.url)
   const baseUrl = new URL('./', indexUrl).href
-  const rows = JSON.parse((await download(indexUrl)).toString('utf8').replace(/^\uFEFF/, ''))
-  if (!Array.isArray(rows) || rows.length > 100) throw Error('Invalid index')
-  return rows.map(item => {
-    const identity = checkIdentity(item)
-    if (!/^[a-f0-9]{64}$/.test(item.sha256)) throw Error('Invalid checksum')
-    return {
-      ...identity,
-      sha256: item.sha256,
-      url: new URL(identity.id + '/manifest.json', baseUrl).href,
-      sourceId: source.id,
-      sourceName: source.name,
-    }
-  })
+  return indexedItems(source, await download(indexUrl), id => new URL(id + '/manifest.json', baseUrl).href)
 }
 
 export async function marketIndex(sources: readonly MarketSource[] = [officialMarketSource]): Promise<MarketItem[]> {

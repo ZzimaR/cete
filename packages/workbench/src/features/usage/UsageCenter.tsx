@@ -9,8 +9,10 @@ import type { QuotaSource } from '@cete/contracts/desktop.ts'
 import type { Breakdown, Budget, Range, Totals, UsageChange, UsageReport } from '@cete/contracts/usage.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ProviderLogo } from '../models/ProviderMark.tsx'
-import { planNames } from '@cete/contracts/plan-limits.ts'
-import { PlanGlass, PlanLimits, usePlans, usePlanUsage } from '../models/PlanUsage.tsx'
+import { activePlans, quotaPlan } from '@cete/contracts/plans.ts'
+import { planText } from '../models/planText.ts'
+import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
+import { PlanBadge, PlanLimits, usePlans, usePlanUsage } from '../models/PlanUsage.tsx'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { ManageUsage } from '../models/ProviderUsage.tsx'
 import { displayBotName, t } from '../../i18n/index.ts'
@@ -56,7 +58,7 @@ function splitModelId(id: string): { provider?: string; name: string } {
 function Subscription({ source, children }: { source: QuotaSource; children?: ReactNode }) {
   const rows = usePlanUsage(source)
   return <article className="cete_subscription">
-    <header><PlanGlass source={source} rows={rows} /><strong>{planNames[source]}</strong></header>
+    <header><PlanBadge source={source} rows={rows} /><strong>{quotaPlan(source)?.name}</strong></header>
     <div><PlanLimits source={source} rows={rows} />{children}</div>
   </article>
 }
@@ -64,8 +66,7 @@ function Subscription({ source, children }: { source: QuotaSource; children?: Re
 /** Enough rows to answer where most of it went. */
 const SHORT_LIST = 8
 
-export function UsageCenter({ bots, sessions, chatGPT }: {
-  chatGPT?: boolean
+export function UsageCenter({ bots, sessions }: {
   bots: PublicBotRecord[]
   sessions: Map<string, { title: string; open: () => void }>
 }) {
@@ -83,6 +84,7 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
   const [all, setAll] = useState(false)
   const generation = useRef(0)
   const plans = usePlans()
+  const otherPlans = activePlans(useDesktopSettings().settings?.planStates).filter(plan => !plans.includes(plan.quotaSource))
 
   async function load(change?: UsageChange, notice?: string) {
     const id = ++generation.current
@@ -171,16 +173,16 @@ export function UsageCenter({ bots, sessions, chatGPT }: {
       {savedNotice && <Notice tone="success" onClose={() => setSavedNotice('')}>{savedNotice}</Notice>}
 
       {tab === 'overview' && <>
-      {(chatGPT || plans.length > 0) && <section className="cete_usage_part" aria-label={t("Plans")}>
+      {(otherPlans.length > 0 || plans.length > 0) && <section className="cete_usage_part" aria-label={t("Plans")}>
         <h3>{t("Plans")}</h3>
         <p>{t("Counted by each account, including use outside Cete.")}</p>
         <div className="cete_subscriptions">
-          {chatGPT && !plans.includes('codex') && <article className="cete_subscription">
-            <header><ProviderMark id="chatgpt" name="ChatGPT" /><strong>ChatGPT</strong></header>
-            <p>{t("ChatGPT requests in Cete use this plan. See what is left in ChatGPT settings.")} <ManageUsage /></p>
-          </article>}
+          {otherPlans.map(plan => <article key={plan.id} className="cete_subscription">
+            <header><ProviderMark id={plan.id} name={plan.name} /><strong>{plan.name}</strong></header>
+            <p>{planText(plan, 'fallback')} <ManageUsage plan={plan} /></p>
+          </article>)}
           {plans.map(source => <Subscription key={source} source={source}>
-            {source === 'codex' && <p>{t("Read from the Codex app on this computer.")} <ManageUsage /></p>}
+            {planText(quotaPlan(source), 'source') && <p>{planText(quotaPlan(source), 'source')} <ManageUsage plan={quotaPlan(source)} /></p>}
           </Subscription>)}
         </div>
       </section>}

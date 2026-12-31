@@ -1,4 +1,5 @@
-import type { AntigravityState, ChatGPTState } from './desktop.ts'
+import { accountPlan, localPlan } from './plans.ts'
+import type { PlanStates } from './desktop.ts'
 import { harnessIdOf, type PluginHarnessState } from './plugins.ts'
 import { isPluginProviderId, official, supportsImages, type ProviderId } from './providers.ts'
 import { contextWindow, defaultEffort, effortNames, nearestEffort, readEffortInfo, supportedEfforts, type Effort, type EffortCatalog, type LevelRange } from './reasoning.ts'
@@ -45,33 +46,32 @@ export interface KnownModels {
   provider?: ProviderId
   model: string
   reasoningEffort: Effort
-  chatGPT?: ChatGPTState
-  antigravity?: AntigravityState
+  planStates?: PlanStates
   pluginHarnesses?: PluginHarnessState[]
   providerEfforts?: Record<string, EffortCatalog>
   modelOptions?: Record<string, Record<string, ModelOptions>>
 }
 
-type Catalogs = Pick<KnownModels, 'chatGPT' | 'antigravity' | 'providerEfforts'> & {
+type Catalogs = Pick<KnownModels, 'planStates' | 'providerEfforts'> & {
   pluginHarnesses?: readonly PluginHarnessState[]
 }
 
 /** The same catalog, user override and fallback apply when saving settings and sending a request. */
 export function modelReasoning(settings: Catalogs, id: ProviderId, model: string, range?: LevelRange) {
-  const chatGPTListed = id === 'chatgpt' ? settings.chatGPT?.models.find(item => item.slug === model) : undefined
+  const accountModel = accountPlan(id) ? settings.planStates?.[id]?.models.find(item => item.slug === model) : undefined
   const harnessId = isPluginProviderId(id) ? harnessIdOf(id) : undefined
-  const acpListed = id === 'antigravity'
-    ? settings.antigravity?.models.find(item => item.slug === model)
+  const acpListed = localPlan(id)
+    ? settings.planStates?.[id]?.models.find(item => item.slug === model)
     : harnessId
       ? settings.pluginHarnesses?.find(h => h.id === harnessId)?.models.find(item => item.slug === model)
       : undefined
-  const listed = chatGPTListed ?? (acpListed ? {
+  const listed = accountModel ?? (acpListed ? {
     slug: acpListed.slug,
     name: acpListed.name,
     ...(acpListed.contextWindow ? { contextWindow: acpListed.contextWindow } : {}),
   } : undefined)
-  const advertised = id === 'chatgpt' ? readEffortInfo(chatGPTListed) : readEffortInfo(settings.providerEfforts?.[id]?.[model])
-  const levels: Effort[] = (id === 'antigravity' || isPluginProviderId(id))
+  const advertised = accountPlan(id) ? readEffortInfo(accountModel) : readEffortInfo(settings.providerEfforts?.[id]?.[model])
+  const levels: Effort[] = (localPlan(id) || isPluginProviderId(id))
     ? [...(acpListed?.efforts ?? [])]
     : supportedEfforts(id, model, range, advertised)
   const standard = acpListed?.defaultEffort ?? advertised?.defaultEffort
@@ -85,7 +85,7 @@ export function describeModel(settings: KnownModels, id: ProviderId, model: stri
   const own = settings.modelOptions?.[id]?.[model] ?? {}
   const { listed, levels, resolve } = modelReasoning(settings, id, model, own.levels)
   // Other models of the default provider start with the strength chosen for the default model.
-  const inherits = id === (settings.provider ?? official) && (id !== 'chatgpt' || model === settings.model
+  const inherits = id === (settings.provider ?? official) && (!accountPlan(id) || model === settings.model
     || modelReasoning(settings, id, settings.model).levels.length > 0)
   const standard = resolve(inherits ? settings.reasoningEffort : undefined)
   const known = { window: listed?.contextWindow ?? contextWindow(id, model), images: supportsImages(id, model) }

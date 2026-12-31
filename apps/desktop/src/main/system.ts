@@ -49,7 +49,10 @@ function installedShortcutTarget() {
 /** Repair a relocated portable shortcut or point it back to the registered installation. */
 export function claimShortcut(temporaryProfile: boolean) {
   if (process.platform !== 'win32' || !app.isPackaged) return
-  const link = join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Cete.lnk')
+  // A temporary profile can start without a Windows roaming profile or Start menu.
+  let link: string
+  try { link = join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Cete.lnk') }
+  catch { return }
   const target = installedShortcutTarget() ?? process.execPath
   const portable = target.toLowerCase() !== process.execPath.toLowerCase()
   const repair = (onlyThisCopy: boolean) => {

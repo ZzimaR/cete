@@ -1,3 +1,4 @@
+import { isPlan } from '@cete/contracts/plans.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { useId, useRef, useState } from 'react'
 import { isBuiltInProvider, official, providers, type BuiltInProviderId } from '@cete/contracts/providers.ts'
@@ -26,7 +27,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const problemId = useId()
   const current = settings?.provider
-  const provider = choice ?? (isBuiltInProvider(current) && current !== 'chatgpt' ? current : official)
+  const provider = choice ?? (isBuiltInProvider(current) && !isPlan(current) ? current : official)
   const reset = () => { setProblem(''); setUntested(false) }
   const fail = (text: string) => {
     setProblem(text)
@@ -48,7 +49,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
     <div className="cete_connect_fields">
       <select className="cete_input" aria-label={t("Model provider")} value={provider} disabled={busy}
         onChange={event => { setChoice(event.target.value as BuiltInProviderId); reset() }}>
-        {(Object.keys(providers) as BuiltInProviderId[]).filter(id => id !== 'chatgpt').map(id => <option key={id} value={id}>{providerName(id)}</option>)}
+        {(Object.keys(providers) as BuiltInProviderId[]).filter(id => !isPlan(id)).map(id => <option key={id} value={id}>{providerName(id)}</option>)}
       </select>
       <span className="cete_secret_wrap">
         <input ref={input} type={reveal ? 'text' : 'password'} className="cete_input" data-autofocus={autoFocus} autoComplete="off" spellCheck={false}
@@ -63,7 +64,7 @@ function ConnectForm({ onConnected, onMore, autoFocus }: Props) {
     {problem && <Notice id={problemId} tone="error"
       actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("Save anyway")}</button>}>{problem}</Notice>}
     <small>{t("The key stays on this computer. Model calls may cost money.")}
-      <button type="button" className="cete_text_action" onClick={onMore}>{t("Sign in with ChatGPT or use your own endpoint")}</button></small>
+      <button type="button" className="cete_text_action" onClick={onMore}>{t("Connect a plan or use your own endpoint")}</button></small>
   </form>
 }
 

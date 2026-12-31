@@ -14,14 +14,22 @@
 
 先测试再选择工具和智能体，最后点「保存并启用」。每个服务检查前 128 个工具，显示前 32 个兼容工具，所有新服务合计最多启用 32 个（描述和参数共 64000 字符）。参数结构会先简化再交给模型：展开内部引用，正则和格式要求写进说明，由服务自己校验。引用外部地址的结构仍不接受。每次操作单独批准，空闲 60 秒断开；失败后下次调用重连，不自动重试。停用会中断现有连接，不能撤销已经发生的操作。
 
-「已安装」可读取手动选择的文件夹里的 `manifest.json`（`schemaVersion: 1`）。参考[示例](../../market/review_notes/manifest.json)与官方市场插件（`opencode_acp`、`filesystem_mcp`、`openrouter`）。一份 v1 插件清单可声明：
+「已安装」可读取手动选择的文件夹里的 `manifest.json`（`schemaVersion: 1`）。参考[示例](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json)与官方市场插件（`opencode_acp`、`filesystem_mcp`、`openrouter`）。一份 v1 插件清单可声明：
 - 基础元数据：`schemaVersion: 1`、`id`、`name`、`version`、可选 `description`（最多 200 字符）、`author`、`homepage`（HTTPS）、`platforms`（`win32`/`darwin`/`linux`）、`icon`（`symbol` 内置图标名 + `#rgb`/`#rrggbb` 颜色）
 - `harnesses`：标准 stdio ACP 模型引擎（`id`、`name`、`command`、`args`、可选 `env`、`description`、`installUrl`、`loginHint`）
 - `providers`：云端 OpenAI / Anthropic 兼容服务商预设（`id`、`name`、`baseUrl`、`protocol`、`models` 及上下文上限、可选 `keyUrl`）
 - `services`：MCP 服务（stdio 或远程 Streamable HTTP）。若工具在 `tools/list` 中通过 `_meta.ui.resourceUri` 声明了 `ui://...` 资源（标准 MCP Apps 协议），Cete 会通过 `resources/read` 读取受大小限制的 HTML，并在严格沙箱 `<iframe sandbox="allow-scripts">`（无 `allow-same-origin`、严格 CSP、仅允许白名单 `postMessage`）中渲染于**对话工具结果卡片**与**右侧 `SidePanel` 标签页**，所有来自界面的 `tools/call` 仍需用户逐次确认。参考[交互示例](examples/mcp-app-demo.mjs)。
 - `skills` / `agents` / `commands`（`/name` 斜杠命令）/ `themes`（纯 JSON 明暗配色令牌）
 
-市场支持多个来源：除项目主分支上的[官方索引](../../market/index.json)外，还可在「插件市场 → 市场源」添加第三方 HTTPS 索引或本机插件目录。每次下载均核对版本与 SHA-256，安装前展示改动项并由用户核对确认。维护官方市场时可运行 `pnpm run market:build` 自动校验所有清单并重新生成 `market/index.json`（`pnpm run market:check` 用于检查同步状态）。安装只保存模板；服务和模型引擎需另行测试并启用，技能和智能体分别创建独立副本，卸载模板不影响这些副本。用「导出清单」分享，不含服务授权和令牌。
+市场支持多个来源：除 [cete-plugins 官方索引](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json) 外，还可在「插件市场 → 市场源」添加第三方 HTTPS 索引或本机插件目录。每次下载均核对版本与 SHA-256，安装前展示改动项并由用户核对确认。维护官方市场时可运行 `pnpm run market:build` 自动校验所有清单并重新生成 `market/index.json`（`pnpm run market:check` 用于检查同步状态）。安装只保存模板；服务和模型引擎需另行测试并启用，技能和智能体分别创建独立副本，卸载模板不影响这些副本。用「导出清单」分享，不含服务授权和令牌。
+
+### 订阅插件和市场更新
+
+在「插件 → 插件市场」打开 [ChatGPT 或 Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans)，确认安装后再登录或连接。从内置版本升级后也要先安装，插件会识别已有的账号或连接文件。要卸载，先断开连接或退出全部账号，然后在「已安装」的插件详情中选择「卸载」。卸载删除本机插件包，保留账号标识和模型偏好。重新安装后可以再连接。
+
+桌面安装包只带通用运行时和发布公钥。打开市场会验证签名目录，确认安装后才下载后台和界面。每次加载都验证目录签名和包摘要。插件页面、侧栏和弹窗在沙箱中运行，只获得当前插件的展示数据。原生后台仅接受官方签名，具有运行本机程序的权限。第三方目录和本机文件夹仍限声明式模板。
+
+市场模板可以独立更新。安装后，Cete 按清单地址识别更新来源。若要换源，先卸载同名模板。旧版未记录来源的模板在下一次确认安装时绑定来源。旧版桌面客户端仍可访问原仓库的五份兼容清单。
 
 ## 手动配置旧版扩展
 
@@ -82,6 +90,8 @@
 
 ## 验证
 
+运行 `pnpm run market:smoke` 可在临时配置中联网核对已发布的清单，并向 DeepWiki 和 Microsoft Learn 请求工具列表。不启动本地插件，不发送凭据，不执行工具。
+
 ```powershell
 pnpm run desktop:test
 pnpm run desktop:pack
@@ -98,14 +108,22 @@ Open Plugins in the sidebar or in Settings, then add a local stdio program or re
 
 Test the connection, select tools and agents, then save and enable. Cete inspects up to 128 tools per service and shows the first 32 compatible ones. Across new services, enable at most 32 tools and 64,000 characters of descriptions and schemas. Schemas are simplified for the model: local references are expanded, and patterns and formats move into the description for the service to check. References to outside addresses are still rejected. Each operation needs approval. Connections close after 60 idle seconds and reconnect on the next call after failure. Failed operations are never replayed. Disabling closes existing connections but cannot undo prior effects.
 
-Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected folder. See the [example](../../market/review_notes/manifest.json) and official market plugins (`opencode_acp`, `filesystem_mcp`, `openrouter`). A v1 plugin manifest can declare:
+Installed reads `manifest.json` (`schemaVersion: 1`) from a manually selected folder. See the [example](https://github.com/ZzimaR/cete-plugins/blob/main/market/review_notes/manifest.json) and official market plugins (`opencode_acp`, `filesystem_mcp`, `openrouter`). A v1 plugin manifest can declare:
 - Metadata: `schemaVersion: 1`, `id`, `name`, `version`, optional `description` (up to 200 chars), `author`, HTTPS `homepage`, `platforms` (`win32`/`darwin`/`linux`), and safe declarative `icon` (`symbol` + `#rgb`/`#rrggbb` `color`)
 - `harnesses`: standard stdio ACP (Agent Client Protocol) model engines (`id`, `name`, `command`, `args`, optional `env`, `description`, `installUrl`, `loginHint`)
 - `providers`: cloud OpenAI / Anthropic-compatible provider presets (`id`, `name`, `baseUrl`, `protocol`, `models` with optional `contextWindow`, optional `keyUrl`)
 - `services`: MCP services (local stdio or remote Streamable HTTP). When a tool declares `_meta.ui.resourceUri` (`ui://...`) under the standard MCP Apps protocol, Cete fetches its bounded HTML via `resources/read` and renders it inside a strict `<iframe sandbox="allow-scripts">` (opaque origin, strict CSP, allowlisted `postMessage` bridge) in both the **inline chat tool result card** and the **right `SidePanel` tab**, gating every app-initiated `tools/call` behind explicit user confirmation. See the [interactive demo](examples/mcp-app-demo.mjs).
 - `skills`, `agents`, `commands` (`/name` slash commands), and `themes` (pure-JSON light/dark color token pairs)
 
-The marketplace supports multiple sources: in addition to the [official index](../../market/index.json) on `main`, you can add third-party HTTPS indexes or local plugin folders under Market → Market sources. Downloads are verified by version and SHA-256, and every install or update requires manifest review. Run `pnpm run market:build` to validate all manifests and regenerate `market/index.json` (`pnpm run market:check` verifies it is up to date). Installation stores templates only; services and harnesses require separate testing and approval, and skills/agents create independent copies. Export a manifest to share it without grants or tokens.
+The marketplace supports multiple sources: in addition to the [official cete-plugins index](https://github.com/ZzimaR/cete-plugins/blob/main/market/index.json), you can add third-party HTTPS indexes or local plugin folders under Market → Market sources. Downloads are verified by version and SHA-256, and every install or update requires manifest review. Run `pnpm run market:build` to validate all manifests and regenerate `market/index.json` (`pnpm run market:check` verifies it is up to date). Installation stores templates only; services and harnesses require separate testing and approval, and skills/agents create independent copies. Export a manifest to share it without grants or tokens.
+
+### Plan packages and marketplace updates
+
+Open [ChatGPT or Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans) under Plugins → Marketplace, confirm installation, then sign in or connect. After an upgrade, install once to recognize existing account or connection files. To uninstall, disconnect or sign out of all accounts, then choose Uninstall under Installed. Removal deletes the downloaded package and preserves account identifiers and model preferences. Reinstall to reconnect.
+
+Desktop ships the generic runtime and publisher public key. Browsing verifies a signed catalog. The backend and views download after confirmation. Each load checks the catalog signature and package digest. Pages, panels and dialogs run in a sandbox with only the current plugin’s display data. Native workers require an official signature and can run local programs. Third-party sources and local folders remain limited to declarative templates.
+
+Marketplace templates update independently. After installation, Cete identifies the update source by the manifest address. Uninstall the template before switching sources. Legacy templates without an origin bind to one on the next confirmed install. Older desktop clients can still use the five compatibility manifests in the original repository.
 
 ### Legacy configuration
 
@@ -120,6 +138,8 @@ Legacy entries each expose one configured tool. After approval Cete connects, ch
 **Trust boundary**　Only use trusted executables. Cete shuts down the server it starts directly. Servers must manage any helper processes they spawn. A local plugin runs with your operating system account permissions. Keep its code and dependencies outside writable agent workspaces. Never put credentials in arguments. Results go to the selected model and can contain sensitive data or misleading instructions. Review the target and payload each time.
 
 ### Verification
+
+Run `pnpm run market:smoke` to check published manifests in a temporary profile and list tools from DeepWiki and Microsoft Learn. It starts no local plugins, sends no credentials and invokes no tools.
 
 ```powershell
 pnpm run desktop:test

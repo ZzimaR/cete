@@ -27,6 +27,16 @@ export const settingsStyles = `
 .cete_plugin_card small { display: block; margin-top: 8px; font-size: 12px; color: var(--cete-fg-3); }
 @media (hover: hover) { .cete_plugin_card:hover { border-color: var(--cete-line-strong); background: var(--cete-hover); } }
 .cete_plugin_control { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.cete_plugin_split { display: flex; flex-wrap: wrap-reverse; gap: 16px; align-items: start; }
+.cete_plugin_split > div { flex: 1 1 300px; display: grid; gap: 24px; min-width: 0; }
+.cete_plugin_split > section { flex: 1 1 220px; }
+.cete_plugin_views { display: flex; gap: 8px; flex-wrap: wrap; }
+.cete_plugin_view { display: block; width: 100%; min-height: min(50vh, 420px); border: 0; -webkit-app-region: no-drag; }
+.cete_plugin_surface { position: relative; display: grid; gap: 16px; min-width: 0; }
+.cete_plugin_surface > button { justify-self: end; }
+.cete_plugin_surface[data-slot=panel] { width: min(360px, 100%); margin-inline-start: auto; padding-inline-start: 16px; border-inline-start: 1px solid var(--cete-outline); }
+.cete_plugin_surface[data-slot=panel] .cete_plugin_view { min-height: 180px; }
+.cete_plugin_dialog { width: min(520px, 90vw); -webkit-app-region: no-drag; }
 .cete_plugin_detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .cete_plugin_detail > .cete_text_action { justify-self: start; margin-block: -8px; }
 .cete_plugin_detail > header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }

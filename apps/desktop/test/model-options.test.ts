@@ -1,3 +1,4 @@
+import './plan-fixture.ts'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -5,7 +6,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { describeModel, readModelOptions, type ModelOptions } from '@cete/contracts/model-options.ts'
 import type { ProviderId } from '@cete/contracts/providers.ts'
-import { listedModels } from '../src/plugins/chatgpt/index.ts'
+import { listedModels } from '../official/plans/chatgpt/index.ts'
 import { checkConnection, ModelClient } from '../src/runtime/providers.ts'
 import { preferenceClass } from './preferences-fixture.ts'
 
@@ -15,8 +16,8 @@ async function saved(t: TestContext) {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const load = () => {
     const preferences = new Preferences(dir)
-    preferences.chatGPT = () => ({ accounts: [], active: 'one', models: [
-      { slug: 'gpt-6.1-terra', name: 'Terra', fast: true, contextWindow: 272_000 }, { slug: 'gpt-6.2-sol', name: 'Sol' }] })
+    preferences.planStates = () => ({ chatgpt: { accounts: [], active: 'one', models: [
+      { slug: 'gpt-6.1-terra', name: 'Terra', fast: true, contextWindow: 272_000 }, { slug: 'gpt-6.2-sol', name: 'Sol' }] } })
     return preferences
   }
   return { load, file: join(dir, 'settings.json') }
@@ -123,7 +124,7 @@ test('model lists provide exact levels and defaults without generation or arbitr
   const models = listedModels({ models: [{ ...entry, slug: entry.id, visibility: 'list' }] })
   assert.deepEqual(models, [{ slug: entry.id, name: entry.id, ...expected }])
   const prefs = load()
-  prefs.chatGPT = () => ({ accounts: [], active: 'fixture', models })
+  prefs.planStates = () => ({ chatgpt: { accounts: [], active: 'fixture', models } })
   const active = prefs.save({ provider: 'chatgpt', model: entry.id })
   assert.equal(active.reasoningEffort, 'high')
   assert.deepEqual(describeModel(active, 'chatgpt', entry.id).levels, expected.efforts)
@@ -173,4 +174,14 @@ test('DeepSeek discovery uses the nested effort list, keeps Off and replaces sta
   supported = ['low', 'high', 'max']
   await refresh()
   assert.deepEqual(describeModel(load().publicSettings(), id, model).levels, ['off', 'low', 'high', 'max'])
+})
+
+test('a dormant plugin retains model options without loading an unknown provider or its key', async t => {
+  const { file, load } = await saved(t)
+  const profile = { model: 'demo', options: { demo: { name: 'Custom name' } }, encryptedKey: 'unavailable' }
+  writeFileSync(file, JSON.stringify({ profiles: { future_plan: profile } }))
+  const preferences = load()
+  preferences.save({ notifications: false })
+  assert.equal(preferences.credentials().future_plan, undefined)
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).profiles.future_plan, profile)
 })

@@ -1,3 +1,4 @@
+import { accountPlan, isPlan, localPlan, planFor } from './plans.ts'
 import { isPluginProviderId, official, type ProviderId } from './providers.ts'
 
 /** Level names are the same in every language, as the providers write them. */
@@ -11,7 +12,7 @@ export type LevelRange = 'none' | 'high' | 'xhigh' | 'max'
 
 /** Managed integrations own their effort controls. Other endpoints allow a manual range. */
 export const levelsEditable = (provider: ProviderId) =>
-  provider !== official && provider !== 'chatgpt' && provider !== 'antigravity' && !isPluginProviderId(provider)
+  provider !== official && !isPlan(provider) && !isPluginProviderId(provider)
 
 export interface EffortInfo {
   efforts: Effort[]
@@ -48,7 +49,7 @@ export function supportedEfforts(provider: ProviderId, model: string, own?: Leve
     return own === 'none' ? [] : all.slice(0, all.indexOf(own) + 1)
   }
   if (advertised) return advertised.efforts
-  if (provider === 'chatgpt' || provider === 'openai') {
+  if (accountPlan(provider) || provider === 'openai') {
     // https://developers.openai.com/api/docs/guides/reasoning
     const levels: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
     switch (model.replace(/-\d{4}-\d{2}-\d{2}$/, '')) {
@@ -132,22 +133,22 @@ export function contextWindow(provider: ProviderId, model: string): number | und
   if (provider === official) return 1_000_000
   if (provider === 'anthropic') return claudeWindow(model)
   if (provider === 'minimax' && /^MiniMax-M(?:3|3\.1-Flash|4|4-Highspeed)$/.test(model)) return 1_000_000
-  if (provider === 'antigravity' || isPluginProviderId(provider)) {
+  if (localPlan(provider) || isPluginProviderId(provider)) {
     if (/^claude-/i.test(model)) return claudeWindow(model)
     if (/^gemini-/i.test(model)) return 1_048_576
     if (/^gpt-6(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(model)) return 272_000
     if (/^gpt-5(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(model)) return 272_000
-    return provider === 'antigravity' ? 1_048_576 : undefined
+    return planFor(provider)?.contextWindow
   }
   if (provider === 'gemini') {
     if (/^gemini-/i.test(model)) return 1_048_576
     return undefined
   }
-  if (provider === 'chatgpt' || provider === 'openai') {
+  if (accountPlan(provider) || provider === 'openai') {
     const base = model.replace(/-\d{4}-\d{2}-\d{2}$/, '')
     if (/^gpt-6(?:\.\d+)?(?:-[a-z0-9-]+)?$/i.test(base)) return 272_000
-    if (/^gpt-5\.(?:[23456])(?:-[a-z0-9-]+)?$/i.test(base)) return provider === 'chatgpt' ? 272_000 : 400_000
-    if (/^gpt-5(?:-[a-z0-9-]+)?$/i.test(base)) return provider === 'chatgpt' ? 272_000 : 400_000
+    if (/^gpt-5\.(?:[23456])(?:-[a-z0-9-]+)?$/i.test(base)) return planFor(provider)?.contextWindow ?? 400_000
+    if (/^gpt-5(?:-[a-z0-9-]+)?$/i.test(base)) return planFor(provider)?.contextWindow ?? 400_000
     if (/^gpt-4\.1(?:-[a-z0-9-]+)?$/i.test(base)) return 1_047_576
     if (/^gpt-4o(?:-[a-z0-9-]+)?$/i.test(base)) return 128_000
     if (/^o(?:3|4-mini)(?:-[a-z0-9-]+)?$/i.test(base)) return 200_000
@@ -156,7 +157,7 @@ export function contextWindow(provider: ProviderId, model: string): number | und
 
 /** What a model uses until the user picks a strength. */
 export function defaultEffort(levels: readonly Effort[], provider?: ProviderId, model = ''): Effort {
-  if (provider === 'chatgpt' && levels.includes('medium') && !/^gpt-5\.[24](?:-|$)/.test(model)) return 'medium'
+  if (accountPlan(provider) && levels.includes('medium') && !/^gpt-5\.[24](?:-|$)/.test(model)) return 'medium'
   if (levels.includes('off')) return 'off'
   return nearestEffort(levels, 'medium') ?? levels[0] ?? 'off'
 }

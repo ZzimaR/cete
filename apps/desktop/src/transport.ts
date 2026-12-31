@@ -12,7 +12,8 @@ export type TraySummary = {
 }
 
 export type Command =
-  | { kind: 'chatgpt-session'; client: string; action: 'refresh' | 'logout' }
+  | { kind: 'plan-packages'; packages: Omit<import('./plugins/channel.ts').Installed, 'view'>[] }
+  | { kind: 'plan-session'; provider: string; client: string; action: 'refresh' | 'logout' }
   | { kind: 'access'; id: number; token?: string }
   | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }
   | { kind: 'harnesses'; harnesses: import('./extensions/services.ts').ActiveHarness[] }
@@ -38,7 +39,7 @@ export type TerminalReply = { id: string } & (
 
 export type Failure = 'worker' | 'start' | 'settings' | 'roster' | 'database' | 'permission' | 'view' | 'backup' | 'restore'
 export type Reply =
-  | { kind: 'access'; id: number; client: string; model: string }
+  | { kind: 'access'; id: number; provider: string; client: string; model: string }
   | { kind: 'context-window'; provider: string; model: string; size: number }
   | { kind: 'startup-failure'; reason: Failure }
   | { kind: 'snapshot-failed' }

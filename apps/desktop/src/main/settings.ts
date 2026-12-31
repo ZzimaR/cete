@@ -1,3 +1,4 @@
+import { accountPlan, isPlan, planList } from '@cete/contracts/plans.ts'
 import { DEFAULT_SUBAGENTS, DEFAULT_TOOL_STEPS, subagentChoices, toolStepChoices } from '@cete/contracts/tools.ts'
 import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +28,7 @@ import { modelReasoning, readModelOptions, type ModelOptions } from '@cete/contr
 import { settings } from '@cete/contracts/settings.ts'
 
 type Profile = { model: string; encryptedKey?: string; reasoningEffort?: Effort; explicitOff?: boolean; models?: string[]; enabled?: string[]
-  /** ChatGPT only. Its account decides which models exist, so a new one is offered until it is switched off. */
+  /** A managed account decides which models exist, so a new one is offered until it is switched off. */
   hidden?: string[]
   effortCatalog?: EffortCatalog
   /** What the user changed about single models. */
@@ -122,16 +123,15 @@ function sanitizeCustomProvider(input: CustomProviderUpsert, existingId?: Custom
 function apply(
   stored: Stored,
   patch: SettingsPatch,
-  antigravity?: import('@cete/contracts/desktop.ts').AntigravityState,
+  planStates?: DesktopSettings['planStates'],
   pluginHarnesses?: readonly PluginHarnessState[],
-  chatGPT?: DesktopSettings['chatGPT'],
 ) {
   if (patch.provider !== undefined) {
     if (!isProvider(patch.provider, stored.customProviders, pluginHarnesses)) throw Error('Invalid provider')
     stored.provider = patch.provider
     const info = resolveProviderInfo(stored.provider, stored.customProviders, pluginHarnesses)
     stored.model = stored.profiles[stored.provider]?.model
-      ?? (stored.provider === 'antigravity' ? antigravity?.models[0]?.slug : undefined)
+      ?? (isPlan(stored.provider) ? planStates?.[stored.provider]?.models[0]?.slug : undefined)
       ?? info?.model
       ?? providers[official].model
   }
@@ -142,7 +142,7 @@ function apply(
   const previous = stored.profiles[stored.provider]
   const own = previous?.options?.[stored.model]
   const { levels: allowed, resolve } = modelReasoning({
-    chatGPT, antigravity, pluginHarnesses,
+    planStates, pluginHarnesses,
     providerEfforts: previous?.effortCatalog ? { [stored.provider]: previous.effortCatalog } : undefined,
   }, stored.provider, stored.model, own?.levels)
   stored.reasoningEffort = resolve(patch.reasoningEffort ?? own?.effort ?? previous?.reasoningEffort)
@@ -157,7 +157,7 @@ function apply(
     ...(patch.reasoningEffort !== undefined && own?.effort
       ? { options: { ...previous?.options, [stored.model]: { ...own, effort: stored.reasoningEffort } } } : {}),
   }
-  if (stored.provider === 'chatgpt') {
+  if (accountPlan(stored.provider)) {
     if (!allowed.length) profile.reasoningEffort = previous?.reasoningEffort
     else if (stored.reasoningEffort !== 'off') delete profile.explicitOff
     else if (patch.reasoningEffort === 'off') profile.explicitOff = true
@@ -192,10 +192,11 @@ export class Preferences {
     notifications: false, closeToTray: process.platform !== 'linux', startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
+  // Keep dormant plugin preferences across unrelated saves without registering a provider or decrypting keys.
+  private dormant = new Map<string, Profile>()
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()
 
-  chatGPT?: () => import('@cete/contracts/desktop.ts').ChatGPTState
-  antigravity?: () => import('@cete/contracts/desktop.ts').AntigravityState
+  planStates?: () => DesktopSettings['planStates']
   pluginHarnesses?: () => PluginHarnessState[]
 
   constructor(dir: string, environmentKey?: string) {
@@ -225,23 +226,16 @@ export class Preferences {
         ...this.stored.customProviders.map(item => item.id),
         ...savedPluginIds,
       ]
+      for (const [id, profile] of Object.entries(saved.profiles ?? {})) {
+        if (profile && /^[a-z][a-z0-9_]{0,31}$/.test(id) && !Object.hasOwn(Object.prototype, id) &&
+            !allIds.includes(id as ProviderId)) this.dormant.set(id, profile)
+      }
       for (const id of allIds) {
         const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
         if (!profile || !validModel(id, profile.model)) continue
-        const { model, encryptedKey, reasoningEffort } = profile
-        const models = sanitizeModelList(id, profile.models)
-        const enabled = sanitizeModelList(id, profile.enabled)
-        const hidden = id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id) ? sanitizeModelList(id, profile.hidden) : undefined
-        const options = sanitizeOptions(id, profile.options)
-        const restored: Profile = { model, encryptedKey, reasoningEffort, effortCatalog: catalogFor(models, profile.effortCatalog), ...(models ? { models } : {}), ...(options ? { options } : {}),
-          ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
-        // Before ChatGPT had an effort menu, every save wrote an Off placeholder.
-        if (id === 'chatgpt' && reasoningEffort === 'off') {
-          if (profile.explicitOff === true) restored.explicitOff = true
-          else delete restored.reasoningEffort
-        }
-        this.stored.profiles[id] = restored
-        if (encryptedKey && id !== 'chatgpt' && id !== 'antigravity' && !isPluginProviderId(id)) {
+        this.restoreProfile(id, profile)
+        const { encryptedKey } = profile
+        if (encryptedKey && !isPlan(id) && !isPluginProviderId(id)) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
           } catch { /* Preserve ciphertext if the system vault is temporarily unavailable. */ }
@@ -261,6 +255,30 @@ export class Preferences {
     }
   }
 
+  private restoreProfile(id: ProviderId, profile: Profile) {
+    const { model, encryptedKey, reasoningEffort } = profile
+    const models = sanitizeModelList(id, profile.models)
+    const enabled = sanitizeModelList(id, profile.enabled)
+    const hidden = isPlan(id) || isPluginProviderId(id) ? sanitizeModelList(id, profile.hidden) : undefined
+    const options = sanitizeOptions(id, profile.options)
+    const restored: Profile = { model, encryptedKey, reasoningEffort, effortCatalog: catalogFor(models, profile.effortCatalog), ...(models ? { models } : {}), ...(options ? { options } : {}),
+      ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
+    // Before account plans had an effort menu, every save wrote an Off placeholder.
+    if (accountPlan(id) && reasoningEffort === 'off') {
+      if (profile.explicitOff === true) restored.explicitOff = true
+      else delete restored.reasoningEffort
+    }
+    this.stored.profiles[id] = restored
+  }
+
+  discoverProfiles() {
+    for (const [id, profile] of this.dormant) {
+      if (!isPlan(id) || !validModel(id, profile.model)) continue
+      this.restoreProfile(id, profile)
+      this.dormant.delete(id)
+    }
+  }
+
   publicSettings(): DesktopSettings {
     const { profiles, ...values } = this.stored
     const configuredProviders: Record<string, boolean> = {}
@@ -277,26 +295,21 @@ export class Preferences {
       enabledModels[id] = [...offeredModels(id, profiles[id], this.modelFor(id))]
       if (profiles[id]?.options) modelOptions[id] = structuredClone(profiles[id]!.options!)
     }
-    const chatGPT = this.chatGPT?.()
-    // Account discovery completes after the preferences file has been read.
-    if (values.provider === 'chatgpt' && chatGPT) {
-      const profile = profiles.chatgpt
-      values.reasoningEffort = modelReasoning({ chatGPT }, 'chatgpt', values.model)
-        .resolve(profile?.options?.[values.model]?.effort ?? profile?.reasoningEffort)
+    const planStates = this.planStates?.() ?? {}
+    for (const { id } of planList()) {
+      const state = planStates[id]
+      const connected = Boolean((state?.active || state?.connected) && state.models.length)
+      configuredProviders[id] = connected
+      keyStorage[id] = connected ? 'system' : 'none'
+      const listed = providerModels[id] = connected ? state!.models.map(item => item.slug) : []
+      const shown = listed.filter(model => !profiles[id]?.hidden?.includes(model) || values.provider === id && model === values.model)
+      enabledModels[id] = shown.length ? shown : listed
+      if (values.provider === id && state) {
+        const profile = profiles[id]
+        values.reasoningEffort = modelReasoning({ planStates }, id, values.model)
+          .resolve(profile?.options?.[values.model]?.effort ?? profile?.reasoningEffort)
+      }
     }
-    const connected = !!chatGPT?.models.length
-    configuredProviders.chatgpt = connected
-    keyStorage.chatgpt = connected ? 'system' : 'none'
-    const listed = providerModels.chatgpt = chatGPT?.models.map(m => m.slug) ?? []
-    const shown = listed.filter(model => !profiles.chatgpt?.hidden?.includes(model) || values.provider === 'chatgpt' && model === values.model)
-    enabledModels.chatgpt = shown.length ? shown : listed
-    const antigravity = this.antigravity?.()
-    const agConnected = Boolean(antigravity?.connected && antigravity.models.length)
-    configuredProviders.antigravity = agConnected
-    keyStorage.antigravity = agConnected ? 'system' : 'none'
-    const agListed = providerModels.antigravity = antigravity?.models.map(m => m.slug) ?? []
-    const agShown = agListed.filter(model => !profiles.antigravity?.hidden?.includes(model) || values.provider === 'antigravity' && model === values.model)
-    enabledModels.antigravity = agShown.length ? agShown : agListed
     const pluginHarnesses = this.pluginHarnesses?.() ?? []
     for (const harness of pluginHarnesses) {
       const pid = pluginProviderId(harness.id)
@@ -312,8 +325,7 @@ export class Preferences {
       ? pluginHarnesses.find(h => pluginProviderId(h.id) === values.provider) : undefined
     return {
       ...values,
-      chatGPT,
-      antigravity,
+      planStates,
       ...(pluginHarnesses.length ? { pluginHarnesses } : {}),
       customProviders: this.stored.customProviders.map(item => ({ ...item })),
       configuredProviders,
@@ -324,8 +336,7 @@ export class Preferences {
       modelOptions,
       dataDir: this.dataDir,
       credentialStorage: keyStorage[values.provider] ?? 'none',
-      hasKey: values.provider === 'chatgpt' ? connected
-        : values.provider === 'antigravity' ? agConnected
+      hasKey: isPlan(values.provider) ? Boolean(configuredProviders[values.provider])
         : activePluginHarness ? Boolean(activePluginHarness.enabled && activePluginHarness.models.length)
         : Boolean(this.credential()),
     }
@@ -352,8 +363,8 @@ export class Preferences {
     const next = structuredClone(this.stored)
     const keyUpdates = new Map<ProviderId, { key: string; storage: CredentialStorage } | null>()
     const pluginHarnesses = this.pluginHarnesses?.() ?? []
-    const connected = (id: ProviderId) => id === 'chatgpt' ? !!this.chatGPT?.().models.length
-      : id === 'antigravity' ? Boolean(this.antigravity?.().connected && this.antigravity?.().models.length)
+    const planStates = this.planStates?.() ?? {}
+    const connected = (id: ProviderId) => isPlan(id) ? Boolean(planStates[id]?.models.length)
       : isPluginProviderId(id) ? pluginHarnesses.some(item => pluginProviderId(item.id) === id && item.enabled && item.models.length > 0)
       : isCustomProviderId(id)
       ? next.customProviders.some(item => item.id === id)
@@ -448,13 +459,10 @@ export class Preferences {
         // The provider's strength is a copy of the default model's own. Without the original, the copy goes as well.
         if (before && !profile.options?.[current]?.effort) delete profile.reasoningEffort
       }
-      if ((id === 'chatgpt' || id === 'antigravity' || isPluginProviderId(id)) && profile.enabled) {
+      if ((isPlan(id) || isPluginProviderId(id)) && profile.enabled) {
         const { enabled: offered, hidden = [] } = profile
-        const listed = id === 'chatgpt'
-          ? (this.chatGPT?.().models.map(item => item.slug) ?? [])
-          : id === 'antigravity'
-            ? (this.antigravity?.().models.map(item => item.slug) ?? [])
-            : (pluginHarnesses.find(h => pluginProviderId(h.id) === id)?.models.map(item => item.slug) ?? [])
+        const listed = (isPlan(id) ? planStates[id]?.models : pluginHarnesses.find(h => pluginProviderId(h.id) === id)?.models)
+          ?.map(item => item.slug) ?? []
         // Another account may list the models that are missing here.
         profile.hidden = [...hidden.filter(model => !listed.includes(model)), ...listed.filter(model => !offered.includes(model))]
         delete profile.enabled
@@ -465,7 +473,7 @@ export class Preferences {
     }
 
     if (patch.apiKey !== undefined && next.profiles[next.provider]) delete next.profiles[next.provider]!.effortCatalog
-    apply(next, patch, this.antigravity?.(), pluginHarnesses, this.chatGPT?.())
+    apply(next, patch, planStates, pluginHarnesses)
 
     if (typeof patch.defaultWorkspace === 'string') {
       const folder = patch.defaultWorkspace.trim()
@@ -490,7 +498,8 @@ export class Preferences {
       next.model = next.profiles[official]?.model ?? providers[official].model
     }
 
-    writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600, flush: true })
+    const disk = { ...next, profiles: { ...Object.fromEntries(this.dormant), ...next.profiles } }
+    writeFileSync(this.file + '.tmp', JSON.stringify(disk, null, 2), { mode: 0o600, flush: true })
     renameSync(this.file + '.tmp', this.file)
     for (const [id, entry] of keyUpdates) {
       if (entry === null || !entry.key) this.keys.delete(id)

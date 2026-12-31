@@ -53,6 +53,7 @@ export const enContracts: Record<string, string> = {
   "该插件模型引擎未启用或不可用，请在「插件」中检查。": "This plugin model engine is disabled or unavailable. Check Plugins settings.",
   "Cete 官方市场": "Cete Official Market",
   "请填写市场名称和有效的 HTTPS 地址或本地目录。": "Enter a source name and a valid HTTPS URL or local folder.",
+  "同名插件来自其他来源。如需切换来源，请先卸载现有插件。": "This plugin came from another source. Uninstall it before switching sources.",
   "这个市场源已经添加过了。": "This market source is already added.",
   "无法读取这个市场源，请检查地址、网络或目录中的插件清单。": "Could not read this market source. Check the URL, network, or plugin manifests.",
   "这个市场源中没有找到有效的插件。": "No valid plugins were found in this market source.",

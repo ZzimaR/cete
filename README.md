@@ -86,7 +86,7 @@ Give each agent its own **model**, hosted or local. Write **skills** once and le
 To run from source, install Git, Node.js 24 and pnpm 11 or later.
 
 ```powershell
-git clone https://github.com/ZzimaR/cete.git
+git clone --recurse-submodules https://github.com/ZzimaR/cete.git
 cd cete
 pnpm install --frozen-lockfile
 pnpm run desktop:dev
@@ -94,7 +94,9 @@ pnpm run desktop:dev
 
 Choose a provider on the first screen and select **Test and connect**. You can use a hosted model, a local server such as Ollama or LM Studio, or a compatible endpoint. Choose a model that supports tool calls for Agent mode.
 
-[Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
+Download ChatGPT or Antigravity under **Plugins → Marketplace**. Neither ships with Cete. Installation restores existing account files. Each plugin supplies its models, account flow, usage animation and sandboxed views.
+
+[Official plugins](https://github.com/ZzimaR/cete-plugins) · [Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
 
 For the **DeepSeek Harness (DSH) plugin**, install [`dsh-cete` from npm](https://www.npmjs.com/package/dsh-cete). The [plugin installation guide](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) covers DSH setup.
 

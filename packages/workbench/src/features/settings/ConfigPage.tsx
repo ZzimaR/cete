@@ -113,7 +113,7 @@ const settingsSections = {
     group: 'agents',
     label: 'Models & providers', icon: 'cpu', desktopLoading: true,
     keywords: ({ desktop, status }) => [
-      '模型 连接 密钥 服务商 推理 本地 阿里云 百炼 千问 订阅 ChatGPT Antigravity model provider api key reasoning effort plan',
+      '模型 连接 密钥 服务商 推理 本地 阿里云 百炼 千问 订阅 model provider api key reasoning effort plan',
       ...builtInProviderTerms.flatMap(term => [term, t(term)]),
       ...(desktop.settings?.customProviders ?? []).flatMap(({ id, name, model }) => [id, name, model]),
       ...(status?.models ?? []).flatMap(({ provider, providerName, id, name }) => [provider, providerName, t(providerName), id, name]),
@@ -135,7 +135,7 @@ const settingsSections = {
   plugins: {
     group: 'agents',
     label: 'Plugins & MCP', icon: 'wrench',
-    keywords: '工具 技能 已安装 MCP 服务 插件市场 授权 订阅 Antigravity tools plugins skills installed marketplace extensions stdio HTTP',
+    keywords: '工具 技能 已安装 MCP 服务 插件市场 授权 订阅 tools plugins skills installed marketplace extensions stdio HTTP',
     confirms: true,
     render: ({ workbench }) => <PluginCenter {...workbench.plugins} />,
   },
@@ -144,8 +144,7 @@ const settingsSections = {
     label: 'Usage and budgets', icon: 'chart',
     keywords: '用量 费用 花费 预算 价格 上限 统计 缓存 订阅额度 usage tokens cost budget price limit',
     confirms: true,
-    render: ({ workbench, desktop }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions}
-      chatGPT={!!desktop.settings?.chatGPT?.active} />,
+    render: ({ workbench }) => <UsageCenter bots={workbench.bots} sessions={workbench.sessions} />,
   },
   data: {
     group: 'system',
@@ -187,7 +186,7 @@ const settingRowIndex: ReadonlyArray<RowSearchEntry> = [
   { section: 'notifications', label: 'Volume', terms: 'volume 大小' },
   { section: 'notifications', label: 'System notifications', terms: 'notifications alerts 提醒' },
   { section: 'models', label: 'Default model', terms: 'default provider model 推理强度' },
-  { section: 'models', label: 'Providers', terms: 'api key openai deepseek anthropic gemini ollama lm studio chatgpt' },
+  { section: 'models', label: 'Providers', terms: 'api key openai deepseek anthropic gemini ollama lm studio' },
   { section: 'agents', label: 'Default access', terms: 'permission read-only workspace-write auto 审批' },
   { section: 'agents', label: 'Default working directory', terms: 'workspace folder cwd 路径' },
   { section: 'agents', label: 'Max tool steps per turn', terms: 'maxToolSteps steps 步数' },

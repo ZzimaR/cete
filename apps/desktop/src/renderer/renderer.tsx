@@ -1,3 +1,5 @@
+import { planFor } from '@cete/contracts/plans.ts'
+import { registerPlan } from '@cete/contracts/providers.ts'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -23,7 +25,7 @@ if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
 function App({ initial }: { initial: DesktopSettings }) {
   useLocaleRefresh()
   const language = getLocale()
-  const { theme, palette, antigravity } = useWorkbenchPreferences()
+  const { theme, palette } = useWorkbenchPreferences()
   useEffect(() => {
     const syncColorScheme = () => {
       const resolved = theme === 'system'
@@ -36,14 +38,21 @@ function App({ initial }: { initial: DesktopSettings }) {
       if (meta) meta.content = resolved
     }
     syncColorScheme()
-    void host.setAppearance({ language, theme, palette: resolveBuiltInTheme(palette), antigravity })
+    void host.setAppearance({ language, theme, palette: resolveBuiltInTheme(palette) })
     if (theme !== 'system') return
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     media.addEventListener('change', syncColorScheme)
     return () => media.removeEventListener('change', syncColorScheme)
-  }, [language, theme, palette, antigravity])
+  }, [language, theme, palette])
   const [settings, update] = useState(initial)
-  useEffect(() => host.onSettings(update), [])
+  useEffect(() => host.onSettings(value => {
+    for (const item of value.planCatalog ?? []) {
+      const current = planFor(item.id)
+      if (current) Object.assign(current, item)
+      else registerPlan(item)
+    }
+    update(value)
+  }), [])
   const form = useMemo<ConfigPageForm>(() => ({
     state: { value: settings.config, writable: true, status: 'ready' },
     async mutate(ops) {
@@ -60,5 +69,8 @@ function App({ initial }: { initial: DesktopSettings }) {
 }
 
 const root = createRoot(document.getElementById('root')!)
-host.getSettings().then(initial => root.render(<App initial={initial} />)).catch(() =>
+host.getSettings().then(initial => {
+  for (const plan of initial.planCatalog ?? []) registerPlan(plan)
+  root.render(<App initial={initial} />)
+}).catch(() =>
   root.render(<div id="boot">{t("Cete could not load its settings. Restart the app.")}</div>))

@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
 import test, { type TestContext } from 'node:test'
-import { codexUsage } from '../src/plugins/chatgpt/quota.ts'
+import { codexUsage } from '../official/plans/chatgpt/quota.ts'
 
 const executable = resolve('nonexistent-test-codex.exe')
 const frame = (id: number, result: unknown) => JSON.stringify({ id, result }) + '\n'

@@ -158,7 +158,7 @@ test('multi-source local market scans folders, verifies checksums, and persists 
   assert.equal(removed.sources?.[0]?.id, officialMarketSource.id)
 })
 
-test('official market/index.json matches every manifest in market/', () => {
+test('the frozen compatibility catalog still serves older clients', () => {
   const indexPath = join(repoRoot, 'market', 'index.json')
   const rows = JSON.parse(readFileSync(indexPath, 'utf8')) as Array<{ id: string; version: string; sha256: string }>
   assert.ok(rows.length >= 4)

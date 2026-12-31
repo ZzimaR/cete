@@ -1,6 +1,7 @@
-import { ChatGPTAccounts, chatGPTNote, ChatGPTWelcome } from './ChatGPTAccounts.tsx'
-import { AntigravityConnect, antigravityFailureNote } from '../plugins/PlanPlugins.tsx'
-import { updatePreferences } from '../../preferences/workbenchPreferences.ts'
+import { PlanAccounts, planNote, PlanWelcome } from './PlanAccounts.tsx'
+import { LocalConnect } from '../plugins/PlanPlugins.tsx'
+import { accountPlan, activePlans, isPlan, localPlan, planFor, planList } from '@cete/contracts/plans.ts'
+import { planText } from './planText.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
@@ -40,7 +41,7 @@ import type { DesktopState } from '../settings/useDesktopSettings.ts'
 import { useConfigForm } from '../settings/useConfigForm.ts'
 import type { ConfigPageForm } from '../settings/ConfigPage.tsx'
 
-const builtInIds = Object.keys(providers) as BuiltInProviderId[]
+const apiProviders = (Object.keys(providers) as BuiltInProviderId[]).filter(id => !isPlan(id))
 const LONG_LIST = 8
 const SHOWN = 200
 
@@ -103,8 +104,8 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
   const save = (patch: SettingsPatch) => void report(desktop.save(patch))
   const connected = connectedProviders(settings)
   // A saved account can still be selected or signed in after the active account signs out.
-  const listed: ProviderId[] = settings.chatGPT?.accounts.length && !connected.includes('chatgpt')
-    ? [...connected, 'chatgpt'] : connected
+  const listed: ProviderId[] = [...connected, ...planList().map(plan => plan.id)
+    .filter(id => settings.planStates?.[id]?.accounts?.length && !connected.includes(id))]
   const { levels } = describeModel(settings, settings.provider, settings.model)
   const add = () => setDialog({ kind: 'choose' })
   const shown = [open.id, settings.provider].find(id => id && listed.includes(id)) ?? listed[0]
@@ -137,7 +138,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
             return <button key={id} type="button" className="cete_provider_row" aria-current={id === shown || undefined}
               onClick={() => show(id)}>
               <ProviderMark id={id} name={name} url={settings.customProviders.find(item => item.id === id)?.baseUrl} />
-              <span><strong>{name}</strong><small>{id === 'chatgpt' && !settings.chatGPT?.active ? t("No active account")
+              <span><strong>{name}</strong><small>{accountPlan(id) && !settings.planStates?.[id]?.active ? t("No active account")
                 : count === 1 ? t("1 model") : t("{count} models", { count })}
                 {id === settings.provider && ' · ' + t("Default")}</small></span>
             </button>
@@ -149,7 +150,7 @@ export function DesktopModels({ desktop }: { desktop: DesktopState }) {
       </div>}
     </SettingGroup>
     {dialog && <ProviderDialog settings={settings} view={dialog} setView={setDialog} onDone={finish} onClose={() => setDialog(undefined)} />}
-    {!dialog && settings.chatGPT?.active && <ChatGPTWelcome />}
+    {!dialog && activePlans(settings.planStates).map(plan => <PlanWelcome key={plan.id} plan={plan} />)}
   </>
 }
 
@@ -165,10 +166,10 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
 }) {
   const connected = connectedProviders(settings)
   const target = view.kind === 'choose' ? undefined : view.id
+  const plan = planFor(target)
   useEffect(() => {
-    if (target === 'chatgpt' && settings.chatGPT?.models.length) onDone('chatgpt')
-    if (target === 'antigravity' && settings.antigravity?.connected && settings.antigravity.models.length) onDone('antigravity')
-  }, [target, settings.chatGPT, settings.antigravity, onDone])
+    if (plan && settings.planStates?.[plan.id]?.models.length) onDone(plan.id)
+  }, [plan, settings.planStates, onDone])
   const name = view.kind === 'choose' ? t("Add provider")
     : target ? providerName(target, settings.customProviders, settings.pluginHarnesses)
     : view.kind === 'custom' && view.name || t("Custom endpoint")
@@ -180,9 +181,9 @@ function ProviderDialog({ settings, view, setView, onDone, onClose }: {
     </DialogHead>
     <div className="cete_modal_body" key={view.kind + (target ?? '')}>
       {view.kind === 'choose' && <ChooseProvider settings={settings} connected={connected} setView={setView} onPick={onDone} />}
-      {target === 'chatgpt' && <ChatGPTAccounts state={settings.chatGPT} />}
-      {target === 'antigravity' && <AntigravityConnect onConnected={() => onDone('antigravity')} />}
-      {view.kind === 'key' && target !== 'chatgpt' && target !== 'antigravity' && <KeyForm id={view.id} replace={view.replace} onDone={fresh => onDone(view.id, fresh)} />}
+      {plan?.mode === 'account' && <PlanAccounts plan={plan} state={settings.planStates?.[plan.id]} />}
+      {plan?.mode === 'local' && <LocalConnect plan={plan} onConnected={() => onDone(plan.id)} />}
+      {view.kind === 'key' && !plan && <KeyForm id={view.id} replace={view.replace} onDone={fresh => onDone(view.id, fresh)} />}
       {view.kind === 'custom' && <CustomForm view={view} settings={settings} onDone={onDone} />}
     </div>
   </Dialog>
@@ -198,20 +199,25 @@ function ChooseProvider({ settings, connected, setView, onPick }: {
       <span><strong>{name}</strong>{note && <small>{note}</small>}</span>
       {done && <Icon name="check" size={15} />}
     </button>
+  const installed = planList().filter(plan => settings.planStates?.[plan.id])
   const saved = (url: string) => settings.customProviders.find(item => item.baseUrl === url)
   return <>
-    <section className="cete_provider_group">
+    {!!installed.length && <section className="cete_provider_group">
       <h4>{t("Use an account")}</h4>
       <div>
-        {tile('chatgpt', 'ChatGPT', settings.chatGPT?.accounts.length ? t("Manage account") : t("Sign in with the browser and use your plan"),
-          connected.includes('chatgpt'), () => settings.chatGPT?.accounts.length ? onPick('chatgpt') : setView({ kind: 'key', id: 'chatgpt' }))}
-        {tile('antigravity', 'Antigravity', settings.antigravity?.connected ? t("Using local Antigravity") : t("Use the account signed in to your local Antigravity CLI"),
-          connected.includes('antigravity'), () => connected.includes('antigravity') ? onPick('antigravity') : setView({ kind: 'key', id: 'antigravity' }))}
+        {installed.map(plan => {
+          const { id, name } = plan
+          const saved = !!settings.planStates?.[id]?.accounts?.length
+          const done = connected.includes(id)
+          const note = plan.mode === 'account' ? saved ? t("Manage account") : t("Sign in with the browser and use your plan")
+            : planText(plan, done ? 'using' : 'tile')
+          return tile(id, name, note, done, () => saved || done ? onPick(id) : setView({ kind: 'key', id }))
+        })}
       </div>
-    </section>
+    </section>}
     <section className="cete_provider_group">
       <h4>{t("Connect with an API key")}</h4>
-      <div>{builtInIds.filter(id => id !== 'chatgpt' && id !== 'antigravity').map(id => tile(id, providerName(id), '', connected.includes(id),
+      <div>{apiProviders.map(id => tile(id, providerName(id), '', connected.includes(id),
         () => connected.includes(id) ? onPick(id) : setView({ kind: 'key', id })))}</div>
     </section>
     <section className="cete_provider_group">
@@ -263,7 +269,7 @@ function KeyForm({ id, replace, onDone }: { id: BuiltInProviderId; replace?: boo
     {problem && <Notice id={problemId} tone="error"
       actions={untested && <button type="button" className="cete_btn cete_btn_sm" onClick={() => void connect(true)}>{t("Save anyway")}</button>}>{problem}</Notice>}
     <div className="cete_provider_actions">
-      <small>{t("Only sent to {host}", { host: new URL(providers[id].url).host })}</small>
+      <small>{t("Only sent to {host}", { host: new URL(providers[id]!.url).host })}</small>
       <button className="cete_btn cete_btn_primary" disabled={busy}>{busy ? t("Testing…") : replace ? t("Test and replace") : t("Test and connect")}</button>
     </div>
   </form>
@@ -383,9 +389,8 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     setBusy(true)
     try {
       await queue.current
-      if (id === 'antigravity') {
-        await bridge.antigravity({ kind: 'disconnect' })
-        updatePreferences({ antigravity: false })
+      if (localPlan(id)) {
+        await bridge.plan(id, { kind: 'disconnect' })
         if (heir && heirModel) await bridge.saveSettings({ provider: heir, model: heirModel })
       } else if (pluginHarness) {
         await bridge.extensions({ action: 'set-harness', id: pluginHarness.id, enabled: false })
@@ -400,18 +405,20 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
     setBusy(false)
     setLeaving(false)
   }
-  const account = id === 'chatgpt'
-  const ag = id === 'antigravity'
+  const plan = planFor(id)
+  const state = settings.planStates?.[id]
+  const account = plan?.mode === 'account'
+  const local = plan?.mode === 'local'
   const isPlugin = Boolean(pluginHarness)
   return <section className="cete_provider_panel" aria-label={name}>
     <header>
       <ProviderMark id={id} name={name} url={custom?.baseUrl} />
-      <div><strong>{name}</strong><small>{account ? settings.chatGPT?.active ? t("Uses your ChatGPT plan") : t("Manage account")
-        : ag ? t("Uses local Antigravity CLI")
+      <div><strong>{name}</strong><small>{account ? state?.active ? planText(plan, 'uses') : t("Manage account")
+        : local ? planText(plan, 'uses')
         : isPlugin ? t("Plugin ACP model engine")
         : custom ? custom.baseUrl : storage === 'environment' ? t("Using a key from the environment.")
-        : storage === 'session' ? t("The key is kept only until the app exits.") : new URL(providers[isBuiltInProvider(id) ? id : official].url).host}</small></div>
-      {account ? settings.chatGPT?.active && <ManageUsage /> : (ag || isPlugin) ? <MenuButton label={t("Manage connection")}>{() => <>
+        : storage === 'session' ? t("The key is kept only until the app exits.") : new URL(providers[isBuiltInProvider(id) ? id : official]!.url).host}</small></div>
+      {account ? state?.active && <ManageUsage plan={plan} /> : (local || isPlugin) ? <MenuButton label={t("Manage connection")}>{() => <>
         <MenuItem icon="trash" onClick={() => setLeaving(true)}>{isPlugin ? t("Disable engine") : t("Disconnect")}</MenuItem>
       </>}</MenuButton> : <MenuButton label={t("Manage connection")}>{() => <>
         <MenuItem icon="key" onClick={() => setView(custom ? { kind: 'custom', id: custom.id } : { kind: 'key', id: id as BuiltInProviderId, replace: true })}>
@@ -420,14 +427,14 @@ function ProviderPanel({ fresh, onManage, ...props }: PanelProps & { fresh?: boo
       </>}</MenuButton>}
     </header>
     {problem && <Notice tone="error">{problem}</Notice>}
-    {account && <ChatGPTAccounts state={settings.chatGPT} onManage={onManage} />}
-    {ag && !settings.antigravity?.connected && <AntigravityConnect />}
-    {(!account || settings.chatGPT?.active && settings.chatGPT.models.length > 0) && (!ag || settings.antigravity?.connected && settings.antigravity.models.length > 0) &&
-      <ProviderModels key={account ? settings.chatGPT?.active : ag ? 'ag' : isPlugin ? id : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
+    {account && <PlanAccounts plan={plan} state={state} onManage={onManage} />}
+    {local && !state?.connected && <LocalConnect plan={plan} />}
+    {(!plan || !!state?.models.length) &&
+      <ProviderModels key={account ? state?.active : local || isPlugin ? id : undefined} {...props} fresh={fresh} queue={queue} onManage={onManage} />}
     {leaving && <ConfirmDialog busy={busy} title={custom ? t("Delete “{name}”?", { name }) : t("Disconnect “{name}”?", { name })}
       message={(heir && heirModel
         ? t("Agents using it need a new model. The default becomes {model} from {name}.", { name: providerName(heir, settings.customProviders, settings.pluginHarnesses), model: labelOf(settings, heir, heirModel) })
-        : t("Agents using it need a new model.")) + (custom || ag || isPlugin ? '' : ' ' + t("The saved key is deleted too."))}
+        : t("Agents using it need a new model.")) + (custom || local || isPlugin ? '' : ' ' + t("The saved key is deleted too."))}
       confirmLabel={custom ? t("Delete") : t("short::Disconnect")} onConfirm={() => void leave()} onCancel={() => setLeaving(false)} />}
   </section>
 }
@@ -446,8 +453,8 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const listed = settings.providerModels[id] ?? []
   const [first] = useState(ticked)
   /** The account decides which models exist and in which order. */
-  const account = id === 'chatgpt' ? settings.chatGPT : undefined
-  const managedCatalog = Boolean(account || id === 'antigravity' || isPluginProviderId(id))
+  const account = accountPlan(id) ? settings.planStates?.[id] : undefined
+  const managedCatalog = Boolean(account || localPlan(id) || isPluginProviderId(id))
   useEffect(() => { if (managedCatalog) setTicked(settings.enabledModels[id] ?? []) }, [managedCatalog && listed.join('\n')])
 
   // Ticked models start on top. The order then stays put while ticking.
@@ -487,16 +494,16 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
     setNotice('')
     if (account?.active) {
       onManage()
-      const result = await bridge.chatGPT({ kind: 'select', client: account.active }).catch(() => 'error' as const)
+      const result = await bridge.plan(id, { kind: 'select', client: account.active }).catch(() => 'error' as const)
       if (!alive.current) return
       setBusy(false)
-      return setNotice(result === 'ok' ? t("Models updated.") : chatGPTNote(result))
+      return setNotice(result === 'ok' ? t("Models updated.") : planNote(planFor(id), result))
     }
-    if (id === 'antigravity') {
-      const result = await bridge.antigravity({ kind: 'refresh' }).catch(() => ({ status: 'failed' as const }))
+    if (localPlan(id)) {
+      const result = await bridge.plan(id, { kind: 'refresh' }).catch(() => 'failed' as const)
       if (!alive.current) return
       setBusy(false)
-      return setNotice(result.status === 'ok' ? t("Models updated.") : antigravityFailureNote(result.status))
+      return setNotice(result === 'ok' ? t("Models updated.") : planNote(planFor(id), result))
     }
     if (isPluginProviderId(id)) {
       const harnessId = harnessIdOf(id)

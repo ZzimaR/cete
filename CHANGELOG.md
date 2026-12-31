@@ -6,9 +6,11 @@
 
 ### 简体中文
 
+- [cete-plugins](https://github.com/ZzimaR/cete-plugins) 独立提供 ChatGPT 和 Antigravity 插件。桌面安装包不再包含这两个插件。在「插件 → 插件市场」下载安装签名包，安装后读取已有账号和连接。插件自带登录、模型、用量和图标动画，断开或退出全部账号后可卸载。新增界面 SDK，支持沙箱页面、侧栏、弹窗和纯界面插件。市场新增 DeepWiki、Microsoft Learn、只读 GitHub 和只读 Linear 模板。模板更新按安装来源匹配。
+
 - 自动改文件模式下，常见的 `rg`、`grep`、`Select-String` 和部分 `git grep` 搜索直接返回结果。修正只读目录影响联网审批的问题，扩大敏感文件保护范围，并收紧外部助手的授权判断。
 - 总管统筹模式下，开头只点名总管时由本人处理，明确要求派工时仍可分工。会话菜单可直接选颜色，输入框下方只保留上下文和草稿用量。从收件箱返回时恢复网页面板和浏览历史。
-- Windows 便携版不再接管安装版的快捷方式。
+- Windows 便携版不再接管安装版的快捷方式。无法定位开始菜单时跳过快捷方式修复，应用仍可启动。
 
 - 单聊和群聊都可以在同一个会话里设置主目录，添加只读或可修改的文件夹。输入 @ 可为本条消息指定目录。回复中也能调整目录和权限，本地智能体下一步会读取新设置。文件变更和撤销按所属目录区分。
 - 完成提示音默认使用「珍珠落水」，可在「设置 → 通知与声音」试听和选择全部五款音效，包括原版气泡音。
@@ -135,9 +137,11 @@
 
 ### English
 
+- [cete-plugins](https://github.com/ZzimaR/cete-plugins) provides separate ChatGPT and Antigravity packages. Desktop no longer bundles them. Download signed packages in Plugins → Marketplace to restore existing accounts and connections. The new UI SDK supports sandboxed pages, panels, dialogs and view-only plugins. Packages supply sign-in, models, usage and animated icons. Disconnect or sign out of all accounts to uninstall. The market adds DeepWiki, Microsoft Learn, read-only GitHub and read-only Linear templates. Template updates follow the installation source.
+
 - Auto-edit answers common `rg`, `grep`, `Select-String` and some `git grep` searches directly. Read-only folders no longer change web approvals. More sensitive files are protected and external agent requests are checked more strictly.
 - In coordinator mode, address only the lead at the start of a message for a direct response, or explicitly ask for delegation. Pick colors directly in the session menu. Only context and draft usage stay below the composer. Returning from the Inbox restores the browser panel and its history.
-- On Windows, portable builds preserve the installed app’s shortcut.
+- On Windows, portable builds preserve the installed app’s shortcut. Cete skips shortcut repair when the Start menu location is unavailable so startup can continue.
 
 - Set a primary folder and add read-only or editable folders to a room or direct chat session. Type @ to target a folder for one message. Change folders and permissions during a reply and local agents pick them up at the next step. File changes and undo distinguish files by folder.
 - Pearl drop is the default completion sound. Preview and choose from all five sounds, including the original bubbles, in Settings → Notifications & sound.

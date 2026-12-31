@@ -1,3 +1,4 @@
+import { isPlan } from '@cete/contracts/plans.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
 import { compactChoices, describeModel, windowRange, type ModelOptions } from '@cete/contracts/model-options.ts'
@@ -85,7 +86,7 @@ export function ModelTuning({ id, model, label, settings, offered, onSave, onDef
             [level, t("{from} to {to}", { from: effortNames.low, to: effortNames[level] })] as const)]}
           onChange={range => void change({ levels: range || undefined })} />}
       </div>
-      {id !== 'chatgpt' && id !== 'antigravity' && !isPluginProviderId(id) && <ModelPrice model={id + '/' + model} />}
+      {!isPlan(id) && !isPluginProviderId(id) && <ModelPrice model={id + '/' + model} />}
     </div>
     <div className="cete_modal_foot">
       <button type="button" className="cete_text_action" disabled={!Object.keys(own).length} onClick={() => { latestOwn.current = {}; void report(onSave(null)) }}>{t("tuning::Restore defaults")}</button>
