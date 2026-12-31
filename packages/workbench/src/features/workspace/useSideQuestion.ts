@@ -69,7 +69,10 @@ export function useSideQuestion(key: string, refresh: (id: string) => Promise<vo
         else update(turn => advanceReply(turn, event))
       }, signal)
     } catch (err) {
-      if (!signal.aborted) update(() => ({ problem: err instanceof Error ? err.message : String(err) }))
+      if (!signal.aborted) {
+        update(() => ({ problem: err instanceof Error ? err.message : String(err) }))
+        if (!run.runId) setThreadFor(key, prev => ({ ...prev, text: prev.text || question }))
+      }
     } finally {
       runs.current.delete(key)
       update(() => ({ live: false, durationMs: Date.now() - startedAt,

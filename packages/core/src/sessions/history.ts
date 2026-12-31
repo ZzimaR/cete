@@ -78,6 +78,7 @@ export interface HistoryIO {
   revision(): string | undefined
   readMessages(): MessageRecord[]
   range?(after: number, before: number): MessageRecord[] | undefined
+  around?(id: string, maxBefore: number): MessageRecord[] | undefined
   indexedSummary?(): HistorySummary | undefined
   page?(options: HistoryPageOptions): HistoryPage | undefined
   search?(needle: string): MessageRecord[] | undefined
@@ -198,6 +199,8 @@ export class SessionHistory {
   getMessagesAround(messageId: string, maxBefore = 60): MessageRecord[] | undefined {
     const cleanId = String(messageId ?? '').trim()
     if (!cleanId) return undefined
+    const indexed = this.io.around?.(cleanId, Math.max(0, Math.trunc(maxBefore)))
+    if (indexed) return indexed.length ? indexed : undefined
     const all = this.readAllMessages()
     const idx = all.findIndex(m => m.id === cleanId)
     if (idx < 0) return undefined

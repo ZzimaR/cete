@@ -1,7 +1,7 @@
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
-import { resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
+import { checkingRunner, resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
 import { displayTaskObjective, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
@@ -117,10 +117,12 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   }
 
   if (!tasks.length && !recipient) return null
-  const running = tasks.filter(t => t.status === 'running').length
+  const checking = tasks.filter(checkingRunner).length
+  const running = tasks.filter(t => t.status === 'running').length - checking
   const paused = tasks.filter(t => t.status === 'paused').length
-  const waiting = tasks.length - running - paused
+  const waiting = tasks.length - running - paused - checking
   const summary = [
+    checking && t("Checking task status…"),
     running && t("{count} running", { count: running }),
     waiting && t("{count} waiting", { count: waiting }),
     questions.length && t("{count} awaiting answers", { count: questions.length }),
@@ -129,7 +131,7 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   return (
     <div className="cete_bg_tasks_bar" aria-label={t("Background progress")}>
       {tasks.length > 0 && <div className="cete_bg_tasks_head">
-        {tasks.some(t => t.status === 'running') ? <span className="cete_spinner" /> : null}
+        {running > 0 ? <span className="cete_spinner" /> : null}
         <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {t("Background tasks: {count}", { count: tasks.length })} · {summary} <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
         </button>

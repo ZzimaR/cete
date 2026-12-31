@@ -246,7 +246,7 @@ export class AgentTurnRunner {
           const peerBots = toolsAvailable.peers
           if (collabContext && registerTool && toolsAvailable.consult) {
             try {
-              registerTool(defineTool({
+              const removeConsultation = registerTool(defineTool({
                 ...consultationTool(peerBots),
                 timeoutMs: 300_000,
                 output: {
@@ -261,7 +261,8 @@ export class AgentTurnRunner {
                   },
                   render(_args, value) {
                     const v = value as { targetName: string; reply: string }
-                    return [{ type: 'text', text: dmReply(v.targetName, v.reply) }]
+                    const end = collabContext.dmBudget.remaining <= 0 ? '\nNo more consultations are available this run. Finish with the evidence you have.' : ''
+                    return [{ type: 'text', text: dmReply(v.targetName, v.reply) + end }]
                   },
                 },
                 execute: async (args, exec) => {
@@ -273,7 +274,10 @@ export class AgentTurnRunner {
                     cfg,
                     exec.signal,
                     dmCallStack,
-                  )
+                  ).finally(() => {
+                    // Each model step takes a fresh tool snapshot.
+                    if (collabContext.dmBudget.remaining <= 0) removeConsultation()
+                  })
                   const meta: DmMeta = {
                     targetId: dmOut.targetId,
                     targetName: dmOut.targetName,

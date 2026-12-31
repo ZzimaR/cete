@@ -826,6 +826,7 @@ export interface TaskQuestion {
 }
 
 export interface CollabTaskRecord {
+  requestMessageId?: string
   sessionId?: string
   question?: TaskQuestion
   answers?: (TaskQuestion & { answer: string; answeredAtMs: number })[]

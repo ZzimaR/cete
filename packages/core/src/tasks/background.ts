@@ -172,6 +172,7 @@ export class BackgroundTasks {
     const task = this.host.tasks.createTask({
       acceptance: withFirstLineChoices(acceptance, input.firstLineChoices),
       wakeKey: input.wakeKey,
+      requestMessageId: input.requestMessageId,
       verifierId: reviewer ? ROOM_REVIEW : input.verifierId,
       inspectOnly: input.inspectOnly,
       parentTaskId: input.parentTaskId,
@@ -198,7 +199,7 @@ export class BackgroundTasks {
 
   dispatchToMembers(
     target: BotRecord, runId: string, dispatch: 'sequence' | 'parallel',
-    initialSpeakers: BotRecord[], originalTaskContent: string, coordinatorBot?: BotRecord, sessionId?: string,
+    initialSpeakers: BotRecord[], originalTaskContent: string, requestMessageId: string, coordinatorBot?: BotRecord, sessionId?: string,
   ): MessageRecord {
     const dispatched: CollabTaskRecord[] = []
     this.host.tasks.transaction(() => {
@@ -208,7 +209,7 @@ export class BackgroundTasks {
           ownerIdOrName: sp.id,
           deferStart: true,
           chainId: runId,
-          objective: originalTaskContent,
+          objective: originalTaskContent, requestMessageId,
           dependsOnTaskIds: dispatch === 'sequence' && dispatched.length ? [dispatched.at(-1)!.id] : undefined,
           requesterId: 'user',
           requesterName: '用户',

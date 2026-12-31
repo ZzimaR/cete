@@ -722,7 +722,9 @@ export class CeteStore {
   }
 
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
-    return this.withIdleConversation(targetId, () => {
+    // Side questions copy only committed public text under the store lock.
+    // They create a different, read-only session and never write to the running source.
+    const copy = () => {
       let initialized: string | undefined
       try {
         return this.catalog(targetId).branch(sessionId, messageId, input, (source, destination) => {
@@ -733,7 +735,11 @@ export class CeteStore {
         if (initialized) removeHistory(sessionDirectory(this.dir, targetId), initialized)
         throw error
       }
-    })
+    }
+    if (input.permission !== 'read-only') return this.withIdleConversation(targetId, copy)
+    const release = tryClaimConversation(this.dir, targetId)
+    if (!release) throw new CeteError('Conversation is busy.', 'CETE_RUN_ACTIVE')
+    try { return withStoreLock(this.dir, copy) } finally { release() }
   }
 
   setSessionEffort(targetId: string, sessionId: string, effort: string): SessionRecord {

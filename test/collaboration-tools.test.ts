@@ -1,3 +1,4 @@
+import { isCoordinatorAssignment } from '../packages/core/src/collaboration/router.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BotRecord } from '../packages/contracts/src/types.ts'
@@ -73,4 +74,16 @@ test('a direct delegation attempt cannot escape a no-shell turn', () => {
   assert.throws(() => service.executeDelegateAsync(sender, peer.name, 'Fix the sum', {
     conversationId: sender.id, peers: [peer], dmBudget: { remaining: 1 }, noShell: true,
   }), { code: 'CETE_INVALID_ARGS', message: /commands/ })
+})
+
+test('Addressing the lead supports explicit assignments to named teammates without loosening direct work', () => {
+  const lead = bot('lead')
+  const team = [lead, bot('qa-developer'), bot('qa-tester')]
+  const direct = (task: string) => isCoordinatorAssignment('@LEAD ' + task, lead, team)
+  for (const task of ['请明确安排 QA-Developer 负责实现、QA-Tester 审查', '请安排 QA-Developer 和 QA-Tester 完成', '请安排QA-Tester审查', 'Please delegate to QA-Tester']) {
+    assert.equal(direct(task), false, task)
+  }
+  for (const task of ['请安排一次会议', '不要派工给 QA-Developer', '说明“安排 QA-Tester 审查”的意思', 'Do not delegate this', '修复 QA-Tester 报告的问题']) {
+    assert.equal(direct(task), true, task)
+  }
 })
