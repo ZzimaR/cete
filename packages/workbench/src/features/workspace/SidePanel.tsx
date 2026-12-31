@@ -33,7 +33,7 @@ function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Reco
 }
 
 /** The conversation and the panel beside it: files, terminals, pages and everything else about the work. */
-export function SidePanel({ children, sessionId, target, view, panel, counts = {}, content }: {
+export function SidePanel({ children, sessionId, target, view, panel, prepare, counts = {}, content }: {
   target: string
   sessionId?: string
   /** Changes when another conversation or page is shown. */
@@ -41,6 +41,7 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
   panel: Inspector
   counts?: Partial<Record<Section, number>>
   children: ReactNode
+  prepare?: ReactNode
   content: ReactNode
 }) {
   const { tabs, current, section, wide } = panel
@@ -163,9 +164,9 @@ export function SidePanel({ children, sessionId, target, view, panel, counts = {
         </header>
         <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>
           {section === 'list' && <SectionList panel={panel} counts={counts} />}
-          <div className="cete_inspector_content" hidden={section === 'list' || (current && isPane(current))}>{content}</div>
+          <div className="cete_inspector_content" hidden={section === 'list' || (current && isPane(current))}>{prepare && (section === 'files' || section === 'review') ? prepare : content}</div>
           {tabs.filter(isPane).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={tab !== current}>
-            {tab.section === 'terminal' ? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
+            {tab.section === 'terminal' ? prepare ?? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
               : tab.section === 'browser' ? <BrowserPane url={tab.url} active={tab === current} onPage={page => panel.update(tab.id, page)} />
               : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
               : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}

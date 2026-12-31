@@ -118,10 +118,11 @@ export function ProjectDrawer({
   useEffect(() => {
     const request = new AbortController()
     setWorkspace(undefined)
+    if (bound && !sessionId) return
     void ceteApi.listWorkspaceFiles(room.id, request.signal, false, sessionId)
       .then(setWorkspace, () => { if (!request.signal.aborted) setWorkspace(null) })
     return () => request.abort()
-  }, [room.id, sessionId, room.cwd, extraCwdsKey])
+  }, [room.id, sessionId, room.cwd, extraCwdsKey, bound])
 
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
@@ -232,7 +233,7 @@ export function ProjectDrawer({
                   setFolders({ cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
                 }}
               >
-                {bound ? t("Session project") : (workspace?.isCustomCwd ? t("Change directory") : t("Link directory"))}
+                {bound ? t("Working folder") : (workspace?.isCustomCwd ? t("Change directory") : t("Link directory"))}
               </button>}
             </div>
           </div>
@@ -256,7 +257,8 @@ export function ProjectDrawer({
                 </div>
               </div>
             </form>
-          ) : dirs.length ? dirs.map(dir => {
+          ) : bound && !sessionId ? <div className="cete_proj_drawer_path"><code>{session?.project?.cwd || t("Managed workspace")}</code></div>
+            : dirs.length ? dirs.map(dir => {
             const problem = folderProblem(dir)
             const copied = copyNotice?.path === dir.workspaceDir ? copyNotice.ok ? t("Copied") : t("Copy failed") : t("Copy path")
             return <React.Fragment key={dir.workspaceDir}>

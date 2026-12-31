@@ -25,7 +25,7 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
 }) {
   // A single project needs no heading. The conversation itself names its folder.
   const headed = groups.length > 1
-  const folders = groups.map(group => group.cwd)
+  const folders = groups.flatMap(group => group.shown.map(row => row.project?.cwd ?? group.cwd))
   return groups.map(group => {
     const folded = headed && Boolean(group.cwd) && isFolded(group.key)
     const name = projectName(group.cwd, folders)
@@ -41,23 +41,29 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
           <Icon name="plus" size={13} />
         </button>
       </div>}
-      {!folded && group.shown.map(row => <div key={row.id} className="cete_session_wrap">
-        <button type="button" {...bindings(row)} className="cete_session_row cete_tree_session"
-          aria-current={row.id === current} title={[titleFor(row), group.cwd].filter(Boolean).join('\n')} onClick={() => open(row)}>
-          <span className="cete_tree_session_text">
-            <span>{titleFor(row)}</span>
-            {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
-          </span>
-          <SessionMarks row={row} />
-          {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
-          {mark(row, 12)}
-          <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
-        </button>
-        <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
-          onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
-          <Icon name="more" size={13} />
-        </button>
-      </div>)}
+      {!folded && group.shown.map(row => {
+        const path = row.project?.cwd ?? group.cwd
+        return <div key={row.id} className="cete_session_wrap">
+          <button type="button" {...bindings(row)} className="cete_session_row cete_tree_session"
+            aria-current={row.id === current} title={[titleFor(row), path].filter(Boolean).join('\n')} onClick={() => open(row)}>
+            <span className="cete_tree_session_text">
+              <span>{titleFor(row)}</span>
+              {preview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}
+            </span>
+            {!headed && path && <span className="cete_session_folder" title={path}>
+              <Icon name="folder" size={12} /><bdi>{projectName(path, folders)}</bdi>
+            </span>}
+            <SessionMarks row={row} />
+            {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
+            {mark(row, 12)}
+            <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
+          </button>
+          <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
+            onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
+            <Icon name="more" size={13} />
+          </button>
+        </div>
+      })}
     </div>
   })
 }

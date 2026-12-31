@@ -1,23 +1,10 @@
 import type { GoalRecord, GoalStep } from '@cete/contracts/goals.ts'
-import type { Language } from '@cete/contracts/language.ts'
 import { studioCatalog, studioWorkflows, type SourceRecord, type StudioKind, type StudioSnapshot } from '@cete/contracts/studios.ts'
-import type { TeamDraft } from '@cete/contracts/types.ts'
 
 // Keep the original catalog response, including its stage tuples.
 export const studios = {
   research: { ...studioCatalog.research.zh, stages: studioWorkflows.research },
   analysis: { ...studioCatalog.analysis.zh, stages: studioWorkflows.analysis },
-}
-
-export function studioDraft(template: StudioKind, name: string, language: Language): TeamDraft {
-  const spec = studioCatalog[template][language]
-  return { name, description: spec.description, roles: spec.roles.map(([role, description], index) => {
-    const [title, responsibility] = studioCatalog[template].en.roles[index]!
-    return {
-      name: role, description, mode: 'chat',
-      systemPrompt: `You are the ${title}. ${responsibility} Follow the current stage. When assigned a verdict, return only that verdict and its basis.`,
-    }
-  }) }
 }
 
 export function studioSteps(template: StudioKind, ids: string[]): GoalStep[] {

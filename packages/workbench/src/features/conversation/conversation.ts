@@ -28,7 +28,7 @@ const EMPTY_HISTORY: MessageRecord[] = []
 
 export function useConversationDraft(selectedId: string, setBannerError: (error: string) => void) {
   const [composerText, setComposerText, draftTexts, setTextForId] = useConversationState(selectedId, '')
-  const [pendingAtts, setPendingAtts, attachmentsById] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
+  const [pendingAtts, setPendingAtts, attachmentsById, setAttachmentsForId] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
   const uploadTargets = useRef(new Set<string>())
   const [uploading, setUploading] = useConversationState(selectedId, false)
   const uploadFiles = async (files: FileList | File[]) => {
@@ -49,7 +49,13 @@ export function useConversationDraft(selectedId: string, setBannerError: (error:
     }
   }
 
-  return { composerText, setComposerText, draftTexts, setTextForId, attachmentsById, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
+  const moveDraft = (next: string) => {
+    setTextForId(next, composerText)
+    setAttachmentsForId(next, pendingAtts)
+    setComposerText('')
+    setPendingAtts(EMPTY_ATTACHMENTS)
+  }
+  return { moveDraft, composerText, setComposerText, draftTexts, setTextForId, attachmentsById, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
 }
 
 export function useConversationHistory(sessionKey: string, scrollRef: React.RefObject<HTMLDivElement | null>, setAtBottom: (value: boolean) => void, visible: boolean, targetId: string, sessionId?: string, isDraft = false) {

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SEA_CREATURE_PRESETS } from '../packages/contracts/src/avatars.ts'
 import { ROLE_TEMPLATES } from '../packages/contracts/src/roles.ts'
+import { studioCatalog, studioDraft } from '../packages/contracts/src/studios.ts'
+import { teamAliases } from '../packages/contracts/src/teams.ts'
 import { installLocaleBridge, t } from '../packages/workbench/src/i18n/index.ts'
 import { categories, makeRole, makeTeam, specialties, teams } from '../packages/workbench/src/features/teams/role-library.ts'
 
@@ -10,7 +12,11 @@ test('Every role library category has usable individual and team templates', () 
   assert.equal(new Set(teams.map(item => item.id)).size, teams.length)
   for (const category of categories) {
     assert.ok(ROLE_TEMPLATES.some(item => specialties[item.id].category === category.id), category.id)
-    assert.ok(teams.some(team => team.category === category.id), category.id)
+    if (category.id === 'research') {
+      assert.deepEqual(Object.keys(studioCatalog).sort(), ['analysis', 'research'])
+    } else {
+      assert.equal(teams.filter(team => team.category === category.id).length, category.id === 'daily' ? 2 : 1)
+    }
   }
   for (const team of teams) {
     const draft = makeTeam(team)
@@ -67,9 +73,24 @@ test('Changing locale translates the draft itself without mutating existing role
   assert.deepEqual(makeRole('video-editor'), original)
 })
 
+test('Consolidated teams preserve bilingual names and keep studio examples out of saved rooms', () => {
+  const off = installLocaleBridge({ getLocale: () => 'en', subscribe: () => () => {} })
+  try {
+    for (const aliases of Object.values(teamAliases)) {
+      for (const [zh, en] of Object.entries(aliases)) assert.equal(t(zh), en)
+    }
+    for (const kind of ['research', 'analysis'] as const) {
+      for (const lang of ['zh', 'en'] as const) {
+        const { example } = studioCatalog[kind][lang]
+        assert.ok(example && !JSON.stringify(studioDraft(kind, lang)).includes(example))
+      }
+    }
+  } finally { off() }
+})
+
 test('Guided checks run chat roles in order and keep examples out of long-term instructions', () => {
   const guided = teams.filter(team => 'example' in team)
-  assert.deepEqual(guided.map(team => team.id).sort(), ['evidence-check', 'logic-challenge', 'metric-check'])
+  assert.deepEqual(guided.map(team => team.id).sort(), ['logic-challenge'])
   for (const team of guided) {
     const draft = makeTeam(team)
     assert.equal(draft.roomMode, 'once')

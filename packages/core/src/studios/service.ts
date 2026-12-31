@@ -1,11 +1,11 @@
 import { strToU8, zipSync } from 'fflate'
-import { studioCatalog, studioWorkflows, type StudioInput, type StudioSnapshot } from '@cete/contracts/studios.ts'
+import { studioCatalog, studioDraft, studioWorkflows, type StudioInput, type StudioSnapshot } from '@cete/contracts/studios.ts'
 import type { BotRecord } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { bounded, goalText, requireGoal } from '../tasks/goal-plan.ts'
 import { analyze, csv, escapeHtml } from './analysis.ts'
 import { readSources } from './sources.ts'
-import { readableEvidence, studioDraft, studioSteps } from './templates.ts'
+import { readableEvidence, studioSteps } from './templates.ts'
 
 export async function startStudio(runtime: CeteRuntime, input: StudioInput, signal: AbortSignal) {
   const template = input.template
@@ -64,7 +64,7 @@ export async function startStudio(runtime: CeteRuntime, input: StudioInput, sign
   requireGoal(!runtime.isDisposed, '工作室已关闭，请重新打开。')
   if (!room) {
     const name = input.name === undefined ? spec.name : goalText(input.name, 60)
-    room = store.saveTeamDraft(studioDraft(template, name, language), { numberDuplicates: true }).at(-1)!
+    room = store.saveTeamDraft(studioDraft(template, language, { name }), { numberDuplicates: true }).at(-1)!
   } else {
     // A search or PDF extraction can outlive a roster edit. Never send the evidence to a replacement member.
     const current = store.getBot(room.id)

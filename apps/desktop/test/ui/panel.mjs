@@ -42,6 +42,12 @@ try {
 
   const toggle = page.locator('.cete_activity_toggle')
   const panel = page.locator('.cete_file_preview')
+  const checkTitleBar = async () => {
+    if (process.platform === 'darwin') return
+    const gap = await panel.locator('.cete_preview_bar > .cete_icon_btn').last()
+      .evaluate(button => innerWidth - button.getBoundingClientRect().right)
+    assert.ok(gap >= 138, 'Panel controls overlap the native window buttons, gap: ' + gap)
+  }
   const row = id => panel.locator(`.cete_panel_list [data-section=${id}]`)
   const tabs = panel.getByRole('tab')
   const selected = panel.locator('[role=tab][aria-selected=true]')
@@ -52,7 +58,12 @@ try {
   await toggle.click()
   await row('terminal').waitFor()
   assert.equal(await tabs.count(), 0)
+  await checkTitleBar()
   await shot('list')
+  const expand = panel.locator('.cete_file_expand')
+  await expand.click()
+  await checkTitleBar()
+  await expand.click()
 
   // A shell in the folder of the agent.
   await row('terminal').click()
@@ -158,6 +169,7 @@ try {
     })
     assert.ok(box.sameTop && box.sameHeight, JSON.stringify(box))
     if (box.space <= 790) assert.ok(box.full && box.hidden, JSON.stringify(box))
+    await checkTitleBar()
     await shot('narrow-' + width)
   }
   while (await tabs.count()) { await selected.focus(); await page.keyboard.press('Delete') }

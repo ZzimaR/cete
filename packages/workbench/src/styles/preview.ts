@@ -87,7 +87,7 @@ export const previewStyles = `
 .cete_preview_tabs .cete_icon_btn { position: absolute; right: 4px; width: 18px; height: 18px; border-radius: 6px; opacity: 0; }
 .cete_preview_tabs > :is(:hover, :focus-within, [data-selected=true]) .cete_icon_btn { opacity: 1; }
 .cete_shell .cete_preview_tabs button:focus-visible { outline-offset: -2px; }
-.cete_panel_title { padding-inline: 8px; color: var(--cete-fg); font-size: 14px; font-weight: 600; }
+.cete_panel_title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 8px; color: var(--cete-fg); font-size: 14px; font-weight: 600; }
 .cete_panel_space { flex: 1; min-width: 12px; }
 .cete_panel_body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 /* What the panel can show. */

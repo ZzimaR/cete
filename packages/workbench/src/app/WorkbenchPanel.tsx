@@ -47,6 +47,7 @@ import { ConsultationCard, useConsultations } from '../features/conversation/Con
 import { BackgroundTasks, useConversationTasks } from '../features/tasks/BackgroundTasks.tsx'
 import { TasksInboxPanel } from '../features/tasks/TasksInboxPanel.tsx'
 import { SidePanel } from '../features/workspace/SidePanel.tsx'
+import { SessionFolders } from '../features/workspace/ProjectPicker.tsx'
 import { ProjectDrawer } from '../features/workspace/ProjectDrawer.tsx'
 import { attentionIndicators } from '../features/attention/indicators.ts'
 import { playChime } from '../features/attention/chime.ts'
@@ -112,11 +113,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const expandedReplies = useExpandedReplies()
   const [arrangement, setArrangement, , arrangeFor] = useConversationState<Arrangement>(sessionState.key, DEFAULT_ARRANGEMENT)
   const [hostTools, setHostTools] = useState(false)
-  const [selectedSkillIds, setSelectedSkillIds] = useConversationState(sessionState.key, EMPTY_SKILLS)
+  const [selectedSkillIds, setSelectedSkillIds, , setSkillsFor] = useConversationState(sessionState.key, EMPTY_SKILLS)
   const [saveMemoryTarget, setSaveMemoryTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const [saveSkillTarget, setSaveSkillTarget] = useState<{ messageId?: string; text: string } | null>(null)
   const shell = useRef<HTMLDivElement>(null)
-  const panel = useInspector(sessionState.key, selectedBot?.kind === 'room')
+  const draftFolder = sessionState.active?.folderId
+  const panel = useInspector(sessionState.key + (draftFolder === undefined ? '' : '/' + draftFolder), selectedBot?.kind === 'room')
   const side = useSideQuestion(sessionState.key, sessionState.refresh)
   const { narrow, covered, sidebarOpen, setSidebarOpen } = usePaneLayout(shell, panel.layout)
   const botTab = panel.section === 'activity' ? 'activity' : 'messages'
@@ -193,9 +195,28 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const { messages, historyReady, historyError, loadingEarlier, scrollAnchor, loadMessages,
     resetHistory, setHistoryRefresh, setComposerText, sending, run, runs, relayQueue, drafts, bannerError,
     setBannerError, stopping } = conversation
-  const sessions = { ...sessionState, sorted: visibleSessions(sessionState, id =>
-    Boolean(conversation.draftTexts.get(id)?.trim() || conversation.attachmentsById.get(id)?.length ||
-      conversation.uploadTargets.current.has(id))) }
+  const emptyOriginal = sessionState.active?.legacy && !sessionState.active.messageCount && historyReady && !messages.length && !sending
+  const sessions = {
+    ...sessionState,
+    switching: sessionState.switching || conversation.uploading,
+    openProject: async (path?: string) => {
+      if (conversation.uploadTargets.current.has(sessionState.key)) return
+      const next = await sessionState.openProject(path)
+      if (emptyOriginal && next) {
+        conversation.moveDraft(next)
+        arrangeFor(next, arrangement)
+        setSkillsFor(next, selectedSkillIds)
+        setArrangement(DEFAULT_ARRANGEMENT)
+        setSelectedSkillIds(EMPTY_SKILLS)
+      }
+      if (next) focusDraft.current = next
+      else if (selectedIdRef.current === selectedId) requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }))
+      return next
+    },
+    sorted: visibleSessions(sessionState, id =>
+      Boolean(conversation.draftTexts.get(id)?.trim() || conversation.attachmentsById.get(id)?.length ||
+        conversation.uploadTargets.current.has(id))),
+  }
   const startPlan = async () => {
     try {
       await sessions.setPlanMode(false)
@@ -238,8 +259,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const startSession = (target: string, text?: string, source?: string | null) => {
     if (!selectItem(target)) return
     // A handoff starts clean. Only the explicitly selected text crosses targets.
-    const draftKey = sessions.start(target, text ? 'clean' : undefined,
-      source ?? (source !== null && target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined))
+    const draftKey = sessions.start(target, text ? 'clean' : undefined, text ? null : source)
     if (text) conversation.setTextForId(draftKey, text)
     setHandoff(false)
     focusDraft.current = draftKey
@@ -464,6 +484,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }
   const disconnected = needsCredential || modelsUnavailable(status)
   const roomEmpty = selectedBot?.kind === 'room' && roomMembers.length < 2
+  const showFolders = (sessions.active?.draft && !sessions.active.confirmedId) ||
+    (emptyOriginal && !showWelcome && !disconnected && !roomEmpty && !archived)
   const connected = () => {
     setBannerError('')
     void refreshAll()
@@ -536,10 +558,15 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {!narrow && <SidebarResize split={!!panel.section} />}
 
       {/* ── Main ── */}
-      <SidePanel target={selectedId} sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} panel={panel}
+      <SidePanel target={selectedId} sessionId={sessions.workspaceId} view={mainView + sessions.key} panel={panel}
+        prepare={sessions.prepareWorkspace && <div className="cete_hero">
+          <div className="cete_hero_desc">{sessions.active?.project?.cwd || t("Managed workspace")}</div>
+          <button type="button" className="cete_btn" disabled={sessions.pending || sessions.missingFolder || sessions.switching}
+            onClick={() => void sessions.prepareWorkspace?.().catch(e => setBannerError(String(e)))}>{t("Start session in this folder")}</button>
+        </div>}
         counts={{ activity: activeTeamActivity?.total }}
         content={selectedBot && <>
-          {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
+          {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.workspaceId} bound={!!sessions.active?.project}
             session={sessions.active} onConfigureSession={sessions.configure}
             key={sessions.key}
             focus={taskFocus}
@@ -745,8 +772,13 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               </div>
             ) : messages.length === 0 && !sending ? roomGoal ? null : (
               <div className="cete_hero">
-                <WelcomeTide calm={!showWelcome}>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, showWelcome)}</WelcomeTide>
-                <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("Welcome to Cete") : t("What would you like to do today?")}</div>
+                {showFolders ? <>
+                  <div className="cete_session_heading">{avatarFor(selectedBot, 36)}{selectedName}</div>
+                  <SessionFolders key={sessions.key} bot={selectedBot} sessions={sessions} />
+                </> : <>
+                  <WelcomeTide calm={!showWelcome}>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, showWelcome)}</WelcomeTide>
+                  <div className="cete_hero_title">{!showWelcome ? selectedName : disconnected ? t("Welcome to Cete") : t("What would you like to do today?")}</div>
+                </>}
                 {!disconnected && sessions.active?.draft && <div className="cete_session_modes">
                   <Tabs kind="choice" label={t("Session mode")} value={sessions.active.contextMode ?? 'standard'} onChange={sessions.setMode}
                     disabled={sessions.pending || Boolean(sessions.active.confirmedId)}
@@ -754,7 +786,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                   <small>{sessions.active.contextMode === 'clean'
                     ? t("Start without past messages or long-term memory. The working directory is still shared.") : t("Start without past messages. Permitted long-term memories remain available.")}</small>
                 </div>}
-                {!disconnected && <div className="cete_hero_desc">
+                {!disconnected && !sessions.active?.draft && <div className="cete_hero_desc">
                   {showWelcome ? t("Tell me your goal or pick a task to start.") : selectedDescription || (selectedBot.kind === 'room'
                     ? t("Message everyone or click a member to mention them.")
                     : (selectedBot.mode === 'agent' ? t("Agents use files and tools within their permissions. Change them under Files and access on the agent page.") : t("Chat can review material and make suggestions. Choose Agent when files need editing.")))}
@@ -857,7 +889,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             <RunningCommands commands={attention.commands.filter(item => item.targetId === selectedId &&
               (item.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)))} stop={attention.stopCommand} />
             <DeliveryQueue conversation={conversation} />
-            <fieldset className="cete_compose_scope" disabled={sessions.pending}>
+            <fieldset className="cete_compose_scope" disabled={sessions.pending || sessionState.switching}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}
               onMissingKey={() => setKeyPrompt(sessions.key)}

@@ -1,17 +1,28 @@
+import type { SEA_CREATURE_PRESETS } from './avatars.ts'
 import type { Language } from './language.ts'
+import type { TeamDraft } from './types.ts'
 import type { GoalInput } from './goals.ts'
 
 export type StudioKind = 'research' | 'analysis'
+
+// Member order is shared by both locales and the guided workflow.
+export const studioAvatars = {
+  research: ['blue-whale', 'narwhal', 'octopus', 'jellyfish', 'orca'],
+  analysis: ['sperm-whale', 'dolphin', 'pufferfish'],
+} as const satisfies Record<StudioKind, readonly (keyof typeof SEA_CREATURE_PRESETS)[]>
+
 interface StudioProfile {
   name: string
   description: string
+  example: string
   roles: [name: string, responsibility: string][]
 }
 
 export const studioCatalog: Record<StudioKind, Record<Language, StudioProfile>> = {
   research: {
     zh: {
-      name: '科研工作室', description: '核对文献，写出有据可查的报告并规划后续实验。',
+      name: '科研工作室', description: '核查文献、比较证据、设计实验',
+      example: '请核查这句论文草稿“新界面能让所有人更快完成任务”。材料 A 为自选调查，新版 30/50 人完成，旧版 20/40 人完成。B 是 A 的新闻稿。C 为独立试点，新版 12/30 人完成，旧版 15/30 人完成。先列证据，再给带编号的修订稿。',
       roles: [
         ['研究负责人', '聚焦可回答的问题与决策，明确证据边界和可推翻结论的条件。'],
         ['文献研究员', '核对出处、研究对象和材料覆盖范围，识别重复来源和不适用的结论。'],
@@ -21,7 +32,8 @@ export const studioCatalog: Record<StudioKind, Record<Language, StudioProfile>> 
       ],
     },
     en: {
-      name: 'Research Studio', description: 'Review sources and plan experiments in a cited report.',
+      name: 'Research Studio', description: 'Check sources, compare evidence and plan experiments.',
+      example: 'Check this draft claim: “The new interface helps everyone finish faster.” In self-selected survey A, 30/50 people finished with the new version and 20/40 with the old one. B is a press release about A. In separate pilot C, 12/30 finished with the new version and 15/30 with the old one. List the evidence, then revise the claim with source IDs.',
       roles: [
         ['Research Lead', 'Frame an answerable question, define the decision and state what would overturn the conclusion.'],
         ['Literature Scout', 'Check provenance, populations and coverage. Flag duplicate sources and findings that do not apply.'],
@@ -33,22 +45,42 @@ export const studioCatalog: Record<StudioKind, Record<Language, StudioProfile>> 
   },
   analysis: {
     zh: {
-      name: '数据分析工作室', description: '从原始表格到可复算的统计、图表与行动建议。',
+      name: '数据分析工作室', description: '清理表格、复算指标、解读图表',
+      example: '帮我查这份订单表的客单价。每行是订单号、状态、金额（元）。A 已付 120，B 已付 80，B 已付 80，C 退款 60，D 已付但金额缺失，E 已付 0。按唯一已付订单计算，缺失不补零。先查异常，再复算并说明能否给出全量结果。',
       roles: [
         ['分析负责人', '确认问题、度量、可比范围，写清可据此作出的决策。'],
-        ['数据分析员', '检查完整行、异常值和成对差异，解释图表与统计摘要。'],
+        ['数据分析员', '检查重复、缺失、零值和异常行，解释纳入规则及其对结果的影响。'],
         ['统计复核员', '核对计算、分母、选择偏差与因果假设，提出验证办法。'],
       ],
     },
     en: {
-      name: 'Data Analysis Studio', description: 'Turn a table into reproducible statistics, a chart and recommendations.',
+      name: 'Data Analysis Studio', description: 'Clean tables, verify metrics and explain trends with charts.',
+      example: 'Check the average order value. Rows show order ID, status and amount in yuan. A paid 120, B paid 80, B paid 80, C refunded 60, D paid with amount missing, E paid 0. Count unique paid orders, without filling missing amounts with zero. Check anomalies, recalculate and explain whether the overall average is known.',
       roles: [
         ['Analysis Lead', 'Define the question, metrics and scope of comparison. Explain which decisions the data can support.'],
-        ['Data Analyst', 'Inspect complete rows, outliers and paired differences. Explain the chart and summary statistics.'],
+        ['Data Analyst', 'Check for duplicates, missing values, zeros and outliers. Explain which rows count and how they affect the results.'],
         ['Stats Reviewer', 'Verify calculations, denominators, selection bias and causal assumptions. Suggest ways to test the findings.'],
       ],
     },
   },
+}
+
+// Only guided reports run a fixed plan with chat-only members.
+export function studioDraft(template: StudioKind, language: Language, report?: { name: string }): TeamDraft {
+  const spec = studioCatalog[template][language]
+  return {
+    name: report?.name ?? spec.name,
+    description: spec.description,
+    ...(!report && { roomMode: 'coordinator' as const }),
+    roles: spec.roles.map(([role, description], index) => {
+      const [title, responsibility] = studioCatalog[template].en.roles[index]!
+      return {
+        name: role, description, avatarPreset: studioAvatars[template][index]!, mode: report ? 'chat' : 'agent',
+        systemPrompt: `You are the ${title}. ${responsibility}` +
+          (report ? ' Follow the current stage. When assigned a verdict, return only that verdict and its basis.' : ''),
+      }
+    }),
+  }
 }
 
 type Stage = [file: string, owner: number, reviewer: number, instruction: string, criterion: string]
