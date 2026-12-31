@@ -199,7 +199,7 @@ export class Preferences {
   planStates?: () => DesktopSettings['planStates']
   pluginHarnesses?: () => PluginHarnessState[]
 
-  constructor(dir: string, environmentKey?: string) {
+  constructor(dir: string, environmentKey?: string, planInstalled: (id: string) => boolean = isPlan) {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
     if (!existsSync(this.file)) {
@@ -230,8 +230,9 @@ export class Preferences {
         if (profile && /^[a-z][a-z0-9_]{0,31}$/.test(id) && !Object.hasOwn(Object.prototype, id) &&
             !allIds.includes(id as ProviderId)) this.dormant.set(id, profile)
       }
+      const selected = saved.provider ?? official
       for (const id of allIds) {
-        const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
+        const profile = saved.profiles?.[id] ?? (id === official && selected === official ? saved as Profile : undefined)
         if (!profile || !validModel(id, profile.model)) continue
         this.restoreProfile(id, profile)
         const { encryptedKey } = profile
@@ -244,10 +245,16 @@ export class Preferences {
       // Older profiles kept a single DeepSeek preference even when another provider was active.
       const deepSeek = this.stored.profiles[official]
       if (deepSeek && !deepSeek.reasoningEffort) deepSeek.reasoningEffort = saved.reasoningEffort
-      const safeSavedProvider = isProvider(saved.provider, this.stored.customProviders, savedPluginIds.map(id => ({ id: id.slice('plugin:'.length) })))
-        ? saved.provider : official
-      apply(this.stored, { ...saved, provider: safeSavedProvider, reasoningEffort: undefined }, undefined,
-        savedPluginIds.map(id => ({ id: id.slice('plugin:'.length), name: id, command: '', args: [], hasKey: false, enabled: true, models: [] })))
+      const harnesses = savedPluginIds.map(id => ({
+        id: id.slice('plugin:'.length), name: id, command: '', args: [], hasKey: false, enabled: true, models: [],
+      }))
+      // A cached market entry can name a plan that has not been installed yet.
+      // On fallback let apply select the destination profile's own model.
+      const available = isProvider(selected, this.stored.customProviders, harnesses) && (!isPlan(selected) || planInstalled(selected))
+      apply(this.stored, {
+        ...saved, reasoningEffort: undefined,
+        ...(available ? { provider: selected } : { provider: official, model: undefined, models: undefined }),
+      }, undefined, harnesses)
       if (typeof saved.defaultWorkspace === 'string') this.stored.defaultWorkspace = saved.defaultWorkspace
     }
     if (!this.keys.has(official) && environmentKey?.trim()) {

@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 修复升级后默认模型所属的插件尚未安装时无法启动的问题。Cete 暂用 DeepSeek 自己的模型，并保留原插件的模型偏好。
+
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) 独立提供 ChatGPT 和 Antigravity 插件。桌面安装包不再包含这两个插件。在「插件 → 插件市场」下载安装签名包，安装后读取已有账号和连接。插件自带登录、模型、用量和图标动画，断开或退出全部账号后可卸载。新增界面 SDK，支持沙箱页面、侧栏、弹窗和纯界面插件。市场新增 DeepWiki、Microsoft Learn、只读 GitHub 和只读 Linear 模板。模板更新按安装来源匹配。
 
 - 自动改文件模式下，常见的 `rg`、`grep`、`Select-String` 和部分 `git grep` 搜索直接返回结果。修正只读目录影响联网审批的问题，扩大敏感文件保护范围，并收紧外部助手的授权判断。
@@ -136,6 +138,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Fixed startup after upgrading when the plugin for the default model is missing. Cete uses DeepSeek’s own model and keeps the plugin’s model preferences.
 
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) provides separate ChatGPT and Antigravity packages. Desktop no longer bundles them. Download signed packages in Plugins → Marketplace to restore existing accounts and connections. The new UI SDK supports sandboxed pages, panels, dialogs and view-only plugins. Packages supply sign-in, models, usage and animated icons. Disconnect or sign out of all accounts to uninstall. The market adds DeepWiki, Microsoft Learn, read-only GitHub and read-only Linear templates. Template updates follow the installation source.
 

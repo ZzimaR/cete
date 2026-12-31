@@ -14,8 +14,8 @@ async function saved(t: TestContext) {
   const Preferences = await preferenceClass()
   const dir = mkdtempSync(join(tmpdir(), 'cete-model-options-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const load = () => {
-    const preferences = new Preferences(dir)
+  const load = (planInstalled?: (id: string) => boolean) => {
+    const preferences = new Preferences(dir, undefined, planInstalled)
     preferences.planStates = () => ({ chatgpt: { accounts: [], active: 'one', models: [
       { slug: 'gpt-6.1-terra', name: 'Terra', fast: true, contextWindow: 272_000 }, { slug: 'gpt-6.2-sol', name: 'Sol' }] } })
     return preferences
@@ -179,9 +179,33 @@ test('DeepSeek discovery uses the nested effort list, keeps Off and replaces sta
 test('a dormant plugin retains model options without loading an unknown provider or its key', async t => {
   const { file, load } = await saved(t)
   const profile = { model: 'demo', options: { demo: { name: 'Custom name' } }, encryptedKey: 'unavailable' }
-  writeFileSync(file, JSON.stringify({ profiles: { future_plan: profile } }))
+  writeFileSync(file, JSON.stringify({
+    provider: 'future_plan', model: profile.model,
+    profiles: { future_plan: profile, 'deepseek-official': { model: 'deepseek-v4-pro' } },
+  }))
   const preferences = load()
+  assert.equal(preferences.publicSettings().provider, 'deepseek-official')
+  assert.equal(preferences.publicSettings().model, 'deepseek-v4-pro')
   preferences.save({ notifications: false })
   assert.equal(preferences.credentials().future_plan, undefined)
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).profiles.future_plan, profile)
+})
+
+test('a cached plan needs an installed package to resume as the default provider', async t => {
+  const { file, load } = await saved(t)
+  const model = 'gpt-6.1-terra'
+  writeFileSync(file, JSON.stringify({ provider: 'chatgpt', model, profiles: { chatgpt: { model } } }))
+  const fallback = load(() => false)
+  assert.equal(fallback.publicSettings().provider, 'deepseek-official')
+  assert.equal(fallback.publicSettings().model, 'deepseek-flash')
+  assert.throws(() => fallback.save({ model }), /Invalid model/)
+  const restored = load(id => id === 'chatgpt').publicSettings()
+  assert.equal(restored.provider, 'chatgpt')
+  assert.equal(restored.model, model)
+})
+
+test('legacy settings without a provider retain their DeepSeek model', async t => {
+  const { file, load } = await saved(t)
+  writeFileSync(file, JSON.stringify({ model: 'deepseek-v4-pro' }))
+  assert.equal(load().publicSettings().model, 'deepseek-v4-pro')
 })
