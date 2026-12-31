@@ -6,6 +6,7 @@
 
 ### 简体中文
 
+- 群聊可为每位成员单独调节推理强度。连接或刷新模型时读取服务商提供的档位，并补充 OpenAI 和 Gemini 各型号的支持。
 - 群聊面板直接打开群设置，旁边的侧面板图标打开文件、任务和成果。共享工作目录显示当前会话的文件夹。每位成员可单独选择仅在本群使用的模型。
 - 修复打开群聊概览、流程或成果后删除当前群聊可能导致的黑屏。删除其他群聊时保留当前会话和草稿。
 - 私聊和群聊新建会话时可以选择工作文件夹或从零开始。草稿可直接换目录，已保存的会话换目录会另开新会话。侧栏默认在会话旁显示文件夹，也可按文件夹分组。各智能体和群聊的最近文件夹独立管理。
@@ -128,6 +129,7 @@
 
 ### English
 
+- Set reasoning effort for each member in a room. Connecting or refreshing models reads advertised levels, with expanded support for OpenAI and Gemini models.
 - Room panel opens room settings. The adjacent side panel icon opens files, tasks and results. Shared folders shows the current session folder. Each member can use a different model in each room.
 - Fixed a blank window when deleting the current room with Overview, Flow or Results open. Deleting another room keeps the current session and draft.
 - Choose a working folder or start from scratch in new direct chats and room sessions. Drafts keep their text when changing folders. Switching folders in a saved conversation starts a new session. The sidebar shows folder names alongside sessions, with optional grouping by folder. Each agent and room keeps its own recent folders.

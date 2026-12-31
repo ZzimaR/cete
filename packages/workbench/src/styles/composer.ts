@@ -297,7 +297,7 @@ export const composerStyles = `
   .cete_model_picker button, .cete_project_access { transition: color var(--cete-fast), background var(--cete-fast); }
   .cete_depth :is(g,path) { transform-origin: center; transform-box: fill-box; }
   .cete_effort_picker .cete_depth g { animation: cete-ripple var(--cete-slow) backwards; }
-  :is(.cete_segment_opt,.cete_model_picker):is(:hover,:focus-visible,:focus-within) .cete_depth path {
+  :is(.cete_segment_opt,.cete_model_picker,.cete_model_level):is(:hover,:focus-visible,:focus-within) .cete_depth path {
     animation: cete-tide var(--cete-slow) both;
   }
 }

@@ -69,15 +69,17 @@ export async function connectProvider(id: BuiltInProviderId, raw: string, force:
   const apiKey = raw.trim()
   const wrong = apiKey ? keyProblem(id, apiKey) : t("Enter an API key first.")
   if (wrong) return { problem: wrong }
+  let effortCatalog: TestConnectionResult['effortCatalog']
   let models: string[] = []
   if (!force) {
     const result: TestConnectionResult = await window.ceteDesktop.testConnection({ provider: id, apiKey }).catch(() => ({ status: 'failed' }))
     if (result.status === 'rejected' || result.status === 'failed') return { problem: testNote(result), untested: result.status === 'failed' }
+    effortCatalog = result.effortCatalog ?? {}
     models = result.models ?? []
   }
   const enabled = choose ? suggestedModels(models, providers[id].model) : []
   try {
-    await window.ceteDesktop.saveSettings({ updateProvider: { id, apiKey, ...(models.length ? { models } : {}), ...(enabled.length ? { enabled } : {}) } })
+    await window.ceteDesktop.saveSettings({ updateProvider: { id, apiKey, ...(models.length ? { models, effortCatalog } : {}), ...(enabled.length ? { enabled } : {}) } })
     return {}
   } catch {
     return { problem: t("Could not save the key. Try again.") }

@@ -5,6 +5,9 @@ import { resolveModelRoute } from '../packages/core/src/model-routing.ts'
 import { testTempDir } from './fixtures/cleanup.ts'
 
 const llm = {
+  resolveModelInfo: (_, model) => model === 'review' ? {} : {
+    reasoning: { efforts: ['off', 'low', 'high', 'max'].map(id => ({ id, name: id })) },
+  },
   listProviders: () => [{ id: 'local' }],
   listModels: () => ['personal', 'research', 'review'].map(id => ({ id, provider: 'local', name: id })),
 }
@@ -42,6 +45,8 @@ test('room selections cannot carry secrets, grant access, select an outsider or 
   const agent = store.saveBot({ name: 'Researcher', modelConfig: { source: 'dsh', ...selection('personal') } })
   const room = { name: 'Team', kind: 'room', memberIds: [agent.id] }
   for (const invalid of [{ other: selection('review') }, null, [], { [agent.id]: { model: 'review' } },
+    { [agent.id]: {} }, { [agent.id]: { reasoningEffort: 'constructor' } },
+    { [agent.id]: { ...selection('review'), reasoningEffort: 3 } },
     { [agent.id]: { ...selection('review'), apiKey: 'fixture' } },
     { [agent.id]: { ...selection('review'), permissionPreset: 'danger-full-access' } }]) {
     assert.throws(() => store.saveBot({ ...room, memberModels: invalid }), /Invalid room member model/)
@@ -51,4 +56,22 @@ test('room selections cannot carry secrets, grant access, select an outsider or 
   assert.equal((await route(agent, { ...target, memberIds: [] })).model, 'personal')
   const legacy = { ...agent, modelConfig: { source: 'custom', model: 'legacy', baseUrl: 'https://example.org/api' } }
   assert.equal((await route(legacy, target)).source, 'custom')
+})
+
+test('room effort can follow the agent model, and never changes another conversation', async t => {
+  const dir = testTempDir(t, 'cete-room-effort-')
+  const store = new CeteStore(dir, { seedDefaults: false })
+  const agent = store.saveBot({ name: 'Coder', modelConfig: { source: 'dsh', ...selection('personal'), reasoningEffort: 'low' } })
+  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [agent.id],
+    memberModels: { [agent.id]: { reasoningEffort: 'max' } } })
+  const restored = toPublicBot(new CeteStore(dir, { seedDefaults: false }).requireBot(room.id))
+  assert.equal((await route(agent, restored)).reasoningEffort, 'max')
+  assert.equal((await route(agent)).reasoningEffort, 'low')
+  const changed = store.saveBot({ id: agent.id, name: agent.name, modelConfig: { source: 'dsh', ...selection('research') } })
+  assert.equal((await route(changed, restored)).model, 'research')
+  assert.equal((await route(changed, restored)).reasoningEffort, 'max')
+  assert.equal((await resolveModelRoute(ctx, changed, {}, { room: restored, purpose: 'routing' })).reasoningEffort, 'off')
+  const update = memberModels => store.saveBot({ id: room.id, name: room.name, memberModels })
+  assert.equal((await route(agent, update({ [agent.id]: { ...selection('review'), reasoningEffort: 'high' } }))).reasoningEffort, undefined)
+  assert.equal((await route(agent, update({}))).reasoningEffort, 'low')
 })

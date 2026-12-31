@@ -1,3 +1,4 @@
+import { readEffortInfo } from '@cete/contracts/reasoning.ts'
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -157,6 +158,7 @@ export function listedModels(catalog: unknown): ChatGPTState['models'] {
     const window = positiveWindow(m.context_window) ?? positiveWindow(m.max_context_window)
       ?? positiveWindow(m.effective_context_window) ?? positiveWindow(m.input_token_limit)
     return {
+      ...readEffortInfo(m),
       slug: m.slug, name: typeof m.display_name === 'string' ? m.display_name : m.slug,
       ...(typeof m.description === 'string' && m.description.trim() ? { description: m.description.trim().slice(0, 160) } : {}),
       ...(Array.isArray(m.service_tiers) && m.service_tiers.some(tier => tier?.id === FAST_TIER) ? { fast: true } : {}),

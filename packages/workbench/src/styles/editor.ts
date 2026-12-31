@@ -425,11 +425,18 @@ export const editorStyles = `
 }
 
 .cete_room_member {
-  display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) minmax(0, 1.3fr) 28px;
+  display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) minmax(0, 2fr) 28px;
   align-items: center; gap: 8px; padding-block: 4px;
 }
 .cete_room_member_name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cete_room_member .cete_model_select { min-width: 0; }
+.cete_member_controls { display: flex; align-items: center; min-width: 0; gap: 4px; }
+.cete_member_controls .cete_model_select { flex: 1; min-width: 0; }
+.cete_member_effort { display: flex; align-items: center; flex: 0 0 112px; }
+.cete_member_controls .cete_model_level {
+  width: 84px; height: 32px; border: 0; border-radius: 6px; background: none; cursor: pointer; justify-content: center;
+}
+.cete_member_controls .cete_model_level[data-on] { color: var(--cete-fg); }
+.cete_member_controls .cete_model_level:is(:hover, :focus-visible) { background: var(--cete-hover); }
 .cete_room_folders { border-bottom: 1px solid var(--cete-line); }
 .cete_room_folders[open] { padding-bottom: 12px; }
 .cete_room_folders > summary { padding-inline: 0; }
@@ -439,7 +446,7 @@ export const editorStyles = `
 .cete_modal_body .cete_session_folders { width: 100%; }
 @media (max-width: 540px) {
   .cete_room_member { grid-template-columns: 16px 26px minmax(0, 1fr) 28px; }
-  .cete_room_member > :nth-child(4) { grid-row: 2; grid-column: 2 / -1; }
+  .cete_room_member > .cete_member_controls { grid-row: 2; grid-column: 2 / -1; }
 }
 .cete_member_list .cete_member_pick {
   border-color: transparent;

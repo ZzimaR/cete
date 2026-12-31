@@ -29,3 +29,16 @@ test('Another model keeps the chosen strength, or the nearest one it has', () =>
   ] as const
   for (const [levels, wanted, expected] of cases) assert.equal(nearestEffort<string>(levels, wanted), expected, `${wanted} in ${levels}`)
 })
+
+test('effort levels follow the model and endpoint, including dated versions and sparse choices', () => {
+  for (const provider of ['openai', 'chatgpt'] as const) {
+    assert.deepEqual(supportedEfforts(provider, 'gpt-5.3-codex'), ['low', 'medium', 'high', 'xhigh'])
+    assert.deepEqual(supportedEfforts(provider, 'gpt-5.4-mini-2026-04-01'), ['off', 'low', 'medium', 'high', 'xhigh'])
+    assert.deepEqual(supportedEfforts(provider, 'gpt-6.3-astra'), ['low', 'medium', 'high', 'xhigh', 'max'])
+  }
+  assert.deepEqual(supportedEfforts('gemini', 'gemini-3-flash-preview'), ['minimal', 'low', 'medium', 'high'])
+  assert.deepEqual(supportedEfforts('gemini', 'gemini-3-pro-preview'), ['low', 'high'])
+  assert.deepEqual(supportedEfforts('gemini', 'gemini-helium'), ['minimal', 'low', 'medium', 'high', 'xhigh'])
+  assert.deepEqual(supportedEfforts('gemini', 'unknown'), [])
+  assert.deepEqual(supportedEfforts('deepseek-official', 'deepseek-flash'), ['off', 'low', 'high', 'max'])
+})

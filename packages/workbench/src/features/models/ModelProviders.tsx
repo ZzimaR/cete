@@ -296,11 +296,13 @@ function CustomForm({ view, settings, onDone }: {
     setBusy(true)
     setProblem('')
     try {
+      let effortCatalog: TestConnectionResult['effortCatalog']
       let models: string[] = []
       if (!manual) {
         const result: TestConnectionResult = await window.ceteDesktop.testConnection({
           provider: view.id, baseUrl, protocol, ...(apiKey ? { apiKey } : {}),
         }).catch(() => ({ status: 'failed' }))
+        effortCatalog = result.effortCatalog ?? {}
         models = result.models ?? []
         if (result.status === 'rejected') return setProblem(testNote(result))
         if (result.status === 'failed') {
@@ -320,7 +322,7 @@ function CustomForm({ view, settings, onDone }: {
       const next = await window.ceteDesktop.saveSettings({ upsertCustomProvider: {
         ...(view.id ? { id: view.id } : {}), name: name.trim(), baseUrl, protocol,
         model: saved && chosen.includes(saved.model) ? saved.model : chosen[0]!, enabled: chosen,
-        ...(models.length ? { models } : typed ? { models: [...new Set([...(view.id ? settings.providerModels[view.id] ?? [] : []), typed])] } : {}),
+        ...(models.length ? { models, effortCatalog } : typed ? { models: [...new Set([...(view.id ? settings.providerModels[view.id] ?? [] : []), typed])] } : {}),
         ...(apiKey ? { apiKey } : {}),
       } })
       const id = view.id ?? next.customProviders.find(item => !settings.customProviders.some(old => old.id === item.id))?.id
@@ -463,9 +465,9 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
   const takesIds = id !== official && !managedCatalog
   const canAdd = typed && takesIds && !all.includes(typed) && validModel(id, typed)
 
-  const store = (enabled: string[], models?: string[]) => {
+  const store = (enabled: string[], models?: string[], effortCatalog?: TestConnectionResult['effortCatalog']) => {
     setTicked(enabled)
-    queue.current = queue.current.then(() => bridge.saveSettings({ updateProvider: { id, enabled, ...(models ? { models } : {}) } }))
+    queue.current = queue.current.then(() => bridge.saveSettings({ updateProvider: { id, enabled, ...(models ? { models, effortCatalog } : {}) } }))
       .catch(() => { if (alive.current) setNotice(t("Could not save. Try again.")) })
   }
   const toggle = (model: string) => {
@@ -507,7 +509,7 @@ function ProviderModels({ id, fresh, settings, queue, onManage }: PanelProps & {
     if (!alive.current) return
     setBusy(false)
     if (!result.models?.length) return setNotice(testNote(result))
-    store(ticked, [...new Set([...result.models, ...ticked])])
+    store(ticked, [...new Set([...result.models, ...ticked])], result.effortCatalog ?? {})
     setNotice(t("List updated, {count} models.", { count: result.models.length }))
   }
   const shown = matches.slice(0, SHOWN)

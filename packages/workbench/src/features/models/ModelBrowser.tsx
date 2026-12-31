@@ -210,7 +210,7 @@ function ModelRow({ item, on, used, standard, fast, starred, star, choice }: {
 }
 
 /** Opens the dial for one model. Keep the button held and move sideways to set the strength in one go. A model that is not in use is chosen together with it. */
-function ModelLevel({ item, name, used, choice }: { item: AvailableModelInfo; name: string; used: boolean; choice: ModelChoice }) {
+export function ModelLevel({ item, name, used, choice }: { item: AvailableModelInfo; name: string; used: boolean; choice: ModelChoice }) {
   const id = useId()
   const [preview, setPreview] = useState<number>()
   const drag = useRef<{ pointer: number; x: number; moved: boolean }>(undefined)

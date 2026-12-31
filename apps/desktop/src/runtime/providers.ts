@@ -1,7 +1,7 @@
 import { retryStream, temporary, temporaryFault, temporaryStatus } from '@cete/core/runtime/retry.ts'
 import { contextOverflow, type Call, type Chunk, type Input, type Message } from '@cete/core/runtime/model.ts'
 export type { Block, Call, Input, Message } from '@cete/core/runtime/model.ts'
-import { effortNames, nearestEffort } from '@cete/contracts/reasoning.ts'
+import { effortNames, nearestEffort, readEffortInfo, type EffortCatalog } from '@cete/contracts/reasoning.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { providerUsage } from '@cete/core/turns/telemetry.ts'
 import type { DesktopSettings } from '@cete/contracts/desktop.ts'
@@ -39,7 +39,7 @@ function providerHeaders(endpoint: ProviderEndpoint, key: string): Record<string
   return { ...clientHeaders, ...auth }
 }
 
-export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions'>> & {
+export type ModelSettings = Pick<DesktopSettings, 'model' | 'reasoningEffort' | 'maxToolSteps' | 'chatGPT' | 'antigravity' | 'pluginHarnesses'> & Partial<Pick<DesktopSettings, 'modelOptions' | 'providerEfforts'>> & {
   provider?: ProviderId
   customProviders?: CustomProvider[]
   providerModels?: Record<string, string[]>
@@ -102,18 +102,23 @@ export async function checkConnection(key: string, model: string, id: ProviderId
   const result = await response.json() as { data?: { id?: string; context_window?: unknown; context_length?: unknown; max_context_length?: unknown; input_token_limit?: unknown }[] }
   if (!Array.isArray(result.data)) throw Error('Invalid model list')
   const ids: string[] = []
+  const effortCatalog: EffortCatalog = Object.create(null)
   const contextWindows: Record<string, number> = {}
   for (const entry of result.data) {
     const value = entry?.id
     if (typeof value !== 'string' || !validModel(id, value) || (key && value.includes(key))) continue
     ids.push(value)
+    const info = target.protocol !== 'anthropic' && readEffortInfo(entry)
+    if (info && ids.length <= 1000) effortCatalog[value] = info
     const rawWindow = entry.context_window ?? entry.context_length ?? entry.max_context_length ?? entry.input_token_limit
     if (Number.isSafeInteger(rawWindow) && Number(rawWindow) >= 16_000 && Number(rawWindow) <= 10_000_000) {
       contextWindows[value] = Number(rawWindow)
     }
   }
   const status = model && ids.includes(model) ? 'listed' as const : 'unlisted' as const
-  return { status, models: [...new Set(ids)].slice(0, 1000).sort(), ...(Object.keys(contextWindows).length ? { contextWindows } : {}) }
+  return { status, models: [...new Set(ids)].slice(0, 1000).sort(),
+    ...(Object.keys(effortCatalog).length ? { effortCatalog } : {}),
+    ...(Object.keys(contextWindows).length ? { contextWindows } : {}) }
 }
 
 interface Delta {

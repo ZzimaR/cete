@@ -1,7 +1,7 @@
 import { CETE_API_PREFIX } from './route.ts'
 import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
-import type { Effort } from './reasoning.ts'
+import type { Effort, EffortCatalog, EffortInfo } from './reasoning.ts'
 import type { ModelOptions } from './model-options.ts'
 import type {
   HarnessDraft, HarnessModel, MarketSource, PluginCommand, PluginHarnessState, PluginIcon, PluginPlatform, PluginTheme, ProviderPreset,
@@ -62,7 +62,7 @@ export interface ChatGPTState {
   active?: string
   accounts: { client: string; name: string; signedIn: boolean; direct: boolean }[]
   /** In the order the account lists them. */
-  models: { slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number }[]
+  models: ({ slug: string; name: string; description?: string; fast?: boolean; contextWindow?: number } & Partial<EffortInfo>)[]
 }
 
 export type AntigravityModel = HarnessModel
@@ -98,6 +98,7 @@ export interface DesktopSettings {
   /** Models offered to agents, per provider. */
   enabledModels: Record<string, string[]>
   /** What the user changed about single models, per provider. */
+  providerEfforts?: Record<string, EffortCatalog>
   modelOptions: Record<string, Record<string, ModelOptions>>
   /** Endpoints the user added, including local servers. */
   customProviders: CustomProvider[]
@@ -119,6 +120,7 @@ export interface CustomProviderUpsert {
   baseUrl: string
   model: string
   protocol?: Protocol
+  effortCatalog?: EffortCatalog
   models?: string[]
   enabled?: string[]
   /** Empty string clears saved key; undefined preserves existing key when baseUrl is unchanged. */
@@ -142,6 +144,7 @@ export interface TestConnectionInput {
 
 export interface TestConnectionResult {
   status: 'listed' | 'unlisted' | 'unsupported' | 'rejected' | 'failed'
+  effortCatalog?: EffortCatalog
   models?: string[]
   /** Optional provider-reported context windows keyed by model ID. */
   contextWindows?: Record<string, number>
@@ -153,13 +156,14 @@ export interface ProviderUpdate {
   id: ProviderId
   /** Empty string clears the saved key. */
   apiKey?: string
+  effortCatalog?: EffortCatalog
   models?: string[]
   enabled?: string[]
   /** Replaces the options of the named models. Null goes back to what is known about them. */
   options?: Record<string, ModelOptions | null>
 }
 
-export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'modelOptions' | 'customProviders'>> & {
+export type SettingsPatch = Partial<Omit<DesktopSettings, 'chatGPT' | 'hasKey' | 'credentialStorage' | 'dataDir' | 'configuredProviders' | 'keyStorage' | 'providerModels' | 'enabledModels' | 'providerEfforts' | 'modelOptions' | 'customProviders'>> & {
   /** Empty string clears the saved key. Never returned to the renderer. */
   apiKey?: string
   expectedProvider?: ProviderId

@@ -2,26 +2,53 @@ import { isPluginProviderId, official, type ProviderId } from './providers.ts'
 
 /** Level names are the same in every language, as the providers write them. */
 export const effortNames = {
-  off: 'Off', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
+  off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max',
 } as const
 export type Effort = keyof typeof effortNames
 
 /** The strongest level an endpoint accepts, as told by the user. `none` sends no strength at all. */
 export type LevelRange = 'none' | 'high' | 'xhigh' | 'max'
 
-/** Only DeepSeek, ChatGPT, Antigravity and ACP harnesses have a complete list of levels. Elsewhere the user may know more than Cete. */
+/** Managed integrations own their effort controls. Other endpoints allow a manual range. */
 export const levelsEditable = (provider: ProviderId) =>
   provider !== official && provider !== 'chatgpt' && provider !== 'antigravity' && !isPluginProviderId(provider)
 
+export interface EffortInfo {
+  efforts: Effort[]
+  defaultEffort?: Effort
+}
+export type EffortCatalog = Record<string, EffortInfo>
+
+/** Read explicit lists only. A reasoning flag or a token budget doesn't identify supported levels. */
+export function readEffortInfo(value: unknown): EffortInfo | undefined {
+  if (!value || typeof value !== 'object') return
+  const entry = value as Record<string, unknown>
+  // DeepSeek lists thinking strengths separately from its enable/disable switch.
+  const effort = entry.effort as { supported_levels?: unknown; default_level?: unknown } | undefined
+  const raw = effort?.supported_levels ?? entry.supported_reasoning_levels ?? entry.supported_reasoning_efforts ?? entry.reasoning_efforts ?? entry.efforts
+  if (!Array.isArray(raw) || raw.length > 64) return
+  const normalize = (id: unknown) => id === 'none' ? 'off' : id
+  const ids = new Set(raw.map(item => normalize(typeof item === 'string' ? item : item?.effort)))
+  const efforts = (Object.keys(effortNames) as Effort[]).filter(id => ids.has(id))
+  if (raw.length && !efforts.length) return
+  const standard = normalize(effort?.default_level ?? entry.default_reasoning_level ?? entry.default_reasoning_effort ?? entry.reasoning_default ?? entry.defaultEffort)
+  const defaultEffort = efforts.find(id => id === standard)
+  return { efforts, ...(defaultEffort && { defaultEffort }) }
+}
+
 /** Only expose distinct strengths known to work on the selected endpoint. */
-export function supportedEfforts(provider: ProviderId, model: string, own?: LevelRange): Effort[] {
-  if (provider === official) return ['off', 'low', 'high', 'max']
+export function supportedEfforts(provider: ProviderId, model: string, own?: LevelRange, advertised?: EffortInfo): Effort[] {
+  if (provider === official) {
+    // The separate thinking toggle is absent from effort.supported_levels.
+    const enabled = advertised?.efforts.filter(level => level !== 'off') ?? ['low', 'high', 'max'] as const
+    return enabled.length ? ['off', ...enabled] : []
+  }
   if (own && levelsEditable(provider)) {
     const all: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
     return own === 'none' ? [] : all.slice(0, all.indexOf(own) + 1)
   }
-  if (provider === 'chatgpt') {
-    // Only expose controls for documented Responses models returned by the account.
+  if (advertised) return advertised.efforts
+  if (provider === 'chatgpt' || provider === 'openai') {
     // https://developers.openai.com/api/docs/guides/reasoning
     const levels: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
     switch (model.replace(/-\d{4}-\d{2}-\d{2}$/, '')) {
@@ -39,6 +66,18 @@ export function supportedEfforts(provider: ProviderId, model: string, own?: Leve
       case 'gpt-5.6-terra':
       case 'gpt-5.6-luna':
         return ['off', ...levels]
+      case 'gpt-5':
+      case 'gpt-5-mini':
+      case 'gpt-5-nano':
+        return ['minimal', 'low', 'medium', 'high']
+      case 'gpt-5.1':
+        return ['off', 'low', 'medium', 'high']
+      case 'o3':
+      case 'o3-mini':
+      case 'o4-mini':
+        return ['low', 'medium', 'high']
+      case 'gpt-5.2':
+      case 'gpt-5.4':
       case 'gpt-5.5':
       case 'gpt-5.4-mini':
       case 'gpt-5.4-nano':
@@ -48,8 +87,29 @@ export function supportedEfforts(provider: ProviderId, model: string, own?: Leve
         return ['low', 'medium', 'high', 'xhigh']
     }
   }
-  if ((provider === 'openai' || provider === 'chatgpt') && /^gpt-5\.(2|4)(?:-\d{4}-\d{2}-\d{2})?$/.test(model)) {
-    return ['off', 'low', 'medium', 'high', 'xhigh']
+  // The Google endpoint uses the OpenAI compatibility mapping, not native thinking budgets.
+  // https://ai.google.dev/gemini-api/docs/openai
+  if (provider === 'gemini') {
+    const base = model.replace(/^models\//, '').replace(/-(?:preview|exp)(?:-\d{2}-\d{2})?$/, '')
+    switch (base) {
+      case 'gemini-helium':
+        return ['minimal', 'low', 'medium', 'high', 'xhigh']
+      case 'gemini-4-neon':
+      case 'gemini-4-hydrogen':
+        return ['low', 'medium', 'high', 'xhigh']
+      case 'gemini-3-flash':
+      case 'gemini-3.1-flash-lite':
+        return ['minimal', 'low', 'medium', 'high']
+      case 'gemini-3-pro':
+        return ['low', 'high']
+      case 'gemini-4-carbon':
+      case 'gemini-3.1-pro':
+      case 'gemini-2.5-pro':
+        return ['low', 'medium', 'high']
+      case 'gemini-2.5-flash':
+      case 'gemini-2.5-flash-lite':
+        return ['off', 'low', 'medium', 'high']
+    }
   }
   // MiniMax-M3 ignores the strength. https://platform.minimax.cn/docs/api-reference/text-openai-api
   if (provider === 'minimax' && /^MiniMax-(?:M4|M4-Highspeed|M3\.1-Flash)$/.test(model)) return ['low', 'medium', 'high', 'xhigh', 'max']
@@ -97,7 +157,8 @@ export function contextWindow(provider: ProviderId, model: string): number | und
 /** What a model uses until the user picks a strength. */
 export function defaultEffort(levels: readonly Effort[], provider?: ProviderId, model = ''): Effort {
   if (provider === 'chatgpt' && levels.includes('medium') && !/^gpt-5\.[24](?:-|$)/.test(model)) return 'medium'
-  return !levels.length || levels.includes('off') ? 'off' : 'medium'
+  if (levels.includes('off')) return 'off'
+  return nearestEffort(levels, 'medium') ?? levels[0] ?? 'off'
 }
 
 const ladder = Object.keys(effortNames)

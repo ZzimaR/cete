@@ -1424,7 +1424,7 @@ export const zh: Record<string, string> = {
   "Use agent model": "跟随智能体模型",
   "Inherited": "跟随智能体",
   "Model unavailable": "模型不可用",
-  "Models apply only in this room. Members speak in the order you add them.": "模型选择仅在本群生效。首轮发言顺序按添加顺序排列。",
+  "Model and reasoning effort apply only in this room. Members speak in the order you add them.": "模型和推理强度仅在本群生效。首轮发言顺序按添加顺序排列。",
   "Remove {name} from room": "从群聊中移除「{name}」",
   "Custom endpoint \u00b7 managed by agent": "自定义接口，由智能体管理",
   "Add members": "添加成员",
