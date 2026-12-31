@@ -720,6 +720,7 @@ export const zh: Record<string, string> = {
   "Edit agent": "编辑智能体",
   "Create room": "创建群聊",
   "Delete room": "删除群聊",
+  "Delete “{name}” and all its sessions? Room memories will be archived. Members, their own memories and local folders will be kept. This cannot be undone.": "确定删除「{name}」及其所有会话吗？群聊记忆将归档，成员、成员各自的记忆和本地文件夹会保留。此操作无法撤销。",
   "Delete agent": "删除智能体",
   "Members and collaboration ({count})": "成员与协作（{count}）",
   "Speaking order: {order}": "第 {order} 位发言",

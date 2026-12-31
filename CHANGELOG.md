@@ -6,10 +6,11 @@
 
 ### 简体中文
 
+- 修复打开群聊概览、流程或成果后删除当前群聊可能导致的黑屏。删除其他群聊时保留当前会话和草稿。
 - 私聊和群聊新建会话时可以选择工作文件夹或从零开始。草稿可直接换目录，已保存的会话换目录会另开新会话。侧栏默认在会话旁显示文件夹，也可按文件夹分组。各智能体和群聊的最近文件夹独立管理。
 - 切换智能体或群聊时复用已加载的会话目录，只刷新当前目标的会话。
 
-- 鲸语在本机检索中英文私聊原话，无需额外配置。新用户默认开启自动回忆，另存记忆时显示轻提示。已有用户保留原设置。
+- Cete Coda（鲸语）在本机检索中英文私聊原话，无需额外配置。新用户默认开启自动回忆，另存记忆时显示轻提示。已有用户保留原设置。
 
 - 对话按阶段显示思考、工具活动和进展文字。新一轮思考出现在已发出的进展文字之后，回复完成后也保留这些阶段。
 - 聊天正文和输入框对齐，输入框宽度最多为 736 像素。头像在宽屏时放在正文左侧，在空间不足时与名字同排。
@@ -126,6 +127,7 @@
 
 ### English
 
+- Fixed a blank window when deleting the current room with Overview, Flow or Results open. Deleting another room keeps the current session and draft.
 - Choose a working folder or start from scratch in new direct chats and room sessions. Drafts keep their text when changing folders. Switching folders in a saved conversation starts a new session. The sidebar shows folder names alongside sessions, with optional grouping by folder. Each agent and room keeps its own recent folders.
 - Switching agents or rooms reuses the loaded session catalog and refreshes only the current target.
 
@@ -269,7 +271,7 @@
 
 兼容范围与 v0.3.1 相同，无需手动迁移数据。在 DSH 插件页更新 `dsh-cete`，然后重启。
 
-已知问题：Atlas 只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排，询问其他日期会遗漏，或误取今天的安排。直接问具体事项不受影响。准时提醒请使用定时任务。
+已知问题：当时的原话回忆只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排，询问其他日期会遗漏，或误取今天的安排。直接问具体事项不受影响。准时提醒请使用定时任务。
 
 ### English
 
@@ -294,37 +296,37 @@
 
 Compatibility matches v0.3.1 and no manual data migration is needed. Update `dsh-cete` in DSH Plugins, then restart.
 
-Known issues: Atlas only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about another date can miss a plan or return today's instead. Asking about a specific item still works. Use a schedule for reminders that must arrive on time.
+Known issues: The original quote recall preview only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about another date can miss a plan or return today's instead. Asking about a specific item still works. Use a schedule for reminders that must arrive on time.
 
 ## v0.3.1 · 找回上文与当前日期 / Restored context and today's date
 
 ### 简体中文
 
-- **修复：开启 Atlas 后丢失上文。** 已保存的原话、引用过记忆的回复，以及要发给别人的内容或长消息，不再让近期聊天从上下文中消失。已更正、归档、删除或要求保密的内容，以及复述它们的回复，不会重新带入。
+- **修复：开启原话回忆试用 后丢失上文。** 已保存的原话、引用过记忆的回复，以及要发给别人的内容或长消息，不再让近期聊天从上下文中消失。已更正、归档、删除或要求保密的内容，以及复述它们的回复，不会重新带入。
 - **修复：Chat 模式不知道今天几号。** 单聊、群聊、成员私信和后台任务的请求现在带上本机当前日期，自定义模型接口也一样，“今天”“明天”不再靠模型猜。Agent 模式沿用 DSH 提供的时间。
-- **说明为什么没用记忆。** Atlas 跳过记忆时，回复下方会写明原因。
+- **说明为什么没用记忆。** 原话回忆跳过记忆时，回复下方会写明原因。
 - **查看原话。** 不再要求消息已加载，会自动向前翻页并定位。原消息已删除时给出提示。
 - **记忆页。** 标出被更正的原话和新说法，显示记忆是否仅限原会话，并可打开来源会话。
-- **设置。** 可以一步开启 Atlas，需要同时开启其他选项时先确认。连带关闭时会提示，并可恢复刚才的设置。
+- **设置。** 可以一步开启原话回忆试用，需要同时开启其他选项时先确认。连带关闭时会提示，并可恢复刚才的设置。
 - **文案与英文界面。** 回复详情改用更直白的说法，补上遗漏的英文翻译，日期跟随界面语言。
 
 兼容范围与 v0.3.0 相同，无需迁移数据。在 DSH 插件页更新 `dsh-cete`，然后重启。
 
-已知问题：Atlas 只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排。询问「明天的日程」或其他日期会遗漏，或误取今天的安排。直接问具体事项（如「我什么时候去牙科复诊」）不受影响。准时提醒请使用定时任务。
+已知问题：当时的原话回忆只引用当前会话的原话。按日期询问时，它只能找到今天到期、且在今天之前说过的安排。询问「明天的日程」或其他日期会遗漏，或误取今天的安排。直接问具体事项（如「我什么时候去牙科复诊」）不受影响。准时提醒请使用定时任务。
 
 ### English
 
-- **Fixed: lost context with Atlas on.** Saved quotes, replies that cited memories, content meant for other people and long messages no longer remove recent chat from the context. Content that was corrected, archived, deleted or told in confidence stays out, along with replies that repeat it.
+- **Fixed: lost context with the quote recall preview on.** Saved quotes, replies that cited memories, content meant for other people and long messages no longer remove recent chat from the context. Content that was corrected, archived, deleted or told in confidence stays out, along with replies that repeat it.
 - **Fixed: Chat mode did not know today's date.** Direct chats, rooms, teammate messages and background tasks now include the host's current date, also with custom model endpoints, so the model no longer guesses what "today" and "tomorrow" mean. Agent mode keeps the clock provided by DSH.
-- **Why memory was not used.** When Atlas skips memory, a note below the reply gives the reason.
+- **Why memory was not used.** When the preview skips memory, a note below the reply gives the reason.
 - **View original.** The message no longer has to be loaded. Cete pages back to find it and tells you if it was deleted.
 - **Memory page.** Corrected quotes show the newer wording. Cards show when a memory is limited to its original session and link to that session.
-- **Settings.** Turn on Atlas in one step, with a confirmation when other options must be enabled too. If a change turns Atlas off, the page says so and can restore the previous settings.
+- **Settings.** Turn on the quote recall preview in one step, with a confirmation when other options must be enabled too. If a change turns the preview off, the page says so and can restore the previous settings.
 - **Wording and English UI.** Reply details use plainer wording, missing English translations are filled in, and dates follow the interface language.
 
 Compatibility matches v0.3.0 and no data migration is needed. Update `dsh-cete` in DSH Plugins, then restart.
 
-Known issues: Atlas only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about tomorrow or another date can miss a plan or return today's instead. Asking about a specific item, such as when a dental visit is, still works. Use a schedule for reminders that must arrive on time.
+Known issues: The original quote recall preview only cites quotes from the current session. When asked by date, it only finds plans that are due today and were mentioned before today. Questions about tomorrow or another date can miss a plan or return today's instead. Asking about a specific item, such as when a dental visit is, still works. Use a schedule for reminders that must arrive on time.
 
 ## v0.3.0 · 项目会话、协作验收与记忆 / Project sessions, review and memory
 
@@ -337,13 +339,13 @@ Known issues: Atlas only cites quotes from the current session. When asked by da
 - **工作台与模型。** 新配置从 Cete 管家开始，按需在鱼才码头预览和添加成员。已有名单和聊天保留。智能体主页汇总任务、日程、最近改动的文件与所在群聊。支持引用回复、切换模型与思考强度，以及为 Chat 选择兼容端点。Agent 仍使用宿主配置的工具和模型。
 - **会话与项目。** 一个智能体或群聊可以有多条会话，支持从消息分支、归档、搜索、项目目录和项目约定。干净会话关闭长期记忆读写。不同会话可以并行，同一目录的受控写入与命令会协调执行。工作区可预览多个文件，部分已记录的文本改动支持核对后撤销。
 - **分工与验收。** 同时点名让成员独立回复，写明先后可接力。用「本条安排」设置后台并行、后台接力、总管或交付验收。收件箱汇总审批、问题和异常暂停。新验收记录可追溯原委托、检查项、返工和共同加载的群记忆。
-- **记忆与来源。** 群决定可保存依据和复查条件。任务经验可待确认、修订或撤回。新增 Atlas 原话回忆试用，依据当前工作会话已授权的用户原话处理更正、关联证据与当日安排。中文及含汉字的混合私聊可用。英文、群聊及代理协作沿用原有检索。
+- **记忆与来源。** 群决定可保存依据和复查条件。任务经验可待确认、修订或撤回。新增原话回忆试用，依据当前工作会话已授权的用户原话处理更正、关联证据与当日安排。中文及含汉字的混合私聊可用。英文、群聊及代理协作沿用原有检索。
 - **修复。** 群聊侧栏恢复群头像。智能体主页区分不同项目的同名文件，部分记录加载失败时可重试。原会话有未发草稿时仍可从列表找回，两种原会话标识共享同一把运行锁。停止回复会暂停后续排队消息。保存记忆设置时界面会等写入完成再显示成功。
 
 #### 兼容、升级与限制
 
 - 包名 `dsh-cete`，支持 DSH `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。等待任务写入完成，停止共用数据目录的宿主，备份 `$DSH_HOME/cete` 和外部项目，再启动 DSH 更新插件并重启。首次使用自动扩展 SQLite。降级请先另存新版数据，再使用旧包和升级前备份。旧任务不补历史链接，旧文件不补快照。新配置上的脚本需先创建依赖的智能体。
-- 在「更多 → 记忆 → 记忆偏好」选择「自动记住明确约定」并启用后台模型后，可开启 Atlas。试用和顺带提醒默认关闭。关闭试用恢复原召回，关闭后台模型或切回手动保存可停止自动学习。后台判断、并行与复核可能增加用量。
+- 在「更多 → 记忆 → 记忆偏好」选择「自动记住明确约定」并启用后台模型后，可开启原话回忆试用。试用和顺带提醒默认关闭。关闭试用恢复原召回，关闭后台模型或切回手动保存可停止自动学习。后台判断、并行与复核可能增加用量。
 - 相似事项可能混淆，提醒可能遗漏，长对话可能缺少较早的摘要信息。请核对来源，准时投递使用定时任务。验收只覆盖选定的检查项。共享记忆不能作为独立佐证。会话分开后仍可能共享文件，撤销不覆盖任意终端操作。
 
 [安装与试用](docs/guide.md)
@@ -357,13 +359,13 @@ This release is for the **DSH plugin**. The standalone Cete app is planned for W
 - **Workbench and models.** Fresh profiles start with Cete Butler. Preview and add members in Crew Dock. Existing rosters and chats remain available. Agent pages bring together tasks, schedules, recent files and rooms. Quote replies, change models and reasoning effort, or select a compatible endpoint for Chat. Agent uses the host’s tools and models.
 - **Sessions and projects.** Create multiple sessions per agent or room. Branch from messages, archive, search and attach project folders and notes. Clean sessions disable long-term memory reads and writes. Sessions can run concurrently. Cete coordinates managed writes and commands in shared directories. Preview multiple files and undo supported tracked text changes after reviewing them.
 - **Assignment and review.** Mention members together for independent replies or specify a handoff order. Choose parallel work, a sequence, a coordinator or delivery review under This message. Inbox gathers approvals, questions and unexpected pauses. New reviews retain the original brief, checks, revisions and information about room memories loaded by both parties.
-- **Memory and sources.** Save rationales and reconsideration criteria with room decisions. Review, revise or withdraw lessons from tasks. Try Atlas quote recall for corrections, related evidence and plans using authorized user quotes in the current session. It applies to Chinese and mixed DMs containing Han characters. English, rooms and agent collaboration retain existing retrieval.
+- **Memory and sources.** Save rationales and reconsideration criteria with room decisions. Review, revise or withdraw lessons from tasks. Try the original quote recall preview for corrections, related evidence and plans using authorized user quotes in the current session. It applies to Chinese and mixed DMs containing Han characters. English, rooms and agent collaboration retain existing retrieval.
 - **Fixes.** Room avatars are back in the sidebar. Agent pages distinguish same-name files in different projects and offer retries for unavailable records. Original sessions with unsent drafts stay visible. Both original-session identifiers share one execution lock. Stopping a reply pauses queued messages. Memory settings report success after the write completes.
 
 #### Compatibility, upgrade and limits
 
 - Package `dsh-cete` supports DSH `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`. Let task writes finish, stop hosts sharing the profile and back up `$DSH_HOME/cete` and external projects. Start DSH, update the plugin and restart. SQLite upgrades on first use. To downgrade, preserve the new data separately and use the previous package and pre-upgrade backup. Old tasks and files do not gain retroactive links or snapshots. Scripts on fresh profiles must first create agents they rely on.
-- Under More → Memory → Memory preferences, select Remember clear agreements and enable the background model to try Atlas. The trial and proactive reminders default off. Turn off Atlas to restore previous recall. Disable the background model or select manual saving to stop automatic learning. Background checks, parallel replies and reviews may increase usage.
+- Under More → Memory → Memory preferences, select Remember clear agreements and enable the background model to try quote recall. The trial and proactive reminders default off. Turn off the preview to restore previous recall. Disable the background model or select manual saving to stop automatic learning. Background checks, parallel replies and reviews may increase usage.
 - Similar events can be confused, reminders missed and older summaries omitted in long conversations. Check sources and use schedules for timed delivery. Reviews cover selected checks only. Shared evidence cannot establish independent verification. Sessions may still share files, and undo cannot reverse arbitrary terminal operations.
 
 [Installation and trial](docs/guide.en.md)

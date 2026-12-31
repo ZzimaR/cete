@@ -11,10 +11,11 @@ Execution and persistence for Cete. See [the contribution guide](../../CONTRIBUT
 
 ## Memory and tasks
 
-[CeteMemoryService](src/memory/service.ts) saves, edits and recalls memories. It holds three narrower parts.
+[CeteMemoryService](src/memory/service.ts) saves, edits and recalls memories. [Cete Coda](../../docs/coda.md) ranks authorized evidence in the current request.
 
 | Part | Owner |
 | --- | --- |
+| `memory.coda` | [coda-index.ts](src/memory/coda-index.ts) stores references to local statements and checks their originals |
 | `memory.scoped` | [scoped.ts](src/memory/scoped.ts) reads what one user, agent or room may see |
 | `memory.sources` | [sources.ts](src/memory/sources.ts) tracks where a memory came from |
 | `memory.agreements` | [agreements.ts](src/memory/agreements.ts) keeps commitments and decisions between agents |

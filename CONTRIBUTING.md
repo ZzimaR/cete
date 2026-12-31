@@ -96,7 +96,7 @@ node apps/desktop/test/ui/run.mjs wizard memory
 | 主题 | 文档 |
 | --- | --- |
 | 会话怎么存储和加锁 | [Session storage](docs/session-storage.md)（英文） |
-| Atlas 原话记忆的设计、限制和测试记录 | [Atlas Value](docs/atlas-value.md)（中文） |
+| Cete Coda（鲸语）的检索、权限与回滚 | [实现说明](docs/coda.md) · [离线验证](evals/coda.md) |
 | 团队目标接口，开发中，界面还没有入口 | [Goal](docs/goals.md)（中文） |
 | 科研与数据工作室接口，开发中，界面还没有入口 | [Studio](docs/studios.md)（中文） |
 | 用自己的程序检查任务结果 | [宿主接入](docs/delivery.md#宿主接入) |

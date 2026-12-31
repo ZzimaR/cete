@@ -96,7 +96,7 @@ The [live model evaluations](evals/README.md) make paid API calls and are not pa
 | Topic | Document |
 | --- | --- |
 | How sessions are stored and locked | [Session storage](docs/session-storage.md) (English) |
-| Design, limits and test records of Atlas quote memory | [Atlas Value](docs/atlas-value.md) (Chinese) |
+| Cete Coda retrieval, permissions and rollback | [Implementation](docs/coda.md) · [Offline checks](evals/coda.md) |
 | Team goal API, in development, no entry in the interface yet | [Goal](docs/goals.md) (Chinese) |
 | Research and data studio API, in development, no entry in the interface yet | [Studio](docs/studios.md) (Chinese) |
 | Check task results with your own program | [Host integration](docs/delivery.en.md#host-integration) |

@@ -423,7 +423,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
   const handleDeleteBot = async (id: string, deleteWorkspace = false) => {
     await ceteApi.deleteBot(id, deleteWorkspace)
-    await refreshAll('')
+    await refreshAll()
   }
 
   const handleClearMessages = () => {

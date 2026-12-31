@@ -54,7 +54,7 @@ In a delivery review, Cete prevents the reviewer from editing files or running c
 </picture>
 
 **Memory you can trace**<br>
-Personal preferences, lessons learned by one agent and team decisions have separate scopes. Each reply can show which memories it used.
+Cete Coda can find Chinese and English statements in the current direct chat locally, without a model download. Personal preferences, lessons learned by one agent and team decisions have separate scopes. Each reply can show which memories it used.
 
 [Memory and sources](docs/guide.en.md#cete-coda)
 
