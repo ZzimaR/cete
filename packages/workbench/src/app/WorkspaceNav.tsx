@@ -19,11 +19,10 @@ type Props = {
   setMainView: (view: MainView) => void
   /** Approvals and unseen failures. These outrank ordinary notifications. */
   needCount?: number
-  unreadInboxCount?: number
-  activeTasksCount?: number
+
 }
 
-export function WorkspaceNav({ canStart, onStart, onFind, onMarket, children, mainView, setMainView, needCount = 0, unreadInboxCount = 0, activeTasksCount = 0 }: Props) {
+export function WorkspaceNav({ canStart, onStart, onFind, onMarket, children, mainView, setMainView, needCount = 0 }: Props) {
   const { navigationOrder, hiddenNavigation } = useWorkbenchPreferences()
   const [customizing, setCustomizing] = useState(false)
   const onCustomize = () => setCustomizing(true)
@@ -42,14 +41,9 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, children, ma
     'data-active': mainView === view,
     'aria-current': mainView === view ? 'page' as const : undefined,
   })
-  const inbox = needCount > 0 ? t("Tasks and Inbox ({count} need you)", { count: needCount })
-    : unreadInboxCount > 0 ? t("Tasks and Inbox ({count} unread)", { count: unreadInboxCount })
-    : activeTasksCount > 0 ? t("Tasks and Inbox ({count} active)", { count: activeTasksCount }) : t("Tasks and Inbox")
-  const badges = (needCount > 0 || unreadInboxCount > 0 || activeTasksCount > 0) && <span className="cete_nav_badges" aria-hidden="true">
-    {activeTasksCount > 0 && <span className="cete_nav_live_dot" />}
-    {needCount > 0 && <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>}
-    {unreadInboxCount > 0 && <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>}
-    {!needCount && !unreadInboxCount && activeTasksCount > 0 && <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>}
+  const inbox = needCount > 0 ? t("Tasks ({count} need you)", { count: needCount }) : t("Tasks")
+  const badges = needCount > 0 && <span className="cete_nav_badges" aria-hidden="true">
+    <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>
   </span>
   const navigation = <nav className="cete_workspace_nav" aria-label={t("Cete workbench")}>
     {visible.map((id, idx) => {
@@ -64,7 +58,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, children, ma
         aria-label={label} title={withKeys(t("Find agents, sessions and messages"), 'find')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
-      if (id === 'inbox') return <button key={id} {...page('tasks')} {...action} className="cete_nav_inbox_btn" aria-label={t("Tasks and Inbox")} title={inbox}>
+      if (id === 'inbox') return <button key={id} {...page('tasks')} {...action} className="cete_nav_inbox_btn" aria-label={inbox} title={inbox}>
         <Icon name={buttonIcons[id]} size={16} />{label}{badges}
       </button>
       if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" {...action} aria-haspopup="dialog">

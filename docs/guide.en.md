@@ -178,14 +178,14 @@ Create a skill or import a `SKILL.md` file under **More → Skills**. Describe a
 [View still](screenshots/en/skills.png)
 </details>
 
-### 6. Resolve blockers in Inbox
+### 6. Resolve blockers in Tasks → Notifications
 
-Open **Inbox** to inspect a proposed file change before granting permission. For a waiting task, choose a suggested response or write your own.
+Open **Tasks → Notifications** to inspect a proposed file change before granting permission. For a waiting task, choose a suggested response or write your own.
 
 <details>
-<summary>Review a file request and a question about retries in Inbox</summary>
+<summary>Review a file request and a question about retries in Tasks → Notifications</summary>
 
-<img src="screenshots/en/task-inbox.gif" alt="Review a file request and a question about retries in Inbox" width="940">
+<img src="screenshots/en/task-inbox.gif" alt="Review a file request and a question about retries in Tasks → Notifications" width="940">
 
 [View still](screenshots/en/task-inbox.png)
 </details>
@@ -203,7 +203,7 @@ Open **Inbox** to inspect a proposed file change before granting permission. For
 1. In a room, choose **This message → Review delivery**, or write `@name` and a task and select **Add reviewer**.
 2. Say what you need, e.g. `@Writer @Editor List three launch milestones with dates and owners`. The first member does the work. The second reviews it read-only and cannot edit files or run commands.
 3. Click the retry tag to allow 0 to 3 revisions. The default is one. Check the assignment above your draft, then send.
-4. The room receives the approved result. Open **Inbox → Tasks → View result** for every version and the review evidence.
+4. The room receives the approved result. Open **Tasks → Task list → View result** for every version and the review evidence.
 
 Select **Try an example** to fill an editable draft with two room members. A reviewer can be wrong, so check the actual files and test results yourself.
 
@@ -215,7 +215,7 @@ The same menu has three arrangements without a review. Each applies to that mess
 | **Sequence** | Each member starts after the one before succeeds |
 | **Coordinator for this message** | The first room member assigns the work and summarizes |
 
-While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `@Dev resume` to continue and `@Dev cancel` to stop it and the tasks waiting on it. If information is missing, the task shows **Awaiting your answer**. Reply in the Inbox or above the message box.
+While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `@Dev resume` to continue and `@Dev cancel` to stop it and the tasks waiting on it. If information is missing, the task shows **Awaiting your answer**. Reply in the Tasks → Notifications or above the message box.
 
 [Everything about assignment and review](delivery.en.md): checklists, check commands, paused reviews, queueing and parallel work.
 
@@ -274,7 +274,7 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 ## Day-to-day use
 
-Open the [session menu](screenshots/en/session-menu.png) in the sidebar and click a color to tag the session. Check context usage below the message box.
+Use the session menu to pin or mute. Rooms show unread reply counts and DMs show a dot. Check context usage below the message box.
 
 **Import and desktop tools**  Open Settings → Data → Import chats. Select Codex or Claude Code, scan manually, pick chats and an agent, and confirm. Text is redacted for recognized secrets. Duplicate sessions are skipped. Load older entries as needed. Files over 32 MiB are skipped. Originals stay untouched and new chats use clean context and read-only permissions. In Message tools → Window screenshot, drag a region or attach the whole window. Remove it before sending if needed. Reorder, hide or reset top-left buttons in Appearance. Open the guide from your avatar for the handbook and shortcuts. Settings → About shows the version, checks for updates on request and takes feedback. Updates open a download page without installing. Review version and OS details before submitting a GitHub issue.
 
@@ -306,7 +306,7 @@ Review compares a Git root with HEAD, including new files that Git does not igno
 
 **Sounds (Desktop).** Cete plays a sound when a reply finishes, fails or needs your approval. Under **Settings → Input & notifications** you can set the volume, turn it off, or also turn on system notifications.
 
-**Organize Desktop sessions.** Right-click a sidebar session or focus it and press `Shift+F10`. Select multiple colors and name them within the session. Use the sort menu to filter by color. Locate expands the selected group and offers to clear filters. Backups preserve tags and mute. Muted sessions skip aggregate unread indicators and completion notifications. Approval requests still appear. Manual unread markers are local and clear when you revisit the latest message.
+**Organize Desktop sessions.** Right-click a sidebar session or focus it and press `Shift+F10`. Use the sort menu to filter pinned sessions, drafts or archives. Locate expands the selected group and offers to clear filters. Backups preserve mute settings. Muted sessions skip aggregate unread indicators and completion notifications. Approval requests still appear. Manual unread markers are local and clear when you revisit the latest message.
 
 Duplicate branches at the last message or creates a fresh empty session. Choose Markdown or JSON for export. Reasoning and saved tool output previews are opt-in. Recognized secrets are hidden. Check the contents before sharing.
 
@@ -330,7 +330,7 @@ Select a passage in a reply, choose **Quote and ask**, and write your question. 
 Open **Settings → Usage and budgets**. New calls are tracked locally in SQLite after upgrading. Local dates apply to budgets and to ranges including today, this week (starting Monday), this month and all time. Under **Past year**, a darker day used more. The bar chart colors the five most used models. Select a day there or in the bar chart for details, then select it again to restore the range. **Where it went** lists the top 100 models, sessions, agents, rooms, tasks, chains or purposes. Select a session to return to it. Older calls retain their UTC dates for totals and budgets and have no session attribution. These views overlap.
 
 - Flash and V4 Pro estimates use [DeepSeek API pricing](https://api-docs.deepseek.com/quick_start/pricing) as of 2026-12-14, including UTC weekday peak rates without holiday adjustments or discounts. Cache writes use the uncached input rate. Set USD per million tokens by `provider/model`. Custom endpoints sharing a model name share rates. Changes apply only to future calls.
-- Set daily, monthly or per-task spending limits globally or for an agent or room. Inbox alerts fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.
+- Set daily, monthly or per-task spending limits globally or for an agent or room. Task notifications fire at 80% and 100%. Optional blocking checks recorded costs before new Chat requests and Agent turns. Concurrent calls, steps in active Agent turns and unpriced calls can exceed a limit.
 - Costs exclude records missing prices or complete usage. An asterisk marks partial estimates. Unreported work may be missing. Check provider invoices for actual charges.
 
 ## Data and custom endpoints

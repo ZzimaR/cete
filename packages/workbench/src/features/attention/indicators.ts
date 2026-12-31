@@ -24,12 +24,18 @@ export function attentionIndicators({
   const failureUnread = (failure: FailedConversation) => unread({
     id: isLegacy(failure) ? failure.targetId : failure.sessionId, lastMessageAtMs: failure.atMs, messageCount: 1,
   })
-  const isSessionUnread = (row: WorkSession) => showUnread && !row.draft && row.archivedAtMs === undefined &&
-    unread({ id: row.legacy ? row.targetId : row.id, lastMessageAtMs: row.lastAtMs, messageCount: row.messageCount })
+  const sessionUnread = (row: WorkSession) => !showUnread || row.draft || row.archivedAtMs !== undefined ? 0 :
+    unread({ id: row.legacy ? row.targetId : row.id, lastMessageAtMs: row.lastAtMs, messageCount: row.messageCount,
+      replyTimes: row.replyTimes, since: row.parentSessionId ? row.createdAtMs : undefined })
   const unseenFailures = attention.failures.filter(failure => botById.has(failure.targetId) && failureUnread(failure))
-  const unreadTargets = new Set(rows.filter(row => !row.muted && isSessionUnread(row)).map(row => row.targetId))
-  const mutedTargets = new Set(rows.filter(row => row.muted && row.legacy).map(row => row.targetId))
-  const isUnread = (bot: PublicBotRecord) => showUnread && (unreadTargets.has(bot.id) || (!mutedTargets.has(bot.id) && unread(bot)))
+  const totals = new Map<string, number>()
+  const legacy = new Set<string>()
+  for (const row of rows) {
+    if (row.legacy) legacy.add(row.targetId)
+    if (!row.muted) totals.set(row.targetId, (totals.get(row.targetId) ?? 0) + sessionUnread(row))
+  }
+  const targetUnread = (bot: PublicBotRecord) => !showUnread ? 0 :
+    (totals.get(bot.id) ?? 0) + (legacy.has(bot.id) ? 0 : unread(bot))
   const issues = attention.tasks.filter(issue => botById.get(issue.conversationId)?.kind === 'room')
   const hereApprovals = attention.approvals.filter(item => item.botId === selectedId || item.targetId === selectedId)
   const waitingCalls = new Set(attention.approvals.map(item => item.callId).filter((id): id is string => Boolean(id)))
@@ -55,5 +61,5 @@ export function attentionIndicators({
     return { state: 'idle' }
   }
 
-  return { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, isSessionUnread, isUnread }
+  return { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, sessionUnread, targetUnread }
 }

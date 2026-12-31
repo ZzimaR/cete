@@ -36,12 +36,12 @@ export type SidebarButton = keyof typeof sidebarButtons
 /** Every saved profile holds an order. This one was the default until the buttons moved to the left edge. */
 const formerOrder = 'locate,fold,filters,collapse'
 export const navigationButtons = {
-  new: 'New session', search: 'Search', inbox: 'Inbox', dock: 'Crew Dock', plugins: 'Plugins', memory: 'Memory',
+  new: 'New session', search: 'Search', inbox: 'Tasks', dock: 'Crew Dock', plugins: 'Plugins', memory: 'Memory',
 }
 export type NavigationButton = keyof typeof navigationButtons
 export const buttonIcons = {
   locate: 'locate', fold: 'fold', filters: 'filter', collapse: 'sidebar',
-  new: 'compose', search: 'search', inbox: 'mail', dock: 'fish', plugins: 'wrench', memory: 'brain',
+  new: 'compose', search: 'search', inbox: 'check', dock: 'fish', plugins: 'wrench', memory: 'brain',
 } as const satisfies Record<SidebarButton | NavigationButton, IconName>
 
 function knownButtons<T extends string>(value: unknown, ids: T[]): T[] {

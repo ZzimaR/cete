@@ -8,15 +8,25 @@ import { projectName } from '../workspace/projects.ts'
 import type { SessionProjectGroup } from './sessionList.ts'
 import type { WorkSession } from './useWorkSessions.ts'
 
+export function UnreadMark({ count, room }: { count: number; room: boolean }) {
+  if (!count) return null
+  const number = count > 99 ? '99+' : String(count)
+  const label = room ? t("{count} unread", { count: number }) : t("Unread messages")
+  return <i className="cete_unread" data-count={room || undefined} role="img" title={label} aria-label={label}>
+    {room && number}
+  </i>
+}
+
 /** The sessions of one agent or room, under the projects they belong to. */
-export function ProjectSessions({ bindings, openMenu, groups, current, preview, titleFor, isUnread, mark, open, start, isFolded, toggle }: {
+export function ProjectSessions({ bindings, openMenu, groups, current, preview, titleFor, room, sessionUnread, mark, open, start, isFolded, toggle }: {
   bindings: ReturnType<typeof useSessionMenu>['bindings']
   openMenu: ReturnType<typeof useSessionMenu>['openMenu']
   groups: SessionProjectGroup[]
   current?: string
   preview: boolean
   titleFor: (row: WorkSession) => string
-  isUnread: (row: WorkSession) => boolean
+  room: boolean
+  sessionUnread: (row: WorkSession) => number
   mark: (row: WorkSession, size: number) => ReactNode
   open: (row: WorkSession) => void
   start: (group: SessionProjectGroup) => void
@@ -35,7 +45,7 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
           <Icon name="folder" size={13} />
           <span>{name}</span>
           <Icon name={folded ? 'chevronRight' : 'chevronDown'} size={11} />
-          {folded && group.rows.some(isUnread) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
+          {folded && <UnreadMark room={room} count={group.rows.reduce((total, row) => total + sessionUnread(row), 0)} />}
         </button>
         <button type="button" className="cete_icon_btn" title={t("New session in {name}", { name })} onClick={() => start(group)}>
           <Icon name="plus" size={13} />
@@ -54,7 +64,7 @@ export function ProjectSessions({ bindings, openMenu, groups, current, preview, 
               <Icon name="folder" size={12} /><bdi>{projectName(path, folders)}</bdi>
             </span>}
             <SessionMarks row={row} />
-            {isUnread(row) && <i className="cete_unread" role="img" aria-label={t("Unread messages")} />}
+            <UnreadMark room={room} count={sessionUnread(row)} />
             {mark(row, 12)}
             <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
           </button>

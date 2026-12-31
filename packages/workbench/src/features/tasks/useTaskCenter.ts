@@ -18,10 +18,7 @@ export async function recentTasks(conversationId?: string, sessionId?: string) {
   return { tasks: [...rows.values()], activeCount: active.activeCount }
 }
 
-export function useTaskCenter(
-  statusFilter: TaskFilter,
-  onUnreadChange?: (unread: number, activeTasks: number) => void,
-) {
+export function useTaskCenter(statusFilter: TaskFilter) {
   const [inbox, setInbox] = useState<InboxItemRecord[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [tasks, setTasks] = useState<CollabTaskRecord[]>([])
@@ -54,14 +51,13 @@ export function useTaskCenter(
       setUnreadCount(inbRes.unreadCount)
       setTasks([...rows.values()])
       setActiveCount(taskRes.activeCount)
-      onUnreadChange?.(inbRes.unreadCount, taskRes.activeCount)
       setSyncError('')
     } catch (err) {
       if (request === generation.current) setSyncError(err instanceof Error ? err.message : String(err))
     } finally {
       if (request === generation.current) setLoading(false)
     }
-  }, [onUnreadChange, statusFilter])
+  }, [statusFilter])
 
   useEffect(() => {
     const resume = () => { if (!document.hidden) void loadAll(true) }

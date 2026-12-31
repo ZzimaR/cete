@@ -98,7 +98,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   ensureCeteStyles()
 
   const { status, bots, skills, loaded, selectedId, setSelectedId, globalError, setGlobalError,
-    refreshAll, refreshStatusAndSkills, updateInboxCounts, updateBot } = useWorkbenchCatalog()
+    refreshAll, refreshStatusAndSkills, updateBot } = useWorkbenchCatalog()
   const selectedBot = bots.find(bot => bot.id === selectedId) ?? null
   const { atBottom, setAtBottom, scrollRef, attachScroller, handleScroll, scrollToBottom,
     followHistory, cancelFollow } = useConversationScroll()
@@ -122,7 +122,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     mainView, setMainView, openPage, memoryCloseGuard,
     agentPage, setAgentPage, agentCloseGuard, openAgent, editorMode, setEditorMode,
     settingsSection, openSettings, closeSettings, pluginTab, openPlugins,
-    taskView, inboxRequest, setInboxRequest, openTasks,
+    taskView, openTasks,
   } = useNavigation(shell)
   const draftFolder = sessionState.active?.folderId
   const panel = useInspector(sessionState.key + (draftFolder === undefined ? '' : '/' + draftFolder), selectedBot?.kind === 'room', mainView === 'chat')
@@ -453,7 +453,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const agent = agentPage && botById.get(agentPage.id)
   const attention = useAttention([...runs.values()].filter(Boolean).length, () => {
     void refreshAll()
-    void sessions.refresh(selectedIdRef.current)
+    void sessions.refreshAll()
   }, () => playChime('need'))
   const openAttention = (target: string, session?: string) => {
     if (selectItem(target)) sessions.choose(target, session ?? legacySessionId(target))
@@ -515,10 +515,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && sidebarOpen)
   const unread = useReadReceipts(sessionId ?? selectedId, messages.at(-1)?.timestampMs ?? 0,
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
-  const { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, isSessionUnread, isUnread } =
+  const { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, sessionUnread, targetUnread } =
     attentionIndicators({ attention, runs, botById, selectedId, rows: sessions.sorted, showUnread: prefs.showUnread, unread })
+  const needCount = attention.approvals.length + unseenFailures.length + issues.length
   const skillLibrary = { skills, bots, onChanged: () => void refreshStatusAndSkills() }
-  const hiddenUnread = !sidebarOpen && bots.some(bot => isUnread(bot) || botStateFor(bot.id).need)
+  const hiddenUnread = !sidebarOpen && bots.some(bot => targetUnread(bot) || botStateFor(bot.id).need)
 
   return (
     <BotMentionProvider bots={bots} onSelectBot={selectItem}>
@@ -533,23 +534,22 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           canStart={Boolean(selectedBot)} onStart={() => startSession(selectedId)} onFind={() => sessions.setBrowser(true)}
           onMarket={() => setWizard('mine')}
           mainView={mainView} setMainView={view => {
-            // The sidebar row is named after the inbox, so it always opens on that tab.
-            if (view === 'tasks') taskView.current.tab = 'inbox'
+            if (view === 'tasks') {
+              if (needCount) taskView.current.tab = 'inbox'
+              else if (!taskView.current.expanded) taskView.current.tab = 'tasks'
+            }
             if (view === 'plugins') return void openPlugins()
             openPage(view)
           }}
-          needCount={attention.approvals.length + unseenFailures.length + issues.length}
-          unreadInboxCount={status?.unreadInboxCount ?? 0}
-          activeTasksCount={status?.activeTasksCount ?? 0}>
+          needCount={needCount}>
         {(navigation, customize) => <ConversationSidebar sessions={sessions} titleFor={titleFor} openSession={openSession}
           startSession={(target, source) => startSession(target, undefined, source)} chatting={mainView === 'chat'} selectedId={selectedId} bots={bots}
-          isUnread={isUnread} isSessionUnread={isSessionUnread} viewer={viewer}
+          targetUnread={targetUnread} sessionUnread={sessionUnread} viewer={viewer}
           statusWarning={disconnected ? t("API key needed") : undefined}
           onCollapseSidebar={() => setSidebarOpen(false)} onCustomize={customize}
           onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
           botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
-          openSettings={() => openSettings()} unreadInboxCount={status?.unreadInboxCount ?? 0}
-          openInbox={id => { if (openTasks({ expanded: id })) setInboxRequest({ id }) }}>
+          openSettings={() => openSettings()}>
           {navigation}
         </ConversationSidebar>}
       </WorkspaceNav>
@@ -677,7 +677,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : mainView === 'tasks' ? (
           <TasksInboxPanel
             bots={bots}
-            view={taskView} inboxRequest={inboxRequest}
+            view={taskView}
             approvals={attention.approvals} failures={unseenFailures} issues={issues} decide={attention.decide} openAttention={openAttention}
             openIssue={openIssue} refreshAttention={attention.refresh}
             onJump={item => {
@@ -691,7 +691,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               setMainView('chat')
             }}
             schedules={<ScheduleEditor bots={bots} skills={skills} onSelect={openHistory} />}
-            onUnreadChange={updateInboxCounts}
           />
         ) : (
         <div className="cete_main_split">
@@ -728,8 +727,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               taskView.current.expanded = jump.id
               setJump(undefined)
               setMainView('tasks')
-            }}>{jump.fromResults ? t("Results") : t("Back to inbox")}</button>}>
-            {jump.messageId ? t("The original message was deleted or isn’t in this session. The memory is still saved.") : jump.fromResults ? t("Message unavailable. The result is still in the side panel.") : t("Original message unavailable. The notification is still in your inbox.")}
+            }}>{jump.fromResults ? t("Results") : t("Back to notifications")}</button>}>
+            {jump.messageId ? t("The original message was deleted or isn’t in this session. The memory is still saved.") : jump.fromResults ? t("Message unavailable. The result is still in the side panel.") : t("Original message unavailable. You can still read the notification in Tasks.")}
           </Notice>
         )}
         <DamageNotice files={status?.damaged} onRestore={() => openSettings('data')} />
@@ -837,7 +836,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         {!atBottom && (messages.length > 0 || drafts.length > 0) ? (
           <button type="button" className="cete_jump" onClick={scrollToBottom} title={t("Back to bottom")}>
             <Icon name="arrowDown" size={15} />
-            {selectedBot && sessions.active && isSessionUnread(sessions.active) && <span>{t("New messages")}</span>}
+            {selectedBot && sessions.active && sessionUnread(sessions.active) > 0 && <span>{t("New messages")}</span>}
           </button>
         ) : null}
 
@@ -985,7 +984,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {clearConfirmBot ? (
         <ConfirmDialog
           title={t("Clear session")}
-          message={t("Clear all messages with {name}? This cannot be undone.", { name: displayRosterName(clearConfirmBot) })}
+          message={t("Clear messages in “{title}” with {name}? Other sessions stay unchanged. This cannot be undone.", {
+            title: sessions.active ? titleFor(sessions.active) : t("Original session"), name: displayRosterName(clearConfirmBot),
+          })}
           confirmLabel={t("Clear")}
           busy={clearingMessages}
           onConfirm={() => void confirmClearMessages()}
