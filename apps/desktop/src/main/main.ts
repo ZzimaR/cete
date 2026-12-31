@@ -728,7 +728,7 @@ async function start() {
   // The window reports a chosen language once it loads. Until then follow the computer.
   appearance.language = languageOf(app.getLocale())
   channel = new PlanChannel(app.getPath('userData'), readFileSync(join(__dirname, 'publisher.pem'), 'utf8'))
-  try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
+  try { preferences = new Preferences(app.getPath('userData'), environmentKey, id => !!channel.get(id)) }
   catch { showFailure('settings'); return }
   subscriptions = new PlanServices(app.getPath('userData'), {
     seal: value => encryptKey(value).encryptedKey,

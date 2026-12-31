@@ -48,7 +48,13 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       const request = globalThis.fetch
       globalThis.balanceCalls = 0
       globalThis.fetch = async (url, options) => {
-        if (String(url).endsWith('/market/index.json')) return Response.json([])
+        if (String(url).endsWith('/market/index.json')) {
+          const base = { version: '1.0.0', sha256: 'a'.repeat(64), author: 'Cete' }
+          return Response.json([
+            { ...base, id: 'notes', name: 'Notes', description: 'Collect notes.', locales: { zh: { name: '笔记', description: '收集笔记。' } } },
+            { ...base, id: 'legacy', name: 'Forest · 松林', description: 'A forest theme. 松林主题。' },
+          ])
+        }
         if (url !== 'https://api.deepseek.com/user/balance') return request(url, options)
         globalThis.balanceCalls++
         return Response.json({ is_available: true, balance_infos: [{ currency: 'CNY', total_balance: '18.52' }] })
@@ -131,12 +137,12 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     if (process.platform === 'win32') {
       await page.locator('.cete_workspace_nav [data-page=plugins]').click()
       const panel = page.locator('.cete_extensions')
-      const card = name => panel.locator('.cete_plugin_card').filter({ has: page.getByRole('button', { name, exact: true }) })
+      const card = name => panel.getByRole('button', { name, exact: true })
       const connected = zh ? '已连接' : 'Connected'
       // Signing in was all ChatGPT needed. Antigravity is asked only after its own button.
       await card('ChatGPT').getByText(connected).waitFor()
       assert.equal(await app.evaluate(() => globalThis.asked.has('antigravity')), false)
-      await card('ChatGPT').getByRole('button', { name: 'ChatGPT', exact: true }).click()
+      await card('ChatGPT').locator('.cete_chip').click()
       await panel.getByText('alex@example.test').waitFor()
       await panel.getByText(zh ? '剩余 38%' : '38% left').waitFor()
       await panel.getByText(/^\d+\.\d+\.\d+$/).waitFor()
@@ -160,9 +166,28 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       }
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
       assert.equal(await card('Antigravity').count(), 0)
+      const market = panel.getByRole('tab', { name: zh ? '插件市场' : 'Marketplace' })
+      await market.click()
+      const entry = card('Antigravity')
+      await entry.waitFor()
+      await card(zh ? '笔记' : 'Notes').waitFor()
+      assert.equal(await panel.locator('.cete_plugin_grid').count(), 1)
+      assert.equal(await card(zh ? '笔记' : 'Notes').locator('.cete_plugin_copy > span').innerText(), zh ? '收集笔记。' : 'Collect notes.')
+      assert.equal(await card(zh ? '松林' : 'Forest').locator('.cete_plugin_copy > span').innerText(), zh ? '松林主题。' : 'A forest theme.')
+      assert.doesNotMatch(await entry.innerText(), /\d+\.\d+\.\d+/)
+      await shot('plugin-market')
+      // Hold the mouse down so the shared press animation has time to affect hit testing.
+      for (const target of [entry.locator('.cete_provider_mark'), entry, entry.locator('.cete_plugin_copy > span')]) {
+        await entry.scrollIntoViewIfNeeded()
+        const { x, y, width, height } = await target.boundingBox()
+        if (target === entry) await page.mouse.click(x + width - 5, y + height - 5, { delay: 150 })
+        else await page.mouse.click(x + width / 2, y + height / 2, { delay: 150 })
+        await panel.locator('.cete_plugin_detail').waitFor()
+        await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
+      }
       const install = async () => {
-        await panel.getByRole('tab', { name: zh ? '插件市场' : 'Marketplace' }).click()
-        await card('Antigravity').getByRole('button', { name: 'Antigravity', exact: true }).click()
+        await market.click()
+        await entry.press('Enter')
         await panel.getByRole('button', { name: zh ? '安装' : 'Install', exact: true }).click()
         await panel.getByRole('button', { name: zh ? '连接 Antigravity' : 'Connect Antigravity' }).waitFor()
       }

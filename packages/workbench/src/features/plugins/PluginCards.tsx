@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 
@@ -6,19 +6,19 @@ export function PluginGrid({ children }: { children: ReactNode }) {
   return <div className="cete_plugin_grid">{children}</div>
 }
 
-/** What a plugin is, at a glance. The whole card opens it, and `children` is its one control. */
+/** A single action across the whole card, including its status badge. */
 export function PluginCard({ mark, name, summary, note, open, children }: {
   mark: ReactNode; name: string; summary: string; note?: ReactNode; open: () => void; children?: ReactNode
 }) {
-  return <article className="cete_plugin_card">
+  const description = useId()
+  return <button type="button" className="cete_plugin_card" onClick={open} aria-label={name} aria-describedby={children ? description + ' ' + description + '-status' : description}>
     {mark}
-    <div>
-      <button type="button" onClick={open}>{name}</button>
-      <p>{summary}</p>
-      {note && <small>{note}</small>}
-    </div>
-    {children && <span className="cete_plugin_control">{children}</span>}
-  </article>
+    <span className="cete_plugin_copy">
+      <strong title={name}>{name}</strong>
+      <span id={description}>{summary}{note && <small>{note}</small>}</span>
+    </span>
+    {children && <span id={description + '-status'} className="cete_plugin_control">{children}</span>}
+  </button>
 }
 
 /** One plugin on a page of its own: what it is, the facts about it, then what it holds. */

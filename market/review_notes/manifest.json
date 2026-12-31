@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "review_notes",
   "name": "Review notes · 审查笔记",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "description": "Turns review findings into a short report ordered by severity. 把审查发现整理成按严重程度排列的简短报告。",
   "author": "Cete",
   "icon": {

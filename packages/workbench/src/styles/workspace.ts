@@ -85,7 +85,7 @@ button.cete_workspace_result:hover { background: color-mix(in srgb, var(--cete-f
    Buttons whose ::after covers a whole card must not scale: that would shrink the card's hit area to the button mid-click. */
 :where(.cete_shell, .cete_cfg_shell) :where(button, [role=button]) { user-select: none; transition: scale var(--cete-fast) ease; }
 :where(.cete_shell, .cete_cfg_shell) :where(summary) { user-select: none; }
-:where(.cete_shell, .cete_cfg_shell) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, .cete_viewer_wrap button, :has(:is(button, [role=button]):active)) { scale: .96; }
+:where(.cete_shell, .cete_cfg_shell) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], .cete_product_toggle, .cete_flow_action, .cete_dm_toggle, .cete_plugin_card, .cete_viewer_wrap button, :has(:is(button, [role=button]):active)) { scale: .96; }
 :is(.cete_shell, .cete_cfg_shell) :is(
   .cete_item, .cete_workspace_nav button, .cete_menu_row,
   .cete_session_row, .cete_session_hit, .cete_recent_head, .cete_provider_row, .cete_provider_add, .cete_process_line, .cete_step_head,

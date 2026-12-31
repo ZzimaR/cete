@@ -113,6 +113,11 @@ test('Plugin downloads are pinned and passive. Tool names cannot collide after n
   for (const description of ['x'.repeat(201), 'hidden\u202etext', 5, null]) {
     assert.throws(() => bundle({ ...plugin, description } as typeof plugin))
   }
+  const locales = { zh: { name: '审查笔记', description: '按严重程度汇总审查发现。' } }
+  assert.deepEqual(bundle({ ...plugin, locales }).locales, locales)
+  assert.equal(bundle({ ...plugin, locales }).name, plugin.name)
+  assert.throws(() => bundle({ ...plugin, locales: { zh: { name: 'x'.repeat(81) } } }))
+  assert.throws(() => bundle({ ...plugin, locales: { en: { description: 'hidden\u202etext' } } }))
   assert.ok(!('description' in bundle({ ...plugin, description: undefined })))
   assert.ok(!('roles' in bundle({ ...plugin, roles: ['owner'] } as typeof plugin)))
   assert.notEqual(toolId('a', 'tool.a'), toolId('a', 'tool-a'))
