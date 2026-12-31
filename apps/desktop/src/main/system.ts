@@ -1,6 +1,6 @@
 import { app, clipboard, Menu, shell, type ContextMenuParams, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { WindowCommand } from '@cete/contracts/desktop.ts'
@@ -47,16 +47,30 @@ function installedShortcutTarget() {
 }
 
 /** Repair a relocated portable shortcut or point it back to the registered installation. */
-export function claimShortcut() {
+export function claimShortcut(temporaryProfile: boolean) {
   if (process.platform !== 'win32' || !app.isPackaged) return
   const link = join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Cete.lnk')
+  const target = installedShortcutTarget() ?? process.execPath
+  const portable = target.toLowerCase() !== process.execPath.toLowerCase()
+  const repair = (onlyThisCopy: boolean) => {
+    try {
+      const current = shell.readShortcutLink(link)
+      if (current.appUserModelId !== 'org.cete.desktop' || current.target.toLowerCase() === target.toLowerCase()) return
+      if (onlyThisCopy && current.target.toLowerCase() !== process.execPath.toLowerCase()) return
+      if (existsSync(target)) shell.writeShortcutLink(link, 'update', { target, cwd: dirname(target), icon: target, iconIndex: 0 })
+    } catch { /* Missing or being replaced. */ }
+  }
+  if (!temporaryProfile) repair(false)
+  if (!portable) return
+  // Even Notification.isSupported() can asynchronously replace the link on Windows.
+  // Only undo a change to this executable. Leave other targets and deleted links alone.
   try {
-    const current = shell.readShortcutLink(link)
-    if (current.appUserModelId !== 'org.cete.desktop') return
-    const target = installedShortcutTarget() ?? process.execPath
-    if (current.target.toLowerCase() === target.toLowerCase()) return
-    shell.writeShortcutLink(link, 'update', { target, cwd: dirname(target), icon: target, iconIndex: 0 })
-  } catch { /* There is no entry yet. */ }
+    const watcher = watch(dirname(link), { persistent: false }, (_, name) => {
+      if (name?.toLowerCase() === 'cete.lnk') repair(true)
+    })
+    watcher.on('error', () => watcher.close())
+    app.once('will-quit', () => { watcher.close(); repair(true) })
+  } catch { /* Start menu unavailable. */ }
 }
 
 /** The tasks on a right click of the taskbar or Dock icon. */

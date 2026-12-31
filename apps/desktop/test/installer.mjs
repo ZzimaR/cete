@@ -34,6 +34,17 @@ async function openApp(executablePath, checkShortcut = false) {
     await page.locator('.cete_connect').waitFor({ timeout: 20000 })
     assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), expectedProfile)
     if (checkShortcut) {
+      if (executablePath !== executable) {
+        // Reproduce the asynchronous rewrite made when Electron initializes Windows notifications.
+        await app.evaluate(({ shell }, file) => {
+          if (!shell.writeShortcutLink(file, 'update', { target: process.execPath })) throw Error('Cannot simulate notification shortcut')
+        }, shortcut)
+        for (let attempt = 0; attempt < 50; attempt++) {
+          const target = await app.evaluate(({ shell }, file) => shell.readShortcutLink(file).target, shortcut)
+          if (target === executable) break
+          await setTimeout(100)
+        }
+      }
       const link = await app.evaluate(({ shell }, file) => shell.readShortcutLink(file), shortcut)
       assert.equal(link.appUserModelId, 'org.cete.desktop')
       assert.equal(await realpath(link.target), await realpath(executable))
