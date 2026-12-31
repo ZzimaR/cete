@@ -130,12 +130,17 @@ test('the signed transport streams through its worker without making a paid requ
   const backend = await startBackend(runner, channel.get('chatgpt')!)
   t.after(() => backend.stop())
   const transport = backend.pkg.transport!
-  const input = { model: 'test', messages: [] }
+  const schema = { name: 'list_folder', description: 'List files', parameters: { type: 'object', properties: {} } }
+  // An agent passes full definitions. Only their public schemas belong in the worker.
+  const local = { ...schema, execute: async () => assert.fail('Local handler invoked'), output: { render: () => [] } }
+  const input = { model: 'test', messages: [], tools: [local] }
   const session = { controller: new AbortController() }
   const body = ['{"type":"response.output_text.delta","delta":"ok"}', '{"type":"response.completed"}']
     .map(line => 'data: ' + line + '\n\n').join('')
   const chunks = await Array.fromAsync(transport.stream(input, 'test', async request => {
     assert.equal(request.model, 'test')
+    const namespace = (request.tools as { tools: unknown[] }[])[0]
+    assert.deepEqual(namespace?.tools, [{ ...schema, type: 'function', strict: false }])
     return new Response(body)
   }, parseStream, session, {}))
   assert.deepEqual(chunks.map(chunk => chunk.type), ['text-delta', 'finish'])
