@@ -1,7 +1,9 @@
+import { folderReference } from '@cete/contracts/sessions/workspace.ts'
 import { lstatSync, realpathSync } from 'node:fs'
 import { relative, resolve, isAbsolute, sep } from 'node:path'
 
 export interface FolderGrants {
+  cwd?: string
   extraCwds: string[]
   writeCwds: string[]
   managed?: boolean
@@ -54,11 +56,14 @@ export function guardProfile(path: string, root: string, profile?: string) {
 }
 
 /** One immutable set of physical folders per invocation. Never inherit a parent's write grant. */
-export function workspaceScope(cwd: string, profile?: string, access?: FolderGrants) {
+export function workspaceScope(cwd: string, profile?: string, access?: FolderGrants,
+  previous?: ReadonlyMap<string, { dev: number; ino: number }>) {
   const [primary, ...others] = [cwd, ...(access?.extraCwds ?? [])].map((dir, index) => {
     if (!validPath(dir) || !isAbsolute(dir) || dir.split(sep).some(protectedName)) throw Error('工作目录路径无效或受保护。')
     const path = realpathSync.native(dir)
     const stat = lstatSync(dir)
+    const prior = previous?.get(path)
+    if (prior && (prior.dev !== stat.dev || prior.ino !== stat.ino)) throw Error('工作目录已被替换。')
     if (!stat.isDirectory() || stat.isSymbolicLink() || relative(dir, path) !== '') {
       throw Error('工作目录必须是实际目录，不能包含链接。')
     }
@@ -69,6 +74,8 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
     const write = (access?.writeCwds ?? [cwd]).some(grant => relative(path, grant) === '')
     return { path, write, dev: stat.dev, ino: stat.ino }
   })
+  const folders = [primary!, ...others].map(r => r.path)
+  const named = access?.managed ? folders.slice(1) : folders
   const roots = [primary!, ...others].sort((a, b) => b.path.length - a.path.length)
   const resolveFile = (raw: unknown, write = false) => {
     if (access?.current && !access.current()) throw Error('工作区权限已变动，请重新发起操作。')
@@ -83,15 +90,17 @@ export function workspaceScope(cwd: string, profile?: string, access?: FolderGra
     return { path, root: root.path }
   }
   return {
+    identities: new Map(roots.map(root => [root.path, root])),
     resolveFile,
     /** Relative inside the primary folder, absolute elsewhere, as the tools accept it. */
     displayPath: (path: string) => (inside(primary!.path, path) ? relative(primary!.path, path) : path).split(sep).join('/'),
     visibleChild: (parent: string, name: string, link: boolean) =>
       !link && !protectedName(name) && (!profile || !inside(profile, resolve(parent, name)) || !!access?.managed),
-    folders: [primary!, ...others].map(r => r.path),
+    folders,
     canWrite: roots.some(r => r.write),
     description: [primary!, ...others].map((r, index) =>
-      (index ? 'Additional' : 'Primary') + (r.write ? ' (writable): ' : ' (read-only): ') + JSON.stringify(r.path)
+      (index ? 'Additional' : 'Primary') + (r.write ? ' (writable): ' : ' (read-only): ') + JSON.stringify(r.path) +
+      (named.includes(r.path) ? ` ${folderReference(r.path, named)}` : '')
     ).join('\n'),
   }
 }

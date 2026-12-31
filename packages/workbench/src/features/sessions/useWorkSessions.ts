@@ -33,7 +33,7 @@ function lastSelection() {
 }
 
 export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
-  const [operation, setOperation] = useState<{ kind: 'rename' | 'tags' | 'export' | 'copy' | 'mute' | 'archive'; row: WorkSession }>()
+  const [operation, setOperation] = useState<{ kind: 'rename' | 'tags' | 'export' | 'copy' | 'mute' | 'archive'; row: WorkSession; color?: number }>()
   const [catalog, setCatalog] = useState(new Map<string, WorkSession[]>())
   const [selections, setSelections] = useState(lastSelection)
   const [drafts, setDrafts] = useState<WorkSession[]>([])
@@ -187,7 +187,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const source = selected?.projectSource && catalog.get(targetId)?.find(row => row.id === selected.projectSource)
   const confirmed = selected?.confirmedId && catalog.get(targetId)?.find(row => row.id === selected.confirmedId)
   const active: WorkSession | undefined = confirmed && selected ? {
-    ...selected, project: confirmed.project, permission: confirmed.permission, memberPermissions: confirmed.memberPermissions,
+    ...selected, project: confirmed.project, workspace: confirmed.workspace, permission: confirmed.permission, memberPermissions: confirmed.memberPermissions,
   } : selected?.folderId !== undefined ? { ...selected, project: folderFor(selected) }
     : source && selected ? {
       ...selected, project: selected.project ?? source.project,
@@ -211,7 +211,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: active.confirmedId ?? key, ...access })
     revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
     setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
-      row.id === saved.id ? { ...row, ...saved, permission: saved.permission, memberPermissions: saved.memberPermissions } : row)))
+      row.id === saved.id ? { ...row, ...saved, extraCwds: saved.extraCwds, permission: saved.permission, memberPermissions: saved.memberPermissions } : row)))
   }
   /** Preferences of the open session, which also exist before its first message. */
   const prefer = async (fields: Pick<WorkSession, 'reasoningEffort' | 'fast' | 'planMode'>, save: (sessionId: string) => Promise<unknown>) => {
@@ -258,7 +258,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
         // Switching folders keeps restrictions but must never transfer a temporary grant.
         const restrictions = Object.entries(active.memberPermissions ?? {}).filter(([, value]) => value === 'read-only')
         setDrafts(prev => prev.map(row => row.id !== key ? row : {
-          ...row, projectSource: undefined, project: undefined, folderId,
+          ...row, projectSource: undefined, project: undefined, workspace: undefined, extraCwds: undefined, folderId,
           permission: active.permission === 'read-only' ? active.permission : undefined,
           memberPermissions: restrictions.length ? Object.fromEntries(restrictions) : undefined,
         }))
@@ -299,7 +299,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
         ? (prefs.previewDraftTitle && draftTitle(submission.text)) || t("New session")
         : projectName(active.project?.cwd).slice(0, 160))
       const session = await ceteApi.changeSession({
-        project: active.project, permission: active.permission, memberPermissions: active.memberPermissions,
+        project: active.project, workspace: active.workspace, extraCwds: active.extraCwds, permission: active.permission, memberPermissions: active.memberPermissions,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
         reasoningEffort: active.reasoningEffort, fast: active.fast, planMode: active.planMode,
       })
@@ -324,8 +324,9 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     }
   }
   const sendDraft = active?.draft ? (submission: Submission) => commitDraft(submission) : undefined
-  const workspaceId = active?.confirmedId ?? active?.projectSource ?? sessionId
-  const needsWorkspace = active?.draft && active.folderId !== undefined && !workspaceId
+  // A draft with custom folders cannot use the source session's file tools.
+  const workspaceId = active?.confirmedId ?? (active?.workspace ? sessionId : active?.projectSource ?? sessionId)
+  const needsWorkspace = active?.draft && !workspaceId && (active.workspace || active.folderId !== undefined)
 
   const [composing, setComposing] = useState<{ id: string; title: string }>()
   const titleFor = (row: WorkSession, text: string) => {

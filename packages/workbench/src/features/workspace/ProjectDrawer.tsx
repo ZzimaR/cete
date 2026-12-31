@@ -1,3 +1,4 @@
+import { sessionWorkspace, type SessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { desktopPolicies } from '@cete/contracts/desktop.ts'
 import type { SessionAccess } from '@cete/contracts/sessions/catalog.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
@@ -13,7 +14,7 @@ import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { copyText } from '../conversation/chatParts.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { FullAccessWarning } from '../agents/AccessFields.tsx'
-import { effectiveMemberPermission, initialWriteCwds, permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
+import { effectiveMemberPermission, initialWriteCwds, memberPermissionChange, permissionOptions, useStandingPolicy } from '../agents/permissionOptions.ts'
 import type { ConversationTasks } from '../tasks/BackgroundTasks.tsx'
 import { RoomTasks } from '../tasks/RoomTasks.tsx'
 import { RoomFlow, RoomResults } from '../tasks/RoomWork.tsx'
@@ -70,7 +71,7 @@ export function ProjectDrawer({
     const timer = setTimeout(() => setCopyNotice(undefined), 1500)
     return () => clearTimeout(timer)
   }, [copyNotice])
-  const [folders, setFolders] = useState<{ cwd: string; extraCwds: string[]; writeCwds: string[] } | null>(null)
+  const [folders, setFolders] = useState<SessionWorkspace | null>(null)
   const [savingCwd, setSavingCwd] = useState(false)
   const [cwdError, setCwdError] = useState('')
   const [permBusy, setPermBusy] = useState(false)
@@ -93,13 +94,12 @@ export function ProjectDrawer({
     }
   }
   const updateMemberPerm = (member: PublicBotRecord, nextPreset: AgentPermissionPreset) => {
-    const memberDefault = member.permissionPreset ?? standing
-    const next = { ...memberOverrides }
-    if (nextPreset === memberDefault) delete next[member.id]
-    else next[member.id] = nextPreset
+    const next = memberPermissionChange(memberOverrides, member, nextPreset, standing)
     void applySessionPerm(undefined, next)
   }
   const extraCwdsKey = (room.extraCwds ?? []).join('\n')
+  const active = sessionWorkspace(room, session)
+  const sessionFolders = [active.cwd, ...active.extraCwds].join('\n')
   const writeCwdsKey = initialWriteCwds(room).join('\n')
 
   useEffect(() => {
@@ -122,7 +122,7 @@ export function ProjectDrawer({
     void ceteApi.listWorkspaceFiles(room.id, request.signal, false, sessionId)
       .then(setWorkspace, () => { if (!request.signal.aborted) setWorkspace(null) })
     return () => request.abort()
-  }, [room.id, sessionId, room.cwd, extraCwdsKey, bound])
+  }, [room.id, sessionId, sessionFolders, bound])
 
   const dirty = memory.trim() !== (room.channelMemory ?? '').trim()
 
@@ -257,7 +257,7 @@ export function ProjectDrawer({
                 </div>
               </div>
             </form>
-          ) : bound && !sessionId ? <div className="cete_proj_drawer_path"><code>{session?.project?.cwd || t("Managed workspace")}</code></div>
+          ) : bound && !sessionId ? <div className="cete_proj_drawer_path"><code>{active.cwd || t("Managed workspace")}</code></div>
             : dirs.length ? dirs.map(dir => {
             const problem = folderProblem(dir)
             const copied = copyNotice?.path === dir.workspaceDir ? copyNotice.ok ? t("Copied") : t("Copy failed") : t("Copy path")

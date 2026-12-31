@@ -59,9 +59,12 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       const { botId, action, sessionId } = body
       if (action === 'create' || action === 'configure') {
         // The store rejects anything that is not a list of paths.
-        const extra = body.project?.extraCwds
-        for (const path of [body.project?.cwd, ...(Array.isArray(extra) ? extra : [])]) {
-          if (typeof path === 'string') assertOutsideData(path)
+        for (const folders of [body.project ?? { cwd: '', extraCwds: body.extraCwds }, body.workspace]) {
+          if (!folders) continue
+          const extra = folders.extraCwds
+          for (const path of [folders.cwd, ...(Array.isArray(extra) ? extra : [])]) {
+            if (path && typeof path === 'string') assertOutsideData(path)
+          }
         }
         if (body.permission !== undefined && !isAgentPermissionPreset(body.permission)) {
           throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
@@ -78,11 +81,6 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       }
       if (!sessionId) throw new CeteError('Missing session id.', 'CETE_INVALID_ARGS')
       if (action === 'configure') {
-        const resolvedSid = store.resolveSessionId(botId, sessionId)
-        runtime.outbox.assertIdle(botId, { sessionId: resolvedSid })
-        if (runtime.tasks.countActiveTasks(botId, store.resolveSessionId(botId, sessionId))) {
-          throw new CeteError('有未完成的任务，请稍后调整权限。', 'CETE_RUN_ACTIVE')
-        }
         return jsonResponse({ session: store.configureSession(botId, sessionId, body) })
       }
       if (action === 'branch' && body.messageId) {

@@ -1,5 +1,5 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ReasoningWaves } from './ReasoningWaves.tsx'
 import { t } from '../../i18n/index.ts'
@@ -7,6 +7,25 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
 import { ProviderLogo } from '../models/ProviderMark.tsx'
 import { Switch } from '../settings/rows.tsx'
+
+export function usePickerAction(edit: () => void) {
+  const id = useId()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const close = () => document.getElementById(id)?.hidePopover()
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return
+    setError('')
+    setBusy(true)
+    try { await fn() }
+    catch (e) { setError(e instanceof Error ? e.message : t("Settings not saved")) }
+    finally { setBusy(false) }
+  }
+  const settings = <button type="button" className="cete_menu_row cete_model_settings" onClick={() => {
+    close(); edit()
+  }}><Icon name="settings" size={15} />{t("Advanced")}</button>
+  return { id, close, busy, run, error, clearError: () => setError(''), settings }
+}
 
 /** Opens above the message box, with its name on top. */
 export function PickerMenu({ id, label, children, onDismiss, align = 'end' }: {

@@ -16,7 +16,7 @@ import { askUserTool, assignedReceipt, consultationTool, delegationTool, handoff
 import type { ApprovalDesk } from '../approvals.ts'
 import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
-import { folderGrants, resolveEffectivePermission, resolveWorkingDirectory } from '../context/workspace.ts'
+import { folderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError } from '../errors.ts'
 import { codaEnabled } from '../memory/coda.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
@@ -89,10 +89,21 @@ export class AgentTurnRunner {
     const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, session)
     const planning = session.planMode === true
     const grants = folderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session)
-    const effective = resolveEffectivePermission(bot, session, Boolean(collabContext?.room), liveState?.inspectOnly)
-    const permission = grants.writeCwds.length === 0 ? 'read-only' : effective
+    const { permission } = grants
+    let updateFolders: ReturnType<typeof coordinateFileWrites> | undefined
+    const refreshAccess = () => {
+      const latest = this.deps.store.getSession(targetId, session.id)
+      // Only follow explicit folder edits within the same project and mode.
+      if (latest.archivedAtMs !== undefined || latest.planMode !== session.planMode ||
+          latest.project?.cwd !== session.project?.cwd) return
+      const folders = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, latest)
+      const next = folderGrants(this.deps.store, folders, bot, collabContext?.room, liveState?.inspectOnly, latest)
+      if (!next.current()) return
+      updateFolders?.(next)
+      return next
+    }
 
-    const journal = new ChangeJournal(this.deps.store, session, workspace.cwd, bot.id)
+    const journal = new ChangeJournal(this.deps.store, session, bot.id)
     const sessionId = `cete-${bot.id}-${randomUUID().slice(0, 8)}`
     let handle: AgentHandle | undefined
     let streamedText = ''
@@ -129,6 +140,7 @@ export class AgentTurnRunner {
           cwd: workspace.cwd,
           ceteWorkspace: grants,
           cetePermission: permission,
+          refreshAccess,
           ceteTurn: {
             targetId, botId: bot.id, contextWindow: route.contextWindow, compactAt: route.compactAt,
             ...(collabContext?.sessionId ? { sessionId: collabContext.sessionId } : {}),
@@ -155,8 +167,8 @@ export class AgentTurnRunner {
               if (!allowed.has(exec.name)) throw new CeteError(liveState?.inspectOnly ? '只读复核任务禁止执行此工具。' : '计划模式下不能使用这个工具。', 'CETE_INVALID_ARGS')
               return next()
             })
-          } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
-            journal,
+          } else updateFolders = coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
+            journal, writeCwds: grants.writeCwds,
             allowedRoots: [workspace.cwd, ...workspace.extraCwds],
           })
           const tools = agentCtx.get('tools') as {
@@ -164,7 +176,9 @@ export class AgentTurnRunner {
             register?: (tool: ToolDefinition) => () => void
             getAll?: () => readonly ToolInfo[]
           } | undefined
-          tools?.restrict?.({ deny: getDeniedAgentTools({ ...bot, permissionPreset: permission }, collabContext?.noShell) })
+          // Live registries check the current write policy at dispatch. Explicit denials remain fixed.
+          const preset = agentCtx.get('liveAccess') ? undefined : permission
+          tools?.restrict?.({ deny: getDeniedAgentTools({ ...bot, permissionPreset: preset }, collabContext?.noShell) })
           const registerTool = tools?.register
 
           // Mount scoped native memory & on-demand skill reader tools on every Agent session

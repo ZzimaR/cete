@@ -47,6 +47,15 @@ export function effectiveMemberPermission(
   return session?.permission ?? member.permissionPreset ?? standing
 }
 
+/** Store only deviations from the member's standing policy. */
+export function memberPermissionChange(overrides: SessionAccess['memberPermissions'], member: PublicBotRecord,
+  preset: AgentPermissionPreset, standing: StandingPolicy) {
+  const next = { ...overrides }
+  if (preset === (member.permissionPreset ?? standing)) delete next[member.id]
+  else next[member.id] = preset
+  return next
+}
+
 /** The agent's own default permission preset. */
 export function defaultPermission(bot: PublicBotRecord, standing: StandingPolicy): AgentPermissionPreset | undefined {
   if (bot.kind === 'room') return

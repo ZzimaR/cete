@@ -28,7 +28,8 @@ import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import { AttachmentStore } from './storage/attachments.ts'
 import { ProjectStore } from './storage/projects.ts'
 import { applyBotInput, createButler, migrateButlerBrand, roomModels, toPublicBot } from './storage/roster.ts'
-import { normalizeAndValidateCwd, normalizeExtraCwds } from './storage/grants.ts'
+import { normalizeAndValidateCwd, normalizeExtraCwds, writableDirectories } from './storage/grants.ts'
+import { sessionWorkspace, type SessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { SkillStore } from './skills/store.ts'
 
 export { markdownPreview } from './sessions/history.ts'
@@ -184,10 +185,12 @@ export class CeteStore {
   /** List the main folder with the additional ones, or a single `subpath` or additional `root`. */
   listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string, subpath?: string, root?: string): WorkspaceFilesSnapshot {
     const owner = this.requireBot(botId)
-    const bot = this.getSession(owner.id, sessionId).project ?? owner
+    const session = this.getSession(owner.id, sessionId)
+    const bot = sessionWorkspace(owner, session)
     const customCwd = normalizeAndValidateCwd(bot.cwd)
+    const extraCwds = normalizeExtraCwds(bot.extraCwds, customCwd)
     if (root) {
-      const extra = normalizeExtraCwds(bot.extraCwds, customCwd).find(dir => dir === root)
+      const extra = extraCwds.find(dir => dir === root)
       if (!extra) return { workspaceDir: root, isCustomCwd: true, exists: false, status: 'unreadable', files: [] }
       return this.listFolder(extra, extra, true, previewOnly, subpath)
         ?? { workspaceDir: extra, isCustomCwd: true, ...this.readWorkspaceDirEntries(extra, false, previewOnly) }
@@ -197,10 +200,9 @@ export class CeteStore {
     const baseDir = customCwd ?? this.physicalWorkspacePath(workspaceDir)
     const folder = this.listFolder(baseDir, workspaceDir, isCustomCwd, previewOnly, subpath)
     if (folder) return folder
-    const primary = this.readWorkspaceDirEntries(baseDir, bot === owner && isCustomCwd, previewOnly)
+    const primary = this.readWorkspaceDirEntries(baseDir, !session.workspace && !session.project && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
-    const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
     const extraDirs = extraCwds.map(dir => ({
       workspaceDir: dir,
       isCustomCwd: true,
@@ -638,19 +640,47 @@ export class CeteStore {
     return cleaned
   }
 
+  private checkedWorkspace(value: SessionWorkspace): SessionWorkspace {
+    if (typeof value?.cwd !== 'string' || (value.cwd && !value.cwd.trim()) ||
+        !Array.isArray(value.writeCwds) || !Array.isArray(value.extraCwds)) {
+      throw new CeteError('Invalid workspace folders.', 'CETE_INVALID_ARGS')
+    }
+    const { cwd, extraCwds = [] } = this.checkedProject(value)
+    const writeCwds = writableDirectories(value.writeCwds, undefined, cwd, extraCwds) ?? []
+    return { cwd, extraCwds, writeCwds }
+  }
+
+  private checkedAdditions(targetId: string, access: SessionAccess) {
+    if (access.extraCwds === undefined) return
+    if (access.project) throw new CeteError('Invalid project.', 'CETE_INVALID_ARGS')
+    const owner = this.requireSessionTarget(targetId)
+    const additions = this.checkedProject({ cwd: '', extraCwds: access.extraCwds }).extraCwds
+    const inherited = normalizeExtraCwds(owner.extraCwds, owner.cwd)
+    return normalizeExtraCwds([...inherited, ...(additions ?? [])], owner.cwd).slice(inherited.length)
+  }
+
   configureSession(targetId: string, id: string, access: SessionAccess) {
-    const resolved = this.resolveSessionId(targetId, id, true)
-    return this.withIdleConversation(historyTarget(targetId, resolved), () => {
+    return withStoreLock(this.dir, () => {
       this.resolveSessionId(targetId, id, true)
       const previous = this.getSession(targetId, id)
+      if (access.workspace !== undefined) {
+        // Folder changes never replay stale member permissions or change the project binding.
+        return this.catalog(targetId).setWorkspace(id, this.checkedWorkspace(access.workspace))
+      }
+      if (previous.workspace && (access.project || access.extraCwds !== undefined)) {
+        throw new CeteError('Invalid workspace folders.', 'CETE_INVALID_ARGS')
+      }
+      if (previous.project && access.extraCwds !== undefined) throw new CeteError('Invalid project.', 'CETE_INVALID_ARGS')
       const project = access.project && this.projects.resolver()(this.checkedProject(access.project))
       if (project && project.cwd !== previous.project?.cwd) {
         throw new CeteError('Open a new session to change project.', 'CETE_INVALID_ARGS')
       }
+      // A folder editor may have been open while permissions changed in another window.
+      const foldersOnly = (project || access.extraCwds !== undefined) && access.permission === undefined && access.memberPermissions === undefined
       return this.catalog(targetId).configure(
         id,
-        this.checkPermission(access.permission),
-        project?.extraCwds,
+        foldersOnly ? previous.permission : this.checkPermission(access.permission),
+        project?.extraCwds ?? this.checkedAdditions(targetId, access),
         this.checkMemberPermissions(access.memberPermissions),
       )
     })
@@ -658,11 +688,13 @@ export class CeteStore {
 
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
     const project = input.project === undefined ? undefined : this.checkedProject(input.project)
+    const workspace = input.workspace === undefined ? undefined : this.checkedWorkspace(input.workspace)
     const permission = this.checkPermission(input.permission)
     const memberPermissions = this.checkMemberPermissions(input.memberPermissions)
     return withStoreLock(this.dir, () => {
+      const extraCwds = workspace ? undefined : this.checkedAdditions(targetId, input)
       if (project?.cwd) this.projects.ensure(project.cwd)
-      return this.catalog(targetId).create({ ...input, project: project && this.projects.resolver()(project), permission, memberPermissions })
+      return this.catalog(targetId).create({ ...input, workspace, extraCwds, project: project && this.projects.resolver()(project), permission, memberPermissions })
     })
   }
 

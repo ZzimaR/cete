@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaults, preferenceChoices, recentSessionLimits, rosterSorts, sessionScopes, sessionSorts, sidebarLayouts,
+import { completionSounds, defaults, preferenceChoices, recentSessionLimits, rosterSorts, sessionScopes, sessionSorts, sidebarLayouts,
   subscribeWorkbenchPreferences, updatePreferences } from '../packages/workbench/src/preferences/workbenchPreferences.ts'
 
 test('Workbench preference storage accepts the displayed choices and falls back for invalid values', () => {
@@ -22,13 +22,14 @@ test('Workbench preference storage accepts the displayed choices and falls back 
     return JSON.parse(storage.get(key)!)
   }
   try {
-    const choices = { recentLimit: recentSessionLimits, sessionScope: sessionScopes,
+    assert.equal(reload({ soundVolume: 30 }).completionSound, 'pearl')
+    const choices = { completionSound: completionSounds, recentLimit: recentSessionLimits, sessionScope: sessionScopes,
       sessionSort: sessionSorts, rosterSort: rosterSorts, sidebarLayout: sidebarLayouts }
     for (const [name, options] of Object.entries(choices)) {
       for (const [value] of options) assert.equal(reload({ [name]: value })[name], value)
     }
     assert.deepEqual(reload({ recentLimit: 999, sessionScope: 'invalid', sessionSort: 'invalid',
-      rosterSort: 'invalid', sidebarLayout: 'invalid' }), defaults)
+      rosterSort: 'invalid', sidebarLayout: 'invalid', completionSound: 'invalid' }), defaults)
     assert.deepEqual(reload({ recentLimit: '5' }), defaults)
     assert.deepEqual(reload({ buttonOrder: ['filters', 'unknown', 'filters'] }).buttonOrder, ['filters', 'collapse', 'locate', 'fold'])
     // The order everyone had saved before the buttons moved follows the new default.

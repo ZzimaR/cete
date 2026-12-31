@@ -80,6 +80,7 @@ interface AgentCreationOptions {
   meta: {
     cwd: string
     ceteWorkspace: {
+      cwd: string
       role: string
       roleId: string
       room?: string
@@ -89,6 +90,7 @@ interface AgentCreationOptions {
       current: () => boolean
     }
     cetePermission?: AgentPermissionPreset
+    refreshAccess?: () => (AgentCreationOptions['meta']['ceteWorkspace'] & { permission?: AgentPermissionPreset }) | undefined
     ceteTurn: LocalTurn
   }
   agentOptions: ModelOptions

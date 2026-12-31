@@ -1,3 +1,5 @@
+import { extractExplicitRoomMentions } from '../packages/contracts/src/mentions.ts'
+import { folderReference } from '../packages/contracts/src/sessions/workspace.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mkdirSync, realpathSync } from 'node:fs'
@@ -32,11 +34,13 @@ test('Room and direct session permissions resolve cleanly with per-member overri
   assert.deepEqual(folderGrants(store, ws, lead, room, false, roomSession).writeCwds, [project])
 
   // Per-member override applies only to this room session and survives reload.
+  const unaffected = folderGrants(store, ws, reviewer, room, false, roomSession)
   const updated = store.configureSession(room.id, roomSession.id, {
     memberPermissions: { [dev.id]: 'danger-full-access', [lead.id]: 'read-only' },
   })
   assert.deepEqual(updated.memberPermissions, { [dev.id]: 'danger-full-access', [lead.id]: 'read-only' })
   assert.equal(resolveEffectivePermission(dev, updated, true), 'danger-full-access')
+  assert.equal(unaffected.current(), true)
   assert.equal(resolveEffectivePermission(lead, updated, true), 'read-only')
   assert.deepEqual(folderGrants(store, ws, lead, room, false, updated).writeCwds, [])
 
@@ -105,4 +109,14 @@ test('linkedFile resolves file:/// URIs with line anchors and toolActivity class
   assert.equal(toolActivity('File packages/workbench/src/app/App.tsx'), 'read')
   assert.equal(toolActivity('Search BotEditorModal'), 'search')
   assert.equal(toolActivity('Run pnpm test'), 'command')
+})
+
+test('Folder references disambiguate matching names without addressing room members', () => {
+  const paths = ['/one/apps/server', '/two/apps/server', '/workspace/my @Tester repo']
+  assert.equal(folderReference(paths[0]!, paths), '@`one/apps/server`')
+  assert.equal(folderReference(paths[1]!, paths), '@`two/apps/server`')
+  const refs = paths.map(path => folderReference(path, paths)).join(' ')
+  const members = [{ id: 'a', name: 'server' }, { id: 'b', name: 'Tester' }]
+  assert.deepEqual(extractExplicitRoomMentions(refs, members), [])
+  assert.deepEqual(extractExplicitRoomMentions('@Tester ' + refs, members), [members[1]])
 })

@@ -4,6 +4,7 @@ import { realpathSync, renameSync, existsSync, mkdirSync, readFileSync, writeFil
 import { sessionDirectory } from '../packages/core/src/session-files.ts'
 import { join } from 'node:path'
 import { createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { folderGrants, resolveWorkingDirectory } from '../packages/core/src/context/workspace.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -67,6 +68,7 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   assert.equal((await request('sessions', { ...configure, permission: 'unknown' })).status, 400)
   assert.equal((await request('sessions', { ...configure, project: { cwd: a, extraCwds: [b] } })).status, 200)
   assert.equal(store.getSession(botId, sid).project.extraCwds[0], b)
+  assert.equal(store.getSession(botId, sid).permission, 'danger-full-access')
   assert.deepEqual(store.getSession(botId, same).project.extraCwds, [])
   const preview = async (id, file) => (await (await request('workspace-preview?botId=' + botId +
     '&sessionId=' + id + '&file=' + encodeURIComponent(file))).json()).text
@@ -85,6 +87,55 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   await request('projects', { action: 'hide', id: alpha.id })
   assert.deepEqual(await recent(), [])
   assert.ok(existsSync(join(a, 'src/demo.ts')))
+})
+
+test('A streaming room accepts access edits without releasing its run or changing the room defaults', async t => {
+  const started = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const { store, bot, a, b, send, request } = fixture(t, async ({ progress }) => {
+    progress('working')
+    started.resolve()
+    await release.promise
+    return 'finished'
+  })
+  const room = store.saveBot({ name: 'Team', kind: 'room', roomMode: 'once', memberIds: [bot.id], cwd: a })
+  const row = store.createSession(room.id, { title: 'Shared' })
+  const grants = session => folderGrants(store, resolveWorkingDirectory(store, bot, room, session), bot, room, false, session)
+  const initial = grants(row)
+  const target = { botId: room.id, sessionId: row.id }
+  const configure = patch => request('sessions', { ...target, action: 'configure', ...patch })
+  const running = send(row.id, room.id)
+  await started.promise
+  try {
+    assert.equal((await configure({ extraCwds: [b, b] })).status, 200)
+    assert.equal(initial.current(), false)
+    const updated = grants(store.getSession(room.id, row.id))
+    assert.deepEqual(updated.extraCwds, [b])
+    assert.deepEqual(updated.writeCwds, [a])
+    assert.equal(store.listWorkspaceFiles(room.id, false, row.id).extraDirs[0].workspaceDir, b)
+    assert.equal((await configure({ memberPermissions: { [bot.id]: 'read-only' } })).status, 200)
+    assert.equal(updated.current(), false)
+    assert.deepEqual(grants(store.getSession(room.id, row.id)).writeCwds, [])
+    assert.equal((await configure({ project: { cwd: b } })).status, 400)
+    assert.equal((await configure({ extraCwds: [store.dataDir] })).status, 400)
+    assert.equal((await configure({ extraCwds: ['relative'] })).status, 400)
+    assert.equal((await configure({ permission: 'read-only' })).status, 200)
+    assert.equal((await configure({ extraCwds: [] })).status, 200)
+    assert.equal(store.getSession(room.id, row.id).permission, 'read-only')
+    const workspace = { cwd: b, extraCwds: [a], writeCwds: [a, b] }
+    assert.equal((await configure({ workspace })).status, 200)
+    const saved = store.getSession(room.id, row.id)
+    assert.deepEqual(saved.workspace, { ...workspace, writeCwds: [b, a] })
+    assert.equal(grants(saved).cwd, b)
+    assert.deepEqual(grants(saved).writeCwds, [])
+    assert.equal(store.listWorkspaceFiles(room.id, false, row.id).workspaceDir, b)
+    assert.equal((await request('sessions', { ...target, action: 'archive' })).status, 409)
+    assert.equal((await request('send', { ...target, text: 'second', stream: false })).status, 409)
+  } finally { release.resolve() }
+  assert.equal((await running).text, 'finished')
+  assert.equal(store.getSession(room.id, row.id).permission, 'read-only')
+  assert.equal(store.getSession(room.id, row.id).extraCwds, undefined)
+  assert.equal(store.requireBot(room.id).extraCwds, undefined)
 })
 
 test('Recent projects are scoped to the agent or room and hiding one does not remove a shared folder', async t => {
@@ -288,4 +339,49 @@ test('An external change during a write never becomes a replayable agent result'
     return 'done'
   })
   assert.equal((await send()).changes, undefined)
+})
+
+test('Session folders isolate grants, history and undo for identical relative paths', async t => {
+  const { a, b, bot, store, change, request, send, sid } = fixture(t, async ({ tool }) => {
+    for (const [dir, content] of [[a, 'first'], [b, 'second']]) {
+      const file = join(dir, 'src/demo.ts')
+      await tool('write', { file_path: file, content }, async () => writeFileSync(file, content))
+    }
+    return 'done'
+  })
+  const configure = workspace => request('sessions', { action: 'configure', botId: bot.id, sessionId: sid, workspace })
+  const both = { cwd: a, extraCwds: [b], writeCwds: [a, b] }
+  for (const invalid of [null, { ...both, cwd: 'relative' }, { ...both, extraCwds: [] },
+    { ...both, cwd: store.dataDir }, { ...both, extraCwds: ['relative'] }, { ...both, writeCwds: [123] }]) {
+    assert.equal((await configure(invalid)).status, 400)
+  }
+  assert.equal((await configure(both)).status, 200)
+  const msg = await send()
+  assert.deepEqual(msg.changes.map(entry => entry.folder), ['alpha', 'beta'])
+  const [first, second] = msg.changes
+  assert.equal((await configure({ cwd: b, extraCwds: [a], writeCwds: [b] })).status, 200)
+  assert.equal(store.getSession(bot.id, sid).permission, 'workspace-write')
+  assert.equal(store.projectFor(bot.id, sid).cwd, a)
+  assert.equal(store.listWorkspaceFiles(bot.id, false, sid).workspaceDir, b)
+  assert.equal((await change(msg, 'undo', sid, first)).status, 409)
+  assert.equal((await change(msg, 'undo', sid, second)).status, 200)
+  assert.equal(readFileSync(join(a, 'src/demo.ts'), 'utf8'), 'first')
+  assert.equal(existsSync(join(b, 'src/demo.ts')), false)
+  assert.equal((await configure({ ...both, extraCwds: [], writeCwds: [a] })).status, 200)
+  assert.equal((await change(msg, 'redo', sid, second)).status, 409)
+  assert.equal((await configure({ ...both, extraCwds: [join(a, 'src')], writeCwds: [a] })).status, 200)
+  assert.equal((await change(msg, 'undo', sid, first)).status, 409)
+})
+
+test('Moving a registered project follows its path after promotion without granting a colliding read-only root', t => {
+  const { bot, sid, store, root, a, b } = fixture(t)
+  const dest = join(root, 'moved')
+  mkdirSync(dest)
+  const project = store.projectFor(bot.id, sid)
+  store.configureSession(bot.id, sid, { workspace: { cwd: b, extraCwds: [a], writeCwds: [a] } })
+  const other = store.createSession(bot.id, { title: 'Both', project: { cwd: a },
+    workspace: { cwd: a, extraCwds: [dest], writeCwds: [a] } })
+  store.moveProject(project.id, dest)
+  assert.deepEqual(store.getSession(bot.id, sid).workspace, { cwd: b, extraCwds: [dest], writeCwds: [dest] })
+  assert.deepEqual(store.getSession(bot.id, other.id).workspace, { cwd: dest, extraCwds: [], writeCwds: [] })
 })

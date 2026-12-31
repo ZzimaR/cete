@@ -1,3 +1,4 @@
+import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { inspectorPath, type ReviewList, type TerminalEntry } from '@cete/contracts/desktop.ts'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
@@ -137,6 +138,7 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
   const { messages, drafts } = conversation
   const session = sessions.active
   const sessionId = sessions.workspaceId
+  const folders = sessionWorkspace(bot, session)
   const query = new URLSearchParams({ target, session: sessionId ?? '' }).toString()
   const lastUserIdx = messages.findLastIndex(m => m.role === 'user')
   const turn = lastUserIdx >= 0 ? messages.slice(lastUserIdx) : []
@@ -145,8 +147,9 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
   const idle = !tasks.error && tasks.page?.tasks.length === 0
   return <div className="cete_side_body" key={section} data-section={section}>
     {section === 'activity' && children}
-    {section === 'files' && <WorkspaceFiles id={target} sessionId={sessionId} edit={edit} />}
-    {section === 'review' && <Review query={query}>
+    {section === 'files' && <WorkspaceFiles key={[folders.cwd, ...folders.extraCwds].join('\n')}
+      id={target} sessionId={sessionId} edit={edit} />}
+    {section === 'review' && <Review key={folders.cwd} query={query}>
       {changes.length ? changes.map(m => <ChangeCard key={m.id} message={m.id} changes={m.changes!} target={target} />)
         : <Empty lead={<Icon name="check" size={20} />}>{t("No recorded changes this turn")}</Empty>}
     </Review>}

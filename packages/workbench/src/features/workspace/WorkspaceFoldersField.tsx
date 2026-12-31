@@ -8,17 +8,17 @@ import { Icon } from '../../components/ui/icons.tsx'
 
 const pendingPath = 'workspaceFolder'
 
-function appendFolder(cwd: string, extraCwds: string[], raw: string) {
+function appendFolder(cwd: string, extraCwds: string[], raw: string, keepManagedPrimary = false) {
   // The host owns platform-specific path normalization and case folding.
   const path = raw.trim()
   if (!path || path === cwd || extraCwds.includes(path)) return { cwd, extraCwds }
-  return cwd ? { cwd, extraCwds: [...extraCwds, path] } : { cwd: path, extraCwds }
+  return cwd || keepManagedPrimary ? { cwd, extraCwds: [...extraCwds, path] } : { cwd: path, extraCwds }
 }
 
 // Include an uncommitted path only while its input is present in the submitted form.
-export function readWorkspaceFolders(root: ParentNode, cwd: string, extraCwds: string[]) {
+export function readWorkspaceFolders(root: ParentNode, cwd: string, extraCwds: string[], keepManagedPrimary = false) {
   const input = root.querySelector(`input[name="${pendingPath}"]`)
-  return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '')
+  return appendFolder(cwd, extraCwds, input instanceof HTMLInputElement ? input.value : '', keepManagedPrimary)
 }
 
 export interface WorkspaceFoldersFieldProps {
@@ -31,6 +31,7 @@ export interface WorkspaceFoldersFieldProps {
   inheritedRooms?: readonly PublicBotRecord[]
   permission?: AgentPermissionPreset | ''
   compact?: boolean
+  keepManagedPrimary?: boolean
 }
 
 export function WorkspaceFoldersField({
@@ -43,6 +44,7 @@ export function WorkspaceFoldersField({
   inheritedRooms = [],
   permission,
   compact = false,
+  keepManagedPrimary = false,
 }: WorkspaceFoldersFieldProps) {
   const onChange = (primary: string, extra: string[]) => {
     update(primary, extra, writeCwds.filter(path => path === primary || extra.includes(path)))
@@ -67,7 +69,7 @@ export function WorkspaceFoldersField({
     try {
       const path = await window.ceteDesktop.chooseFolder()
       if (path) {
-        const next = appendFolder(cwd, extraCwds, path)
+        const next = appendFolder(cwd, extraCwds, path, keepManagedPrimary)
         onChange(next.cwd, next.extraCwds)
       }
     } catch {
@@ -81,7 +83,7 @@ export function WorkspaceFoldersField({
   }, [adding])
 
   const commitDraft = () => {
-    const next = appendFolder(cwd, extraCwds, inputRef.current?.value ?? '')
+    const next = appendFolder(cwd, extraCwds, inputRef.current?.value ?? '', keepManagedPrimary)
     onChange(next.cwd, next.extraCwds)
     setAdding(false)
   }
@@ -209,7 +211,7 @@ export function WorkspaceFoldersField({
         <div className="cete_folders_footer">
           {!adding && (
             <button type="button" className="cete_folders_add_btn" disabled={picking} onClick={() => void selectFolder()}>
-              <Icon name="folder" size={14} />{cwd ? t("Add folder") : t("Choose folder")}
+              <Icon name="folder" size={14} />{cwd || keepManagedPrimary ? t("Add folder") : t("Choose folder")}
             </button>
           )}
           {adding ? (

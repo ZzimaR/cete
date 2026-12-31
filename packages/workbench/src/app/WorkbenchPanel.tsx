@@ -1,3 +1,4 @@
+import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { Notice } from '../components/ui/Notice.tsx'
 import { BUTLER_ID, BUTLER_SYSTEM_PROMPT, butlerProfile } from '@cete/contracts/butler.ts'
 import { visibleSessions } from '../features/sessions/sessionList.ts'
@@ -178,7 +179,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   selectedIdRef.current = selectedId
   const selectedName = displayRosterName(selectedBot)
   const showWelcome = Boolean(selectedBot?.id === BUTLER_ID &&
-    selectedBot.canManageBots && !sessionState.active?.project && !sessionState.active?.draft && !sessionState.active?.archivedAtMs)
+    selectedBot.canManageBots && !sessionState.active?.project && !sessionState.active?.workspace && !sessionState.active?.draft && !sessionState.active?.archivedAtMs)
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
@@ -494,8 +495,9 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const showRibbon = Boolean(sending && run && (selectedBot?.kind !== 'bot' || relayQueue || run.waiting || run.recovering))
   // One place to stop, for agents and rooms alike.
   const inlineStop = Boolean(sending && run && !run.recovering)
+  const primary = selectedBot ? sessionWorkspace(selectedBot, sessions.active).cwd : undefined
   const workspace = useWorkspaceLinks(mainView === 'chat' ? selectedId : '', sessionId,
-    sessions.active?.project?.cwd ?? selectedBot?.cwd, messages.at(-1)?.id)
+    primary, messages.at(-1)?.id)
   const conversationTasks = useConversationTasks(
     mainView === 'chat' && selectedBot && !sessions.active?.draft && !sessions.unavailable ? selectedId : '',
     projectDrawerOpen || panel.section === 'tasks', sending, messages.at(-1)?.id, loadMessages, refreshAll, refreshPendingSuggestions, sessionId,
@@ -560,13 +562,13 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {/* ── Main ── */}
       <SidePanel target={selectedId} sessionId={sessions.workspaceId} view={mainView + sessions.key} panel={panel}
         prepare={sessions.prepareWorkspace && <div className="cete_hero">
-          <div className="cete_hero_desc">{sessions.active?.project?.cwd || t("Managed workspace")}</div>
+          <div className="cete_hero_desc">{primary || t("Managed workspace")}</div>
           <button type="button" className="cete_btn" disabled={sessions.pending || sessions.missingFolder || sessions.switching}
             onClick={() => void sessions.prepareWorkspace?.().catch(e => setBannerError(String(e)))}>{t("Start session in this folder")}</button>
         </div>}
         counts={{ activity: activeTeamActivity?.total }}
         content={selectedBot && <>
-          {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.workspaceId} bound={!!sessions.active?.project}
+          {roomView && <div className="cete_inspector_content" hidden={!isRoomView(panel.section)}><ProjectDrawer sessionId={sessions.workspaceId} bound={!!(sessions.active?.project || sessions.active?.workspace)}
             session={sessions.active} onConfigureSession={sessions.configure}
             key={sessions.key}
             focus={taskFocus}
