@@ -12,6 +12,7 @@ export type TraySummary = {
 }
 
 export type Command =
+  | { kind: 'plan-packages'; packages: Omit<import('./plugins/channel.ts').Installed, 'view'>[] }
   | { kind: 'plan-session'; provider: string; client: string; action: 'refresh' | 'logout' }
   | { kind: 'access'; id: number; token?: string }
   | { kind: 'extensions'; servers: import('./extensions/services.ts').ActiveServer[] }

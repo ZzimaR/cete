@@ -1,7 +1,3 @@
-import { createHash } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { registerPlan } from '@cete/contracts/providers.ts'
 import { planFor, type PlanId, type PlanManifest } from '@cete/contracts/plans.ts'
@@ -27,7 +23,7 @@ export interface PlanService {
   refreshModels(): Promise<boolean>
   access?(client: string, model: string): Promise<string | undefined>
   verifyActive?(): Promise<string>
-  recordContextWindow?(model: string, size: number): boolean
+  recordContextWindow?(model: string, size: number): boolean | Promise<boolean>
 }
 export interface PlanPackage {
   manifest: PlanManifest
@@ -43,10 +39,11 @@ export interface PlanPackage {
   }
 }
 
-const loaders = new Map<string, () => PlanPackage>()
-export function planPackage(id: string) { return loaders.get(id)?.() }
+const packages = new Map<string, PlanPackage>()
+export const planPackage = (id: string) => packages.get(id)
+export function detachPackage(id: string) { packages.delete(id) }
 
-function validate(pkg: PlanPackage, expected: string) {
+export function validate(pkg: PlanPackage, expected: string) {
   const { manifest, transport, harness, quota } = pkg
   if (!manifest || manifest.id !== expected || typeof pkg.activate !== 'function'
       || quota?.source !== manifest.quotaSource || typeof quota.read !== 'function'
@@ -57,47 +54,8 @@ function validate(pkg: PlanPackage, expected: string) {
 
 export function registerPackage(pkg: PlanPackage, expected: string) {
   validate(pkg, expected)
-  registerPlan(structuredClone(pkg.manifest))
-  loaders.set(expected, () => pkg)
-}
-
-function readPackageFile(path: string, limit: number) {
-  const stat = lstatSync(path)
-  if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error('Invalid package file')
-  return readFileSync(path)
-}
-
-/** Installation files have the same trust level as the application. Never load modules from
- * a profile, workspace, market index, environment variable or renderer-supplied path. */
-export function loadInstallation() {
-  const base = /app\.asar(?:\.unpacked)?$/.test(__dirname) ? process.resourcesPath : __dirname
-  discoverPackages(join(base, 'cete-plans'))
-}
-
-export function discoverPackages(root: string) {
-  if (!existsSync(root) || !lstatSync(root).isDirectory()) return
-  const load = createRequire(join(root, 'index.cjs'))
-  for (const item of readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!item.isFile() || !/^[a-z][a-z0-9_]{0,31}\.json$/.test(item.name)) continue
-    const id = item.name.slice(0, -5)
-    try {
-      const raw = readPackageFile(join(root, item.name), 256 * 1024)
-      const { manifest, sha256 } = JSON.parse(raw.toString('utf8'))
-      if (manifest.id !== id || !/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid package metadata')
-      registerPlan(manifest)
-      let cached: PlanPackage | undefined
-      loaders.set(id, () => {
-        if (cached) return cached
-        const path = join(root, id + '.cjs')
-        const bytes = readPackageFile(path, 4 * 1024 * 1024)
-        if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw Error('Package checksum mismatch')
-        const pkg = load(path)
-        validate(pkg, id)
-        if (!isDeepStrictEqual(manifest, pkg.manifest)) throw Error('Package metadata mismatch')
-        return cached = pkg
-      })
-    } catch { console.warn('Could not read plan metadata', item.name) }
-  }
+  if (!planFor(expected)) registerPlan(structuredClone(pkg.manifest))
+  packages.set(expected, pkg)
 }
 
 export function planFile(profile: string, plan: PlanManifest) {

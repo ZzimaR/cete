@@ -16,7 +16,7 @@ export function usePlans() {
   return connectedPlans(settings?.planStates, readsPlans)
 }
 
-function windowName(name: string) {
+export function windowName(name: string) {
   if (name === '10080' || /^weekly\b/i.test(name)) return t("Weekly limit")
   if (name === 'primary') return t("quota::Primary")
   if (name === 'secondary') return t("Secondary")

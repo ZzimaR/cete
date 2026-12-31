@@ -94,7 +94,7 @@ pnpm run desktop:dev
 
 Choose a provider on the first screen and select **Test and connect**. You can use a hosted model, a local server such as Ollama or LM Studio, or a compatible endpoint. Choose a model that supports tool calls for Agent mode.
 
-Install ChatGPT and Antigravity under **Plugins → Marketplace**. Existing connections carry over. Each plan supplies its own model catalog, account flow and usage badge.
+Download ChatGPT or Antigravity under **Plugins → Marketplace**. Neither ships with Cete. Installation restores existing account files. Each plugin supplies its models, account flow, usage animation and sandboxed views.
 
 [Official plugins](https://github.com/ZzimaR/cete-plugins) · [Desktop setup, packaging and data import](apps/desktop/README.md#english) · [Optional MCP tools, browser access and Windows controls](apps/desktop/EXTENSIONS.md#english)
 

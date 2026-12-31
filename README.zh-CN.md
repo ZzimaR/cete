@@ -94,7 +94,7 @@ pnpm run desktop:dev
 
 在首屏选择模型服务商，点击 **测试并连接**。你可以使用云端模型、通过 Ollama 或 LM Studio 运行的本地模型，也可以接入兼容的自定义接口。使用 Agent 模式时，请选择支持工具调用的模型。
 
-在「插件 → 插件市场」安装 ChatGPT 和 Antigravity。升级时保留已有连接。每个订阅插件自带模型目录、账号流程和用量图标。
+在「插件 → 插件市场」按需下载 ChatGPT 或 Antigravity，桌面安装包不含这两个插件。安装后可读取已有账号文件。模型目录、账号流程、用量动画和沙箱界面都由插件提供。
 
 [官方插件](https://github.com/ZzimaR/cete-plugins) · [桌面版配置、打包与数据导入](apps/desktop/README.md) · [可选的 MCP 工具、网页读取和 Windows 操作](apps/desktop/EXTENSIONS.md)
 

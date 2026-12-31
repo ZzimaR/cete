@@ -1,4 +1,7 @@
 // Explicit opt-in network smoke test. Never launches a package or invokes an MCP tool.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PlanChannel } from '../src/plugins/channel.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { testTempDir } from '../../../test/fixtures/cleanup.ts'
@@ -38,4 +41,19 @@ test('download the official catalog, verify each template and discover public to
   const restored = await new ExtensionRegistry(profile, host).manage({ action: 'list' })
   assert.equal(restored.plugins.length, market.length)
   assert.equal(restored.servers.length, 0)
+})
+
+test('signed catalog delivers both standalone plan packages without executing them', async t => {
+  const profile = testTempDir(t, 'cete-plan-download-')
+  const publisher = readFileSync(join(import.meta.dirname, '../src/plugins/publisher.pem'), 'utf8')
+  const channel = new PlanChannel(profile, publisher)
+  await channel.refresh()
+  for (const id of ['antigravity', 'chatgpt']) {
+    await channel.install(id, async pkg => {
+      assert.equal(pkg.manifest.id, id)
+      assert.ok(pkg.code.length && pkg.view.length)
+    })
+    assert.equal(new PlanChannel(profile, publisher).get(id)?.manifest.id, id)
+    channel.uninstall(id)
+  }
 })

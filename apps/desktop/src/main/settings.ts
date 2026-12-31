@@ -192,6 +192,8 @@ export class Preferences {
     notifications: false, closeToTray: process.platform !== 'linux', startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
     config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
   }
+  // Keep dormant plugin preferences across unrelated saves without registering a provider or decrypting keys.
+  private dormant = new Map<string, Profile>()
   private keys = new Map<ProviderId, { key: string; storage: CredentialStorage }>()
 
   planStates?: () => DesktopSettings['planStates']
@@ -224,22 +226,15 @@ export class Preferences {
         ...this.stored.customProviders.map(item => item.id),
         ...savedPluginIds,
       ]
+      for (const [id, profile] of Object.entries(saved.profiles ?? {})) {
+        if (profile && /^[a-z][a-z0-9_]{0,31}$/.test(id) && !Object.hasOwn(Object.prototype, id) &&
+            !allIds.includes(id as ProviderId)) this.dormant.set(id, profile)
+      }
       for (const id of allIds) {
         const profile = saved.profiles?.[id] ?? (id === official ? saved as Profile : undefined)
         if (!profile || !validModel(id, profile.model)) continue
-        const { model, encryptedKey, reasoningEffort } = profile
-        const models = sanitizeModelList(id, profile.models)
-        const enabled = sanitizeModelList(id, profile.enabled)
-        const hidden = isPlan(id) || isPluginProviderId(id) ? sanitizeModelList(id, profile.hidden) : undefined
-        const options = sanitizeOptions(id, profile.options)
-        const restored: Profile = { model, encryptedKey, reasoningEffort, effortCatalog: catalogFor(models, profile.effortCatalog), ...(models ? { models } : {}), ...(options ? { options } : {}),
-          ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
-        // Before account plans had an effort menu, every save wrote an Off placeholder.
-        if (accountPlan(id) && reasoningEffort === 'off') {
-          if (profile.explicitOff === true) restored.explicitOff = true
-          else delete restored.reasoningEffort
-        }
-        this.stored.profiles[id] = restored
+        this.restoreProfile(id, profile)
+        const { encryptedKey } = profile
         if (encryptedKey && !isPlan(id) && !isPluginProviderId(id)) {
           try {
             this.keys.set(id, { key: safeStorage.decryptString(Buffer.from(encryptedKey, 'base64')), storage: 'system' })
@@ -257,6 +252,30 @@ export class Preferences {
     }
     if (!this.keys.has(official) && environmentKey?.trim()) {
       this.keys.set(official, { key: environmentKey.trim(), storage: 'environment' })
+    }
+  }
+
+  private restoreProfile(id: ProviderId, profile: Profile) {
+    const { model, encryptedKey, reasoningEffort } = profile
+    const models = sanitizeModelList(id, profile.models)
+    const enabled = sanitizeModelList(id, profile.enabled)
+    const hidden = isPlan(id) || isPluginProviderId(id) ? sanitizeModelList(id, profile.hidden) : undefined
+    const options = sanitizeOptions(id, profile.options)
+    const restored: Profile = { model, encryptedKey, reasoningEffort, effortCatalog: catalogFor(models, profile.effortCatalog), ...(models ? { models } : {}), ...(options ? { options } : {}),
+      ...(enabled?.length ? { enabled } : {}), ...(hidden?.length ? { hidden } : {}) }
+    // Before account plans had an effort menu, every save wrote an Off placeholder.
+    if (accountPlan(id) && reasoningEffort === 'off') {
+      if (profile.explicitOff === true) restored.explicitOff = true
+      else delete restored.reasoningEffort
+    }
+    this.stored.profiles[id] = restored
+  }
+
+  discoverProfiles() {
+    for (const [id, profile] of this.dormant) {
+      if (!isPlan(id) || !validModel(id, profile.model)) continue
+      this.restoreProfile(id, profile)
+      this.dormant.delete(id)
     }
   }
 
@@ -479,7 +498,8 @@ export class Preferences {
       next.model = next.profiles[official]?.model ?? providers[official].model
     }
 
-    writeFileSync(this.file + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600, flush: true })
+    const disk = { ...next, profiles: { ...Object.fromEntries(this.dormant), ...next.profiles } }
+    writeFileSync(this.file + '.tmp', JSON.stringify(disk, null, 2), { mode: 0o600, flush: true })
     renameSync(this.file + '.tmp', this.file)
     for (const [id, entry] of keyUpdates) {
       if (entry === null || !entry.key) this.keys.delete(id)

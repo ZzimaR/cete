@@ -1,3 +1,4 @@
+import { PlanChannel } from '../src/plugins/channel.ts'
 import { PlanServices } from '../src/plugins/services.ts'
 import { planList } from '@cete/contracts/plans.ts'
 import './plan-fixture.ts'
@@ -79,7 +80,7 @@ test('a failed or duplicate catalog does not hide another healthy source', async
   assert.ok(items.every(item => item.sourceId === 'local'))
 })
 
-test('existing account and CLI profiles migrate without a login or request, then respect removal', t => {
+test('existing account and CLI files remain dormant until installation and survive removal', async t => {
   const profile = testTempDir(t, 'cete-existing-plans-')
   const host = {
     name: 'Test', development: false, open: async () => assert.fail('No external browser'),
@@ -87,10 +88,18 @@ test('existing account and CLI profiles migrate without a login or request, then
   }
   writeFileSync(join(profile, 'chatgpt.enc'), 'sealed')
   writeFileSync(join(profile, 'antigravity.json'), JSON.stringify({ connected: true, models: [{ slug: 'test', name: 'Test' }] }))
-  const services = new PlanServices(profile, host)
+  const channel = new PlanChannel(profile, readFileSync(join(root, '../publisher.pem'), 'utf8'))
+  const services = new PlanServices(profile, host, channel, join(import.meta.dirname, '../dist/plugin.cjs'))
+  t.after(() => services.close())
+  await services.restore()
+  assert.deepEqual(services.states(), {})
+  t.mock.method(globalThis, 'fetch', async (url: string) => new Response(readFileSync(join(root, '../channel', new URL(url).pathname.split('/').at(-1)!))))
+  await channel.refresh()
+  await services.setInstalled('chatgpt', true)
+  await services.setInstalled('antigravity', true)
   assert.equal(services.states().chatgpt?.accounts?.[0]?.client, 'example')
   assert.equal(services.states().antigravity?.connected, true)
-  services.setInstalled('chatgpt', false)
-  assert.equal(new PlanServices(profile, host).states().chatgpt, undefined)
+  await services.setInstalled('chatgpt', false)
+  assert.equal(channel.get('chatgpt'), undefined)
   assert.equal(readFileSync(join(profile, 'chatgpt.enc'), 'utf8'), 'sealed')
 })

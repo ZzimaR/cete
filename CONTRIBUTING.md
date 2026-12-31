@@ -16,7 +16,9 @@ pnpm run desktop:dev
 
 `apps/desktop/official` 是固定到指定提交的 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 子模块。切换分支后按上面的命令同步。在插件仓库修改模板或适配器，修改清单后在该仓库执行 `pnpm run market:build`。市场模板直接从插件仓库主分支分发。主仓库根目录的 `market/` 保留给旧版客户端使用。
 
-订阅插件是独立的 Node 模块。桌面端构建时将已审核的版本放入 `resources/cete-plans/`，每个 JSON 描述文件包含对应 CommonJS 文件的摘要。整个目录具有应用代码的权限。独立开发和部署请参阅[插件指南](https://github.com/ZzimaR/cete-plugins/tree/main/plans)。更改默认发行版本时审核子模块差异，固定已测试的提交并运行 `pnpm run verify`。运行时会自动发现插件，新增插件无需修改注册代码。新增协议或界面位置需要扩展 SDK。禁止从在线模板、用户配置或项目目录加载可执行代码。
+子模块仅用于集成测试。桌面端包含发布公钥和通用运行时，不附带市场目录、订阅后台或插件页面。刷新市场时验证签名目录，点击安装后才按内容摘要下载所选文件。校验大小和 SHA-256 后限量解压，每次重启在本机复核签名和文件。禁止将签名私钥放入仓库。参见 [SDK 与发布指南](https://github.com/ZzimaR/cete-plugins/tree/main/plans#简体中文)。
+
+浏览器界面在隔离来源的沙箱中运行，通过专属通道获取展示数据。纯界面插件禁止包含 Node 模块。原生后台需要发布者审核，可运行本机程序。每个后台使用独立的 Node 工作线程，减少意外共享，无法隔离恶意原生代码。禁止通过自定义市场源或本地文件夹加载原生插件。
 
 ## 目录结构
 

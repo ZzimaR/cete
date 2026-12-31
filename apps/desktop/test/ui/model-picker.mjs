@@ -141,6 +141,23 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       await panel.getByText(zh ? '剩余 38%' : '38% left').waitFor()
       await panel.getByText(/^\d+\.\d+\.\d+$/).waitFor()
       await shot('plugin-chatgpt')
+      for (const slot of ['page', 'panel', 'dialog']) {
+        await panel.locator('[data-view="' + slot + '"]').click()
+        const frame = page.frameLocator('iframe.cete_plugin_view')
+        await frame.getByRole('heading').waitFor({ timeout: 6000 })
+        await frame.getByText('38%').waitFor()
+        const isolated = await frame.locator('body').evaluate(async () => {
+          let parentDenied = false, storageDenied = false, networkDenied = false
+          try { void parent.document.title } catch { parentDenied = true }
+          try { void localStorage.length } catch { storageDenied = true }
+          try { await fetch('cete://app/guide.md') } catch { networkDenied = true }
+          return [parentDenied, storageDenied, networkDenied, typeof window.ceteDesktop, typeof require, typeof process]
+        })
+        assert.deepEqual(isolated, [true, true, true, 'undefined', 'undefined', 'undefined'])
+        await shot('plugin-' + slot)
+        await page.locator(slot === 'dialog' ? '.cete_plugin_dialog .cete_modal_head button' : '.cete_plugin_surface > button').click()
+        await page.locator('iframe.cete_plugin_view').waitFor({ state: 'detached' })
+      }
       await panel.getByRole('button', { name: zh ? '返回插件列表' : 'All plugins' }).click()
       assert.equal(await card('Antigravity').count(), 0)
       const install = async () => {

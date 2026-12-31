@@ -175,3 +175,13 @@ test('DeepSeek discovery uses the nested effort list, keeps Off and replaces sta
   await refresh()
   assert.deepEqual(describeModel(load().publicSettings(), id, model).levels, ['off', 'low', 'high', 'max'])
 })
+
+test('a dormant plugin retains model options without loading an unknown provider or its key', async t => {
+  const { file, load } = await saved(t)
+  const profile = { model: 'demo', options: { demo: { name: 'Custom name' } }, encryptedKey: 'unavailable' }
+  writeFileSync(file, JSON.stringify({ profiles: { future_plan: profile } }))
+  const preferences = load()
+  preferences.save({ notifications: false })
+  assert.equal(preferences.credentials().future_plan, undefined)
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).profiles.future_plan, profile)
+})

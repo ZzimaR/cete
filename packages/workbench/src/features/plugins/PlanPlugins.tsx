@@ -1,3 +1,4 @@
+import { PluginViews } from './PluginViews.tsx'
 import { useState } from 'react'
 import type { PlanState, PlanResult } from '@cete/contracts/desktop.ts'
 import { planConnected, type PlanManifest } from '@cete/contracts/plans.ts'
@@ -71,6 +72,16 @@ export function PlanPluginDetail({ plan, state, back, installed }: PlanProps & {
     if (result === 'ok' && kind === 'uninstall') back()
     if (result === 'ok' && kind === 'install') installed()
   }
+  const details = <>
+    {state && (account ? <SettingGroup title={t("Account")}><PlanAccounts plan={plan} state={state} /></SettingGroup>
+      : !connected && <SettingGroup title={t("Account")}><LocalConnect plan={plan} /></SettingGroup>)}
+    {connected && readsPlans && <CurrentLimits source={plan.quotaSource} />}
+    <SettingGroup title={t("What you get")}>
+      <SettingRow label={t("Model")} hint={planText(plan, 'modelInfo')} />
+      {readsPlans && <SettingRow label={t("quota::Limits")} hint={t("View limits in the model picker, under Usage and budgets, and in the tray overview.") + planText(plan, 'limitNote')} />}
+      <SettingRow label={t("Privacy")} hint={planText(plan, 'privacy') || t("Your sign-in is encrypted by the system and stays on this computer.")} />
+    </SettingGroup>
+  </>
   return <PluginDetail mark={<ProviderMark id={id} name={plan.name} />} name={plan.name} summary={summary(plan)} back={back}
     actions={!state ? <button type="button" className="cete_btn cete_btn_sm cete_btn_primary" disabled={busy} onClick={() => void change('install')}>{t("Install")}</button>
       : connected && !account
@@ -81,13 +92,7 @@ export function PlanPluginDetail({ plan, state, back, installed }: PlanProps & {
       [t("Sign-in"), account ? t("Browser sign-in") : planText(plan, 'signIn')], [t("System"), 'Windows · macOS · Linux'],
     ]}>
     {error && <Notice tone="error">{t("Could not finish. Please try again.")}</Notice>}
-    {state && (account ? <SettingGroup title={t("Account")}><PlanAccounts plan={plan} state={state} /></SettingGroup>
-      : !connected && <SettingGroup title={t("Account")}><LocalConnect plan={plan} /></SettingGroup>)}
-    {connected && readsPlans && <CurrentLimits source={plan.quotaSource} />}
-    <SettingGroup title={t("What you get")}>
-      <SettingRow label={t("Model")} hint={planText(plan, 'modelInfo')} />
-      {readsPlans && <SettingRow label={t("quota::Limits")} hint={t("View limits in the model picker, under Usage and budgets, and in the tray overview.") + planText(plan, 'limitNote')} />}
-      <SettingRow label={t("Privacy")} hint={planText(plan, 'privacy') || t("Your sign-in is encrypted by the system and stays on this computer.")} />
-    </SettingGroup>
+    {!state && <p className="cete_hint">{t("Downloads a signed package. Its backend can run a local client and manage this plan’s sign-in.")}</p>}
+    {state && plan.views?.length ? <PluginViews plan={plan} state={state}>{details}</PluginViews> : details}
   </PluginDetail>
 }

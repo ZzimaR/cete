@@ -1,4 +1,4 @@
-import type { PlanManifest } from './plans.ts'
+import type { PlanManifest, ViewItem } from './plans.ts'
 import { CETE_API_PREFIX } from './route.ts'
 import type { AgentPermissionPreset } from './types.ts'
 import type { Language } from './language.ts'
@@ -244,6 +244,8 @@ export interface DesktopBridge {
   backupPreview(mode: BackupMode): Promise<BackupPreview | undefined>
   backupQueue(token: string): Promise<BackupStatus>
   backupCancel(): Promise<void>
+  pluginViews(change?: { id: string; install: boolean }): Promise<ViewItem[]>
+  planCatalog(): Promise<PlanManifest[]>
   plan(id: string, action: PlanAction | { kind: 'install' | 'uninstall' }): Promise<PlanResult>
   extensions(input: ExtensionAction): Promise<ExtensionDashboard>
   getSettings(): Promise<DesktopSettings>

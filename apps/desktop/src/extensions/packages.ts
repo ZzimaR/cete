@@ -87,7 +87,7 @@ export function readFolder(root: string) {
   return bundle(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')))
 }
 
-async function download(url: string) {
+export async function download(url: string, maximum = limit) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
   if (!response.ok || !response.body) throw Error('Unavailable')
   const reader = response.body.getReader()
@@ -97,7 +97,7 @@ async function download(url: string) {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) return Buffer.concat(parts)
-      if ((bytes += value.length) > limit) throw Error('Too large')
+      if ((bytes += value.length) > maximum) throw Error('Too large')
       parts.push(value)
     }
   } finally { await reader.cancel().catch(() => {}) }

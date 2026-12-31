@@ -1,4 +1,5 @@
-import { planList } from '@cete/contracts/plans.ts'
+import { PluginViews } from './PluginViews.tsx'
+import { planList, type ViewItem } from '@cete/contracts/plans.ts'
 import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 import { useEffect, useState } from 'react'
 import type { ExtensionDashboard, PluginBundle, ServiceDraft, ServiceSummary } from '@cete/contracts/desktop.ts'
@@ -12,7 +13,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { PageHeader } from '../../components/ui/PageFrame.tsx'
-import { t } from '../../i18n/index.ts'
+import { getLocale, t } from '../../i18n/index.ts'
 import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { SettingGroup, SettingRow } from '../settings/rows.tsx'
@@ -258,9 +259,24 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   const [opened, setOpened] = useState('')
   const loadBots = () => void ceteApi.listBots().then(rows => setBots(rows.filter(row => row.kind === 'bot' && row.mode === 'agent')))
     .catch(() => setProblem(t("Could not load agents.")))
+  const [views, setViews] = useState<ViewItem[]>([])
+  const loadViews = async (change?: { id: string; install: boolean }) => {
+    try { setViews(await window.ceteDesktop.pluginViews(change)) }
+    catch { setProblem(t("Could not finish. Please try again.")) }
+  }
+  const [marketError, setMarketError] = useState(false)
+  const refreshPlans = async () => {
+    try {
+      await window.ceteDesktop.planCatalog()
+      await loadViews()
+      setMarketError(false)
+      setState(prev => ({ ...prev }))
+    } catch { setMarketError(true) }
+  }
   const manage: Manage = async input => {
     if (busy) return
     setBusy(true)
+    if (input.action === 'market') void refreshPlans()
     setProblem('')
     setDetail('')
     try {
@@ -272,7 +288,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     } catch { setProblem(t("Extensions unavailable. Check settings or retry later.")) }
     finally { setBusy(false) }
   }
-  useEffect(() => { void manage({ action: 'list' }); loadBots() }, [])
+  useEffect(() => { void loadViews(); void manage({ action: initial === 'market' ? 'market' : 'list' }); loadBots() }, [])
   const reset = () => {
     setOpened(''); setDraft(undefined); setHarnessDraftState(undefined); setAddingSource(false); setProblem('')
     setState(prev => ({ ...prev, preview: undefined }))
@@ -301,6 +317,11 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
   }
   const plugin = state.plugins.find(item => item.id === opened)
   const { settings } = useDesktopSettings()
+  const view = views.find(item => 'view:' + item.manifest.id === opened)
+  const viewCards = (installed: boolean) => views.some(item => item.installed === installed) &&
+    <PluginGrid>{views.filter(item => item.installed === installed).map(({ manifest }) =>
+      <PluginCard key={manifest.id} mark={<PluginBadge name={manifest.name} />} name={manifest.name}
+        summary={manifest.description[getLocale()]} open={() => setOpened('view:' + manifest.id)} />)}</PluginGrid>
   const plans = planList()
   const planPlugins = plans.filter(item => settings?.planStates?.[item.id])
   const available = plans.filter(item => settings && !settings.planStates?.[item.id])
@@ -315,9 +336,20 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     <Tabs<PluginTab> look="line" label={t("Plugins")} value={tab} onChange={open} items={[{ id: 'installed', label: t("Installed") }, { id: 'market', label: t("Marketplace") },
       { id: 'skills', label: t("Skills") }, { id: 'services', label: t("MCP services") }]} />
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("Working…")}</div>}
+    {tab === 'market' && marketError && <Notice tone="warning">{t("Could not refresh the signed plugin catalog. Check the connection and retry.")}</Notice>}
     {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
     <fieldset className="cete_extensions" disabled={busy}>
-    {plan ? <PlanPluginDetail key={plan.id} plan={plan} state={settings?.planStates?.[plan.id]} back={reset} installed={() => setTab('installed')} />
+    {view ? <PluginDetail name={view.manifest.name} mark={<PluginBadge name={view.manifest.name} />}
+      summary={view.manifest.description[getLocale()]} back={reset} facts={[[t("Version"), view.manifest.version], [t("ID"), view.manifest.id]]}
+      actions={<button type="button" className="cete_btn cete_btn_sm" onClick={async () => {
+        setBusy(true)
+        await loadViews({ id: view.manifest.id, install: !view.installed })
+        setBusy(false)
+        if (view.installed) reset()
+        else setTab('installed')
+      }}>{view.installed ? t("Uninstall") : t("Install")}</button>}>
+      {view.installed && <PluginViews plan={view.manifest}>{null}</PluginViews>}
+    </PluginDetail> : plan ? <PlanPluginDetail key={plan.id} plan={plan} state={settings?.planStates?.[plan.id]} back={reset} installed={() => setTab('installed')} />
       : state.preview ? <Plugin key={state.preview.id} plugin={state.preview} installed={state.plugins.find(p => p.id === state.preview!.id)} {...shared} back={reset} approve={async () => {
       const { id } = state.preview!
       if (await manage({ action: 'install', ticket: state.ticket! })) { setTab('installed'); setOpened(id) }
@@ -356,9 +388,10 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
           </SettingRow>)}
         </SettingGroup>
         <SettingGroup title={t("Your plugins")} action={state.plugins.length > 0 && fromFolder}>
+          {viewCards(true)}
           {state.plugins.length ? <PluginGrid>{state.plugins.map(item => <PluginCard key={item.id} mark={<PluginBadge name={item.name} icon={item.icon} />} name={item.name}
             summary={item.description ?? contents(item)} note={item.version + (item.description ? ' · ' + contents(item) : '')} open={() => setOpened(item.id)} />)}</PluginGrid>
-            : !busy && <div>
+            : !busy && !views.some(item => item.installed) && <div>
               <Empty lead={<Icon name="wrench" size={21} />} title={t("No plugins yet")}>{t("Plugins can bring model engines, skills, agents and MCP services.")}</Empty>
               <div className="cete_extension_actions" data-center="">
                 <button type="button" className="cete_btn cete_btn_primary" onClick={() => open('market')}>{t("Browse marketplace")}</button>{fromFolder}
@@ -368,6 +401,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       </> : <>
         <SettingGroup title={t("Available plugins")} note={t("Version and SHA-256 are checked after download. Review the manifest before installing.")}
           action={<button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")} onClick={() => void manage({ action: 'market' })}><Icon name="refresh" /></button>}>
+          {viewCards(false)}
           {!!available.length && cards(available)}
           {!!state.market?.length && <PluginGrid>{state.market.map(item => {
             const current = state.plugins.find(plugin => plugin.id === item.id)?.version
@@ -378,7 +412,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
               {current && <span className="cete_chip" data-tone={update ? 'warn' : undefined}>{update ? t("Update available") : t("Installed")}</span>}
             </PluginCard>
           })}</PluginGrid>}
-          {!busy && !available.length && !state.market?.length && <Empty>{t("No plugins available")}</Empty>}
+          {!busy && !available.length && !views.some(item => !item.installed) && !state.market?.length && <Empty>{t("No plugins available")}</Empty>}
         </SettingGroup>
         <SettingGroup title={t("Market sources")} note={t("Supports the official market, third-party HTTPS indexes, or local plugin folders.")}
           action={<div className="cete_extension_actions">

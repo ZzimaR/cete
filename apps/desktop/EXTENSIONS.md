@@ -25,9 +25,9 @@
 
 ### 订阅插件和市场更新
 
-在「插件 → 插件市场」打开 [ChatGPT 或 Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans)，确认安装后再登录或连接。旧版用户升级后会自动识别已有的账号或连接文件。要卸载，先断开连接或退出全部账号，然后在「已安装」的插件详情中选择「卸载」。卸载只移除当前配置中的注册，保留账号标识和模型偏好。重新安装后可以再连接。
+在「插件 → 插件市场」打开 [ChatGPT 或 Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans)，确认安装后再登录或连接。从内置版本升级后也要先安装，插件会识别已有的账号或连接文件。要卸载，先断开连接或退出全部账号，然后在「已安装」的插件详情中选择「卸载」。卸载删除本机插件包，保留账号标识和模型偏好。重新安装后可以再连接。
 
-这类插件自带代码和动效。桌面发行包提供经审核的本机插件文件，打开市场只读取描述信息。安装时核对版本及文件摘要，加载对应程序。第三方市场和手动选择的文件夹只能提供声明式模板，不能写入本机插件目录。
+桌面安装包只带通用运行时和发布公钥。打开市场会验证签名目录，确认安装后才下载后台和界面。每次加载都验证目录签名和包摘要。插件页面、侧栏和弹窗在沙箱中运行，只获得当前插件的展示数据。原生后台仅接受官方签名，具有运行本机程序的权限。第三方目录和本机文件夹仍限声明式模板。
 
 市场模板可以独立更新。安装后，Cete 按清单地址识别更新来源。若要换源，先卸载同名模板。旧版未记录来源的模板在下一次确认安装时绑定来源。旧版桌面客户端仍可访问原仓库的五份兼容清单。
 
@@ -119,9 +119,9 @@ The marketplace supports multiple sources: in addition to the [official cete-plu
 
 ### Plan packages and marketplace updates
 
-Open [ChatGPT or Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans) under Plugins → Marketplace, confirm installation, then sign in or connect. Upgrades recognize existing account or connection files. To uninstall, disconnect or sign out of all accounts, then choose Uninstall under Installed. Removal unregisters the plan for this profile and preserves account identifiers and model preferences. Reinstall to reconnect.
+Open [ChatGPT or Antigravity](https://github.com/ZzimaR/cete-plugins/tree/main/plans) under Plugins → Marketplace, confirm installation, then sign in or connect. After an upgrade, install once to recognize existing account or connection files. To uninstall, disconnect or sign out of all accounts, then choose Uninstall under Installed. Removal deletes the downloaded package and preserves account identifiers and model preferences. Reinstall to reconnect.
 
-These packages include code and artwork. Desktop distributions stage reviewed files locally. Browsing the market reads metadata only. Installation verifies the version and file digest before activation. Third-party catalogs and hand-picked folders can supply declarative templates only and have no access to the native package directory.
+Desktop ships the generic runtime and publisher public key. Browsing verifies a signed catalog. The backend and views download after confirmation. Each load checks the catalog signature and package digest. Pages, panels and dialogs run in a sandbox with only the current plugin’s display data. Native workers require an official signature and can run local programs. Third-party sources and local folders remain limited to declarative templates.
 
 Marketplace templates update independently. After installation, Cete identifies the update source by the manifest address. Uninstall the template before switching sources. Legacy templates without an origin bind to one on the next confirmed install. Older desktop clients can still use the five compatibility manifests in the original repository.
 

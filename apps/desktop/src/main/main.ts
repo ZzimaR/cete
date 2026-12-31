@@ -1,4 +1,5 @@
-import '../plugins/bootstrap.ts'
+import { viewDocument } from '../plugins/view.ts'
+import { PlanChannel } from '../plugins/channel.ts'
 import {
   app, safeStorage, BrowserWindow, nativeTheme, dialog, ipcMain, Menu, Notification, protocol, screen, session, shell, Tray, utilityProcess,
   type IpcMainEvent, type IpcMainInvokeEvent, type UtilityProcess,
@@ -73,6 +74,13 @@ let appearance: TrayAppearance = { language: 'zh', theme: 'system', palette: def
 let panels: ReturnType<typeof attachTray> | undefined
 let preferences: Preferences
 let subscriptions: PlanServices
+let channel: PlanChannel
+function syncPlans() {
+  post({ kind: 'plan-packages', packages: [...subscriptions.entries()].map(([id]) => {
+    const { manifest, code } = channel.get(id)!
+    return { manifest, code }
+  }) })
+}
 let integrations: ExtensionRegistry
 let worker: UtilityProcess | undefined
 let reader: ReturnType<typeof createReader> | undefined
@@ -197,7 +205,14 @@ function receive(message: Reply) {
   if (message.kind === 'context-window') {
     let updated = false
     if (isPlan(message.provider)) {
-      updated = subscriptions.service(message.provider)?.recordContextWindow?.(message.model, message.size) ?? false
+      const service = subscriptions.service(message.provider)
+      void Promise.resolve(service?.recordContextWindow?.(message.model, message.size)).then(changed => {
+        if (changed && service === subscriptions.service(message.provider)) {
+          configure()
+          window?.webContents.send('settings:changed', preferences.publicSettings())
+        }
+      }).catch(() => {})
+      return
     } else if (isPluginProviderId(message.provider)) {
       const harnessId = harnessIdOf(message.provider)
       if (harnessId) updated = integrations.recordHarnessContextWindow(harnessId, message.model, message.size)
@@ -281,6 +296,12 @@ function receive(message: Reply) {
 
 async function handle(request: Request) {
   const url = new URL(request.url)
+  if (url.host === 'views') {
+    const id = /^\/([a-z][a-z0-9_]{0,31})$/.exec(url.pathname)?.[1]
+    const pkg = id && channel.view(id)
+    return pkg && (pkg.manifest.mode === 'view' || subscriptions.service(pkg.manifest.id)) && pkg.manifest.views?.length && request.method === 'GET' && !url.search
+      ? viewDocument(pkg.view) : new Response(null, { status: 404 })
+  }
   if (url.host !== 'app' || (request.headers.get('origin') && request.headers.get('origin') !== origin)) {
     return new Response(null, { status: 403 })
   }
@@ -447,13 +468,30 @@ function registerSettings(backups: BackupManager) {
   })
   preferences.pluginHarnesses = () => integrations.harnessStates()
   ipcMain.handle('extensions:manage', (event, input) => { trusted(event); return integrations.manage(input) })
+  ipcMain.handle('settings:views', async (event, change) => {
+    trusted(event)
+    if (change !== undefined) {
+      if (typeof change?.install !== 'boolean' || !channel.views().some(item => item.manifest.id === change.id)) throw Error('Unavailable view')
+      if (change.install) await channel.install(change.id)
+      else if (channel.view(change.id)?.manifest.mode === 'view') channel.uninstall(change.id)
+    }
+    return channel.views()
+  })
+  ipcMain.handle('settings:catalog', async event => {
+    trusted(event)
+    await channel.refresh()
+    preferences.discoverProfiles()
+    window?.webContents.send('settings:changed', { ...preferences.publicSettings(), planCatalog: planList() })
+    return planList()
+  })
   ipcMain.handle('settings:plan', async (event, id, action) => {
     trusted(event)
     if (!isPlan(id) || !action) return 'failed'
     const { kind, client } = action
     if (kind === 'install' || kind === 'uninstall') {
       try {
-        subscriptions.setInstalled(id, kind === 'install')
+        await subscriptions.setInstalled(id, kind === 'install')
+        syncPlans()
         followPlan(id, false)
         return 'ok'
       } catch { return 'failed' }
@@ -679,6 +717,7 @@ function launchWorker() {
     else setTimeout(launchWorker, delay)
   })
   try {
+    syncPlans()
     configure()
     post({ kind: 'extensions', servers: integrations.active() })
     post({ kind: 'harnesses', harnesses: integrations.activeHarnesses() })
@@ -688,6 +727,7 @@ function launchWorker() {
 async function start() {
   // The window reports a chosen language once it loads. Until then follow the computer.
   appearance.language = languageOf(app.getLocale())
+  channel = new PlanChannel(app.getPath('userData'), readFileSync(join(__dirname, 'publisher.pem'), 'utf8'))
   try { preferences = new Preferences(app.getPath('userData'), environmentKey) }
   catch { showFailure('settings'); return }
   subscriptions = new PlanServices(app.getPath('userData'), {
@@ -696,7 +736,9 @@ async function start() {
     open: url => shell.openExternal(url),
     development: !!developmentProfile,
     name: developmentProfile ? 'Cete Dev' : 'Cete',
-  })
+  }, channel, helper('plugin.cjs'))
+  await subscriptions.restore()
+  app.once('will-quit', () => subscriptions.close())
   preferences.planStates = () => subscriptions.states()
   protocol.handle('cete', handle)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
@@ -736,6 +778,12 @@ async function start() {
       webviewTag: true },
   })
   guardPages(window, text)
+  window.webContents.on('will-frame-navigate', event => {
+    if (event.initiator?.url.startsWith('cete://views/') ||
+        event.url.startsWith('cete://views/') && (event.isMainFrame || event.initiator !== window?.webContents.mainFrame)) {
+      event.preventDefault()
+    }
+  })
   nativeTheme.on('updated', syncWindowChrome)
   interceptNavigation(window)
   window.webContents.setWindowOpenHandler(({ url }) => {

@@ -1,51 +1,44 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { planFor, quotaPlan, planList, planConnected, type PlanId } from '@cete/contracts/plans.ts'
 import type { PlanAction, PlanResult, PlanStates } from '@cete/contracts/desktop.ts'
 import { groupAcpModels } from '../runtime/acp.ts'
-import { planFile, planHost, planPackage, type PlanHost, type PlanService } from './index.ts'
+import { planHost, type PlanHost, type PlanService } from './index.ts'
+import { startBackend, type Backend } from './backend.ts'
+import type { Installed, PlanChannel } from './channel.ts'
 import { createQuotaHub } from './quota.ts'
 
 /** User choices and credentials stay outside the application installation. */
 export class PlanServices {
   private active = new Map<PlanId, PlanService>()
-  private choices = new Map<string, boolean>()
   private pending = new Map<string, number>()
-  private file: string
-  private start: (id: PlanId) => PlanService
+  private start: (pkg: Installed) => Promise<Backend>
+  private channel: PlanChannel
+  private backends = new Map<PlanId, Backend>()
   private usage = createQuotaHub([])
-  private locked = false
 
-  private resetUsage() {
-    this.usage = createQuotaHub([...this.active.keys()].map(id => planPackage(id)!.quota))
+  constructor(profile: string, host: Omit<PlanHost, 'file' | 'group'>, channel: PlanChannel, entry: string) {
+    this.channel = channel
+    this.start = pkg => startBackend(entry, pkg, planHost(pkg.manifest.id, profile, host, groupAcpModels))
   }
-
-  constructor(profile: string, host: Omit<PlanHost, 'file' | 'group'>) {
-    this.file = join(profile, 'plan-installations.json')
-    this.start = id => {
-      const context = planHost(id, profile, host, groupAcpModels)
-      const open = context.open
-      context.open = async url => {
-        const target = new URL(url)
-        if (target.protocol !== 'https:' || target.username || target.password) throw Error('Invalid authorization URL')
-        await open(url)
-      }
-      return planPackage(id)!.activate(context)
-    }
-    if (existsSync(this.file)) {
-      try {
-        const choices = JSON.parse(readFileSync(this.file, 'utf8'))
-        if (!choices || typeof choices !== 'object' || Array.isArray(choices)
-            || Object.values(choices).some(value => typeof value !== 'boolean')) throw Error()
-        this.choices = new Map(Object.entries(choices))
-      } catch { this.locked = true; return }
-    }
-    for (const plan of planList()) {
-      const installed = this.choices.get(plan.id) ?? (plan.legacyProfile && existsSync(planFile(profile, plan)))
-      if (!installed) continue
-      try { this.active.set(plan.id, this.start(plan.id)) }
-      catch { console.warn('Plan startup failed', plan.id) }
-    }
+  async restore() {
+    await Promise.all(planList().map(async ({ id }) => {
+      const pkg = this.channel.get(id)
+      if (!pkg) return
+      try { this.activate(id, await this.start(pkg)) }
+      catch { console.warn('Plan startup failed', id) }
+    }))
+  }
+  private activate(id: PlanId, backend: Backend) {
+    this.backends.set(id, backend)
+    this.active.set(id, backend.service)
+    this.resetUsage()
+  }
+  private resetUsage() {
+    this.usage = createQuotaHub([...this.backends.values()].map(backend => backend.pkg.quota))
+  }
+  close() {
+    for (const backend of this.backends.values()) backend.stop()
+    this.active.clear()
+    this.backends.clear()
     this.resetUsage()
   }
 
@@ -63,20 +56,25 @@ export class PlanServices {
     return this.usage(source)
   }
 
-  setInstalled(id: PlanId, install: boolean) {
-    if (this.locked || this.pending.has(id) || !planFor(id)) throw Error('Unavailable plan')
-    if (install === this.active.has(id)) return
+  async setInstalled(id: PlanId, install: boolean) {
+    if (this.pending.has(id) || !planFor(id)) throw Error('Unavailable plan')
     const previous = this.active.get(id)?.status()
     if (previous?.active || previous?.connected || previous?.accounts?.some(account => account.signedIn)) throw Error('Disconnect first')
-    const next = new Map(this.choices)
-    const service = install ? this.start(id) : undefined
-    next.set(id, install)
-    writeFileSync(this.file + '.tmp', JSON.stringify(Object.fromEntries(next)), { mode: 0o600 })
-    renameSync(this.file + '.tmp', this.file)
-    this.choices = next
-    if (service) this.active.set(id, service)
-    else this.active.delete(id)
-    this.resetUsage()
+    this.pending.set(id, 1)
+    let backend: Backend | undefined
+    try {
+      if (install) {
+        await this.channel.install(id, async pkg => { backend = await this.start(pkg) })
+        this.activate(id, backend!)
+      } else {
+        this.channel.uninstall(id)
+        this.backends.get(id)?.stop()
+        this.backends.delete(id)
+        this.active.delete(id)
+        this.resetUsage()
+      }
+    } catch (error) { backend?.stop(); throw error }
+    finally { this.pending.delete(id) }
   }
 
   async manage(id: PlanId, action: PlanAction): Promise<PlanResult> {

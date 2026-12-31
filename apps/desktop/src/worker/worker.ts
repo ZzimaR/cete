@@ -1,4 +1,5 @@
-import '../plugins/bootstrap.ts'
+import { startBackend, type Backend } from '../plugins/backend.ts'
+import { detachPackage, registerPackage } from '../plugins/index.ts'
 import { isPlan, planConnected, planList } from '@cete/contracts/plans.ts'
 import { describeModel } from '@cete/contracts/model-options.ts'
 import { harnessIdOf, pluginProviderId } from '@cete/contracts/plugins.ts'
@@ -226,7 +227,29 @@ async function serve(data: Extract<Command, { kind: 'request' }>) {
   }
 }
 
-process.parentPort.on('message', ({ data }: { data: Command }) => {
+const backends = new Map<string, Backend>()
+async function syncPackages(packages: Extract<Command, { kind: 'plan-packages' }>['packages']) {
+  for (const [id, backend] of backends) {
+    if (packages.some(item => item.manifest.id === id)) continue
+    detachPackage(id)
+    backends.delete(id)
+    backend.stop()
+  }
+  for (const pkg of packages) {
+    const id = pkg.manifest.id
+    if (backends.has(id)) continue
+    try {
+      const backend = await startBackend(join(__dirname, 'plugin.cjs'), pkg)
+      registerPackage(backend.pkg, id)
+      backends.set(id, backend)
+    } catch { console.warn('Unavailable model backend', id) }
+  }
+}
+
+let ready = Promise.resolve()
+process.parentPort.on('message', async ({ data }: { data: Command }) => {
+  if (data.kind === 'plan-packages') { ready = ready.then(() => syncPackages(data.packages)); return }
+  await ready
   switch (data.kind) {
     case 'extensions': extensions?.update(data.servers); break
     case 'harnesses': syncPluginHarnesses(data.harnesses); break

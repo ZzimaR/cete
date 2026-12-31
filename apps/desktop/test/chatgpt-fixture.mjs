@@ -1,9 +1,26 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { openSettings } from './ui/navigation.mjs'
 
 // Keep the app's actual sign-in transaction, callback, signature checks and account persistence.
 // Only the test issuer, browser and model catalog are simulated. Never send a prompt.
 export async function installChatGPTFixture(app, models) {
+  const dir = join(import.meta.dirname, '../official/channel')
+  const releases = Object.fromEntries(readdirSync(dir).map(file => [file, readFileSync(join(dir, file)).toString('base64')]))
+  await app.evaluate((_, files) => {
+    const prior = globalThis.fetch
+    globalThis.fetch = async (address, options) => {
+      const base = 'https://raw.githubusercontent.com/ZzimaR/cete-plugins/main/channel/'
+      if (!String(address).startsWith(base)) return prior(address, options)
+      const file = files[address.slice(base.length)]
+      if (!file || options.redirect !== 'error') throw Error('Unexpected package request')
+      return new Response(Buffer.from(file, 'base64'))
+    }
+  }, releases)
+  const page = await app.firstWindow()
+  await page.evaluate(() => window.ceteDesktop.planCatalog())
+  assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'install' })), 'ok')
   await app.evaluate(async ({ ipcMain, shell, safeStorage }, models) => {
     // A connected plan reads its limits by itself. Never ask the Codex app of this computer in a test.
     ipcMain.removeHandler('settings:plan-usage')
@@ -73,6 +90,7 @@ export async function installChatGPTFixture(app, models) {
         return Response.json({ models: fixture.models.map(slug => ({ slug, display_name: names[slug] ?? slug, visibility: 'list',
           ...(names[slug] && { description: 'Everyday work with a balance of speed and depth.', service_tiers: [{ id: 'priority', name: 'Fast' }] }) })) })
       }
+      if (String(url).includes('/cete-plugins/main/channel/')) return request(url, init)
       fixture.unexpected.push(String(url))
       throw Error('Unexpected request in the ChatGPT fixture')
     }
@@ -86,7 +104,6 @@ export async function dismissChatGPTWelcome(page) {
 }
 
 export async function connectChatGPT({ app, page }, models = ['gpt-6.2-sol', 'gpt-6.3-astra']) {
-  assert.equal(await page.evaluate(() => window.ceteDesktop.plan('chatgpt', { kind: 'install' })), 'ok')
   await installChatGPTFixture(app, models)
   await openSettings(page)
   await page.getByRole('tab', { name: /^(模型|Model)/ }).click()

@@ -1,5 +1,11 @@
 /** Simplified Chinese for model providers, diagrams and quotes. */
 export const zhProviders: Record<string, string> = {
+  "Could not refresh the signed plugin catalog. Check the connection and retry.": "无法刷新签名插件目录，请检查网络后重试。",
+  "Downloads a signed package. Its backend can run a local client and manage this plan’s sign-in.": "将下载已签名的插件。其后台可运行本机客户端并管理此方案的登录。",
+  "Open plugin page": "打开插件页面",
+  "Open plugin panel": "打开插件侧栏",
+  "Open plugin dialog": "打开插件窗口",
+  "Plugin view unavailable. Close it and try again.": "插件界面暂不可用，请关闭后重试。",
   "Lowest remaining {amount}": "最低剩余 {amount}",
   "quota::Primary": "主要限额",
   "Secondary": "次要限额",
