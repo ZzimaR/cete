@@ -81,6 +81,7 @@ test('switching languages updates persisted Butler labels, prompts and completed
     assert.doesNotMatch(displayTaskMessage('**[已收到中途补充指令 · task-1]** 已实时注入当前执行会话，将在下一步前按新要求调整推进。'), /\p{Script=Han}/u)
     assert.doesNotMatch(displayTaskMessage('**[自动接力已暂停]** 已达到最大自动接力上限（12 棒），请确认当前进展并决定是否继续推进。'), /\p{Script=Han}/u)
     assert.doesNotMatch(displayTaskMessage('Result\n\n完整结果可在任务中心或收件箱查看。'), /\p{Script=Han}/u)
+    assert.match(displayTaskMessage('**[交付验收]** @Dev 执行，@QA 只读验收，最多返工 1 次。任务 123'), /1 revision\. Task/)
     assert.doesNotMatch(displayTaskObjective('[自动唤醒 · 后台任务阶段已收口]\n\n@Reviewer 已完成后台任务 task-1。\n\n[本次交付链完整阶段状态 · run-1]\n按原需求和已有证据判断。仅在缺少必需检查或确需返工时用 cete_delegate_async 派发。复核只报告问题，不改文件，修复交回原作者。证据齐备时按用户要求交付。'), /\p{Script=Han}/u)
     assert.doesNotMatch(displayTaskObjective('[来自 @Developer 的自动交接（前置任务 task-1 已完成）]\n\n交接说明：请接手继续推进'), /\p{Script=Han}/u)
     assert.doesNotMatch(displayScheduleDetail('成功 2 条，失败 1 条，中断 0 条。使用技能：v1。失败的智能体：Dev。原因：工具执行超时。'), /\p{Script=Han}/u)

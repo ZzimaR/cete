@@ -186,6 +186,9 @@ export function historyStorage(json: string, scope: string) {
       String(db.prepare('SELECT revision FROM state').get()!.revision)) : fileRevision(json),
     range: (after: number, before: number) => exists() ? connect(path, false, db =>
       db.prepare('SELECT data FROM messages WHERE seq>? AND seq<? ORDER BY seq').all(after, before).map(decode)) : undefined,
+    around: (id: string, maxBefore: number) => exists() ? connect(path, false, db =>
+      db.prepare('SELECT data FROM messages WHERE seq <= (SELECT seq FROM messages WHERE id=?) ORDER BY seq DESC LIMIT ?')
+        .all(id, maxBefore + 1).reverse().map(decode)) : undefined,
     indexedSummary: () => exists() ? connect(path, false, summary) : undefined,
     page: (options: HistoryPageOptions) => exists() ? connect(path, false, db => page(db, options)) : undefined,
     search: (needle: string) => exists() ? connect(path, false, db => search(db, needle)) : undefined,

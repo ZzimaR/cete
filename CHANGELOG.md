@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 群聊并行和接力会参考本会话最近的公开消息，支持用「请安排」指定成员。私下咨询次数用完后停止提供该工具。主会话运行中也能从公开消息发起只读侧问。重启后等待确认的任务单独标注，汇总卡隐藏调度指令。
+
 - 修复插件市场和已安装列表中只有标题能点开详情的问题。现在可以点击整张卡片，包括图标、说明、状态和空白区域。插件名称和说明跟随界面语言，所有市场卡片使用相同的间距，版本号统一在详情中查看。所有官方插件从 1.0.0 开始。
 
 - 修复升级后默认模型所属的插件尚未安装时无法启动的问题。Cete 暂用 DeepSeek 自己的模型，并保留原插件的模型偏好。
@@ -140,6 +142,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Parallel and sequential room work can use recent public messages in the same session. Chinese requests to assign named teammates now work. Consultations stop at the limit, read-only side questions can start during a run, and task cards distinguish unconfirmed runs and hide internal summary instructions.
 
 - Fixed plugin cards in Marketplace and Installed so clicking the icon, description, status or padding opens details just like clicking the title. Localized names and descriptions follow the interface language. All marketplace cards share one grid and show versions in the details. All official plugins start at 1.0.0.
 

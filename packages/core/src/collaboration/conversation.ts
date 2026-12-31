@@ -263,7 +263,7 @@ export class ConversationRuns {
       ...sanitizeQuotes(item), status: 'done',
     })
     const coordinator = room.roomMode === 'coordinator' ? store.requireBot(room.memberIds[0]!) : undefined
-    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), coordinator, item.sessionId)
+    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), message.id, coordinator, item.sessionId)
   }
 
   /** Check the mode, members and assignment before the user message is saved. */
@@ -422,7 +422,7 @@ export class ConversationRuns {
       return reply ? background.acknowledge(target, recipient, reply, sessionId) : undefined
     }
     if (dispatch === 'parallel' || dispatch === 'sequence') {
-      return background.dispatchToMembers(target, runId, dispatch, speakers, taskContent, coordinator, sessionId)
+      return background.dispatchToMembers(target, runId, dispatch, speakers, taskContent, userMessage.id, coordinator, sessionId)
     }
   }
 

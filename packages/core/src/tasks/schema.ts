@@ -86,6 +86,7 @@ export function installTaskSchema(db: DatabaseSync) {
     }
     const migrations: Array<[string, string]> = [
       ['session_id', 'ALTER TABLE collab_tasks ADD COLUMN session_id TEXT'],
+      ['request_message_id', 'ALTER TABLE collab_tasks ADD COLUMN request_message_id TEXT'],
       ['acceptance_json', 'ALTER TABLE collab_tasks ADD COLUMN acceptance_json TEXT'],
       ['verifier_id', 'ALTER TABLE collab_tasks ADD COLUMN verifier_id TEXT'],
       ['inspect_only', 'ALTER TABLE collab_tasks ADD COLUMN inspect_only INTEGER NOT NULL DEFAULT 0'],
