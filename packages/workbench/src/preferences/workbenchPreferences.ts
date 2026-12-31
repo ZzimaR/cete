@@ -16,6 +16,10 @@ export const rosterSorts = [
   ['default', 'Sort: Manual order'], ['activity', 'Sort: recent activity'], ['name', 'Sort: by name'],
 ] as const
 export const recentSessionLimits = [1, 3, 5, 8].map(value => [value, String(value)] as const)
+export const completionSounds = [
+  ['pearl', 'Pearl drop'], ['glass', 'Sea glass'], ['whale', 'Whale song'],
+  ['breeze', 'Morning breeze'], ['bubbles', 'Bubbles (original)'],
+] as const
 
 export function preferenceChoices<T extends string | number>(choices: readonly (readonly [T, string])[]) {
   return choices.map(([value, label]) => [value, t(label)] as const)
@@ -66,6 +70,7 @@ export interface WorkbenchPreferences {
   previewDraftTitle: boolean
   /** Play Cete's sound when a reply ends or needs the user. */
   sound: boolean
+  completionSound: typeof completionSounds[number][0]
   /** 0 to 100. */
   soundVolume: number
   recentLimit: number
@@ -91,7 +96,7 @@ export const defaults: WorkbenchPreferences = {
   navigationOrder: Object.keys(navigationButtons) as NavigationButton[], hiddenNavigation: [],
   theme: 'system', palette: defaultTheme, fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
   previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', groupByFolder: false, sessionPreview: false,
-  sound: true, soundVolume: 60, startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', busySendBehavior: 'queue', portrait: '',
+  sound: true, soundVolume: 60, completionSound: 'pearl', startNewSession: false, showStarters: true, defaultContextMode: 'standard', sendShortcut: 'enter', busySendBehavior: 'queue', portrait: '',
 }
 
 const storageKey = 'cete.workbench.preferences.v1'
@@ -113,6 +118,7 @@ function read(): WorkbenchPreferences {
     values.navigationOrder = orderedButtons(stored.navigationOrder, defaults.navigationOrder)
     values.hiddenNavigation = knownButtons(stored.hiddenNavigation, defaults.navigationOrder)
     if (Number.isFinite(stored.soundVolume)) values.soundVolume = Math.min(100, Math.max(0, stored.soundVolume))
+    values.completionSound = storedChoice(completionSounds, stored.completionSound) ?? defaults.completionSound
     if (isPaletteId(stored.palette)) values.palette = stored.palette
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     values.sidebarLayout = storedChoice(sidebarLayouts, stored.sidebarLayout) ?? defaults.sidebarLayout

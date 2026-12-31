@@ -1,4 +1,5 @@
 import { isAgentPermissionPreset, type AgentPermissionPreset } from '../types.ts'
+import { followProjectMove, type SessionWorkspace } from './workspace.ts'
 
 export interface SessionProject {
   /** The registered project. Missing for the managed workspace. */
@@ -10,6 +11,9 @@ export interface SessionProject {
 
 export interface SessionAccess {
   project?: SessionProject
+  workspace?: SessionWorkspace
+  /** Legacy read-only additions to an inherited workspace. */
+  extraCwds?: string[]
   permission?: AgentPermissionPreset
   /** Per-member permission overrides for a room session. Missing entries follow the member's own default. */
   memberPermissions?: Record<string, AgentPermissionPreset>
@@ -133,11 +137,13 @@ function cleanMemberPermissions(value?: Record<string, AgentPermissionPreset>): 
   return entries.length ? Object.fromEntries(entries) : undefined
 }
 
-function publicSession({ tags, muted, project, permission, memberPermissions, reasoningEffort, fast, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function publicSession({ tags, muted, project, workspace, extraCwds, permission, memberPermissions, reasoningEffort, fast, planMode, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   const members = cleanMemberPermissions(memberPermissions)
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
     ...(project && { project }), ...(permission && { permission }),
+    ...(workspace && { workspace }),
+    ...(extraCwds?.length && { extraCwds }),
     ...(members && { memberPermissions: members }),
     ...(contextMode ? { contextMode } : {}),
     ...(reasoningEffort ? { reasoningEffort } : {}),
@@ -157,6 +163,10 @@ function validTimestamps({ createdAtMs, updatedAtMs, archivedAtMs, legacy }: Ses
     archivedAtMs >= createdAtMs && archivedAtMs <= updatedAtMs)
 }
 
+function paths(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(path => typeof path === 'string')
+}
+
 function validCatalog(data: unknown, targetId: string): data is SessionCatalogData {
   const catalog = data as Partial<SessionCatalogData> | null
   if (catalog?.version !== 1 || catalog.targetId !== targetId || !Array.isArray(catalog.sessions)) return false
@@ -174,8 +184,10 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
     }
     if (item.project !== undefined && (item.legacy || typeof item.project?.cwd !== 'string' ||
       (item.project.id !== undefined && !uuid.test(item.project.id)) ||
-      (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
-        item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
+      (item.project.extraCwds !== undefined && !paths(item.project.extraCwds)))) return false
+    if (item.extraCwds !== undefined && (item.project || !paths(item.extraCwds))) return false
+    if (item.workspace !== undefined && (typeof item.workspace?.cwd !== 'string' ||
+      !paths(item.workspace.extraCwds) || !paths(item.workspace.writeCwds))) return false
     if (item.permission !== undefined && !isAgentPermissionPreset(item.permission)) return false
     if (item.memberPermissions !== undefined && !validMemberPermissions(item.memberPermissions)) return false
     if (item.reasoningEffort !== undefined && !validEffort(item.reasoningEffort)) return false
@@ -215,7 +227,13 @@ export class SessionCatalog {
     if (!validCatalog(data, targetId)) throw this.options.error('Invalid session catalog.', 'CETE_RUN_FAILED')
     const { resolveProject } = this.options
     if (!resolveProject) return data
-    return { ...data, sessions: data.sessions.map(row => row.project ? { ...row, project: resolveProject(row.project) } : row) }
+    const sessions = data.sessions.map(row => {
+      if (!row.project) return row
+      const project = resolveProject(row.project)
+      if (!row.workspace || project.cwd === row.project.cwd) return { ...row, project }
+      return { ...row, project, workspace: followProjectMove(row.workspace, row.project.cwd, project.cwd) }
+    })
+    return { ...data, sessions }
   }
 
   private find(data: SessionCatalogData, id: string): StoredSession {
@@ -265,7 +283,9 @@ export class SessionCatalog {
       ? cleanMemberPermissions(Object.fromEntries(Object.entries(source.memberPermissions).filter(([, preset]) => preset === 'read-only')))
       : undefined
     return this.insert(data, {
-      project: source.project, permission: source.permission === 'read-only' || input.permission === 'read-only' ? 'read-only' : undefined,
+      project: source.project, extraCwds: source.extraCwds,
+      ...(source.workspace && { workspace: { ...source.workspace, writeCwds: [] } }),
+      permission: source.permission === 'read-only' || input.permission === 'read-only' ? 'read-only' : undefined,
       ...(readOnlyMembers ? { memberPermissions: readOnlyMembers } : {}),
       contextMode: source.contextMode, reasoningEffort: source.reasoningEffort, fast: source.fast, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
@@ -294,6 +314,8 @@ export class SessionCatalog {
           throw this.options.error('Session request already used for a different source.', 'CETE_INVALID_ARGS')
         }
         if (JSON.stringify(existing.project) !== JSON.stringify(input.project) || existing.permission !== input.permission
+          || JSON.stringify(existing.workspace) !== JSON.stringify(input.workspace)
+          || JSON.stringify(existing.extraCwds ?? []) !== JSON.stringify(input.extraCwds ?? [])
           || JSON.stringify(cleanMemberPermissions(existing.memberPermissions)) !== JSON.stringify(cleanMemberPermissions(input.memberPermissions))) {
           throw this.options.error('Session request already used with different project settings.', 'CETE_INVALID_ARGS')
         }
@@ -307,6 +329,8 @@ export class SessionCatalog {
     const memberPermissions = cleanMemberPermissions(input.memberPermissions)
     const row: StoredSession = {
       ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
+      ...(input.workspace && { workspace: input.workspace }),
+      ...(!input.project && input.extraCwds?.length && { extraCwds: input.extraCwds }),
       ...(memberPermissions && { memberPermissions }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       ...(reasoningEffort ? { reasoningEffort } : {}),
@@ -340,6 +364,14 @@ export class SessionCatalog {
     return publicSession(row)
   }
 
+  setWorkspace(id: string, workspace: SessionWorkspace) {
+    return this.change(id, row => {
+      row.workspace = workspace
+      delete row.extraCwds
+      if (row.project) delete row.project.extraCwds
+    })
+  }
+
   configure(id: string, permission?: AgentPermissionPreset, extraCwds?: string[], memberPermissions?: Record<string, AgentPermissionPreset>): SessionRecord {
     const data = this.load()
     const row = this.find(data, id)
@@ -351,6 +383,8 @@ export class SessionCatalog {
       else delete row.memberPermissions
     }
     if (row.project && extraCwds) row.project = { ...row.project, extraCwds }
+    else if (extraCwds?.length) row.extraCwds = extraCwds
+    else if (extraCwds) delete row.extraCwds
     row.updatedAtMs = Math.max(row.updatedAtMs, Date.now())
     this.options.write(data)
     return publicSession(row)

@@ -32,6 +32,8 @@ interface TurnOptions {
   sessionId: string
   signal: AbortSignal
   maxToolSteps: () => number
+  /** Refresh the workspace before offering tools for the next model request. */
+  beforeStep?: () => void
   systemPrompt: () => string
   /** What the model can read at once. */
   contextWindow?: number
@@ -130,6 +132,7 @@ export function createTurnRunner(options: TurnOptions) {
       messages.push(...pending.splice(0))
       if (canCompact && (size ?? estimateMessages(messages)) > compactionLimit(options.contextWindow, options.compactAt) &&
           compactable(messages, options.contextWindow)) canCompact = await compact()
+      options.beforeStep?.()
       const offered = step < max ? options.tools.snapshot() : undefined
       const reply = await respond(offered, callIds).catch(async error => {
         // The provider knows its own limit best. Shrink the record and ask once more.

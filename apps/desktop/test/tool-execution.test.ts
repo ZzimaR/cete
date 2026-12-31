@@ -75,6 +75,52 @@ function toolResults(results: Message[]) {
   })
 }
 
+test('changing access during approval revokes the write and refreshes tools and folders on the next step', async t => {
+  const cwd = realpathSync.native(testTempDir(t, 'cete-live-scope-'))
+  const extra = realpathSync.native(testTempDir(t, 'cete-live-reference-'))
+  const reference = join(extra, 'reference.txt')
+  writeFileSync(reference, 'reference')
+  let step = 0
+  let policy: 'workspace-write' | 'read-only' | 'auto' = 'workspace-write'
+  const service = localAgents({ async *stream(input) {
+    const writable = input.tools?.some(tool => tool.name === 'write')
+    if (++step === 1) {
+      assert.ok(writable)
+      yield { type: 'block-end' as const, block: call('1', 'write', '{"file_path":"blocked","content":"old"}') }
+    } else if (step === 2) {
+      assert.equal(writable, false)
+      assert.ok(input.system?.includes(JSON.stringify(extra)))
+      yield { type: 'block-end' as const, block: call('2', 'read', JSON.stringify({ file_path: reference })) }
+    } else if (step === 3) {
+      assert.match(JSON.stringify(input.messages.at(-1)), /reference/)
+      policy = 'auto'
+      yield { type: 'block-end' as const, block: call('3', 'list') }
+    } else if (step === 4) {
+      assert.ok(writable)
+      yield { type: 'block-end' as const, block: call('4', 'write', '{"file_path":"allowed","content":"new"}') }
+    } else yield { type: 'text-delta' as const, text: 'Done' }
+  } }, async () => {
+    assert.equal(policy, 'workspace-write')
+    policy = 'read-only'
+    return true
+  }, () => 6)
+  const access = () => {
+    const permission = policy
+    const primary = permission === 'auto' ? extra : cwd
+    return { cwd: primary, permission, writeCwds: permission === 'read-only' ? [] : [primary],
+      extraCwds: permission === 'workspace-write' ? [] : [primary === cwd ? extra : cwd], current: () => permission === policy }
+  }
+  const { agent } = trackDisposable(t, await service.create({
+    sessionId: 'live', meta: { cwd, cetePermission: policy, ceteWorkspace: access(), refreshAccess: access },
+    agentOptions: { model: 'test' }, signal: new AbortController().signal, async setup() {},
+  }))
+  await agent.whenIdle()
+  assert.equal(step, 5)
+  assert.equal(existsSync(join(cwd, 'blocked')), false)
+  assert.equal(existsSync(join(cwd, 'allowed')), false)
+  assert.equal(existsSync(join(extra, 'allowed')), true)
+})
+
 test('desktop rejects duplicate names and a registration disposer removes only its own entry', async t => {
   const probe = customTool('probe', async () => 'first tool')
   const { agent, results, visible } = await turn(t, [call('1', 'probe')], { setup(ctx) {

@@ -6,7 +6,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { t } from '../../i18n/index.ts'
 import { permissionOptions } from '../agents/permissionOptions.ts'
 import { playChime } from '../attention/chime.ts'
-import { updatePreferences, useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { completionSounds, preferenceChoices, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { Choice, SaveReport, SettingGroup, Slider, TextSetting, Toggle, useReported } from './rows.tsx'
 import type { DesktopState } from './useDesktopSettings.ts'
 
@@ -57,17 +57,22 @@ export function DesktopStartup({ desktop }: { desktop: DesktopState }) {
 export function NotificationOptions({ desktop }: { desktop: DesktopState }) {
   const report = useReported()
   const settings = desktop.settings
-  const { sound, soundVolume } = useWorkbenchPreferences()
+  const { sound, soundVolume, completionSound } = useWorkbenchPreferences()
   const saved = useContext(SaveReport)
   const set = (patch: SettingsPatch) => void report(desktop.save(patch))
-  const change = (patch: { sound?: boolean; soundVolume?: number }) => {
+  const change = (patch: Partial<Pick<WorkbenchPreferences, 'sound' | 'soundVolume' | 'completionSound'>>) => {
     saved(updatePreferences(patch))
     playChime('done')
   }
   return <>
-    <SettingGroup title={t("Sound")}>
+    <SettingGroup title={t("Sound")} action={sound && <button type="button" className="cete_btn cete_btn_sm"
+      disabled={!soundVolume} onClick={() => playChime('done')}>{t("Preview sound")}</button>}>
       <Toggle label={t("Sound")} hint={t("Plays when a reply finishes, fails or needs your approval. Muted sessions finish quietly.")} value={sound} onChange={value => change({ sound: value })} />
-      {sound && <Slider label={t("Volume")} value={soundVolume} onChange={value => change({ soundVolume: value })} />}
+      {sound && <>
+        <Choice label={t("Completion sound")} value={completionSound} options={preferenceChoices(completionSounds)}
+          onChange={value => change({ completionSound: value })} />
+        <Slider label={t("Volume")} value={soundVolume} onChange={value => change({ soundVolume: value })} />
+      </>}
     </SettingGroup>
     {settings && <SettingGroup title={t("System notifications")}>
       <Toggle label={t("System notifications")} hint={t("Shows a system notification when Cete is in the background and a reply finishes or needs your approval.")} value={settings.notifications} disabled={desktop.busy} onChange={notifications => set({ notifications })} />

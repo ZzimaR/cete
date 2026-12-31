@@ -1,3 +1,4 @@
+import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { JudgmentRef } from '@cete/contracts/types.ts'
 import type { RecallEvidence } from '../memory/evidence.ts'
@@ -58,6 +59,7 @@ function taskMemoryQueries(task: CollabTaskRecord, guidance: string): string[] {
 
 export interface CollaborationContext {
   noShell?: boolean
+  directAssignment?: boolean
   decisionRefs?: RecallEvidence['decisionRefs']
   onDmActivity?: (botId: string, senderName: string, active: boolean) => void
   reviewOnly?: boolean
@@ -608,7 +610,7 @@ export class TaskExecutor {
         return
       }
       if (room && acceptance?.reviewer && !task.inspectOnly && owner.mode === 'agent' && owner.modelConfig.source !== 'custom') {
-        if (!task.reviewPhase && !acceptance.plan && !acceptance.checks && ((this.store.getSession(room.id, task.sessionId).project ?? room).cwd || this.store.listWorkspaceFiles(room.id, false, task.sessionId).files.length)) {
+        if (!task.reviewPhase && !acceptance.plan && !acceptance.checks && (sessionWorkspace(room, this.store.getSession(room.id, task.sessionId)).cwd || this.store.listWorkspaceFiles(room.id, false, task.sessionId).files.length)) {
           if (!this.tasks.runs.queueReview(task.id, runner, guidance)) {
             this.pauseForVerification(task, liveState, '核对范围已变化，请恢复以重新制定方案。')
           }

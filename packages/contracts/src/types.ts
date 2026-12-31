@@ -340,6 +340,7 @@ export interface ToolStep {
 
 export interface FileChange {
   id: string
+  folder?: string
   file: string
   kind: 'add' | 'edit' | 'delete'
   added: number

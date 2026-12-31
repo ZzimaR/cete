@@ -2,6 +2,8 @@ export const deliveryStyles = `
 
 .cete_folder_switch > span { overflow: hidden; text-overflow: ellipsis; max-width: 15ch; }
 .cete_model_menu:has(.cete_project_choices) { width: min(320px, 100vw - 16px); max-height: min(70dvh, 440px); }
+.cete_model_menu:has(.cete_project_choices .cete_folders_box) { width: min(480px, 100vw - 16px); }
+.cete_project_choices .cete_field { padding: 6px 10px; }
 .cete_project_choices small, .cete_changes small {
   display: block; font-size: 12px; line-height: 1.55; color: var(--cete-fg-3); font-weight: 400;
 }

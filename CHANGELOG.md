@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 单聊和群聊都可以在同一个会话里设置主目录，添加只读或可修改的文件夹。输入 @ 可为本条消息指定目录。回复中也能调整目录和权限，本地智能体下一步会读取新设置。文件变更和撤销按所属目录区分。
+- 完成提示音默认使用「珍珠落水」，可在「设置 → 通知与声音」试听和选择全部五款音效，包括原版气泡音。
 - 群聊可为每位成员单独调节推理强度。连接或刷新模型时读取服务商提供的档位，并补充 OpenAI 和 Gemini 各型号的支持。
 - 群聊面板直接打开群设置，旁边的侧面板图标打开文件、任务和成果。共享工作目录显示当前会话的文件夹。每位成员可单独选择仅在本群使用的模型。
 - 修复打开群聊概览、流程或成果后删除当前群聊可能导致的黑屏。删除其他群聊时保留当前会话和草稿。
@@ -129,6 +131,8 @@
 
 ### English
 
+- Set a primary folder and add read-only or editable folders to a room or direct chat session. Type @ to target a folder for one message. Change folders and permissions during a reply and local agents pick them up at the next step. File changes and undo distinguish files by folder.
+- Pearl drop is the default completion sound. Preview and choose from all five sounds, including the original bubbles, in Settings → Notifications & sound.
 - Set reasoning effort for each member in a room. Connecting or refreshing models reads advertised levels, with expanded support for OpenAI and Gemini models.
 - Room panel opens room settings. The adjacent side panel icon opens files, tasks and results. Shared folders shows the current session folder. Each member can use a different model in each room.
 - Fixed a blank window when deleting the current room with Overview, Flow or Results open. Deleting another room keeps the current session and draft.

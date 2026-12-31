@@ -1,3 +1,4 @@
+import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { roomTurns } from '@cete/contracts/settings.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
@@ -113,17 +114,17 @@ export function ConversationHeader({
               </span>}
             <div className="cete_header_meta">
               {(() => {
-                const workspace = active?.project ?? selectedBot
+                const workspace = sessionWorkspace(selectedBot, active)
                 const cwdBase = (selectedBot.kind === 'room' || selectedBot.mode === 'agent') && workspace.cwd
-                  ? projectName(workspace.cwd)
+                  ? projectName(workspace.cwd, workspace.extraCwds)
                   : ''
-                const extraCount = workspace.extraCwds?.length ?? 0
+                const extraCount = workspace.extraCwds.length
                 const cwdPill = cwdBase ? (
                   <button
                     type="button"
                     className="cete_header_cwd_pill"
                     data-active={panelOpen}
-                    title={[workspace.cwd, ...(workspace.extraCwds ?? [])].join('\n')}
+                    title={[workspace.cwd, ...workspace.extraCwds].join('\n')}
                     onClick={openFiles}
                   >
                     <Icon name="folder" size={12} />

@@ -1,5 +1,5 @@
 import { lstatSync, realpathSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { errorMessage } from './errors.ts'
 
 /** Resolve the existing prefix, preserving new names. A dangling link is not a missing file. */
@@ -45,4 +45,17 @@ export function inspectPhysicalDirectory(dir: string): { ok: true; physical: str
     if ((err as NodeJS.ErrnoException).code === 'ENOTDIR') return { ok: false, reason: 'not_dir' }
     return { ok: false, reason: 'error', detail: errorMessage(err) }
   }
+}
+
+/** Select the most specific physical root even when an ancestor is also granted. */
+export function matchingRoot(candidatePath: string, roots: readonly string[]) {
+  const candidate = physicalPath(candidatePath)
+  if (!candidate) return
+  let best: string | undefined
+  for (const root of roots) {
+    if (best && root.length <= best.length) continue
+    const rel = relative(root, candidate)
+    if (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel)) best = root
+  }
+  return best
 }

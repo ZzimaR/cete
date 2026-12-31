@@ -1,4 +1,6 @@
-import { resolveEffectivePermission } from '../context/workspace.ts'
+import { matchingRoot } from '../workspace-paths.ts'
+import { folderLabel } from '@cete/contracts/sessions/workspace.ts'
+import { folderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
 import { randomUUID } from 'node:crypto'
 import {
   closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync,
@@ -22,6 +24,7 @@ interface Snapshot {
 }
 interface Version {
   root: string
+  folder?: string
   session: string
   actor: string
   file: string
@@ -45,8 +48,9 @@ export function outsideData(store: CeteStore, path: string) {
 function checkedLocation(store: CeteStore, session: SessionRecord, root: string, file: string) {
   if (!isPreviewPath(file) || imageName.test(file) || containsSecretPattern(file)) return false
   const path = join(root, file)
-  const owner = session.project ?? store.requireBot(session.targetId)
-  return !owner.cwd || outsideData(store, path)
+  if (outsideData(store, path)) return true
+  const owner = store.requireBot(session.targetId)
+  return !relative(root, store.physicalWorkspacePath(store.ensureManagedWorkspaceDir(owner.kind, owner.id)))
 }
 
 // Keep missing files distinct from empty ones. Only regular, bounded, exact UTF-8
@@ -105,44 +109,39 @@ export class ChangeJournal {
   private bytes = 0
   private store: CeteStore
   private session: SessionRecord
-  private root: string
   private actor: string
-  constructor(store: CeteStore, session: SessionRecord, root: string, actor: string) {
+  constructor(store: CeteStore, session: SessionRecord, actor: string) {
     this.store = store
     this.session = session
-    this.root = store.physicalWorkspacePath(root)
     this.actor = actor
   }
   lock = (path: string) => lockKey(this.store.physicalWorkspacePath(path))
 
-  begin(destinations: string[], name: string, args: unknown) {
-    const { store, session, root, actor } = this
-    const entries = new Map<string, Snapshot>()
-    for (const path of destinations) {
-      if (entries.size + this.versions.size >= 64 || this.bytes >= 4 * 1024 * 1024) break
-      const file = relative(root, store.physicalWorkspacePath(path)).split(sep).join('/')
-      if (this.skipped.has(file) || !checkedLocation(store, session, root, file)) continue
-      const before = snapshot(root, file)
-      if (before) entries.set(file, before)
-    }
+  begin(root: string, roots: readonly string[], destination: string, name: string, args: unknown) {
+    const { store, session, actor } = this
+    const key = this.lock(destination)
+    if (this.skipped.has(key) || this.versions.size >= 64 || this.bytes >= 4 * 1024 * 1024) return
+    const file = relative(root, store.physicalWorkspacePath(destination)).split(sep).join('/')
+    if (!checkedLocation(store, session, root, file)) return
+    const before = snapshot(root, file)
+    if (!before) return
     return () => {
-      for (const [file, before] of entries) {
-        const after = snapshot(root, file)
-        const previous = this.versions.get(file)
-        const expected = requestedText(name, args, before.text)
-        // Hosts may keep or normalize line endings, so compare the text itself.
-        const matches = expected === undefined || (after?.text != null && lineView(after.text) === lineView(expected))
-        if (!after || !matches || (previous && !same(before, previous.after))) {
-          // Another writer intervened between two calls. Do not claim its edits.
-          this.versions.delete(file)
-          this.skipped.add(file)
-          continue
-        }
-        if (before.text === after.text) continue
-        this.bytes += Buffer.byteLength(before.text ?? '') + Buffer.byteLength(after.text ?? '')
-        if (this.bytes > 4 * 1024 * 1024) break
-        this.versions.set(file, { root, actor, session: session.id, file, before: previous?.before ?? before, after })
+      const after = snapshot(root, file)
+      const previous = this.versions.get(key)
+      const expected = requestedText(name, args, before.text)
+      // Hosts may keep or normalize line endings, so compare the text itself.
+      const matches = expected === undefined || (after?.text != null && lineView(after.text) === lineView(expected))
+      if (!after || !matches || (previous && !same(before, previous.after))) {
+        // Another writer intervened between two calls. Do not claim its edits.
+        this.versions.delete(key)
+        this.skipped.add(key)
+        return
       }
+      if (before.text === after.text) return
+      this.bytes += Buffer.byteLength(before.text ?? '') + Buffer.byteLength(after.text ?? '')
+      if (this.bytes > 4 * 1024 * 1024) return
+      const folder = roots.length > 1 ? folderLabel(root, roots) : undefined
+      this.versions.set(key, { root, folder, actor, session: session.id, file, before: previous?.before ?? before, after })
     }
   }
 
@@ -155,7 +154,7 @@ export class ChangeJournal {
         if (!parts) continue
         const id = randomUUID()
         atomicWriteJson(storage(this.store, this.session.targetId, id), version)
-        changes.push({ id, file: version.file,
+        changes.push({ id, file: version.file, ...(version.folder && { folder: version.folder }),
           kind: version.before.text === null ? 'add' : version.after.text === null ? 'delete' : 'edit',
           added: parts.reduce((n, p) => n + (p.added ? p.count : 0), 0),
           removed: parts.reduce((n, p) => n + (p.removed ? p.count : 0), 0) })
@@ -193,18 +192,17 @@ export function inspectChange(store: CeteStore, target: string, sid: string | un
   const receipt = msg?.changes?.find(c => c.id === id)
   if (!receipt || msg?.id !== message || msg.role !== 'bot') conflict()
   const v = readJsonFile<Version | null>(storage(store, target, id), null)
-  const root = store.physicalWorkspacePath(store.listWorkspaceFiles(target, false, sid).workspaceDir)
-  if (!v || v.session !== session.id || msg.senderId !== v.actor || v.file !== receipt.file ||
-    relative(root, v.root) || !checkedLocation(store, session, root, v.file)) conflict()
+  if (!v || v.session !== session.id || msg.senderId !== v.actor || v.file !== receipt.file) conflict()
   const actor = store.requireBot(v.actor)
-  const owner = store.requireBot(target)
-  const isRoom = target !== actor.id
-  const effective = resolveEffectivePermission(actor, session, isRoom)
-  const writable = session.archivedAtMs === undefined && effective !== 'read-only' &&
-    (!isRoom || owner.memberIds.includes(actor.id)) &&
-    (session.project ? true :
-      !owner.cwd || (!isRoom && session.permission !== undefined) ||
-      (owner.workspaceWriteCwds ?? [owner.cwd]).includes(root))
+  const room = target === actor.id ? undefined : store.requireBot(target)
+  let workspace
+  try { workspace = resolveWorkingDirectory(store, actor, room, session) } catch { conflict() }
+  const roots = [workspace.cwd, ...workspace.extraCwds]
+  const root = matchingRoot(join(v.root, v.file), roots)
+  if (!root || relative(root, v.root) || !checkedLocation(store, session, root, v.file)) conflict()
+  const grants = folderGrants(store, workspace, actor, room, false, session)
+  const writable = session.archivedAtMs === undefined && (!room || room.memberIds.includes(actor.id)) &&
+    grants.writeCwds.some(dir => !relative(root, dir)) && grants.current()
   const release = tryClaimExecution(store.dataDir, 'file', lockKey(join(root, v.file)))
   if (!release) conflict()
   try {

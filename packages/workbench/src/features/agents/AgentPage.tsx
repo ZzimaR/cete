@@ -201,10 +201,10 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     </SettingGroup>
     {(files.length > 0 || filesIncomplete) && <SettingGroup title={t("Files changed lately")}>
       {filesIncomplete && retry(t("Some sessions are unavailable. The file list may be incomplete."))}
-      {files.map(file => <button type="button" className="cete_agent_row" key={file.key} title={[file.project, file.file].filter(Boolean).join(' · ')}
+      {files.map(file => <button type="button" className="cete_agent_row" key={file.key} title={[file.project, file.folder, file.file].filter(Boolean).join(' · ')}
         onClick={() => openConversation(file.targetId, file.sessionId)}>
         <FileIcon path={file.file} size={18} />
-        <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{file.place}</small></span>
+        <span><strong>{file.file.split(/[\\/]/).at(-1)}</strong><small>{[file.folder, file.place].filter(Boolean).join(' · ')}</small></span>
         <em className="cete_agent_delta">{file.kind === 'delete' ? t("Deleted") : <>{file.added > 0 && <ins>+{file.added}</ins>} {file.removed > 0 && <del>−{file.removed}</del>}</>}</em>
         <time>{formatTime(file.at)}</time>
       </button>)}

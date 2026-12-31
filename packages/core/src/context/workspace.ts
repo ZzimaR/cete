@@ -1,4 +1,4 @@
-import { grantsWrite } from '@cete/contracts/desktop.ts'
+import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import type { SessionRecord } from '@cete/contracts/sessions/catalog.ts'
 import { inspectPhysicalDirectory } from '../workspace-paths.ts'
 import { CeteError } from '../errors.ts'
@@ -12,11 +12,12 @@ export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, ro
   isRoomShared: boolean
 } {
   const owner = room ?? speaker
-  const folder = session?.project ?? owner
-  if (session?.project && [folder.cwd, ...(folder.extraCwds ?? [])].some(path => path && !inspectPhysicalDirectory(path).ok)) {
+  const folder = sessionWorkspace(owner, session)
+  if ((session?.workspace || session?.project) && [folder.cwd, ...folder.extraCwds].some(path => path && !inspectPhysicalDirectory(path).ok)) {
     throw new CeteError('项目文件夹已不可用，请重新选择。', 'CETE_INVALID_ARGS')
   }
-  const cwd = normalizeAndValidateCwd(folder.cwd) ?? store.ensureManagedWorkspaceDir(room ? 'room' : 'bot', owner.id)
+  const cwd = normalizeAndValidateCwd(folder.cwd) ??
+    store.physicalWorkspacePath(store.ensureManagedWorkspaceDir(owner.kind, owner.id))
   return { cwd, extraCwds: normalizeExtraCwds(folder.extraCwds, cwd), isRoomShared: Boolean(room) }
 }
 
@@ -49,24 +50,25 @@ function permissionSnapshot(record?: BotRecord) {
   ])
 }
 
-/** Project sessions grant writes to the primary folder whenever the resolved permission is writable. */
+/** A folder grant never overrides read-only member, review or plan restrictions. */
 export function folderGrants(store: CeteStore, workspace: ReturnType<typeof resolveWorkingDirectory>,
   speaker: BotRecord, room?: BotRecord, inspectOnly?: boolean, session?: SessionRecord) {
   const owner = room ?? speaker
   const rolePolicy = permissionSnapshot(speaker)
   const roomPolicy = permissionSnapshot(room)
-  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.memberPermissions, row.planMode, row.archivedAtMs])
+  // Another member changing permissions does not revoke this speaker's pending operation.
+  const access = (row: SessionRecord) => JSON.stringify([
+    row.project, row.workspace, row.extraCwds, row.permission, room && row.memberPermissions?.[speaker.id], row.planMode, row.archivedAtMs,
+  ])
   const effective = resolveEffectivePermission(speaker, session, Boolean(room), inspectOnly)
-  const readOnly = effective === 'read-only'
-  const permitted = session?.project
-    ? readOnly ? [] : [workspace.cwd]
-    : !room && grantsWrite(session?.permission) ? [workspace.cwd]
-    : owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
-    : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
+  const folders = sessionWorkspace(owner, session)
+  const managed = !folders.cwd
+  const writeCwds = effective === 'read-only' ? [] : managed ? [workspace.cwd, ...folders.writeCwds] : folders.writeCwds
   return {
-    role: speaker.name, roleId: speaker.id, room: room?.name, managed: !(session?.project ?? owner).cwd,
+    permission: writeCwds.length ? effective : 'read-only' as const,
+    role: speaker.name, roleId: speaker.id, room: room?.name, managed, cwd: workspace.cwd,
     extraCwds: workspace.extraCwds,
-    writeCwds: readOnly ? [] : permitted,
+    writeCwds,
     // A message also updates updatedAtMs. Only permission changes invalidate the running turn.
     current: () => permissionSnapshot(store.getBot(speaker.id)) === rolePolicy &&
       (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy) &&

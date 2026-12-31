@@ -43,7 +43,7 @@ export async function recentFiles(botId: string, places: FileLocation[],
     .filter(m => m.role === 'bot' && (m.senderId ?? place.targetId) === botId)
     .flatMap(m => (m.changes ?? []).map(change => ({
       ...change, ...place, at: m.timestampMs,
-      key: JSON.stringify([place.project || [place.targetId, place.sessionId], change.file]),
+      key: JSON.stringify([place.project || [place.targetId, place.sessionId], change.folder, change.file]),
     })))))
   const seen = new Set<string>()
   const files = pages.flatMap(page => page.status === 'fulfilled' ? page.value : [])

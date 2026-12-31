@@ -5,7 +5,8 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { CeteStore, normalizeAndValidateExtraCwds } from '../packages/core/src/store.ts'
 import { resolveWorkingDirectory } from '../packages/core/src/context/workspace.ts'
-import { coordinateFileWrites, isPathWithinRoots } from '../packages/core/src/execution/file-writes.ts'
+import { matchingRoot } from '../packages/core/src/workspace-paths.ts'
+import { coordinateFileWrites } from '../packages/core/src/execution/file-writes.ts'
 import { permissionIssue } from '../packages/contracts/src/permissionIssues.ts'
 
 // Windows needs an explicit directory type and may deny symlinks without
@@ -200,6 +201,8 @@ test('coordinateFileWrites preserves trailing spaces and ..-prefixed names and r
     createTestLink(loopA, loopB)
 
     // Dot-dot prefixed filenames inside root must be allowed
+    const isPathWithinRoots = (path: string, roots: string[]) => matchingRoot(path, roots) !== undefined
+    assert.equal(matchingRoot(join(primaryDir, 'src', 'file'), [primaryDir, join(primaryDir, 'src')]), join(primaryDir, 'src'))
     assert.equal(isPathWithinRoots(join(primaryDir, '..cache', 'test.txt'), [primaryDir, extraDir]), true)
     assert.equal(isPathWithinRoots(join(primaryDir, '..config'), [primaryDir, extraDir]), true)
     assert.equal(isPathWithinRoots(join(primaryDir, '..backup.json'), [primaryDir, extraDir]), true)

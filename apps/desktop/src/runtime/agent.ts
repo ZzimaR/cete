@@ -42,7 +42,10 @@ export function desktopTool(tool: Tool, approve: Approve): Tool | undefined {
 
 interface AgentOptions {
   sessionId: string
-  meta: { cwd: string; ceteWorkspace?: FolderGrants; cetePermission?: AgentPermissionPreset; ceteTurn?: LocalTurn }
+  meta: {
+    cwd: string; ceteWorkspace?: FolderGrants; cetePermission?: AgentPermissionPreset; ceteTurn?: LocalTurn
+    refreshAccess?: () => (FolderGrants & { permission?: AgentPermissionPreset }) | undefined
+  }
   agentOptions: Omit<Input, 'messages'>
   signal: AbortSignal
   setup: (ctx: unknown) => Promise<void>
@@ -109,25 +112,26 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     const events = new EventEmitter()
     const rules: ToolMiddleware[] = []
     const prompts: string[] = []
-    const grants = meta.ceteWorkspace
-    const scope = workspaceScope(meta.cwd, options.profile?.(), grants)
+    let grants = meta.ceteWorkspace
+    let scope = workspaceScope(meta.cwd, options.profile?.(), grants)
     const { terminal } = options
     const owner = meta.ceteTurn ?? { targetId: sessionId, botId: '', resumable: false }
     const canChange = () => scope.canWrite && grantsWrite(session.policy)
     const authorize: Approve = async (request, signal) => {
       signal.throwIfAborted()
-      if (grants?.current && !grants.current()) throw Error('工作区权限已变动，请重新发起操作。')
+      const requested = grants
+      if (requested?.current && !requested.current()) throw Error('工作区权限已变动，请重新发起操作。')
       const action = desktopApproval(session.policy, request)
       if (action !== 'ask') return action === 'allow'
       const allowed = await approve(request, signal)
-      return allowed && (grants?.current?.() ?? true)
+      return allowed && requested === grants && (requested?.current?.() ?? true)
     }
     const tools = createToolRegistry((name, denied) => {
       if (name === 'git_diff' || name === 'grep') return !denied.has('read')
       if (name === 'write' || name === 'edit' || name === terminal?.shell.name) return canChange()
       if (name === 'command_output') return canChange() && !denied.has(terminal!.shell.name)
       if (name.startsWith('ext_')) {
-        return meta.cetePermission !== 'read-only' && canChange() &&
+        return canChange() &&
           !!grants?.roleId && grants.current?.() === true &&
           options.allowExtension?.(grants.roleId, name) === true
       }
@@ -135,6 +139,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     })
     const bindings: Record<string, unknown> = {
       tools,
+      liveAccess: !!meta.refreshAccess,
       fs: { resolve: (path: string) => {
         const displayPath = scope.resolveFile(path).path
         return { displayPath, targetKey: process.platform === 'win32' ? displayPath.toLowerCase() : displayPath }
@@ -168,9 +173,9 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       const timer = setInterval(() => emit('turn/waiting', {}), KEEP_ALIVE_MS)
       try { return await work } finally { clearInterval(timer) }
     }
-    const instructions = projectInstructions(scope)
+    let instructions = projectInstructions(scope)
     const background = (explore = false) => [
-      '[Workspace folders] Relative paths use the primary folder. For other folders use absolute paths. The most specific folder controls access. Never bypass approval or role restrictions.\n' + scope.description,
+      '[Workspace folders] Follow explicit folder references in this message first, then clear task context. Otherwise default to Primary. If multiple projects fit a specific request, inspect them and ask only if the target is still ambiguous. A reference does not change permissions. Relative paths use the primary folder. For other folders use absolute paths. The most specific folder controls access. Never bypass approval or role restrictions.\n' + scope.description,
       permissionHint(session.policy, explore),
       instructions,
     ].filter(Boolean)
@@ -195,11 +200,27 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       const finished = (run: CommandRun) => {
         if (!runner.steer(userMessage(commandNotice(run)))) undelivered(run)
       }
-      for (const tool of workspaceTools(scope, authorize, canChange)) registry.register(tool)
-      if (options.ripgrep) for (const tool of searchTools(scope, options.ripgrep)) registry.register(tool)
-      if (terminal) {
+      const bindFolders = () => {
         const work = { owner, hold, keepAlive }
-        for (const tool of shellTools({ ...terminal, scope, permits: registry.permits, approve: authorize, work, finished })) registry.register(tool)
+        return [
+          ...workspaceTools(scope, authorize, canChange),
+          ...(options.ripgrep ? searchTools(scope, options.ripgrep) : []),
+          ...(terminal ? shellTools({ ...terminal, scope, permits: registry.permits, approve: authorize, work, finished }) : []),
+        ].map(registry.register)
+      }
+      // A running tool keeps its original scope until it settles, including time spent awaiting approval.
+      let unbind = bindFolders()
+      const beforeStep = () => {
+        if (registry !== tools || !meta.refreshAccess || grants?.current?.() !== false) return
+        const next = meta.refreshAccess()
+        if (!next?.current?.()) return
+        const updated = workspaceScope(next.cwd ?? meta.cwd, options.profile?.(), next, scope.identities)
+        for (const remove of unbind) remove()
+        scope = updated
+        grants = next
+        session.policy = next.permission ?? options.defaultPolicy?.() ?? defaultDesktopPolicy
+        instructions = projectInstructions(scope)
+        unbind = bindFolders()
       }
       if (options.web) for (const tool of webTools(authorize)) registry.register(tool)
       for (const tool of options.extensions?.() ?? []) {
@@ -214,7 +235,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
       }
       const runner = createTurnRunner({
         model: llm, agentOptions, sessionId, signal, tools: registry, maxToolSteps: limit, contextWindow: owner.contextWindow, compactAt: owner.compactAt,
-        systemPrompt, history, middleware: () => [...rules], frame, emit,
+        systemPrompt, history, middleware: () => [...rules], frame, emit, beforeStep,
         outstanding: () => waiting.size ? Promise.race(waiting) : undefined,
       })
       return runner
@@ -227,7 +248,8 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     }) {
       const stop = new AbortController()
       // Never more than the agent that started it may use, even if its rules change meanwhile.
-      const registry = createToolRegistry(name => tools.permits(name) && (kind === 'general' || exploreTools.has(name)))
+      const inherited = grants
+      const registry = createToolRegistry(name => inherited === grants && tools.permits(name) && (kind === 'general' || exploreTools.has(name)))
       const prompt = [subagentPrompt(kind), ...background(kind === 'explore')].join('\n\n')
       const runner = openTurn({
         registry, history, emit, frame, signal: AbortSignal.any([active, stop.signal]), systemPrompt: () => prompt,
@@ -249,7 +271,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
           sessionId,
           policy: session.policy,
           signal: active,
-          systemPrompt: () => prompts.join('\n\n'),
+          systemPrompt: () => [...background(), ...prompts].join('\n\n'),
           approve: authorize,
           frame: frame => events.emit('agent/assistant-stream', { frame }),
           emit,
@@ -258,13 +280,12 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
         })
       } else {
         turn = openTurn({
-          registry: tools, signal: active, emit, systemPrompt: () => prompts.join('\n\n'),
+          registry: tools, signal: active, emit, systemPrompt: () => [...background(), ...prompts].join('\n\n'),
           frame: frame => events.emit('agent/assistant-stream', { frame }),
           undelivered: run => terminal?.onFinished(run),
         })
       }
       for (const tool of options.tools ?? []) tools.register(tool)
-      prompts.push(...background())
       await setup(ctx)
       active.throwIfAborted()
     } catch (error) {

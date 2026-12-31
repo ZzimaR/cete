@@ -1,3 +1,5 @@
+import { SessionPermissions } from '../sessions/SessionPermissions.tsx'
+import { folderLabel, folderReference, sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
@@ -145,13 +147,21 @@ export function MessageComposer({
     return () => observer.disconnect()
   }, [composerText, selectedId])
 
-  // @mention autocomplete (rooms only) & /skill autocomplete (any conversation)
-  const mentionMatch = selectedBot?.kind === 'room' ? /(^|\s)@([^\s@]*)$/.exec(composerText) : null
-  const mentionOptions = mentionMatch
-    ? roomMembers.filter(m => m.name.toLowerCase().startsWith((mentionMatch[2] ?? '').toLowerCase()))
-    : []
-  const applyMention = (name: string) => {
-    setComposerText(prev => prev.replace(/(^|\s)@([^\s@]*)$/, `$1@${name} `))
+  const workspace = sessionWorkspace(selectedBot, sessions.active)
+  const folders = [workspace.cwd, ...workspace.extraCwds].filter(Boolean)
+  const mentionPattern = /(^|[\s\p{Script=Han}，。])@([^\s@`]*$)/u
+  const query = mentionPattern.exec(composerText)?.[2]?.toLowerCase()
+  const mentionOptions = query === undefined ? [] : [
+    ...(selectedBot.kind === 'room' ? roomMembers : [])
+      .filter(member => [member.name, displayRosterName(member)].some(name => name.toLowerCase().startsWith(query)))
+      .map(member => ({ member, key: member.id, token: '@' + member.name, label: displayRosterName(member), hint: displayBotDescription(member) })),
+    ...folders.map(path => ({
+      member: undefined, key: path, token: folderReference(path, folders), label: folderLabel(path, folders),
+      hint: path === workspace.cwd ? t("Primary") + ' · ' + path : path,
+    })).filter(item => item.label.toLowerCase().includes(query)),
+  ]
+  const applyMention = (token: string) => {
+    setComposerText(prev => prev.replace(mentionPattern, (_, prefix) => prefix + token + ' '))
     setMentionIdx(0)
     textareaRef.current?.focus()
   }
@@ -277,23 +287,23 @@ export function MessageComposer({
       }}
     >
       {showMention ? (
-        <div className="cete_mention_pop" role="listbox" aria-label={t("Mention member")}>
+        <div className="cete_mention_pop" role="listbox" aria-label={t("Mention")}>
           {mentionOptions.map((m, i) => {
             const active = i === mentionIdx % mentionOptions.length
             return (
               <button
-                key={m.id}
+                key={m.key}
                 type="button"
                 role="option"
                 aria-selected={active}
                 className="cete_mention_opt"
                 data-active={active}
                 onMouseEnter={() => setMentionIdx(i)}
-                onMouseDown={(e) => { e.preventDefault(); applyMention(m.name) }}
+                onMouseDown={(e) => { e.preventDefault(); applyMention(m.token) }}
               >
-                {avatarFor(m, 20)}
-                <span>{displayRosterName(m)}</span>
-                <span className="cete_mention_desc">{displayBotDescription(m)}</span>
+                {m.member ? avatarFor(m.member, 20) : <Icon name="folder" size={16} />}
+                <span>{m.label}</span>
+                <span className="cete_mention_desc" title={m.hint}>{m.hint}</span>
               </button>
             )
           })}
@@ -494,7 +504,7 @@ export function MessageComposer({
             if (e.key === 'Enter' || e.key === 'Tab') {
               e.preventDefault()
               const pick = mentionOptions[mentionIdx % mentionOptions.length]
-              if (pick) applyMention(pick.name)
+              if (pick) applyMention(pick.token)
               return
             }
           }
@@ -576,7 +586,7 @@ export function MessageComposer({
             </div>
             {arrangements}
           </>}</MenuButton>
-          {selectedBot.kind === 'room' && (
+          {(selectedBot.kind === 'room' || folders.length > 0) && (
             <button type="button" className="cete_shortcut cete_quick_tool" title={t("Mention")} aria-label={t("Mention")} onClick={() => insertShortcut('@')}>
               <Icon name="atSign" size={15} />
             </button>
@@ -590,7 +600,8 @@ export function MessageComposer({
             side="above" align="start" face={<><Icon name="layers" size={14} />{t("This message")}<Icon name="chevronDown" size={12} /></>}>
             {() => arrangements}
           </MenuButton>}
-          <ProjectPicker key={selectedBot.id} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
+          <ProjectPicker key={sessions.key} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} onMoved={onProjectMoved} />
+          <SessionPermissions key={'permissions-' + sessions.key} bot={selectedBot} bots={bots} sessions={sessions} edit={onEditAccess} />
           {planning && (
             <button type="button" className="cete_dispatch_tag" title={t("Leave plan mode")} onClick={() => setPlanning(false)}>
               <Icon name="plan" size={13} />{t("Plan mode")}<Icon name="close" size={12} />

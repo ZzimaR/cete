@@ -71,11 +71,15 @@ export function DiffLine({ row }: { row: DiffRow }) {
   </div>
 }
 
+function changePath(change: FileChange) {
+  return change.folder ? change.folder + '/' + change.file : change.file
+}
+
 export function ChangeCard({ changes, message, target }: { changes: FileChange[]; message: string; target: string }) {
   const [all, setAll] = useState(false)
   const open = useContext(OpenFile)
   const show = (entry: FileChange, trigger: HTMLButtonElement) =>
-    open({ file: entry.file, change: { message, id: entry.id }, room: target, trigger })
+    open({ file: changePath(entry), change: { message, id: entry.id }, room: target, trigger })
   return <div className="cete_changes">
     <header><strong>{t("Files recorded this turn · {count}", { count: changes.length })}</strong>
       <Counts added={changes.reduce((n,c) => n + c.added, 0)} removed={changes.reduce((n,c) => n + c.removed, 0)} />
@@ -83,7 +87,7 @@ export function ChangeCard({ changes, message, target }: { changes: FileChange[]
     </header>
     {(all ? changes : changes.slice(0, 3)).map(c => <button type="button" className="cete_change_entry" key={c.id}
       onClick={e => show(c, e.currentTarget)}>
-      <FileLabel path={c.file} />
+      <FileLabel path={changePath(c)} />
       {c.kind !== 'edit' && <small>{c.kind === 'add' ? t("diff::Added") : t("Delete")}</small>}<Counts {...c} />
     </button>)}
     {changes.length > 3 && <button className="cete_text_action" type="button" onClick={() => setAll(!all)} aria-expanded={all}>

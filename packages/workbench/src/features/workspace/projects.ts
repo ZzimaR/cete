@@ -1,24 +1,13 @@
+import { folderKey, folderLabel } from '@cete/contracts/sessions/workspace.ts'
 import { useEffect, useState } from 'react'
 import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import { ceteApi } from '../../api/index.ts'
 import { t } from '../../i18n/index.ts'
 
-const parts = (path: string) => path.split(/[\\/]/).filter(Boolean)
+export { folderKey }
 
-/** Windows spells the same folder in several ways. */
-export function folderKey(path = '') {
-  if (path === '/') return path
-  const key = path.replace(/[\\/]+$/, '')
-  return /^([a-z]:|\\\\)/i.test(key) ? key.replaceAll('/', '\\').toLowerCase() : key
-}
-
-/** The last folder of a path. Two folders of the same name also show the one above. */
 export function projectName(path = '', others: readonly string[] = []) {
-  const own = parts(path)
-  const name = own.at(-1)
-  if (!name) return path || t("Managed workspace")
-  const alike = others.some(other => folderKey(other) !== folderKey(path) && parts(other).at(-1)?.toLowerCase() === name.toLowerCase())
-  return alike && own.length > 1 ? own.slice(-2).join('/') : name
+  return folderLabel(path, others) || t("Managed workspace")
 }
 
 /** For showing names. An empty list only hides them. */
