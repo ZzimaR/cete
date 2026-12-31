@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { bundle, marketDownload, marketIndex, officialMarketSource } from '../src/extensions/packages.ts'
 import { ExtensionRegistry } from '../src/extensions/registry.ts'
-
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 test('bundle validates v1 manifest fields and rejects unsafe inputs', () => {
   const full = bundle({
@@ -156,18 +152,4 @@ test('multi-source local market scans folders, verifies checksums, and persists 
   const removed = await reloaded.manage({ action: 'remove-source', id: customSource.id })
   assert.equal(removed.sources?.length, 1)
   assert.equal(removed.sources?.[0]?.id, officialMarketSource.id)
-})
-
-test('the frozen compatibility catalog still serves older clients', () => {
-  const indexPath = join(repoRoot, 'market', 'index.json')
-  const rows = JSON.parse(readFileSync(indexPath, 'utf8')) as Array<{ id: string; version: string; sha256: string }>
-  assert.ok(rows.length >= 4)
-  for (const row of rows) {
-    const raw = readFileSync(join(repoRoot, 'market', row.id, 'manifest.json'))
-    const sha = createHash('sha256').update(raw).digest('hex')
-    assert.equal(sha, row.sha256, `SHA-256 mismatch for market/${row.id}/manifest.json`)
-    const parsed = bundle(JSON.parse(raw.toString('utf8')))
-    assert.equal(parsed.id, row.id)
-    assert.equal(parsed.version, row.version)
-  }
 })

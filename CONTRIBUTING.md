@@ -14,7 +14,7 @@ pnpm run desktop:dev
 
 ## 桌面插件
 
-`apps/desktop/official` 是固定到指定提交的 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 子模块。切换分支后按上面的命令同步。在插件仓库修改模板或适配器，修改清单后在该仓库执行 `pnpm run market:build`。市场模板直接从插件仓库主分支分发。主仓库根目录的 `market/` 保留给旧版客户端使用。
+`apps/desktop/official` 是固定到指定提交的 [cete-plugins](https://github.com/ZzimaR/cete-plugins) 子模块。切换分支后按上面的命令同步。在插件仓库修改模板或适配器，修改清单后在该仓库执行 `pnpm run market:build` 和 `pnpm run market:check`。官方市场从插件仓库主分支分发。
 
 子模块仅用于集成测试。桌面端包含发布公钥和通用运行时，不附带市场目录、订阅后台或插件页面。刷新市场时验证签名目录，点击安装后才按内容摘要下载所选文件。校验大小和 SHA-256 后限量解压，每次重启在本机复核签名和文件。禁止将签名私钥放入仓库。参见 [SDK 与发布指南](https://github.com/ZzimaR/cete-plugins/tree/main/plans#简体中文)。
 
