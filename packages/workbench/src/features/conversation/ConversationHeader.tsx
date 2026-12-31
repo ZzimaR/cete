@@ -69,7 +69,7 @@ export function ConversationHeader({
   const active = sessions?.active
   const title = sessions?.unavailable ? t("Session unavailable")
     : active?.legacy && !active.title ? '' : sessionTitle
-  const activityLabel = panelOpen ? t("Close session panel") : t("Session panel")
+  const activityLabel = selectedBot?.kind === 'room' ? t("Side panel") : panelOpen ? t("Close session panel") : t("Session panel")
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   React.useEffect(() => setEditing(false), [active?.id, selectedBot?.id])
@@ -158,21 +158,12 @@ export function ConversationHeader({
             </button>}
             <button type="button" className="cete_icon_btn cete_quick_new" title={withKeys(t("New session"), 'new')} aria-label={t("New session")} onClick={onNewSession}><Icon name="plus" size={17} /></button>
           </>}
-          {sessions && selectedBot.kind === 'bot' && (
-            <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}
-              aria-expanded={panelOpen} onClick={onToggleActivity}>
-              <Icon name="sidebar" size={17} />
-              {activityCount > 0 && !panelOpen && <span className="cete_count">{activityCount}</span>}
-            </button>
-          )}
           {selectedBot.kind === 'room' ? (
             <button
               type="button"
-              className="cete_proj_drawer_toggle" aria-label={t("Room panel")}
-              aria-expanded={panelOpen}
-              data-active={panelOpen}
-              title={t("Room panel (notes, shared directory, and members)")}
-              onClick={onToggleActivity}
+              className="cete_room_settings" aria-label={t("Room panel")}
+              aria-haspopup="dialog" title={t("Room settings")}
+              onClick={() => setEditorMode({ open: true, target: selectedBot, openModel: true })}
             >
               <span className="cete_member_stack" aria-hidden="true">
                 {roomMembers.slice(0, 4).map(m => (
@@ -180,14 +171,16 @@ export function ConversationHeader({
                 ))}
               </span>
               <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
-              <span className="cete_panel_name">{t("Room panel")}</span><span className="cete_panel_glyph"><Icon name="sidebar" size={16} /></span>
+              <span className="cete_panel_name">{t("Room panel")}</span><span className="cete_panel_glyph"><Icon name="users" size={16} /></span>
             </button>
           ) : null}
-          {selectedBot.kind === 'room' && <button type="button" className="cete_icon_btn"
-            title={t("Project settings")} aria-label={t("Project settings")}
-            onClick={() => { setEditorMode({ open: true, target: selectedBot, workspace: true }) }}>
-            <Icon name="settings" size={16} />
-          </button>}
+          {sessions && (
+            <button type="button" className="cete_icon_btn cete_activity_toggle" aria-label={activityLabel} title={activityLabel}
+              aria-expanded={panelOpen} onClick={onToggleActivity}>
+              <Icon name="sidebar" size={17} />
+              {selectedBot.kind === 'bot' && activityCount > 0 && !panelOpen && <span className="cete_count">{activityCount}</span>}
+            </button>
+          )}
           <MenuButton key={selectedBot.id} label={t("More session actions")} className="cete_icon_btn cete_header_more">{() => <>
             {sessions && active && <SessionActions row={active} sessions={sessions} busy={sending}
               rename={() => { setName(sessionTitle); setEditing(true) }} />}

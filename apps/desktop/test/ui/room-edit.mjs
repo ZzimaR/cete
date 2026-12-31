@@ -86,12 +86,30 @@ try {
       const memberIds = []
       for (const [i, name] of ['Coder', 'Reviewer'].entries()) {
         memberIds.push(await add({ name, kind: 'bot', mode: 'agent', permissionPreset: i ? 'read-only' : 'auto',
-          modelConfig: { source: 'dsh', provider, model: models[i] } }))
+          modelConfig: { source: 'dsh', provider, model: models[0] } }))
       }
       await add({ name: 'Invoice team', kind: 'room', memberIds, roomMode: 'relay', cwd, workspaceWriteCwds: [cwd] })
     }, { cwd, provider, models })
     await page.reload()
     await page.locator('.cete_item').filter({ hasText: 'Invoice team' }).first().click()
+    const settings = page.getByRole('button', { name: 'Room panel', exact: true })
+    await settings.click()
+    const editor = page.locator('#cete-editor')
+    const picker = editor.getByRole('button', { name: 'Model for Reviewer' })
+    await picker.click()
+    await page.getByRole('option', { name: /fixture-reviewer/ }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await editor.waitFor({ state: 'hidden' })
+    await page.reload()
+    await settings.click()
+    await picker.filter({ hasText: models[1] }).waitFor()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
+    const reviewer = bots.find(bot => bot.name === 'Reviewer')
+    assert.equal(reviewer.modelConfig.model, models[0])
+    assert.deepEqual(bots.find(bot => bot.name === 'Invoice team').memberModels, {
+      [reviewer.id]: { provider, model: models[1] },
+    })
     const input = page.locator('.cete_composer_input')
     await input.fill('@Coder fix charge.mjs to subtract credit, then @Reviewer read the file and check the total for 17 units at 13 with 9 credit.')
     await page.locator('.cete_reply_order').getByText('Replying in order: Coder → Reviewer').waitFor()

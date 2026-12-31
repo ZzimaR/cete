@@ -104,7 +104,7 @@ try {
   await openUtility(shell, '使用指南')
   await shell.getByText('关联本地项目', { exact: true }).click()
   const editor = shell.locator('.cete_editor_modal')
-  await editor.getByText('共享工作目录', { exact: true }).waitFor()
+  await editor.locator('.cete_room_folders[open]').getByText('共享工作目录', { exact: true }).waitFor()
   await editor.getByRole('button', { name: '关闭', exact: true }).click()
   await openUtility(shell, '使用指南')
   await shell.locator('.cete_guide [data-mode=review]').click()

@@ -76,7 +76,7 @@ export class TeammateRunner {
     const watchdog = combineSignalsWithWatchdog(signal, stallTimeoutSec * 1000, ceilingMs)
     const startedAtMs = Date.now()
     try {
-      const route = await resolveModelRoute(this.services.ctx, targetBot, cfg)
+      const route = await resolveModelRoute(this.services.ctx, targetBot, cfg, { room: collabContext.room })
       route.meter = this.services.usage.meter(route, {
         session: collabContext.sessionId ?? legacySessionId(collabContext.conversationId),
         bot: targetBot.id, room: collabContext.room?.id, task: collabContext.parentTaskId,

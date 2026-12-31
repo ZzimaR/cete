@@ -580,7 +580,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             room={selectedBot}
             members={roomMembers}
             onSaved={updateBot}
-            onEditRoom={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}
+            onEditRoom={() => setEditorMode({ open: true, target: selectedBot, openModel: true })}
             onEditMemory={() => setEditorMode({ open: true, target: selectedBot, memory: true })}
             onEditMemberPermissions={member => setEditorMode({ open: true, target: member, permissions: true })}
             onMention={name => { if (covered) panel.close(); insertMention(name) }}
@@ -729,8 +729,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               taskView.current.expanded = jump.id
               setJump(undefined)
               setMainView('tasks')
-            }}>{jump.fromResults ? t("Room panel") : t("Back to inbox")}</button>}>
-            {jump.messageId ? t("The original message was deleted or isn’t in this session. The memory is still saved.") : jump.fromResults ? t("Message unavailable. The result is still in the room panel.") : t("Original message unavailable. The notification is still in your inbox.")}
+            }}>{jump.fromResults ? t("Results") : t("Back to inbox")}</button>}>
+            {jump.messageId ? t("The original message was deleted or isn’t in this session. The memory is still saved.") : jump.fromResults ? t("Message unavailable. The result is still in the side panel.") : t("Original message unavailable. The notification is still in your inbox.")}
           </Notice>
         )}
         <DamageNotice files={status?.damaged} onRestore={() => openSettings('data')} />
@@ -962,6 +962,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             void refreshPendingSuggestions(selectedIdRef.current)
             void refreshStatusAndSkills()
           }}
+          roomSessions={editorMode.target?.kind === 'room' && editorMode.target.id === selectedId ? sessions : undefined}
           initial={editorMode.target}
           defaultKind={editorMode.defaultKind}
           allBots={bots}

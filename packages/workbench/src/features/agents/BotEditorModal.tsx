@@ -24,17 +24,21 @@ import { SafeMarkdown } from '../../components/markdown/markdown.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
 import { initialWriteCwds } from './permissionOptions.ts'
+import type { WorkSessions } from '../sessions/useWorkSessions.ts'
+import { projectName } from '../workspace/projects.ts'
+import { SessionFolders } from '../workspace/ProjectPicker.tsx'
 import { WorkspaceFoldersField, readWorkspaceFolders } from '../workspace/WorkspaceFoldersField.tsx'
 
 interface ModelSelectProps {
   value: string
+  member?: PublicBotRecord
   models: AvailableModelInfo[]
   defaultSelection: ModelSelection | null
   onChange: (next: string) => void
 }
 
 /** The model list can be long, so it has a search field and a heading for each provider. */
-function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectProps) {
+function ModelSelect({ value, models, defaultSelection, onChange, member }: ModelSelectProps) {
   const id = useId()
   const [query, setQuery] = useState('')
   const needle = query.trim()
@@ -43,19 +47,26 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
   const providers = [...new Set(shown.map(model => model.provider))]
   const keyOf = (model: AvailableModelInfo) => `${model.provider}::${model.id}`
   const selected = models.find(model => keyOf(model) === value)
-  const inherited = defaultSelection?.model ?? t("Default desktop model")
-  const pick = (key: string) => { onChange(key); closePopover(id) }
-  const row = (key: string, name: string, note?: string) =>
-    <button type="button" key={key} role="option" aria-selected={key === value} className="cete_menu_row" onClick={() => pick(key)}>
+  const inherited = member?.modelConfig.model ?? defaultSelection?.model ?? t("Default desktop model")
+  const inheritLabel = member ? t("Use agent model") : t("Use the default model")
+  const label = member ? t("Model for {name}", { name: displayRosterName(member) }) : t("Model")
+  const missing = member && value && !selected
+  const pick = (key: string) => {
+    if (member && key && !models.some(model => keyOf(model) === key && model.available)) return
+    onChange(key)
+    closePopover(id)
+  }
+  const row = (key: string, name: string, note?: string, disabled = false) =>
+    <button type="button" key={key} role="option" disabled={disabled} aria-selected={key === value} className="cete_menu_row" onClick={() => pick(key)}>
       <span>{name}{note && <em>{note}</em>}</span>{key === value && <Icon name="check" size={14} />}
     </button>
   return <>
-    <button type="button" className="cete_input cete_model_select" popoverTarget={id} aria-haspopup="listbox" aria-label={t("Model")}>
-      <span>{selected?.name ?? t("Use the default model")}</span>
-      <small>{!selected ? defaultSelection?.model : selected.available ? t(selected.providerName) : t("No credentials")}</small>
+    <button type="button" className="cete_input cete_model_select" popoverTarget={id} aria-haspopup="listbox" aria-label={label}>
+      <span>{missing ? value.slice(value.indexOf('::') + 2) : selected?.name ?? (member ? inherited : inheritLabel)}</span>
+      <small>{missing ? t("Model unavailable") : !selected ? (member ? t("Inherited") : defaultSelection?.model) : selected.available ? t(selected.providerName) : t("No credentials")}</small>
       <Icon name="chevronDown" size={14} />
     </button>
-    <Popover id={id} label={t("Model")} role="listbox" className="cete_model_options" fit onChange={open => { if (!open) setQuery('') }}>{() => <>
+    <Popover id={id} label={label} role="listbox" className="cete_model_options" fit onChange={open => { if (!open) setQuery('') }}>{() => <>
       {models.length > LONG_MODEL_LIST && <label className="cete_model_search">
         <Icon name="search" size={15} />
         <input type="search" value={query} aria-label={t("Search models")} placeholder={t("Search models")} spellCheck={false}
@@ -66,12 +77,12 @@ function ModelSelect({ value, models, defaultSelection, onChange }: ModelSelectP
             if (needle && shown[0]) pick(keyOf(shown[0]))
           }} />
       </label>}
-      {!needle && row('', t("Use the default model"), inherited)}
+      {!needle && row('', inheritLabel, inherited)}
       {providers.map(provider => {
         const group = shown.filter(model => model.provider === provider)
         return <div key={provider} role="group" aria-label={t(group[0]!.providerName)}>
           <div className="cete_menu_title"><ProviderMark id={provider} name={t(group[0]!.providerName)} />{t(group[0]!.providerName)}</div>
-          {group.map(model => row(keyOf(model), model.name, model.available ? model.description : t("No credentials")))}
+          {group.map(model => row(keyOf(model), model.name, model.available ? model.description : t("No credentials"), !!member && !model.available))}
         </div>
       })}
       {!shown.length && <Empty>{t("No matching models")}</Empty>}
@@ -83,6 +94,7 @@ interface BotEditorModalProps {
   /** Show an existing agent as a full page instead of a dialog. */
   page?: AgentPage
   openModel?: boolean
+  roomSessions?: WorkSessions
   openWorkspace?: boolean
   openPermissions?: boolean
   openMemory?: boolean
@@ -105,6 +117,7 @@ function tabLabel(full: string, short: string) {
 export function BotEditorModal({
   page,
   openModel = false,
+  roomSessions,
   openWorkspace = false,
   openPermissions = false,
   openMemory = false,
@@ -149,6 +162,7 @@ export function BotEditorModal({
 
   const modelDraft = useModelDraft({ initial, models, defaultSelection })
   const { temperature, setTemperature, maxTokens, setMaxTokens } = modelDraft
+  const [memberModels, setMemberModels] = useState<NonNullable<PublicBotRecord['memberModels']>>(initial?.memberModels ?? {})
   const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? [])
   const [skillBindings, setSkillBindings] = useState<SkillBinding[]>(() =>
     initial?.skillBindings && initial.skillBindings.length > 0
@@ -172,7 +186,7 @@ export function BotEditorModal({
   // Compare values instead of tracking edits, so undoing a change leaves nothing to confirm.
   const fingerprint = JSON.stringify([
     name, description, mode, permission, avatarDraft.editedPreset, avatarEmoji, systemPrompt,
-    channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelDraft.editedValues, memberIds, skillBindings, deniedTools, roleMemoryEnabled,
+    channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelDraft.editedValues, memberIds, memberModels, skillBindings, deniedTools, roleMemoryEnabled,
     roleMemoryContent, useRoleMemory, roomMode, maxTurns,
   ])
   const opened = useRef(fingerprint)
@@ -213,9 +227,13 @@ export function BotEditorModal({
     setError('')
     try {
       const mergedFolders = readWorkspaceFolders(root, cwd, extraCwds)
+      // A model-only edit should not revalidate a disconnected room folder or change its grants.
+      const changeDefaults = !initial || mergedFolders.cwd !== (initial.cwd ?? '') ||
+        JSON.stringify(mergedFolders.extraCwds) !== JSON.stringify(initial.extraCwds ?? []) ||
+        JSON.stringify(writeCwds) !== JSON.stringify(initialWriteCwds(initial))
       await onSave({
         ...(initial ? { id: initial.id } : {}),
-        ...((kind === 'room' || mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
+        ...((kind === 'room' ? changeDefaults : mode === 'agent') ? { workspaceWriteCwds: writeCwds } : {}),
         // Keep the stored labels when saving unrelated edits, so they still follow language changes.
         name: initial && name.trim() === initialName ? initial.name : name.trim(),
         kind,
@@ -239,10 +257,10 @@ export function BotEditorModal({
           extraCwds: mode === 'agent' ? mergedFolders.extraCwds : [],
         } : {
           memberIds,
+          memberModels: Object.fromEntries(Object.entries(memberModels).filter(([id]) => memberIds.includes(id))),
           roomMode,
           maxTurns: withinLimits(maxTurns, roomTurns),
-          cwd: mergedFolders.cwd,
-          extraCwds: mergedFolders.extraCwds,
+          ...(changeDefaults ? mergedFolders : {}),
           channelMemory: channelMemory.trim(),
           useRoleMemory,
         }),
@@ -392,6 +410,13 @@ export function BotEditorModal({
     <ModelSelect value={modelDraft.routeKey} models={models} defaultSelection={defaultSelection}
       onChange={modelDraft.handleSelectRoute} />
   } />
+  const project = roomSessions?.active?.project
+  const sessionFolder = Boolean(project || roomSessions?.missingFolder)
+  const folder = sessionFolder ? project?.cwd : cwd
+  const sharedFolders = <WorkspaceFoldersField
+    hint={t("These defaults apply only to sessions without a working folder of their own.")}
+    cwd={cwd} extraCwds={extraCwds} writeCwds={writeCwds} onChange={changeFolders}
+  />
   const permissionField = mode === 'agent'
     ? <PermissionField permission={permission} openPermissions={openPermissions} setPermission={setPermission} />
     : null
@@ -560,29 +585,73 @@ export function BotEditorModal({
 
           {activeTab === 'model' && kind === 'room' ? (
             <>
+              <details className="cete_agreement cete_room_folders" open={openWorkspace}>
+                <summary>
+                  <Icon name="folder" size={16} /><strong>{t("Shared folders")}</strong>
+                  <span className="cete_room_path" title={folder || undefined}>
+                    {roomSessions?.missingFolder ? t("Folder unavailable. Choose another folder.") : projectName(folder)}
+                  </span>
+                  <Icon name="chevronRight" size={14} />
+                </summary>
+                {initial && roomSessions && sessionFolder ? <>
+                  <span className="cete_label">{t("This session")}</span>
+                  {folder && <div className="cete_room_directory"><bdi dir="ltr">{folder}</bdi></div>}
+                  {project?.extraCwds?.map(path =>
+                    <div className="cete_room_directory" key={path}>
+                      <bdi dir="ltr">{path}</bdi><span className="cete_hint">{t("Read-only")}</span>
+                    </div>)}
+                  <SessionFolders bot={initial} sessions={roomSessions} />
+                  <div className="cete_hint">{t("Changes apply immediately. Switching from a saved session starts a new session.")}</div>
+                  <details className="cete_agreement">
+                    <summary><Icon name="settings" size={15} />{t("Room defaults")}<span>{cwd || t("Managed workspace")}</span><Icon name="chevronRight" size={14} /></summary>
+                    {sharedFolders}
+                  </details>
+                </> : sharedFolders}
+              </details>
               <div className="cete_field">
-                <span className="cete_label">{t("Members selected: {count}", { count: memberIds.length })}</span>
-                {soloBots.length === 0 ? (
-                  <div className="cete_hint">{t("Create at least one agent, then add it to a room.")}</div>
-                ) : (
-                  <div className="cete_member_list">
-                    {soloBots.map(bot => {
-                      const order = memberIds.indexOf(bot.id)
-                      const on = order >= 0
-                      const description = displayBotDescription(bot)
-                      return (
-                        <button key={bot.id} type="button" className="cete_member_pick" aria-pressed={on} data-active={on} onClick={() => toggleMember(bot.id)} title={on ? t("Speaking order: {order}", { order: order + 1 }) : undefined}>
-                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji} size={26} />
-                          <span>{displayRosterName(bot)}
-                            {description && <small title={description}>{description}</small>}
-                          </span>
-                          <span className="cete_check">{on ? order + 1 : null}</span>
-                        </button>
-                      )
-                    })}
+                <span className="cete_label">{t("Member models")}</span>
+                <div className="cete_hint">{t("Models apply only in this room. Members speak in the order you add them.")}</div>
+                {memberIds.map((id, order) => {
+                  const bot = soloBots.find(item => item.id === id)
+                  if (!bot) return null
+                  const route = memberModels[id]
+                  const label = displayRosterName(bot)
+                  return <div key={id} className="cete_room_member">
+                    <span className="cete_hint" title={t("Speaking order: {order}", { order: order + 1 })}>{order + 1}</span>
+                    <BotAvatar preset={bot.avatarPreset} seed={id} color={bot.avatarColor} letter={bot.avatarEmoji ? t(bot.avatarEmoji) : label.slice(0, 1)} size={26} />
+                    <span className="cete_room_member_name" title={label}>{label}</span>
+                    {bot.modelConfig.source === 'custom'
+                      ? <span className="cete_hint" title={bot.modelConfig.model}>{t("Custom endpoint · managed by agent")}</span>
+                      : <ModelSelect member={bot} models={models} defaultSelection={defaultSelection}
+                          value={route ? route.provider + '::' + route.model : ''}
+                          onChange={key => setMemberModels(previous => {
+                            const next = { ...previous }
+                            const choice = models.find(model => model.provider + '::' + model.id === key)
+                            if (choice) next[id] = { provider: choice.provider, model: choice.id }
+                            else delete next[id]
+                            return next
+                          })} />}
+                    <button type="button" className="cete_icon_btn" aria-label={t("Remove {name} from room", { name: label })}
+                      title={t("Remove {name} from room", { name: label })} onClick={() => toggleMember(id)}><Icon name="close" size={14} /></button>
                   </div>
+                })}
+                {!soloBots.length && <div className="cete_hint">{t("Create at least one agent, then add it to a room.")}</div>}
+                {soloBots.some(bot => !memberIds.includes(bot.id)) && (
+                  <details className="cete_agreement" open={!memberIds.length || undefined}>
+                    <summary><Icon name="plus" size={15} />{t("Add members")}</summary>
+                    <div className="cete_member_list">
+                      {soloBots.filter(bot => !memberIds.includes(bot.id)).map(bot => {
+                        const description = displayBotDescription(bot)
+                        const label = displayRosterName(bot)
+                        return <button key={bot.id} type="button" className="cete_member_pick" onClick={() => toggleMember(bot.id)}>
+                          <BotAvatar preset={bot.avatarPreset} seed={bot.id} color={bot.avatarColor} letter={bot.avatarEmoji ? t(bot.avatarEmoji) : label.slice(0, 1)} size={26} />
+                          <span>{label}{description && <small title={description}>{description}</small>}</span>
+                          <Icon name="plus" size={14} />
+                        </button>
+                      })}
+                    </div>
+                  </details>
                 )}
-                <div className="cete_hint">{t("Members can see each other and know each other's expertise. Selection order is the speaking order for the first round.")}</div>
               </div>
 
               <div className="cete_field">
@@ -619,15 +688,6 @@ export function BotEditorModal({
                   />
                 </label>
               </div>
-
-              <WorkspaceFoldersField
-                label={t("Shared folders")}
-                hint={t("Agents in this room share this workspace.")}
-                cwd={cwd}
-                extraCwds={extraCwds}
-                writeCwds={writeCwds}
-                onChange={changeFolders}
-              />
             </>
           ) : null}
 

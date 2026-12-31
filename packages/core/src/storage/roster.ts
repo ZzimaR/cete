@@ -60,6 +60,17 @@ export function normalizeAvatarPreset(raw: unknown): string {
   return /^[a-z0-9-]{1,32}$/.test(v) ? v : ''
 }
 
+/** Retain routes only for current members. Never copy arbitrary model fields into the roster. */
+export function roomModels(ids: string[], routes: BotRecord['memberModels']) {
+  if (!routes) return undefined
+  const entries = ids.flatMap(id => {
+    const route = Object.hasOwn(routes, id) && routes[id]
+    return route && typeof route.provider === 'string' && typeof route.model === 'string'
+      ? [[id, { provider: route.provider.trim(), model: route.model.trim() }] as const] : []
+  })
+  return entries.length ? Object.fromEntries(entries) : undefined
+}
+
 export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview?: string; lastAtMs?: number }): PublicBotRecord {
   const { apiKey, ...restModel } = bot.modelConfig
   return {
@@ -89,6 +100,7 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
       },
     } : {}),
     ...(bot.kind === 'room' ? {
+      ...(bot.memberModels && { memberModels: roomModels(bot.memberIds, bot.memberModels) }),
       roomMode: bot.roomMode ?? DEFAULT_ROOM_MODE,
       maxTurns: bot.maxTurns ?? roomTurns.default,
       useRoleMemory: bot.useRoleMemory !== false,
@@ -202,6 +214,15 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
       }
     }
   }
+
+  const routes = input.memberModels
+  if (routes !== undefined && (kind !== 'room' || !routes || typeof routes !== 'object' || Array.isArray(routes)
+    || Object.entries(routes).some(([id, route]) => !memberIds.includes(id) || !route ||
+      typeof route.provider !== 'string' || !route.provider.trim() || typeof route.model !== 'string' || !route.model.trim() ||
+      Object.keys(route).some(key => key !== 'provider' && key !== 'model')))) {
+    throw new CeteError('Invalid room member model.', 'CETE_INVALID_ARGS')
+  }
+  const memberModels = roomModels(memberIds, routes ?? existing?.memberModels)
 
   const prevModel = existing?.modelConfig ?? { source: 'dsh' as const }
   const nextModelInput = input.modelConfig ?? {}
@@ -351,6 +372,7 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
     ...(avatarPreset ? { avatarPreset } : {}),
     modelConfig,
     memberIds,
+    ...(memberModels && { memberModels }),
     ...(kind === 'bot' && skillIds.length > 0 ? { skillIds, skillBindings } : {}),
     ...(kind === 'bot' && deniedTools.length > 0 ? { deniedTools } : {}),
     ...(nativeAgent && permissionPreset ? { permissionPreset } : {}),

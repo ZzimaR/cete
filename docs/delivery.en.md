@@ -45,7 +45,7 @@ Review item: Include numerators, denominators and recalculated rates
 
 Use up to 12 distinct items, 256 characters per item and 3,000 in total. The task keeps the checklist. The reviewer supplies evidence and a verdict of met, unmet or unverified for each item. Missing items, duplicate IDs or conflicting decisions trigger one read-only retry and then pause. Valid returns use the existing revision budget. If you omit the checklist, pre-work planning in an existing project can propose one. Tasks without items keep the overall review. Check model judgments against the separate file and command records.
 
-## Room panel and tasks that need you
+## Side panel and tasks that need you
 
 - **Overview** keeps room tasks, notes, workspace and members together. **Flow** groups recent background tasks by assignment. Solid lines show prerequisites and dashed lines show delegation. Select a node to see its history, answer questions, add instructions, pause or resume.
 - **Results** lists submissions awaiting review and completed background work. Expand an entry to see each review and the final text, download the text, locate the room message or inspect the workflow. A file preview still requires the reviewed fingerprint. Unpublished submissions cannot be downloaded. Earlier results load in batches of 30.
@@ -53,7 +53,7 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 
 ## Track a delivery
 
-- Open **Room panel → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
+- Open **Side panel → Overview → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
 - Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.
 - **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.
 - On narrow screens, the file preview temporarily covers the conversation. Press **Esc** to return to the file button.

@@ -239,7 +239,7 @@ try {
     await shot('session-copy')
     await page.locator('.cete_item_name').getByText('Project team', { exact: true }).click()
     await preview.waitFor({ state: 'hidden' })
-    await page.locator('.cete_proj_drawer_toggle').click()
+    await page.locator('.cete_activity_toggle').click()
     await section('概览')
     await preview.locator('.cete_proj_memo_title').waitFor()
     await preview.locator('.cete_proj_drawer_path code').first().waitFor()

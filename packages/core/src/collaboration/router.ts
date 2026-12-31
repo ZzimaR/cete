@@ -216,7 +216,7 @@ export async function routeRoomSpeakers(
       services.ctx,
       { modelConfig: { source: 'dsh', maxTokens: 200, temperature: 0 } },
       cfg, { purpose: 'routing' },
-    ).catch(() => resolveModelRoute(services.ctx, allMembers[0]!, cfg))
+    ).catch(() => resolveModelRoute(services.ctx, allMembers[0]!, cfg, { room }))
     if (route.source !== 'dsh') return fallback()
 
     const { system, prompt } = buildRoutingPrompt(room, allMembers, hostToolNames, userText,

@@ -229,6 +229,8 @@ export interface BotRecord {
   modelConfig: BotModelConfig
   /** Member bot IDs when kind === 'room'. */
   memberIds: string[]
+  /** Connected model routes for this room only. Never includes endpoint credentials. */
+  memberModels?: Record<string, Pick<ModelSelection, 'provider' | 'model'>>
   /** Assigned private skill IDs from the shared Cete skill library (opt-in, bots only, kept in sync with skillBindings). */
   skillIds?: string[]
   /** Per-skill loading strategy bindings (always / auto / manual, bots only). */

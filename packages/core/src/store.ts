@@ -27,7 +27,7 @@ import { SEA_CREATURE_PRESETS } from '@cete/contracts/avatars.ts'
 import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import { AttachmentStore } from './storage/attachments.ts'
 import { ProjectStore } from './storage/projects.ts'
-import { applyBotInput, createButler, migrateButlerBrand, toPublicBot } from './storage/roster.ts'
+import { applyBotInput, createButler, migrateButlerBrand, roomModels, toPublicBot } from './storage/roster.ts'
 import { normalizeAndValidateCwd, normalizeExtraCwds } from './storage/grants.ts'
 import { SkillStore } from './skills/store.ts'
 
@@ -366,9 +366,11 @@ export class CeteStore {
         options?.assertIdle?.(target.id)
         const remaining = this.listBots()
           .filter(b => b.id !== target.id)
-          .map(b => b.kind === 'room'
-            ? { ...b, memberIds: b.memberIds.filter(mid => mid !== target.id) }
-            : b)
+          .map(b => {
+            if (b.kind !== 'room' || !b.memberIds.includes(target.id)) return b
+            const memberIds = b.memberIds.filter(mid => mid !== target.id)
+            return { ...b, memberIds, memberModels: roomModels(memberIds, b.memberModels) }
+          })
         atomicWriteJson(this.botsFile, remaining)
         this.photos.prune(new Set(remaining.map(b => b.avatarPreset)))
         this.histories.delete(target.id)

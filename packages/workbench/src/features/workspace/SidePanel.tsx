@@ -94,7 +94,7 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
     try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
   }
   const expand = wide ? t("Restore split view") : t("Expand panel")
-  const title = panel.room ? t("Room panel") : t("Session panel")
+  const title = panel.room ? t("Side panel") : t("Session panel")
   return <OpenSandboxApp.Provider value={panel.openApp}>
     <OpenFile.Provider value={file => panel.openFile(file.taskId ? file : { ...file, sessionId })}>
     <div className="cete_inspect" ref={host}>
@@ -159,7 +159,7 @@ export function SidePanel({ children, sessionId, target, view, panel, prepare, c
           <span className="cete_panel_space" />
           <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
             onClick={() => panel.setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
-          <button type="button" className="cete_icon_btn" title={t("Close")} aria-label={panel.room ? t("Close room panel") : t("Close side panel")}
+          <button type="button" className="cete_icon_btn" title={t("Close")} aria-label={t("Close side panel")}
             onClick={close}><Icon name="close" size={17} /></button>
         </header>
         <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>

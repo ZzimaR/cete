@@ -270,7 +270,7 @@ try {
   await chatLink(drawer.locator('.cete_product_owner'), study).click()
   await title.filter({ hasText: study.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await button(shell, '群聊面板').click()
+  await button(shell, '侧面板').click()
   await openSection(page, '成果')
   await drawer.locator('.cete_product').getByText('已交稿，等待验收').waitFor()
   report.status = 'completed'
@@ -494,7 +494,7 @@ try {
   await chatLink(receipt.locator('.cete_receipt_bar'), qa).click()
   await title.filter({ hasText: qa.name }).waitFor()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await button(shell, '群聊面板').click()
+  await button(shell, '侧面板').click()
   for (const width of [560, 320]) {
     await page.setViewportSize({ width, height: 760 })
     for (const tab of ['成果', '流程']) {
@@ -568,7 +568,7 @@ try {
       atMs: now, preview: '已提交计算函数。', proofs: ['pnpm test · exit 1'] }] }
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await button(shell, '群聊面板').click()
+  await button(shell, '侧面板').click()
   await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
@@ -586,7 +586,7 @@ try {
   await page.setViewportSize(desktop)
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await button(shell, '群聊面板').click()
+  await button(shell, '侧面板').click()
   await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })
@@ -611,7 +611,7 @@ try {
   await page.setViewportSize(desktop)
   await page.reload()
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()
-  await button(shell, '群聊面板').click()
+  await button(shell, '侧面板').click()
   await openSection(page, '流程')
   await graph.locator('.cete_flow_action').filter({ hasText: stats.objective }).click()
   await page.setViewportSize({ width: 320, height: 844 })

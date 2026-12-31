@@ -424,6 +424,23 @@ export const editorStyles = `
   .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }
 
+.cete_room_member {
+  display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) minmax(0, 1.3fr) 28px;
+  align-items: center; gap: 8px; padding-block: 4px;
+}
+.cete_room_member_name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_room_member .cete_model_select { min-width: 0; }
+.cete_room_folders { border-bottom: 1px solid var(--cete-line); }
+.cete_room_folders[open] { padding-bottom: 12px; }
+.cete_room_folders > summary { padding-inline: 0; }
+.cete_room_folders > summary > .cete_room_path { text-align: end; color: var(--cete-fg); }
+.cete_room_directory { display: flex; gap: 8px; align-items: center; font-size: 13px; padding-block: 6px; }
+.cete_room_directory bdi { flex: 1; overflow-wrap: anywhere; }
+.cete_modal_body .cete_session_folders { width: 100%; }
+@media (max-width: 540px) {
+  .cete_room_member { grid-template-columns: 16px 26px minmax(0, 1fr) 28px; }
+  .cete_room_member > :nth-child(4) { grid-row: 2; grid-column: 2 / -1; }
+}
 .cete_member_list .cete_member_pick {
   border-color: transparent;
   text-align: start;

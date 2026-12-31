@@ -78,6 +78,7 @@ export interface BotSavePayload {
     clearApiKey?: boolean
   }
   memberIds?: string[]
+  memberModels?: PublicBotRecord['memberModels']
   skillIds?: string[]
   skillBindings?: SkillBinding[]
   deniedTools?: string[]

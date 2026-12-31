@@ -60,6 +60,12 @@ The agent page distinguishes changes to identically named files in different pro
 
 In **Crew Dock → Team templates → Data & research**, choose **Research Studio** or **Data Analysis Studio**, review the members and click **Create room**. Start in the managed workspace or use the folder button below the message box to open an existing project. Send a question or task in chat when ready. You can use the same team across projects and sessions. Creating the room does not call a model.
 
+Open **Room panel** at the top right to edit the room. Expand **Shared folders** to check the current session path. A folder switch takes effect immediately and opens a new session if the current one is saved. Room defaults apply to sessions without their own folder.
+
+Under **Member models**, choose a model and click **Save**. This choice applies across sessions in this room. Direct chats, other rooms, memory and permissions stay unchanged. Choose **Use agent model** to reset it. Legacy custom endpoints remain under agent control. The **Side panel** icon beside Room panel opens Overview, Files, Tasks and Results.
+
+![Working folder and member models in Room panel](screenshots/en/room-settings.png)
+
 #### Optional guided reports
 
 For a report with reviews at each stage, choose **Set up a separate guided report…** at the bottom of the template preview. Supply the question and materials there. **Create and start** adds a separate room with chat-only members and immediately sends work to your default model. Use material you can share with that provider.
@@ -148,7 +154,7 @@ Open the sources line below a reply to inspect a saved travel budget preference.
 
 - **User memory** holds preferences across conversations, such as putting essential information in on-screen captions.
 - **Agent memory** holds experience tied to one specialist.
-- **Room memory** holds decisions scoped to a room. For instructions every member should see on each turn, use **Room Notes** in the room panel.
+- **Room memory** holds decisions scoped to a room. For instructions every member should see on each turn, use **Room Notes** under **Side panel → Overview**.
 
 To keep something from a message, choose **Save as memory** below it. Edit an agent's standing instructions under **Memory** on its page.
 
@@ -217,9 +223,9 @@ While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `
 
 | Setting | Where to find it | Scope |
 | --- | --- | --- |
-| Shared working directory | Room panel or room editor | Agents in the current room |
+| Shared working directory | Side panel → Overview or Room panel | Agents in the current room |
 | Agent working directory | Agent page → Files and access | Direct messages with that agent |
-| Room notes | Room panel or room editor | All members in the current room |
+| Room notes | Side panel → Overview or Room panel | All members in the current room |
 | Standing agent memory | Agent page → Memory | The selected agent, subject to room memory settings |
 | Skill bindings | Agent page → Instructions | Always enabled, matched to the request, or manually invoked |
 
