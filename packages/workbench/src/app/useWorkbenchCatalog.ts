@@ -17,6 +17,8 @@ export function useWorkbenchCatalog() {
   }, [selectedId])
 
   const refreshAll = useCallback(async (keepSelection?: string) => {
+    // A background snapshot taken before a deletion must not restore the old roster.
+    statusRefreshSeq.current++
     const seq = ++refreshAllSeq.current
     try {
       // The agents must stay reachable when only the overview fails.

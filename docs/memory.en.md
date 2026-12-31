@@ -28,6 +28,8 @@ A room decision saved from a project session applies to that project only and do
 
 ## Cete Coda
 
+![Cete Coda local recall and reminder settings](screenshots/en/coda-settings.png)
+
 Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall statements in this chat**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
 
 After you enable local recall, Coda keeps up to 2,048 recent references per direct chat session and project. It records the location and checksum of short statements and verifies the originals on recall. Ordinary references have no separate copy in Memory. Say “Forget” followed by the original statement to withdraw it. No confirmation or background chat model is needed. Chinese, English and mixed input are supported. Your selected chat model still receives permitted evidence with the prompt and generates the answer. Choose **I save things myself** to stop automatic writes. Learning with a model uses background model quota.

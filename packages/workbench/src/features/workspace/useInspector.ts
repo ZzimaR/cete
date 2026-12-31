@@ -65,18 +65,19 @@ const sameFile = (a: Selection, b: Selection) => a.room === b.room && a.taskId =
   && a.sessionId === b.sessionId && a.root === b.root && a.file === b.file
 
 /** The panel beside a conversation. Every conversation keeps its own tabs while Cete is open. */
-export function useInspector(key: string, room: boolean) {
+export function useInspector(sessionKey: string, room: boolean) {
+  const key = (room ? 'room:' : 'bot:') + sessionKey
   const kept = useRef(new Map<string, PanelState>())
-  const [state, setState] = useState(empty)
-  const latest = useRef(state)
-  latest.current = state
+  const [saved, setState] = useState(empty)
   const owner = useRef(key)
+  // A switch renders before layout effects run. Never mount the old tabs against the new target.
+  const state = owner.current === key ? saved : empty
   useLayoutEffect(() => {
     if (owner.current === key) return
-    kept.current.set(owner.current, latest.current)
+    kept.current.set(owner.current, saved)
     owner.current = key
     setState({ ...(kept.current.get(key) ?? empty), open: false, wide: false })
-  }, [key])
+  }, [key, saved])
 
   const current = state.tabs.find(tab => tab.id === state.recent.at(-1))
   /** Undefined while closed. An open panel without a tab shows the list. */
@@ -96,6 +97,7 @@ export function useInspector(key: string, room: boolean) {
       activate: (id: string) => setState(previous => ({ ...previous, recent: [...previous.recent.filter(item => item !== id), id] })),
       /** Opens a section, or shows it when it is open already. Another terminal or page is asked for with `more`. */
       select: (next: Exclude<Section, 'preview' | 'app'>, more = false) => setState(previous => {
+        if (!sectionInfo(room).some(item => item.id === next)) return previous
         const open = previous.tabs.findLast(tab => tab.section === next)
         return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next })
       }),
@@ -116,7 +118,7 @@ export function useInspector(key: string, room: boolean) {
         return { ...previous, tabs, recent: previous.recent.filter(item => item !== id), open, wide: open && previous.wide }
       }),
     }
-  }, [])
+  }, [room])
 
   const layout = !state.open ? 'closed' as const : state.wide ? 'wide' as const : 'split' as const
   return { ...actions, ...state, current, section, room, layout,

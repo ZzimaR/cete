@@ -449,9 +449,11 @@ export function BotEditorModal({
   const deleteDialog = deleteDialogOpen && initial ? (
         <ConfirmDialog
           title={t(room ? "Delete room" : "Delete agent")}
-          message={initial.canManageBots
-            ? t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. You can create a new Butler from the sidebar later, but this configuration and history cannot be restored.", { name: initialName })
-            : t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. This cannot be undone.", { name: initialName })}
+          message={room
+            ? t("Delete “{name}” and all its sessions? Room memories will be archived. Members, their own memories and local folders will be kept. This cannot be undone.", { name: initialName })
+            : initial.canManageBots
+              ? t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. You can create a new Butler from the sidebar later, but this configuration and history cannot be restored.", { name: initialName })
+              : t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. This cannot be undone.", { name: initialName })}
           confirmLabel={t("confirm::Delete")}
           busy={saving}
           onConfirm={() => void handleDelete()}
