@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { rgPath } from '@vscode/ripgrep'
 import { collectLicenses } from './licenses.mjs'
+import { packageOutput } from './package-output.mjs'
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const require = createRequire(import.meta.url)
@@ -140,7 +141,7 @@ const release = process.argv.includes('--release')
 if (release || process.argv.includes('--pack')) {
   const { packager } = await import('@electron/packager')
   const [output] = await packager({
-    dir: join(process.cwd(), 'dist'), out: release ? 'out/release' : process.env.CETE_TEST_PACKAGE === '1' ? 'out/test' : 'out', name: 'Cete',
+    dir: join(process.cwd(), 'dist'), out: release ? 'out/release' : packageOutput(), name: 'Cete',
     // The bundled search program only fits the computer that builds it.
     platform: process.platform, arch: process.arch, electronVersion: manifest.devDependencies.electron,
     icon: process.platform === 'darwin' ? 'dist/icon.icns' : 'dist/icon.ico', overwrite: true, asar: { unpack: '{worker.cjs,plugin.cjs,terminal.cjs,rg,rg.exe,**/node_modules/node-pty/**}' }, prune: false,

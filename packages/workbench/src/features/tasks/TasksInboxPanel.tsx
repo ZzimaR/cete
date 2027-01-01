@@ -7,7 +7,7 @@ import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemR
 import { ceteApi } from '../../api/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
-import { avatarFor, CeteLogo } from '../../components/avatars/avatars.tsx'
+import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { BotInlineChip, MemberChip, MemberLabel, MentionText } from '../../components/markdown/markdown.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
@@ -95,6 +95,8 @@ export function TasksInboxPanel({
   const [newOwnerId, setNewOwnerId] = useState<string>(() => selectableBots[0]?.id ?? '')
   const [inspectOnly, setInspectOnly] = useState(false)
   const [newObjective, setNewObjective] = useState('')
+  const [showCreate, setShowCreate] = useState(false)
+  const taskInput = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export function TasksInboxPanel({
       })
       setNewObjective('')
       setInspectOnly(false)
+      setShowCreate(false)
       selectTab('tasks')
       if (statusFilter === 'all') await loadAll(true)
       else setStatusFilter('all')
@@ -166,14 +169,20 @@ export function TasksInboxPanel({
 
   return (
     <section className="cete_page" aria-label={t("Tasks")}>
-      <PageHeader icon="check" title={t("Tasks")}>
+      <PageHeader icon="plan" title={t("Tasks")}>
+        {tab === 'tasks' && !recipient && <button type="button" className="cete_btn cete_btn_sm"
+          aria-expanded={showCreate} disabled={creating} onClick={() => {
+            setShowCreate(!showCreate)
+            if (!showCreate) requestAnimationFrame(() => taskInput.current?.focus())
+          }}>
+          <Icon name={showCreate ? 'chevronUp' : 'plus'} size={14} />
+          {showCreate ? t("Collapse") : t("New task")}
+        </button>}
         {tab === 'inbox' && unreadCount > 0 && <button type="button" className="cete_btn cete_btn_sm"
           disabled={busy} onClick={() => void change(() => ceteApi.markAllInboxRead())}>{t("Mark all read")}</button>}
       </PageHeader>
       <div className="cete_tasks_panel">
-      <div className="cete_tasks_head">
-        <Tabs label={t("Tasks")} value={tab} items={tabs} onChange={selectTab} />
-      </div>
+      <Tabs look="line" className="cete_tasks_head" label={t("Tasks")} value={tab} items={tabs} onChange={selectTab} />
 
       {(error || syncError) && <Notice tone="error">{error || syncError}</Notice>}
 
@@ -198,7 +207,7 @@ export function TasksInboxPanel({
 
       {tab === 'inbox' ? (
         <div {...listProps} role="tabpanel" aria-label={t("tasks::Notifications")}>
-          {!notices.length && (loading || !needs) && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading notifications…") : t("No notifications")}</Empty>}
+          {!notices.length && (loading || !needs) && <Empty fill lead={<Icon name="mail" size={24} />}>{loading ? t("Loading notifications…") : t("No notifications")}</Empty>}
           {notices.map(item => (
             <InboxCard key={item.id} item={item} time={relativeTime(item.createdAtMs)}
               refresh={() => void loadAll(true)}
@@ -219,7 +228,7 @@ export function TasksInboxPanel({
         <div className="cete_tasks_body cete_tasks_schedules" role="tabpanel" aria-label={t("Schedules")}>{schedules}</div>
       ) : (
         <div className="cete_tasks_body" role="tabpanel" aria-label={t("Tasks")}>
-          {!recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
+          {showCreate && !recipient && <form className="cete_task_create" onSubmit={handleCreateTask} inert={creating} aria-busy={creating}>
             <CeteSelect
               compact
               ariaLabel={t("Choose an agent to run")}
@@ -235,8 +244,8 @@ export function TasksInboxPanel({
             />
             <input
               type="text"
-              className="cete_task_input" aria-label={t("Task details")}
-              placeholder={t("Enter a task. Results go to your inbox…")}
+              ref={taskInput} className="cete_input" aria-label={t("Task details")}
+              placeholder={t("What should this agent do?")}
               value={newObjective}
               onChange={e => setNewObjective(e.target.value)}
             />
@@ -263,7 +272,11 @@ export function TasksInboxPanel({
             })} />}
           <div {...listProps}>
             {activeCount > tasks.filter(isActiveTask).length && <div className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</div>}
-            {!filtered.length && <Empty lead={<CeteLogo size={40} />}>{loading ? t("Loading tasks…") : t("No tasks yet.")}</Empty>}
+            {!filtered.length && (loading ? <Empty fill>{t("Loading tasks…")}</Empty> : statusFilter !== 'all'
+              ? <Empty fill lead={<Icon name="plan" size={24} />}>{t("No tasks match this filter.")}</Empty>
+              : <Empty fill lead={<Icon name="plan" size={24} />} title={t("No tasks yet.")}>
+                  {t("Launch a crew in a room or create a task here for one agent.")}
+                </Empty>)}
             {groups.map(group => {
               const rows = filtered.filter(task => taskGroup(task) === group.id)
               if (!rows.length) return null

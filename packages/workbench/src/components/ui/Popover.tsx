@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { overlayTop } from './useShellDialog.ts'
 
 /** Closes an open popover from anywhere, for example after a choice. */
 export const closePopover = (id: string) => document.getElementById(id)?.hidePopover()
@@ -28,7 +29,7 @@ function followRow(event: SyntheticEvent<HTMLElement>) {
  * The browser keeps the panel above everything else, closes it on Escape or a click outside,
  * and returns the focus to the button.
  */
-export function Popover({ point, id, label, role = 'dialog', className = '', side = 'below', align = 'start', fit, onChange, onClick, onKeyDown, children }: {
+export function Popover({ point, id, label, role = 'dialog', className = '', side = 'below', align = 'start', fit, entry, onChange, onClick, onKeyDown, children }: {
   point?: { x: number; y: number; anchor: HTMLElement }
   id: string
   label: string
@@ -39,6 +40,7 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
   align?: 'start' | 'center' | 'end'
   /** At least as wide as the button. */
   fit?: boolean
+  entry?: 'first' | 'last'
   onChange?: (open: boolean) => void
   onClick?: React.MouseEventHandler<HTMLDivElement>
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>
@@ -53,19 +55,21 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
     if (!open || !anchor) return
     // A choice made in the panel can change the label of its button. A slider must stay under the pointer meanwhile.
     const opened = point ? 0 : anchor.getBoundingClientRect().width
+    const top = overlayTop()
+    panel.style.setProperty('--cete-menu-top', top + 'px')
     const place = () => {
       const at = point ? new DOMRect(point.x, point.y) : anchor.getBoundingClientRect()
       if (fit) panel.style.minWidth = at.width + 'px'
       const { offsetWidth: width, offsetHeight: height } = panel
       const below = at.bottom + 6, above = at.top - height - 6
-      const under = side === 'below' ? below + height + 8 <= innerHeight || above < 8 : above < 8 && below + height + 8 <= innerHeight
+      const under = side === 'below' ? below + height + 8 <= innerHeight || above < top : above < top && below + height + 8 <= innerHeight
       const wanted = { start: at.left, center: at.right - (opened + width) / 2, end: at.right - width }[align]
       // Half a pixel would blur the text.
       panel.style.left = Math.round(Math.max(8, Math.min(wanted, innerWidth - width - 8))) + 'px'
-      panel.style.top = Math.round(Math.max(8, Math.min(under ? below : above, innerHeight - height - 8))) + 'px'
+      panel.style.top = Math.round(Math.max(top, Math.min(under ? below : above, innerHeight - height - 8))) + 'px'
     }
     place()
-    const current = panel.querySelector<HTMLElement>('[data-scroll-target]') ??
+    const current = entry ? rows(panel).at(entry === 'first' ? 0 : -1) : panel.querySelector<HTMLElement>('[data-scroll-target]') ??
       panel.querySelector<HTMLElement>('[aria-pressed=true], [aria-checked=true], [aria-selected=true]')
     current?.scrollIntoView({ block: 'nearest' })
     ;(panel.querySelector<HTMLElement>('input[type=range], input[type=search]') ?? current ?? rows(panel)[0])?.focus({ preventScroll: true })
@@ -96,6 +100,7 @@ export function Popover({ point, id, label, role = 'dialog', className = '', sid
     onKeyDown={event => {
       onKeyDown?.(event)
       if (event.key === 'Escape') return event.stopPropagation()
+      if (event.key === 'Tab' && role === 'menu' && !event.defaultPrevented) return event.currentTarget.hidePopover()
       const field = event.target as HTMLElement
       const searching = field.matches('input[type=search]')
       if (event.defaultPrevented || event.nativeEvent.isComposing || (field.matches('input, textarea, select') && !searching)) return

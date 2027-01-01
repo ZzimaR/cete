@@ -25,10 +25,12 @@ function toElement(node: Node, key: number): ReactNode {
 /** A formula as native MathML. Text that is not valid TeX stays as it was written. */
 export function Formula({ tex, display, raw }: { tex: string; display?: boolean; raw: string }) {
   const math = useMemo(() => {
+    // Bound parsing of a pasted or unfinished expression independently of macro expansion.
+    if (tex.length > 16_384) return undefined
     try {
       return toElement(temml.__renderToMathMLTree(tex, { displayMode: display, throwOnError: true, trust: false, maxExpand: 500, maxSize: [20, 200] }) as Node, 0)
     } catch { return undefined }
   }, [tex, display])
   if (!math) return <>{raw}</>
-  return display ? <span className="cete_formula">{math}</span> : <>{math}</>
+  return <span className={display ? 'cete_formula' : 'cete_inline_formula'}>{math}</span>
 }

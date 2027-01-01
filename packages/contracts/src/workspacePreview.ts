@@ -1,3 +1,16 @@
+import { containsSecretPattern } from './secret-patterns.ts'
+
+/** Sidebar text is visible even outside this conversation. Never fall back to the raw arguments. */
+export function activityFile(tool: string, raw: string): string | undefined {
+  if (!['read', 'edit', 'write', 'git_diff'].includes(tool)) return
+  try {
+    const path = JSON.parse(raw)?.file_path
+    if (typeof path !== 'string' || containsSecretPattern(path)) return
+    const relative = path.replaceAll('\\', '/').replace(/^\.\//, '')
+    if (isPreviewPath(relative)) return relative.split('/').at(-1)
+  } catch { /* Truncated arguments have no reliable target. */ }
+}
+
 export function isPreviewPath(path: string) {
   if (!path || path.length > 512) return false
   const parts = path.split('/')

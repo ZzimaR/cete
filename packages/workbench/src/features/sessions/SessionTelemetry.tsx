@@ -33,7 +33,8 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   const host = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const totals = useMemo(() => summarizeUsage(messages, earlierUsage), [messages, earlierUsage])
-  const latest = useMemo(() => messages.findLast(message => message.role === 'bot' && message.status === 'done'), [messages])
+  const latest = useMemo(() => messages.findLast(message => message.role === 'bot' && message.status === 'done'
+    && (message.usage?.contextTokens != null || message.usage?.promptEstimate)), [messages])
   const draft = useMemo(() => countTokens(composerText), [composerText])
   const usage = latest?.usage
   const estimate = usage?.promptEstimate
@@ -97,15 +98,20 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
         </span>
       </button>
       {open && <div onPointerEnter={cancel} onPointerLeave={leave} id={id} role="region" aria-label={t("Context and usage")} tabIndex={0} className="cete_meter_card">
-        {context === undefined ? <p>{t("After a reply, this shows how much context is in use.")}</p> : <>
+        {context === undefined ? <p>{messages.some(m => m.role === 'bot' && m.status === 'done')
+          ? t("No context measurements were reported for these replies.")
+          : t("After a reply, this shows how much context is in use.")}</p> : <>
           <header data-pressure={fraction !== undefined && fraction >= .8}>
             <strong>{verdict}</strong>
             <span>{fraction === undefined ? measured : t("{percent} used", { percent: percentage(fraction) })}</span>
           </header>
+          {windowSize && <p>{t("Last measured input · {used} / {window} tokens", {
+            used: (input === undefined ? '≈ ' : '') + number(context), window: number(windowSize),
+          })}</p>}
           {windowSize && <div className="cete_meter_bar" aria-hidden="true">{(parts.length ? parts : [['', context] as const]).map(([label, value], i) =>
             value > 0 && <i key={label} data-band={i} style={{ width: Math.min(100, 100 * value / windowSize) + '%' }} />)}</div>}
-          {parts.length > 0 && <ul>
-            {parts.map(([label, value], i) => <li key={label}><i data-band={i} />{label}<b>{compact(value)}</b></li>)}
+          {(parts.length > 0 || windowSize) && <ul>
+            {parts.map(([label, value], i) => <li key={label}><i data-band={i} />{label}<b>≈ {compact(value)}</b></li>)}
             {windowSize && <li><i />{t("Free")}<b>{compact(Math.max(0, windowSize - context))}</b></li>}
           </ul>}
         </>}
@@ -113,7 +119,8 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
         {(onCompact || compacting) && <button type="button" className="cete_btn" disabled={compacting} title={t("Turns older messages into a summary. Recent ones stay as they are.")}
           onClick={() => { close(); onCompact?.() }}>{compacting ? t("Summarizing…") : t("Summarize earlier messages")}</button>}
         {total !== undefined && <footer>
-          <span>{t("{count} tokens in this session", { count: compact(total) })}</span>
+          <span>{totals.unreported ? t("{count} tokens reported", { count: compact(total) }) :
+            t("{count} tokens in this session", { count: compact(total) })}</span>
           <button type="button" className="cete_text_action" onClick={() => { close(); onUsage() }}>{t("Usage")}<Icon name="chevronRight" size={12} /></button>
         </footer>}
       </div>}

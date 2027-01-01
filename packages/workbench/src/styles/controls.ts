@@ -4,7 +4,8 @@ export const controlsStyles = `
   height: 32px;
   padding: 0 12px;
   border-radius: 6px;
-  border: 1px solid var(--cete-border-input);
+  border: 1px solid var(--cete-control-line);
+  box-shadow: var(--cete-control-shadow);
   background: var(--cete-surface-raised);
   color: var(--cete-fg);
   font: inherit;
@@ -17,10 +18,13 @@ export const controlsStyles = `
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--cete-fast) ease, border-color var(--cete-fast) ease, opacity var(--cete-fast) ease, scale var(--cete-fast) ease;
+  transition: background-color var(--cete-fast) ease, border-color var(--cete-fast) ease, color var(--cete-fast) ease, opacity var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 @media (hover: hover) {
-  .cete_btn:hover:not(:disabled, .cete_btn_primary, .cete_btn_danger, .cete_btn_warning) { background: var(--cete-hover); }
+  .cete_btn:hover:not(:disabled, .cete_btn_primary, .cete_btn_danger, .cete_btn_warning, .cete_btn_subtle, .cete_btn_ghost) {
+    border-color: color-mix(in srgb, var(--cete-border-input) 55%, transparent);
+    background: var(--cete-surface-2);
+  }
 }
 .cete_btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cete_btn_primary {
@@ -28,11 +32,13 @@ export const controlsStyles = `
   border-color: transparent;
   color: var(--cete-on-accent);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 #ffffff1a, var(--cete-control-shadow);
 }
 @media (hover: hover) {
   .cete_btn_primary:hover:not(:disabled) { background: color-mix(in srgb, var(--cete-accent) 86%, var(--cete-on-accent)); }
 }
 .cete_btn_subtle {
+  box-shadow: none;
   border-color: transparent;
   background: transparent;
   color: var(--cete-fg-2);
@@ -56,7 +62,13 @@ export const controlsStyles = `
 @media (hover: hover) {
   .cete_btn_danger:hover:not(:disabled) { background: color-mix(in srgb, var(--cete-err) 13%, transparent); }
 }
-.cete_btn_ghost { border-color: transparent; background: transparent; }
+.cete_btn_ghost { border-color: transparent; background: transparent; box-shadow: none; }
+.cete_btn_ghost:hover:enabled { background: var(--cete-hover); }
+/* Press into the surface without moving the label or its hit area. */
+:where(.cete_shell, .cete_cfg_shell) :is(button, [role=button]):active:not(:disabled, [aria-disabled=true], :has(:is(button, [role=button]):active)) {
+  box-shadow: inset 0 0 0 100px var(--cete-hover);
+  transition-duration: 0s;
+}
 
 @keyframes cete_pulse {
   0%, 100% { opacity: 0.35; transform: scale(0.85); }
@@ -102,7 +114,7 @@ select.cete_input { padding-right: 28px; }
 .cete_field_grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .cete_member_row { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 
-.cete_btn_sm { height: 28px; padding: 0 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.cete_btn_sm { height: 28px; padding: 0 10px; font-size: 12px; }
 /* A quiet action inside text or under a list. */
 .cete_text_action {
   font: inherit;

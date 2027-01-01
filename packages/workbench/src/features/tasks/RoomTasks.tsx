@@ -44,9 +44,9 @@ function CheckSummary({ task, expanded }: { task: CollabTaskRecord; expanded: bo
   </div>
 }
 
-export function RoomTasks({ id, state, room = true }: { room?: boolean; id: string; state: ConversationTasks }) {
+export function RoomTasks({ id, state, room = true, initialTask }: { room?: boolean; id: string; state: ConversationTasks; initialTask?: string }) {
   const [filter, setFilter] = useState<Group>()
-  const [open, setOpen] = useState<string>()
+  const [open, setOpen] = useState(initialTask)
   const [error, setError] = useState('')
   const tasks = state.page?.tasks
 

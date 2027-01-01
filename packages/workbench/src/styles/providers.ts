@@ -21,7 +21,7 @@ img[data-dark], [data-cete-theme=dark] img[data-swap] { display: none; }
   [data-cete-theme=system] img[data-swap] { display: none; }
   [data-cete-theme=system] img[data-dark] { display: block; }
 }
-${[1, 2, 3, 4, 5].map(tone => `.cete_provider_mark[data-tone="${tone}"] { border-color: transparent; background: color-mix(in srgb, var(--cete-series-${tone}) 16%, var(--cete-surface)); color: color-mix(in srgb, var(--cete-series-${tone}) 62%, var(--cete-fg)); }`).join('\n')}
+${['series-1', 'series-2', 'series-3', 'brand', 'series-5'].map((tone, index) => `.cete_provider_mark[data-tone="${index + 1}"] { border-color: transparent; background: color-mix(in srgb, var(--cete-${tone}) 12%, var(--cete-surface)); color: color-mix(in srgb, var(--cete-${tone}) 62%, var(--cete-fg)); }`).join('\n')}
 .cete_provider_panel { min-width: 0; padding-inline-start: 24px; border-inline-start: 1px solid var(--cete-line); }
 .cete_provider_panel > header { display: flex; align-items: center; gap: 12px; padding-block: 4px 12px; }
 .cete_provider_panel > header > .cete_provider_mark { width: 40px; height: 40px; font-size: 16px; }

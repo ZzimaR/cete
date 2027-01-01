@@ -10,7 +10,7 @@ export const selectStyles = `
   align-items: baseline;
   padding: 1px 8px;
   margin: 0 2px;
-  border-radius: 999px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: var(--cete-subtle);
   color: var(--cete-fg);
@@ -27,6 +27,14 @@ export const selectStyles = `
   font-size: 12px;
   line-height: 1.45;
 }
+.cete_user_text .cete_md_bot_chip {
+  background: transparent;
+  color: var(--cete-accent);
+  margin-inline: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.cete_user_text .cete_md_bot_chip_btn::before, .cete_user_text .cete_md_bot_chip_btn::after { width: 1px; }
 .cete_md_bot_chip_btn {
   cursor: pointer;
   padding-inline: 2px;
@@ -120,6 +128,7 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
     align-items: center; cursor: pointer; min-width: 0; gap: 8px; text-overflow: ellipsis;
   }
   :is(.cete_shell, .cete_cfg_shell) select.cete_input { padding-inline: 10px 12px; border-radius: 6px; }
+  :is(.cete_shell, .cete_cfg_shell) select.cete_input:enabled:hover:not(:focus, :open) { border-color: var(--cete-fg-3); }
   :is(.cete_shell, .cete_cfg_shell) select:disabled { cursor: not-allowed; opacity: .55; }
   :is(.cete_shell, .cete_cfg_shell) select:focus { box-shadow: none; }
   :is(.cete_shell, .cete_cfg_shell) select:open {
@@ -173,12 +182,8 @@ ${themeNames.map(name => `[data-swatch=${name}] { --swatch-page: ${themes[name].
   }
   @media (prefers-reduced-motion: no-preference) {
     :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select::picker-icon { transition: transform var(--cete-fast); }
-    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select:open::picker(select) { animation: cete_select_in var(--cete-fast) ease-out; }
+    :is(.cete_shell, .cete_cfg_shell):not([data-cete-still=true]) select:open::picker(select) { animation: cete_fade var(--cete-fast) ease-out; }
   }
-}
-@keyframes cete_select_in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ── Smooth Collapsible Section (SmoothCollapse) ── */

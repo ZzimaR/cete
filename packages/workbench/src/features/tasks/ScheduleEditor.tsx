@@ -1,44 +1,147 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { displayScheduleDetail, t } from '../../i18n/index.ts'
+import { displayRosterName, displayScheduleDetail, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ceteApi } from '../../api/index.ts'
 import { errorMessage } from '../../api/http.ts'
 import type { PublicBotRecord, ScheduledTask, SkillRecord } from '@cete/contracts/types.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
+import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect } from '../../components/ui/ui.tsx'
 import { formatTime } from '../../components/ui/time.ts'
 import { legacySessionId, type SessionListItem } from '@cete/contracts/sessions/catalog.ts'
 
-export function ScheduleEditor({ bots, skills, onSelect, only }: {
+type ScheduleDraft = Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }
+
+// Offer the clock picker only for one exact local time on every day.
+function dailyTime(cron?: string) {
+  const match = cron?.trim().match(/^([0-5]?\d)\s+([01]?\d|2[0-3])\s+\*\s+\*\s+\*$/)
+  if (match) return match[2]!.padStart(2, '0') + ':' + match[1]!.padStart(2, '0')
+}
+
+function cadence(task: ScheduledTask) {
+  const time = dailyTime(task.cron)
+  return time ? t("Daily at {time}", { time }) : task.cron ? 'Cron ' + task.cron : t("Every {minutes} minutes", { minutes: task.intervalMinutes })
+}
+
+type ScheduleProps = {
   bots: PublicBotRecord[]
-  onSelect: (botId: string, sessionId?: string) => void
   skills: SkillRecord[]
   /** Show and create schedules for this agent alone. */
   only?: string
+}
+
+function ScheduleForm({ bots, skills, only, initial, pending, error, save, close }: ScheduleProps & {
+  initial: ScheduleDraft
+  pending: boolean
+  error: string
+  save: (task: ScheduleDraft) => void
+  close: () => void
 }) {
-  const blank = { name: '', botId: only ?? '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true }
-  const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
-  const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>(blank)
+  const [draft, setDraft] = useState(initial)
+  const clock = dailyTime(initial.cron)
+  const [time, setTime] = useState(clock ?? '09:00')
+  const initialMode = clock ? 'daily' : initial.cron ? 'cron' : 'interval'
+  const [mode, setMode] = useState<string>(initialMode)
+  const dirty = mode !== initialMode || time !== (clock ?? '09:00') || JSON.stringify(draft) !== JSON.stringify(initial)
+  const { leave, prompt } = useDiscardGuard(dirty)
+  const cancel = () => leave(close)
+  const title = draft.id ? t("Edit schedule") : t("New schedule")
   const toggleDraftSkill = (sid: string) => {
     const prev = draft.skillIds ?? []
     setDraft({ ...draft, skillIds: prev.includes(sid) ? prev.filter(x => x !== sid) : [...prev, sid] })
   }
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
-  const [sessions, setSessions] = useState<SessionListItem[]>([])
+  const [sessions, setSessions] = useState<SessionListItem[]>()
+  const [readError, setReadError] = useState('')
   useEffect(() => {
     let live = true
-    setSessions([])
+    setSessions(undefined)
+    setReadError('')
     if (draft.botId) void ceteApi.listSessions(draft.botId).then(rows => {
       if (live) setSessions(rows.filter(row => row.archivedAtMs === undefined))
-    }).catch(error => { if (live) setError(errorMessage(error)) })
+    }).catch(error => { if (live) setReadError(errorMessage(error)) })
     return () => { live = false }
   }, [draft.botId])
   const destination = draft.sessionId ?? legacySessionId(draft.botId)
-  const sessionChoices = sessions.filter(row => row.targetId === draft.botId)
+  const sessionChoices = sessions?.filter(row => row.targetId === draft.botId) ?? []
   const unavailable = !sessionChoices.some(row => row.id === destination)
+  const valid = draft.name.trim() && draft.prompt.trim() && draft.botId && !unavailable &&
+    (mode === 'daily' ? time : mode === 'cron' ? draft.cron?.trim() : draft.intervalMinutes)
+  return <Dialog className="cete_schedule_editor" label={title} busy={pending} onClose={cancel}>
+    <DialogHead title={title} busy={pending} onClose={cancel} />
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (!valid || pending) return
+      const [hour, minute] = time.split(':')
+      const cron = mode === 'daily' ? (time === clock ? initial.cron : `${Number(minute)} ${Number(hour)} * * *`)
+        : mode === 'cron' ? draft.cron?.trim() : undefined
+      save({ ...draft, sessionId: destination, cron })
+    }}>
+      <div className="cete_modal_body">
+        <label className="cete_field">{t("Task name")}<input className="cete_input" data-autofocus required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+        <div className={only ? undefined : 'cete_field_grid'}>
+          {!only && <label className="cete_field">{t("Agent or room")}
+            <CeteSelect
+              ariaLabel={t("Agent or room")}
+              placeholder={t("Choose an agent or room")}
+              value={draft.botId}
+              onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
+              options={bots.map(bot => ({ value: bot.id, label: displayRosterName(bot) }))}
+            />
+          </label>}
+          <label className="cete_field">{t("Session for each run")}
+            <CeteSelect value={destination} ariaLabel={t("Session for each run")} disabled={!sessionChoices.length}
+              placeholder={!draft.botId ? t("Choose…") : !sessions && !readError ? t("Reading…") :
+                !sessionChoices.length ? t("No sessions available") : t("Session unavailable. Select another.")}
+              onChange={sessionId => setDraft({ ...draft, sessionId })}
+              options={sessionChoices.map(row => ({ value: row.id, label: row.title || t("Original session") }))} />
+          </label>
+        </div>
+        {readError && <Notice tone="error">{readError}</Notice>}
+        <label className="cete_field">{t("Task details")}<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
+        <div className="cete_field_grid">
+          <label className="cete_field">{t("Repeat")}
+            <CeteSelect value={mode} ariaLabel={t("Repeat")} onChange={setMode} options={[
+              { value: 'interval', label: t("Fixed interval") }, { value: 'daily', label: t("Daily") }, { value: 'cron', label: t("Cron expression") },
+            ]} />
+          </label>
+          {mode === 'daily' ? <label className="cete_field">{t("Local time")}<input className="cete_input" type="time" required value={time} onChange={event => setTime(event.target.value)} /></label>
+            : mode === 'cron' ? <label className="cete_field">{t("Cron expression")}<input className="cete_input" placeholder={t("Example: 0 9 * * 1-5")} required value={draft.cron ?? ''} onChange={event => setDraft({ ...draft, cron: event.target.value })} /></label>
+            : <label className="cete_field">{t("Interval (minutes)")}<input className="cete_input" type="number" min={5} max={43200} required value={draft.intervalMinutes || ''} onChange={event => setDraft({ ...draft, intervalMinutes: Number(event.target.value) })} /></label>}
+        </div>
+        {skills.length > 0 && <details>
+          <summary>{t("Bound skills (optional; loaded at runtime and checked for permissions)")} · {draft.skillIds?.length ?? 0}</summary>
+          <div className="cete_memory_badges">
+            {skills.map(sk => {
+              const active = (draft.skillIds ?? []).includes(sk.id)
+              return <button key={sk.id} type="button" className="cete_member_pick" data-active={active}
+                aria-pressed={active} onClick={() => toggleDraftSkill(sk.id)}>
+                <Icon name="sparkle" size={12} /><span>{sk.name}</span>
+              </button>
+            })}
+          </div>
+        </details>}
+        <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t("Enable schedule")}</label>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <div className="cete_modal_foot">
+        <button type="button" className="cete_btn" disabled={pending} onClick={cancel}>{t("Cancel")}</button>
+        <button className="cete_btn cete_btn_primary" disabled={pending || !valid}>{draft.id ? t("Save changes") : t("Create schedule")}</button>
+      </div>
+    </form>
+    {prompt}
+  </Dialog>
+}
+
+export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps & {
+  onSelect: (botId: string, sessionId?: string) => void
+}) {
+  const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
+  const [draft, setDraft] = useState<ScheduleDraft>()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
   const reqSeqRef = useRef(0)
   const mutating = useRef(false)
   const run = async (input: NonNullable<Parameters<typeof ceteApi.schedules>[0]>) => {
@@ -77,70 +180,19 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
   }, [])
   const tasks = only ? state.tasks.filter(task => task.botId === only) : state.tasks
   const runs = only ? state.runs.filter(entry => entry.botId === only) : state.runs
-  const [adding, setAdding] = useState(false)
-  const edit = (task: typeof draft) => { setDraft(task); setAdding(true) }
-  const form = (
-      <form className="cete_cfg_card" onSubmit={async event => {
-        event.preventDefault()
-        if (!draft.botId || unavailable) return
-        const ok = await run({ action: 'save', task: { ...draft, sessionId: destination, cron: draft.cron?.trim() || undefined } })
-        if (ok) { setDraft(blank); setAdding(false) }
-      }}>
-        <label className="cete_field">{t("Task name")}<input className="cete_input" required maxLength={80} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
-        {!only && <div className="cete_field">
-          <span className="cete_label">{t("Target session")}</span>
-          <CeteSelect
-            ariaLabel={t("Target session")}
-            placeholder={t("Choose an agent or room")}
-            value={draft.botId}
-            onChange={val => setDraft({ ...draft, botId: val, sessionId: undefined })}
-            options={bots.map(bot => ({ value: bot.id, label: bot.name }))}
-          />
-        </div>}
-        {draft.botId && <label className="cete_field">{t("Session for each run")}
-          <select className="cete_input" value={destination} onChange={event => setDraft({ ...draft, sessionId: event.target.value })}>
-            {unavailable && <option value={destination} disabled>{sessionChoices.length ? t("Session unavailable. Select another.") : t("Reading…")}</option>}
-            {sessionChoices.map(row => <option key={row.id} value={row.id}>{row.title || t("Original session")}</option>)}
-          </select>
-        </label>}
-        <label className="cete_field">{t("Task details")}<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
-        {skills.length > 0 ? (
-          <div className="cete_field">
-            <span className="cete_label">{t("Bound skills (optional; loaded at runtime and checked for permissions)")}</span>
-            <div className="cete_memory_badges">
-              {skills.map(sk => {
-                const active = (draft.skillIds ?? []).includes(sk.id)
-                return (
-                  <button
-                    key={sk.id}
-                    type="button"
-                    className="cete_member_pick"
-                    data-active={active}
-                    onClick={() => toggleDraftSkill(sk.id)}
-                  >
-                    <Icon name="sparkle" size={12} />
-                    <span>{sk.name}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ) : null}
-        <div className="cete_field_grid">
-          <label className="cete_field">{t("Interval (minutes, used when Cron is empty)")}<input className="cete_input" type="number" min={5} max={43200} disabled={Boolean(draft.cron?.trim())} value={draft.intervalMinutes} onChange={event => setDraft({ ...draft, intervalMinutes: Number(event.target.value) })} /></label>
-          <label className="cete_field">{t("Cron expression (optional, for example 0 9 * * *)")}<input className="cete_input" placeholder={t("Leave blank to run on the minute interval")} value={draft.cron ?? ''} onChange={event => setDraft({ ...draft, cron: event.target.value })} /></label>
-        </div>
-        <label className="cete_member_row"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t("Enable schedule")}</label>
-        <div className="cete_workspace_actions">
-          <button className="cete_btn cete_btn_primary" disabled={pending || !draft.botId || unavailable}>{draft.id ? t("Save changes") : t("Create schedule")}</button>
-          {draft.id || only ? <button type="button" className="cete_btn" onClick={() => { setDraft(blank); setAdding(false) }}>{only ? t("Cancel") : t("New")}</button> : null}
-        </div>
-      </form>
-  )
+  const edit = (task?: ScheduleDraft) => {
+    setError('')
+    setDraft(task)
+  }
+  const owner = (botId: string) => {
+    const bot = bots.find(bot => bot.id === botId)
+    return bot ? displayRosterName(bot) : t("Agent or room removed")
+  }
   const list = <>
       {tasks.map(task => (
         <div className="cete_cfg_card" key={task.id}>
-          <strong>{task.name}{task.cron ? ` · Cron ${task.cron}` : ''}</strong>
+          <strong>{task.name}</strong>
+          <span>{!only && owner(task.botId) + ' · '}{cadence(task)}</span>
           {task.skillIds && task.skillIds.length > 0 ? (
             <div className="cete_memory_badges">
               {task.skillIds.map(sid => {
@@ -151,7 +203,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
           ) : null}
           <span className="cete_hint">{task.enabled ? t("Next run {time}", { time: formatTime(task.nextAtMs) }) : t("Disabled")}</span>
           <div className="cete_workspace_actions">
-            <button type="button" className="cete_btn" disabled={pending} onClick={() => edit({ ...task, skillIds: task.skillIds ?? [], cron: task.cron ?? '' })}>{t("Edit")}</button>
+            <button type="button" className="cete_btn" disabled={pending} onClick={() => edit(task)}>{t("Edit")}</button>
             <button className="cete_btn" disabled={pending} onClick={() => void run({ action: 'run', id: task.id })}>{t("Run now")}</button>
             <button type="button" className="cete_btn" disabled={pending} onClick={() => setRemoveTarget(task)}>{t("Remove")}</button>
           </div>
@@ -160,15 +212,15 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: {
   </>
   const content = <>
       <p className="cete_hint">{t("Scheduled tasks run at intervals or on a cron schedule while the app is running. Missed runs are combined.")}</p>
-      {only ? <>
-        {list}
-        {!tasks.length && <p className="cete_hint">{t("No schedules yet.")}</p>}
-        {adding || draft.id ? form : <button type="button" className="cete_btn cete_schedule_add" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={14} />{t("New schedule")}
-        </button>}
-      </> : form}
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {!only && list}
+      <button type="button" className="cete_btn cete_schedule_add" disabled={pending}
+        onClick={() => edit({ name: '', botId: only ?? '', prompt: '', intervalMinutes: 60, enabled: true })}>
+        <Icon name="plus" size={14} />{t("New schedule")}
+      </button>
+      {draft && <ScheduleForm bots={bots} skills={skills} only={only} initial={draft} pending={pending} error={error}
+        close={() => edit()} save={async task => { if (await run({ action: 'save', task })) edit() }} />}
+      {!draft && error && <Notice tone="error">{error}</Notice>}
+      {!tasks.length && <p className="cete_hint">{t("No schedules yet.")}</p>}
+      {list}
       {removeTarget ? (
         <ConfirmDialog
           title={t("Remove schedule")}

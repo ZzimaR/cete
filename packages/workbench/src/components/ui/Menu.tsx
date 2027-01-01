@@ -21,12 +21,20 @@ export function MenuButton({ label, text, icon = 'more', className = 'cete_icon_
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
+  const [entry, setEntry] = useState<'first' | 'last'>()
   return <>
     <button type="button" className={className} popoverTarget={id} disabled={disabled} title={text ? undefined : label} aria-label={text ? undefined : label}
-      aria-haspopup="menu" aria-expanded={open} data-filtered={filtered || undefined}>
+      aria-haspopup="menu" aria-expanded={open} data-filtered={filtered || undefined}
+      onKeyDown={event => {
+        if (open || event.altKey || event.metaKey || event.ctrlKey || !['ArrowDown', 'ArrowUp'].includes(event.key)) return
+        event.preventDefault()
+        setEntry(event.key === 'ArrowUp' ? 'last' : 'first')
+        event.currentTarget.click()
+      }}>
       {face ?? <><Icon name={icon} size={16} />{text && <span>{text}</span>}</>}
     </button>
-    <Popover id={id} label={label} role="menu" className={'cete_menu ' + menuClass} side={side} align={align} onChange={setOpen}
+    <Popover id={id} label={label} role="menu" className={'cete_menu ' + menuClass} side={side} align={align} entry={entry}
+      onChange={shown => { setOpen(shown); if (!shown) setEntry(undefined) }}
       onClick={event => { if ((event.target as HTMLElement).closest('button')) event.currentTarget.hidePopover() }}>
       {children}
     </Popover>

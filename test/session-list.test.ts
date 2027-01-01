@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { groupByProject, limitSessions, visibleSessions, isUnusedOriginal, orderedSessions, type SessionFilter } from '../packages/workbench/src/features/sessions/sessionList.ts'
+import { groupByProject, inlineOriginal, limitSessions, sessionWindow, visibleSessions, isUnusedOriginal, orderedSessions, type SessionFilter } from '../packages/workbench/src/features/sessions/sessionList.ts'
 import type { WorkSession } from '../packages/workbench/src/features/sessions/useWorkSessions.ts'
 
 function row(id: string, createdAtMs: number, changes: Partial<WorkSession> = {}): WorkSession {
@@ -43,6 +43,37 @@ test('a matching active session remains visible even when outside the configured
   assert.deepEqual(list('active', 'activity', 1, 'alpha'), ['alpha'])
   assert.deepEqual(list('active', 'title', 2, 'zeta'), ['pinned', 'zeta'])
   assert.deepEqual(list('active', 'created', 2, 'foreign'), ['pinned', 'draft'])
+})
+
+test('work outside the recent limit stays reachable without revealing filtered sessions', () => {
+  const ordered = orderedSessions(rows, 'moby', 'draft', pins, 'active', { sessionSort: 'activity' }, r => r.title)
+  const activity = new Map(['zeta', 'alpha', 'closed', 'foreign'].map(id => [id, [{ state: 'working' as const, ownerId: 'moby', label: 'Reading' }]]))
+  for (const grouped of [true, false]) {
+    const groups = groupByProject(ordered, '', 'draft', 2, grouped, activity)
+    assert.deepEqual(groups.flatMap(group => group.shown.map(r => r.id)), ['pinned', 'zeta', 'draft', 'alpha'])
+  }
+})
+
+test('busy session windows protect the selected row and give older questions priority', () => {
+  const busy = Array.from({ length: 40 }, (_, i) => row(String(i), i))
+  const activity = new Map(busy.map(r => [r.id, [{ state: r.id === '39' ? 'attention' as const : 'working' as const, ownerId: 'moby', label: 'Running' }]]))
+  const window = sessionWindow(busy, '32', 3, activity, false)
+  assert.deepEqual(window.shown.map(r => r.id), ['0', '1', '2', '32', '39'])
+  assert.equal(window.overflow, 35)
+  assert.deepEqual(sessionWindow(busy, '32', 3, activity, true).shown, busy)
+})
+
+test('a sole original stays on the roster row only while it needs no separate labels', () => {
+  const plain = row('legacy:moby', 0, { legacy: true, title: '' })
+  assert.equal(inlineOriginal([plain], pins), plain)
+  assert.equal(inlineOriginal([plain], pins, plain.id), plain)
+  assert.equal(inlineOriginal([plain], pins, 'archived'), undefined)
+  assert.equal(inlineOriginal([plain, row('new', 1)], pins), undefined)
+  assert.equal(inlineOriginal([plain], new Set([plain.id])), undefined)
+  const typing = { ...plain, hasDraft: true }
+  assert.equal(inlineOriginal([typing], pins), typing)
+  for (const detail of [{ title: 'My project' }, { muted: true }, { project: { cwd: 'D:/work' } }])
+    assert.equal(inlineOriginal([{ ...plain, ...detail }], pins), undefined)
 })
 
 test('global recent sessions suppress untouched empty legacy rows and keep row count stable across target switches', () => {

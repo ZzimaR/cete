@@ -41,7 +41,7 @@ export const navigationButtons = {
 export type NavigationButton = keyof typeof navigationButtons
 export const buttonIcons = {
   locate: 'locate', fold: 'fold', filters: 'filter', collapse: 'sidebar',
-  new: 'compose', search: 'search', inbox: 'check', dock: 'fish', plugins: 'wrench', memory: 'brain',
+  new: 'compose', search: 'search', inbox: 'plan', dock: 'fish', plugins: 'wrench', memory: 'brain',
 } as const satisfies Record<SidebarButton | NavigationButton, IconName>
 
 function knownButtons<T extends string>(value: unknown, ids: T[]): T[] {

@@ -11,5 +11,5 @@ export interface Theme {
   /** Page and button color of the round sample in settings, a little stronger than on the page. */
   swatch: readonly [page: string, button: string]
   /** The neutrals, plus any color from shared.ts this theme wants to replace. */
-  colors: Record<ThemeColor, ColorPair> & Partial<Record<SharedColor, ColorPair>>
+  colors: Record<ThemeColor, ColorPair> & Partial<Record<SharedColor | 'brand-fill', ColorPair>>
 }

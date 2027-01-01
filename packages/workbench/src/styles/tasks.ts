@@ -6,49 +6,26 @@ export const taskStyles = `
   flex-direction: column;
   width: min(100%, var(--cete-page-width));
   margin: 0 auto;
-  padding: 16px 24px;
+  padding: 8px 24px 16px;
   container: tasks / inline-size;
-  gap: 12px;
+  gap: 16px;
   overflow: hidden;
 }
-.cete_tasks_head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}.cete_tasks_body {
+.cete_tasks_body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
-.cete_task_inspect { display: inline-flex; align-items: center; gap: 4px; }
+.cete_task_inspect { display: inline-flex; align-items: center; gap: 6px; color: var(--cete-fg-2); font-size: 13px; cursor: pointer; }
+.cete_task_inspect input { accent-color: var(--cete-accent); margin: 0; }
 .cete_task_create {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}.cete_task_input {
-  flex: 1 1 200px;
-  min-width: 0;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 0.5px solid var(--cete-line-strong);
-  background: var(--cete-surface);
-  color: var(--cete-fg);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
-}
-.cete_task_input::placeholder { color: var(--cete-fg-3); }
-.cete_task_input:focus {
-  border-color: var(--cete-accent);
-  box-shadow: 0 0 0 2px var(--cete-accent-soft);
-}
+}.cete_task_create > .cete_input { flex: 1 1 200px; min-width: 0; }
 .cete_filter_pill {
   min-height: 30px;
   font: inherit;
@@ -123,8 +100,8 @@ export const taskStyles = `
   to { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
 }
 .cete_task_group { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.cete_task_group h3 { margin: 6px 0 0; color: var(--cete-fg-2); font-size: 13px; font-weight: 600; }
-.cete_task_group h3 span { margin-left: 4px; font-weight: 500; color: var(--cete-fg-3); }
+.cete_task_group > h3 { margin: 6px 0 0; color: var(--cete-fg-2); font-size: 13px; font-weight: 600; }
+.cete_task_group > h3 span { margin-left: 4px; font-weight: 500; color: var(--cete-fg-3); }
 .cete_task_status { font-size: 12px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center;
   padding: 2px 8px; border-radius: 4px; background: var(--cete-subtle); color: var(--cete-fg-2); }
 .cete_task_status[data-status=running] { color: var(--cete-brand); background: var(--cete-brand-soft); }
@@ -133,14 +110,14 @@ export const taskStyles = `
 .cete_task_status[data-status=paused] { color: var(--cete-amber); background: color-mix(in srgb, var(--cete-amber) 12%, transparent); }
 .cete_timeline,.cete_inbox_body { animation: cete_in var(--cete-move) ease-out; }
 .cete_timeline { background: var(--cete-subtle); padding: 12px 16px; border-radius: 10px; font-size: 13px; }
-.cete_timeline ol { list-style: none; padding: 0; margin: 0; }
-.cete_timeline li { position: relative; padding: 0 0 12px 18px; line-height: 20px; }
-.cete_timeline li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--cete-fg-4); }
-.cete_timeline li:not(:last-child)::after { content: ""; position: absolute; inset: 16px auto -5px 3px; border-left: 1px solid var(--cete-line-strong); }
-.cete_timeline li[data-status=running]::before { background: var(--cete-accent); box-shadow: 0 0 0 4px var(--cete-accent-soft); }
-.cete_timeline li:is([data-status=completed],[data-status=done])::before { background: var(--cete-ok); }
-.cete_timeline li:is([data-status=error],[data-status=failed])::before { background: var(--cete-err); }
-.cete_timeline li > :first-child { display: inline-block; min-width: 98px; margin-right: 8px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
+.cete_timeline_events { list-style: none; padding: 0; margin: 0; }
+.cete_timeline_events > li { position: relative; padding: 0 0 12px 18px; line-height: 20px; }
+.cete_timeline_events > li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--cete-fg-4); }
+.cete_timeline_events > li:not(:last-child)::after { content: ""; position: absolute; inset: 16px auto -5px 3px; border-left: 1px solid var(--cete-line-strong); }
+.cete_timeline_events > li[data-status=running]::before { background: var(--cete-brand); box-shadow: 0 0 0 4px var(--cete-brand-soft); }
+.cete_timeline_events > li:is([data-status=completed],[data-status=done])::before { background: var(--cete-ok); }
+.cete_timeline_events > li:is([data-status=error],[data-status=failed])::before { background: var(--cete-err); }
+.cete_timeline_events > li > :first-child { display: inline-block; min-width: 98px; margin-right: 8px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
 .cete_review_passed {
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 550; line-height: 1.5;
   padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb,var(--cete-ok) 10%,var(--cete-surface));
@@ -183,9 +160,10 @@ export const taskStyles = `
 .cete_review_summary { gap: 16px; }
 .cete_review_excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .cete_review_entry:has(> details[open]) .cete_review_excerpt { display: none; }
-.cete_reviews summary { width: fit-content; cursor: pointer; list-style: none; color: var(--cete-fg-3); font-size: 12px; gap: 3px; padding: 2px 0; }
-.cete_reviews summary:hover { color: var(--cete-accent); }
-.cete_reviews details[open] > summary svg { transform: rotate(90deg); }
+.cete_run_details > summary { display: flex; align-items: center; }
+:is(.cete_reviews,.cete_run_details) summary { width: fit-content; cursor: pointer; list-style: none; color: var(--cete-fg-3); font-size: 12px; gap: 3px; padding: 2px 0; }
+:is(.cete_reviews,.cete_run_details) summary:hover { color: var(--cete-accent); }
+.cete_reviews details[open] > summary svg, .cete_run_details[open] > summary svg { transform: rotate(90deg); }
 .cete_review_full { margin: 6px 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.75; }
 .cete_task_text_body { max-height: 50vh; overflow-y: auto; padding-right: 4px; overflow-wrap: anywhere; }
 .cete_review_entry code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
@@ -200,9 +178,9 @@ export const taskStyles = `
 .cete_review_plan dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; margin: 10px 0 2px; font-size: 13px; }
 .cete_review_plan dt { color: var(--cete-fg-3); }
 .cete_review_plan dd { margin: 0; }
-.cete_review_plan code { display: block; font: inherit; font-weight: 500; line-height: 25px; overflow-wrap: anywhere; }
+.cete_review_plan dd > code { display: block; font: inherit; font-weight: 500; line-height: 25px; overflow-wrap: anywhere; }
 .cete_review_history { border-top: 1px solid var(--cete-line); padding-top: 8px; }
-.cete_review_history ol { margin-top: 12px; }
+.cete_review_history > .cete_timeline_events { margin-top: 12px; }
 .cete_timeline_meta { padding-top: 8px; border-top: 1px solid var(--cete-line); }
 .cete_timeline_meta code { margin-left: auto; }
 /* Paint outside the normal text column so the temporary highlight never
@@ -231,7 +209,7 @@ export const taskStyles = `
   .cete_task_create > input { grid-row: 1; }  .cete_task_filters { flex-wrap: wrap; }
   .cete_inbox_card,.cete_task_card { padding: 10px 12px; }
   .cete_inbox_card_actions { gap: 5px; }
-  .cete_tasks_list .cete_timeline li > :first-child { display: block; }
+  .cete_tasks_list .cete_timeline_events > li > :first-child { display: block; }
   .cete_tasks_list .cete_inbox_card_actions { justify-content: flex-end; }
 }
 @media (max-width: 767px) {
@@ -248,8 +226,9 @@ export const taskStyles = `
   .cete_tasks_head { gap: 4px; }
   .cete_task_card_meta { gap: 4px; }
   .cete_task_card_meta .cete_task_status { padding-inline: 5px; }
-  .cete_tasks_head .cete_segment_opt { padding-inline: 7px; gap: 3px; }
-  .cete_tasks_head .cete_segment_opt svg { display: none; }}
+  .cete_tasks_head .cete_line_tab { padding-inline: 7px; gap: 3px; }
+  .cete_tasks_head .cete_line_tab svg { display: none; }
+}
 .cete_reviews[data-compact=true] .cete_review_entry { margin: 0; padding: 0 0 8px; }
 .cete_reviews[data-compact=true] .cete_review_entry::before { display: none; }
 .cete_reviews[data-compact=true] .cete_review_summary { margin-top: 0; }

@@ -155,7 +155,10 @@ function CodeBlock({ lang, code, action }: { lang: string; code: string; action?
 }
 
 // Order matters: code spans first so markup inside them stays literal.
-const INLINE_RE = new RegExp(/(`+)([\s\S]*?[^`])\1(?!`)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/.source + '|' + INLINE_MATH)
+const CODE_SPAN = /(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)/
+const TABLE_TOKENS = new RegExp(CODE_SPAN.source + '|' + /(?<!\\)\|/.source, 'g')
+const MATH_TOKENS = new RegExp(CODE_SPAN.source + '|' + DISPLAY_MATH.source, 'g')
+const INLINE_RE = new RegExp(CODE_SPAN.source + '|' + /\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\((<[^>]*>|[^)\s]+)\)|(https?:\/\/[^\s<>()\u3000-\u303f\uff00-\uffef]+[^\s<>().,;:!?'"\u3000-\u303f\uff00-\uffef])|(?<![A-Za-z0-9_-])((?:bot|room)-[a-z0-9]{6,20})(?![A-Za-z0-9_-])/.source + '|' + INLINE_MATH)
 
 // Structured references keep their identity after a rename. Never rebind a deleted member by name.
 export function MemberChip({ id, name }: { id?: string; name: string }) {
@@ -210,7 +213,7 @@ function renderProse(text: string, key: string, mention: BotMentionCtxValue) {
   return out
 }
 
-function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxValue): React.ReactNode[] {
+function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxValue, links = true): React.ReactNode[] {
   const nodes: React.ReactNode[] = []
   let rest = text
   let idx = 0
@@ -236,24 +239,26 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
           : <code key={k}>{codeText}</code>)
       }
     } else if (m[3] !== undefined || m[4] !== undefined) {
-      nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k, mention)}</strong>)
+      nodes.push(<strong key={k}>{renderInline(m[3] ?? m[4]!, k, mention, links)}</strong>)
     } else if (m[5] !== undefined) {
-      nodes.push(<del key={k}>{renderInline(m[5], k, mention)}</del>)
+      nodes.push(<del key={k}>{renderInline(m[5], k, mention, links)}</del>)
     } else if (m[6] !== undefined) {
-      nodes.push(<em key={k}>{renderInline(m[6], k, mention)}</em>)
+      nodes.push(<em key={k}>{renderInline(m[6], k, mention, links)}</em>)
     } else if (m[7] !== undefined) {
       const href = m[8]!.replace(/^<|>$/g, '')
-      if (/^https?:\/\//i.test(href)) {
-        nodes.push(<WebLink key={k} href={href}>{renderInline(m[7], k, EMPTY_MENTION)}</WebLink>)
+      // A URL used as the label must not create a second, competing link.
+      const label = renderInline(m[7], k, EMPTY_MENTION, false)
+      if (!links) nodes.push(...label)
+      else if (/^https?:\/\//i.test(href)) {
+        nodes.push(<WebLink key={k} href={href}>{label}</WebLink>)
       } else {
         const file = linkedFile(mention.workspace, href)
-        const label = renderInline(m[7], k, EMPTY_MENTION)
         nodes.push(mention.workspace && file
           ? <WorkspaceLink key={k} room={mention.workspace.room} file={file}>{label}</WorkspaceLink>
           : <span key={k} title={href}>{label}</span>)
       }
     } else if (m[9] !== undefined) {
-      nodes.push(<WebLink key={k} href={m[9]}>{m[9]}</WebLink>)
+      nodes.push(links ? <WebLink key={k} href={m[9]}>{m[9]}</WebLink> : m[9])
     } else if (m[10] !== undefined) {
       const matchedBot = mention.byId.get(m[10])
       if (matchedBot) {
@@ -277,19 +282,30 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
 }
 
 const LIST_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
+const FENCE_RE = /^(`{3,}|~{3,})\s*([A-Za-z0-9_+.#-]*)/
+const MAX_DEPTH = 8
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
 
 function splitRow(line: string): string[] {
   let s = line.trim()
   if (s.startsWith('|')) s = s.slice(1)
   if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1)
-  return s.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'))
+  // A pipe inside inline code belongs to that cell, just like an escaped pipe.
+  const cells: string[] = []
+  let offset = 0
+  for (const match of s.matchAll(TABLE_TOKENS)) {
+    if (match[1]) continue
+    cells.push(s.slice(offset, match.index))
+    offset = match.index + 1
+  }
+  cells.push(s.slice(offset))
+  return cells.map(c => c.trim().replace(/\\\|/g, '|'))
 }
 
-type ListItem = { text: string; children: ListNode | null }
+type ListItem = { text: string; children: ListNode[] }
 type ListNode = { ordered: boolean; start: number; items: ListItem[] }
 
-function parseList(lines: string[], start: number): { node: ListNode; next: number } {
+function parseList(lines: string[], start: number, depth = 0): { node: ListNode; next: number } {
   const first = LIST_RE.exec(lines[start] ?? '')!
   const baseIndent = first[1]!.length
   const ordered = /\d/.test(first[2]!)
@@ -301,14 +317,14 @@ function parseList(lines: string[], start: number): { node: ListNode; next: numb
     if (m) {
       const indent = m[1]!.length
       if (indent < baseIndent) break
-      if (indent > baseIndent && node.items.length > 0) {
-        const sub = parseList(lines, i)
-        node.items[node.items.length - 1]!.children = sub.node
+      if (indent > baseIndent && node.items.length > 0 && depth < MAX_DEPTH) {
+        const sub = parseList(lines, i, depth + 1)
+        node.items[node.items.length - 1]!.children.push(sub.node)
         i = sub.next
         continue
       }
       if (/\d/.test(m[2]!) !== ordered && indent === baseIndent) break
-      node.items.push({ text: m[3]!, children: null })
+      node.items.push({ text: m[3]!, children: [] })
       i += 1
       continue
     }
@@ -328,10 +344,11 @@ function renderMultiline(text: string, key: string, mention: BotMentionCtxValue)
   const out: React.ReactNode[] = []
   let offset = 0
   // A code span may show the delimiters themselves.
-  for (const match of text.includes('`') ? [] : text.matchAll(DISPLAY_MATH)) {
+  for (const match of text.matchAll(MATH_TOKENS)) {
+    if (match[1]) continue
     const before = text.slice(offset, match.index).replace(/\n$/, '')
     if (before) out.push(...renderLines(before, key + '-' + offset, mention))
-    out.push(<Formula key={key + '-math-' + match.index} display tex={match[1] ?? match[2]!} raw={match[0]} />)
+    out.push(<Formula key={key + '-math-' + match.index} display tex={match[3] ?? match[4]!} raw={match[0]} />)
     offset = match.index + match[0].length
   }
   const rest = offset ? text.slice(offset).replace(/^\n/, '') : text
@@ -350,21 +367,22 @@ function renderLines(text: string, key: string, mention: BotMentionCtxValue): Re
 
 function renderList(node: ListNode, key: string, mention: BotMentionCtxValue): React.ReactNode {
   const items = node.items.map((item, idx) => {
+    const children = item.children.map((child, n) => renderList(child, `${key}-${idx}-c${n}`, mention))
     const task = !node.ordered ? /^\[([ xX])\]\s+([\s\S]*)$/.exec(item.text) : null
     if (task) {
       const checked = task[1]!.toLowerCase() === 'x'
       return (
         <li key={idx} className="cete_md_task">
-          <input type="checkbox" checked={checked} readOnly tabIndex={-1} aria-hidden="true" />
+          <input type="checkbox" checked={checked} readOnly aria-disabled="true" tabIndex={-1} aria-label={task[2]} />
           <span>{renderMultiline(task[2]!, `${key}-${idx}`, mention)}</span>
-          {item.children ? renderList(item.children, `${key}-${idx}-c`, mention) : null}
+          {children}
         </li>
       )
     }
     return (
       <li key={idx}>
         {renderMultiline(item.text, `${key}-${idx}`, mention)}
-        {item.children ? renderList(item.children, `${key}-${idx}-c`, mention) : null}
+        {children}
       </li>
     )
   })
@@ -375,7 +393,7 @@ function renderList(node: ListNode, key: string, mention: BotMentionCtxValue): R
 
 function isBlockStart(line: string, nextLine: string | undefined): boolean {
   const t = line.trim()
-  return /^```/.test(t)
+  return FENCE_RE.test(t)
     || /^(?:\$\$|\\\[)/.test(t)
     || /^#{1,6}\s+/.test(line)
     || /^>\s?/.test(line)
@@ -387,7 +405,7 @@ function isBlockStart(line: string, nextLine: string | undefined): boolean {
 /**
  * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
  */
-function Markdown({ text, botMentions = true, workspace }: { text: string; botMentions?: boolean; workspace?: WorkspaceLinks }) {
+function Markdown({ text, botMentions = true, workspace, depth = 0 }: { text: string; botMentions?: boolean; workspace?: WorkspaceLinks; depth?: number }) {
   const context = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
   const blocks = useMemo(() => {
     const mention = botMentions ? { ...context, workspace } : EMPTY_MENTION
@@ -400,12 +418,14 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
       const line = lines[i] ?? ''
       const trimmed = line.trim()
 
-      const fence = /^(```+|~~~+)\s*([A-Za-z0-9_+.#-]*)/.exec(trimmed)
+      const fence = FENCE_RE.exec(trimmed)
       if (fence) {
         const marker = fence[1]!
         const codeLines: string[] = []
         i += 1
-        while (i < lines.length && !(lines[i] ?? '').trim().startsWith(marker)) {
+        while (i < lines.length) {
+          const candidate = (lines[i] ?? '').trim()
+          if (candidate.startsWith(marker) && /^(?:`+|~+)$/.test(candidate)) break
           codeLines.push(lines[i] ?? '')
           i += 1
         }
@@ -425,8 +445,9 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
       if (formula) {
         const end = formula === '$$' ? '$$' : '\\]'
         let last = i
-        let inner = trimmed.slice(2)
-        while (!inner.includes(end) && last + 1 < lines.length) inner += '\n' + lines[++last]
+        const first = trimmed.slice(2)
+        while (last + 1 < lines.length && !(last === i ? first : lines[last]!).includes(end)) last += 1
+        const inner = last === i ? first : first + '\n' + lines.slice(i + 1, last + 1).join('\n')
         const at = inner.indexOf(end)
         // Text after the formula makes it part of a paragraph.
         if (at > 0 && !inner.slice(at + 2).trim()) {
@@ -463,7 +484,9 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
           qLines.push((lines[i] ?? '').replace(/^>\s?/, ''))
           i += 1
         }
-        out.push(<blockquote key={`b-${key++}`}><SafeMarkdown botMentions={botMentions} workspace={workspace} text={qLines.join('\n')} /></blockquote>)
+        out.push(<blockquote key={`b-${key++}`}>{depth < MAX_DEPTH
+          ? <SafeMarkdown botMentions={botMentions} workspace={workspace} text={qLines.join('\n')} depth={depth + 1} />
+          : qLines.join('\n')}</blockquote>)
         continue
       }
 
@@ -475,7 +498,7 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
         })
         i += 2
         const rows: string[][] = []
-        while (i < lines.length && (lines[i] ?? '').trim() !== '' && (lines[i] ?? '').includes('|')) {
+        while (i < lines.length && lines[i]!.includes('|') && !isBlockStart(lines[i]!, lines[i + 1])) {
           rows.push(splitRow(lines[i] ?? ''))
           i += 1
         }
@@ -515,7 +538,7 @@ function Markdown({ text, botMentions = true, workspace }: { text: string; botMe
       out.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`, mention)}</p>)
     }
     return out
-  }, [text, context, botMentions, workspace])
+  }, [text, context, botMentions, workspace, depth])
 
   return <div className="cete_md">{blocks}</div>
 }

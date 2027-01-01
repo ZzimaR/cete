@@ -15,28 +15,28 @@ export const foundationStyles = `
   --cete-surface-overlay: var(--cete-overlay);
   --cete-border: var(--cete-line);
   --cete-focus: var(--cete-brand);
-  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
+  --cete-accent-soft: light-dark(color-mix(in srgb, var(--cete-brand) 7%, transparent), color-mix(in srgb, var(--cete-brand) 12%, transparent));
   --cete-accent-ring: color-mix(in srgb, var(--cete-brand) 65%, transparent);
   --cete-active: var(--cete-accent-soft);
-  --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
+  --cete-subtle: light-dark(color-mix(in srgb, var(--cete-fg) 4%, transparent), color-mix(in srgb, var(--cete-fg) 6%, transparent));
   --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
-  --cete-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif;
+  --cete-font: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Hiragino Sans GB', sans-serif;
   --cete-mono: 'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace;
   --cete-font-math: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", math;
-  --cete-scrim: #0000005c;
-  /* The line around buttons and fields. */
-  --cete-outline: inset 0 0 0 1px var(--cete-border-input);
-  /* The plate under a chosen row, without a line. It stands out from what lies behind it: a gray one on a page,
-     a bright one on the tinted sidebar. Hover stays weaker than both. */
-  --cete-selected: light-dark(color-mix(in srgb, var(--cete-fg) 8%, transparent), color-mix(in srgb, var(--cete-fg) 10%, transparent));
-  --cete-selected-rail: light-dark(var(--cete-surface), var(--cete-surface-2));
+  --cete-scrim: light-dark(#10132145, #04050a8f);
+  --cete-control-line: color-mix(in srgb, var(--cete-border-input) 32%, transparent);
+  --cete-outline: inset 0 0 0 1px var(--cete-control-line);
+  --cete-control-shadow: 0 1px 2px light-dark(#1518340a, #0000001a);
+  /* Keep a single selection surface distinct from the neutral hover, even on a tinted rail. */
+  --cete-selected: light-dark(color-mix(in srgb, var(--cete-fg) 7%, transparent), color-mix(in srgb, var(--cete-fg) 9%, transparent));
+  --cete-selected-rail: light-dark(color-mix(in srgb, var(--cete-fg) 8%, transparent), color-mix(in srgb, var(--cete-fg) 11%, transparent));
   /* Paired elevation shadows across light and dark modes. */
-  --cete-shadow-raised: 0 1px 2px light-dark(#10182012, #00000059), 0 0 0 1px var(--cete-line);
-  --cete-shadow-overlay: 0 1px 2px light-dark(#1018200f, #00000066), 0 8px 20px -4px light-dark(#10182022, #00000080), 0 16px 36px -12px light-dark(#1018201f, #00000099);
-  --cete-shadow-modal: 0 20px 56px -14px light-dark(#10182038, #000000b3);
+  --cete-shadow-raised: 0 1px 3px light-dark(#1b1d3310, #00000038), 0 0 0 1px var(--cete-line);
+  --cete-shadow-overlay: 0 2px 5px light-dark(#1b1d3309, #00000038), 0 10px 28px -6px light-dark(#1b1d3323, #0000007a);
+  --cete-shadow-modal: 0 4px 12px light-dark(#1415290a, #00000052), 0 24px 72px -16px light-dark(#14152942, #000000aa);
   --cete-shadow-card: var(--cete-shadow-raised);
   --cete-picker-shadow: var(--cete-shadow-overlay);
-  /* Crisp enterprise radius and 8px-base spacing tokens. */
+  /* Scale for controls, groups and windows. */
   --cete-radius-xs: 2px;
   --cete-radius-sm: 4px;
   --cete-radius-md: 6px;
@@ -143,7 +143,7 @@ ${otherThemes}
   justify-content: center;
   cursor: pointer;
   font: inherit;
-  transition: background var(--cete-fast) ease, color var(--cete-fast) ease, opacity var(--cete-fast) ease, scale var(--cete-fast) ease;
+  transition: background-color var(--cete-fast) ease, color var(--cete-fast) ease, opacity var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_icon_btn:hover:not(:disabled) { background: var(--cete-hover); color: var(--cete-fg); }

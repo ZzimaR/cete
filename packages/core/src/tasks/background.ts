@@ -225,7 +225,7 @@ export class BackgroundTasks {
     const ackBot = dispatched[0] ? initialSpeakers[0]! : target
     const names = dispatched.map(task => '@' + task.ownerName).join(dispatch === 'sequence' ? ' → ' : ' · ')
     const text = '**[已后台派发 · ' + (dispatch === 'sequence' ? '按点名顺序执行' : '并行执行') + ']** ' + names
-    return this.acknowledge(target, ackBot, text, sessionId)
+    return this.acknowledge(target, ackBot, text, sessionId, { mode: dispatch, taskIds: dispatched.map(task => task.id) })
   }
 
   setPaused(taskId: string, pause: boolean, reviewAtMs?: number): CollabTaskRecord {
@@ -326,13 +326,14 @@ export class BackgroundTasks {
     }
   }
 
-  acknowledge(target: BotRecord, speaker: BotRecord, text: string, sessionId?: string): MessageRecord {
+  acknowledge(target: BotRecord, speaker: BotRecord, text: string, sessionId?: string, crew?: MessageRecord['crew']): MessageRecord {
     return this.host.store.appendMessage(historyTarget(target.id, sessionId), {
       role: 'bot',
       senderId: speaker.id,
       senderName: speaker.name,
       senderColor: speaker.avatarColor,
       ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
+      ...(crew ? { crew } : {}),
       text,
       modeUsed: speaker.mode,
       status: 'done',

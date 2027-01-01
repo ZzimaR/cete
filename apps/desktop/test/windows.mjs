@@ -1,4 +1,5 @@
 import { executablePath } from './packed.mjs'
+import { themes } from '@cete/workbench/themes'
 // Run from the repository root after desktop:pack. No network or user profile needed.
 import { launch } from './launch.mjs'
 import { openSection } from './ui/navigation.mjs'
@@ -634,7 +635,8 @@ try {
       if (await tab.innerText() === '外观') {
         const pick = (group, option) => page.getByRole('radiogroup', { name: group, exact: true }).getByRole('radio', { name: option, exact: true }).check()
         await pick('显示模式', '深色')
-        for (const [colors, expected] of [['warm', '#1F1F1E'], ['mist', '#171C22']]) {
+        for (const colors of ['warm', 'mist']) {
+          const expected = themes[colors].colors.canvas[1].toUpperCase()
           await page.getByLabel('主题', { exact: true }).selectOption(colors)
           await page.waitForTimeout(150)
           assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor()), expected)

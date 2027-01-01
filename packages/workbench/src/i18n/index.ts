@@ -61,6 +61,8 @@ export function displayBotName(id: string | undefined, name: string, profile?: {
 
 export function displayTaskMessage(text: string): string {
   if (text === '⚠ 历史记录暂时无法读取') return t(text)
+  const dispatch = /^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]\*\*/.exec(text)
+  if (dispatch) return '**' + (dispatch[1] === '并行执行' ? t("Parallel") : t("Sequence")) + '**' + text.slice(dispatch[0].length)
   if (locale !== 'en') return text
   const exact = hostMessage(text)
   if (exact) return exact
@@ -69,8 +71,6 @@ export function displayTaskMessage(text: string): string {
       '**[' + t("Needs your reply") + ' · ' + id + ']** ' + question + '\n' + t("Answer in Tasks or Inbox. The task continues once you reply."))
     .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
       `${bold ?? ''}[${t(status)} · task-`)
-    .replace(/^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]/, (_, mode) =>
-      '**[' + t("Dispatched in background") + ' · ' + t(mode) + ']')
     .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
       '**[' + t("Review delivery") + ']** ' + worker + ' ' + (count === '1'
         ? t("does the work. {reviewer} reviews in read-only mode. Up to 1 revision. Task", { reviewer })

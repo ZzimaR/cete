@@ -8,13 +8,25 @@ import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import { parseRoomVerdict, roomCriteria } from '../packages/core/src/tasks/acceptance.ts'
 import { parseReviewPlan } from '../packages/core/src/tasks/delivery-audit.ts'
-import { taskFlows, layoutFlow, subject } from '../packages/workbench/src/features/tasks/taskFlow.ts'
+import { taskFlows, layoutFlow, sameObjective, sharedSubject, subject } from '../packages/workbench/src/features/tasks/taskFlow.ts'
 import { installLocaleBridge } from '../packages/workbench/src/i18n/index.ts'
+
+test('Shared flow headings omit only a complete list of assignees', () => {
+  const tasks = [{ ownerName: 'A' }, { ownerName: 'B' }]
+  const title = objective => sharedSubject(tasks, { objective })
+  assert.equal(title('@B @A Check @C'), 'Check @C')
+  assert.equal(title('@B @AA Review'), '@B @AA Review')
+  assert.equal(title('@A Check @B'), '@A Check @B')
+  assert.equal(title('Keep this text'), 'Keep this text')
+})
 
 test('Flow titles localize goal phases and keep ordinary objectives intact', () => {
   const task = { id: 'task-1', chainId: 'goal-1', objective: '[Goal WORK]\nUser objective: Check totals\nStep 2/5: Add rows' }
   assert.equal(subject(task), '执行任务 · 第 2/5 步')
   assert.equal(subject(task, true), subject(task))
+  assert.equal(sameObjective(task, { ...task, id: 'task-2' }), true)
+  assert.equal(sameObjective(task, { ...task, objectiveMore: true }), false)
+  assert.equal(sameObjective(task, { ...task, objective: task.objective + ' and verify' }), false)
   assert.equal(subject({ ...task, objective: '[Goal REVIEW]\nTruncated sources' }), '复核')
   assert.equal(subject({ ...task, chainId: 'other' }), '[Goal WORK]')
   assert.equal(subject({ ...task, chainId: 'other' }, true), task.objective)
@@ -235,10 +247,13 @@ test('Attention lists room issues, queue age and downstream impact without expos
   create({ ownerId: 'lost', conversationId: owner.id })
   const rooms = new Map([[room.id, new Set(room.memberIds)]])
   const start = tasks.getTask(queued.id).reviewQueuedAtMs
-  assert.equal(tasks.issues(rooms, start + 1799999).some(item => item.taskId === queued.id), false)
-  assert.equal(tasks.issues(rooms, start + 1800000).find(item => item.taskId === queued.id).reason, 'review')
-  assert.ok(tasks.issues(rooms, start + 1810000).some(item => item.reason === 'plan'))
-  const issues = runtime.attention().tasks
+  assert.equal(tasks.attention(rooms, start + 1799999).tasks.some(item => item.taskId === queued.id), false)
+  assert.equal(tasks.attention(rooms, start + 1800000).tasks.find(item => item.taskId === queued.id).reason, 'review')
+  assert.ok(tasks.attention(rooms, start + 1810000).tasks.some(item => item.reason === 'plan'))
+  const { tasks: issues, activity } = runtime.attention()
+  assert.equal(activity.find(a => a.taskId === queued.id).ownerId, reviewer.id)
+  assert.ok(activity.some(a => a.dependsOnTaskIds?.includes(asking.id)))
+  assert.doesNotMatch(JSON.stringify(activity), /private question|unpublished memo|objective|argsPreview/)
   assert.deepEqual(issues.map(item => item.reason).sort(), ['answer', 'missing', 'verification'])
   assert.ok(!issues.some(item => item.taskId === reworked.id), 'repeated revisions are normal work')
   assert.equal(issues[0].blocked, 1)
@@ -246,7 +261,8 @@ test('Attention lists room issues, queue age and downstream impact without expos
   assert.equal(issues.find(item => item.reason === 'missing').ownerId, 'lost')
   assert.doesNotMatch(JSON.stringify(issues), /private question|unpublished memo/)
   tasks.markCancelled(asking.id)
-  assert.equal(tasks.issues(rooms).some(item => item.taskId === asking.id), false)
+  assert.equal(tasks.attention(rooms).tasks.some(item => item.taskId === asking.id), false)
+  assert.ok(!runtime.attention().activity.some(a => a.taskId === asking.id))
 })
 
 test('Flow layout merges related chains only within a room and handles forks, missing links and cycles', () => {

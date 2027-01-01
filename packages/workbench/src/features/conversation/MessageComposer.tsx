@@ -6,6 +6,7 @@ import { ceteApi } from '../../api/index.ts'
 import { displayBotDescription, displayQuotePreview, displayRosterName, localize, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
+import { LaunchCrew } from './LaunchCrew.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
@@ -19,7 +20,8 @@ import { chosenOrder, ReplyOrderLine, type ChosenOrder } from './ReplyOrderLine.
 import { SessionTelemetry } from '../sessions/SessionTelemetry.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 import type { Conversation } from './useRunStream.ts'
-import { continueMarkdownList } from './listFormat.ts'
+import { continueList, DraftEditor, formatShortcut } from './DraftEditor.tsx'
+import { onMac } from '../../components/ui/shortcuts.ts'
 
 const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: 'Parallel', hint: '@ several members to start at once' },
@@ -116,6 +118,8 @@ export function MessageComposer({
   const interruptDefault = busySendBehavior === 'interrupt'
   const { composerText, setComposerText, pendingAtts, setPendingAtts, quotes, setQuotes, uploading, uploadFiles, sending, handleSend } = conversation
   const [capture, setCapture] = useState(false)
+  const [editingDraft, setEditingDraft] = useState(false)
+  const [crew, setCrew] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const [popDismissed, setPopDismissed] = useState(false)
@@ -237,13 +241,13 @@ export function MessageComposer({
     input?.focus()
     input?.setSelectionRange(input.value.length, input.value.length)
   }
-  const sendComposer = async (mode = dispatchMode, interrupt = false) => {
-    if (needsCredential && (composerText.trim() || pendingAtts.length)) {
+  const sendComposer = async (mode = dispatchMode, interrupt = false, text = composerText) => {
+    if (needsCredential && (text.trim() || pendingAtts.length)) {
       onMissingKey()
       return
     }
     const skillsToSend = selectedSkillIds.length > 0 ? [...selectedSkillIds] : undefined
-    if (await handleSend(undefined, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined,
+    if (await handleSend(text, skillsToSend, mode, mode === 'review' ? reviewReworks : undefined,
       undefined, undefined, mode === 'chat' && selectedBot.kind === 'room' ? chosenOrder(composerText, roomMembers, arrangement.order) : undefined, interrupt)) {
       setArrangement({ mode: 'chat' })
       if (skillsToSend && selectedIdRef.current === selectedId) setSelectedSkillIds([])
@@ -262,6 +266,15 @@ export function MessageComposer({
   return (
     <>
     {capture && <WindowCapture close={() => setCapture(false)} upload={uploadFiles} />}
+    {editingDraft && <DraftEditor text={composerText} update={setComposerText} composer={textareaRef} onClose={() => setEditingDraft(false)} />}
+    {crew && <LaunchCrew members={roomMembers} draft={composerText} initialMode={dispatchMode === 'sequence' ? 'sequence' : 'parallel'}
+      queued={sending} onClose={() => setCrew(false)} onApply={(mode, text, send, before) => {
+        setCrew(false)
+        setComposerText(text)
+        setArrangement({ mode, original: { before, after: text } })
+        if (send) void sendComposer(mode, false, text)
+        else requestAnimationFrame(() => textareaRef.current?.focus())
+      }} />}
     {previewImg && (
       <Dialog className="cete_att_lightbox" label={previewImg.fileName} onClose={() => setPreviewImg(null)}>
         <DialogHead title={previewImg.fileName} onClose={() => setPreviewImg(null)} />
@@ -496,6 +509,7 @@ export function MessageComposer({
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
+          if (formatShortcut(e, setComposerText, () => setEditingDraft(true))) return
           if (showMention) {
             if (e.key === 'Escape') { e.preventDefault(); setPopDismissed(true); return }
             if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIdx(i => i + 1); return }
@@ -536,17 +550,7 @@ export function MessageComposer({
               void sendComposer(dispatchMode, sending && !parallel ? interruptDefault : false)
               return
             }
-            if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-              const target = e.currentTarget
-              const edit = continueMarkdownList(composerText, target.selectionStart, target.selectionEnd)
-              if (edit) {
-                e.preventDefault()
-                setComposerText(edit.text)
-                requestAnimationFrame(() => {
-                  textareaRef.current?.setSelectionRange(edit.cursor, edit.cursor)
-                })
-              }
-            }
+            continueList(e, setComposerText)
           }
         }}
         placeholder={dispatchMode === 'review' ? t("@Worker @Reviewer Describe the task and acceptance criteria…") : sending
@@ -578,6 +582,9 @@ export function MessageComposer({
             <div role="group">
               <MenuItem icon="image" disabled={uploading} onClick={() => setCapture(true)}>{t("Window screenshot")}</MenuItem>
               <MenuItem icon="paperclip" disabled={uploading} onClick={() => fileInputRef.current?.click()}>{t("Add attachment")}</MenuItem>
+              <MenuItem icon="edit" onClick={() => setEditingDraft(true)}>
+                <span>{t("Format and preview")}</span><small>{onMac() ? '⇧⌘P' : 'Ctrl+Shift+P'}</small>
+              </MenuItem>
               {selectedBot.kind === 'room' && <MenuItem icon="users" onClick={() => insertShortcut('@')}>{t("Mention a member @")}</MenuItem>}
               {skills.length > 0 && <MenuItem icon="book" onClick={() => insertShortcut('/')}>{t("Use a skill /")}</MenuItem>}
               {canPlan && <MenuItem icon="plan" checked={planning} hint={t("Research and plan first, without changing files or running commands")}
@@ -622,6 +629,12 @@ export function MessageComposer({
           status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
           onProviders={onConfigure} />}
         <div className="cete_composer_right">
+          {selectedBot.kind === 'room' && roomMembers.length >= 2 && dispatchMode !== 'review' && (
+            <button type="button" className="cete_btn cete_btn_subtle cete_crew_open" aria-haspopup="dialog" disabled={uploading}
+              title={t("Launch crew")} aria-label={t("Launch crew")} onClick={() => setCrew(true)}>
+              <Icon name="users" size={15} /><span>{t("Launch crew")}</span>
+            </button>
+          )}
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}
               title={t("Assign to mentioned members in the background without interrupting the current reply")}

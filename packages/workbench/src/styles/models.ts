@@ -1,7 +1,7 @@
 export const modelStyles = `
 /* ── Choosing a model: providers on the left, their models on the right ─────── */
 .cete_popover.cete_model_browser { width: min(456px, 100vw - 16px); padding: 0; }
-.cete_popover.cete_model_browser:popover-open { display: flex; flex-direction: column; max-height: min(560px, 100dvh - 16px); overflow: visible; }
+.cete_popover.cete_model_browser:popover-open { display: flex; flex-direction: column; max-height: min(560px, 100dvh - var(--cete-menu-top, 8px) - 8px); overflow: visible; }
 .cete_model_browser > :not(.cete_model_columns) { flex: none; }
 .cete_model_columns { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); min-height: 0; }
 .cete_model_rail {

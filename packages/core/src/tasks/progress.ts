@@ -1,25 +1,32 @@
-import type { CollabTaskLiveProgress, ToolStep } from '@cete/contracts/types.ts'
+import type { ActivityStep, CollabTaskLiveProgress, ToolStep } from '@cete/contracts/types.ts'
+import { activityFile } from '@cete/contracts/workspacePreview.ts'
 import type { TurnStreamCallbacks } from '../turns/types.ts'
 
 export interface TaskProgress {
   startedAtMs: number
   lastActivityAtMs: number
   stepCount: number
-  recentSteps: Pick<ToolStep, 'callId' | 'name' | 'status'>[]
+  recentSteps: (ActivityStep & { callId: string })[]
   previewText: string
   /** Protocol fields belong to the private turn until the complete record is validated. */
   suppressPreview?: boolean
 }
 
+export function activityStep(live: TaskProgress): ActivityStep | undefined {
+  const step = live.recentSteps.findLast(s => s.status === 'running' && !s.queued)
+    ?? live.recentSteps.findLast(s => s.status === 'running') ?? live.recentSteps.at(-1)
+  if (step) return { name: step.name, status: step.status, file: step.file, queued: step.queued }
+}
+
 export function describeProgress(live: TaskProgress, canSteer: boolean): CollabTaskLiveProgress {
-  const lastStep = live.recentSteps.findLast(s => s.status === 'running') ?? live.recentSteps.at(-1)
+  const lastStep = activityStep(live)
   const previewText = live.previewText.trim().slice(-240)
   return {
     elapsedMs: Math.max(0, Date.now() - live.startedAtMs),
     lastActivityAtMs: live.lastActivityAtMs,
     stepCount: live.stepCount,
     ...(lastStep ? {
-      currentStep: lastStep.name,
+      currentStep: lastStep.name, step: lastStep,
       recentSteps: live.recentSteps.slice(-5).map(({ name, status }) => ({ name, status })),
     } : {}),
     ...(previewText ? { previewText } : {}),
@@ -42,12 +49,13 @@ export function taskActivity(
     touch(plannedWaitMs)
     if (live) live.lastActivityAtMs = Date.now()
   }
-  function step({ callId, name, status }: ToolStep) {
+  function step({ callId, name, status, argsPreview, queued }: ToolStep) {
     activity()
     if (!live) return
     const index = live.recentSteps.findIndex(item => item.callId === callId)
-    if (index >= 0) live.recentSteps[index] = { callId, name, status }
-    else live.recentSteps.push({ callId, name, status })
+    const item = { callId, name, status, queued, file: activityFile(name, argsPreview) }
+    if (index >= 0) live.recentSteps[index] = item
+    else live.recentSteps.push(item)
     if (live.recentSteps.length > 30) live.recentSteps.shift()
   }
   return {

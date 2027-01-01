@@ -11,8 +11,8 @@ import { TaskQuestion } from './TaskQuestion.tsx'
 import { TaskText } from './TaskText.tsx'
 import { canResumeRepair, resumeLabel, TaskTimeline, taskStatus } from './TaskProgress.tsx'
 import { FlowGraph } from './FlowGraph.tsx'
-import { subject, taskFlows } from './taskFlow.ts'
-import { isActiveTask } from './useTaskCenter.ts'
+import { layoutFlow, sameObjective, sharedSubject, subject, taskFlows } from './taskFlow.ts'
+import { focusTask, isActiveTask } from './useTaskCenter.ts'
 
 interface Props {
   id: string
@@ -20,14 +20,15 @@ interface Props {
   onJump: (task: Task) => void
 }
 
-// Only simplify the collapsed preview. Opening a delivery still renders the original text.
+// Keep the first paragraph in the preview. A following table or code block belongs in the full delivery.
 function resultPreview(result?: string) {
-  return result?.slice(0, 240).replace(/^\s*(?:#{1,6}|[-*+])\s+/gm, '')
+  const preview = result?.slice(0, 240).trim().split(/\n\s*\n|^\s*(?:\||`{3,}|~{3,})/m, 1)[0]
+  return preview?.replace(/^\s*(?:#{1,6}|[-*+>])\s+/gm, '')
     .replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 90)
 }
 
-function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
-  task: Task; tasks: Task[]; onFlow?: (task: Task) => void
+function Inspect({ task, state, tasks, onJump, onFlow, objectiveShown }: Omit<Props, 'id'> & {
+  task: Task; tasks: Task[]; onFlow?: (task: Task) => void; objectiveShown?: boolean
 }) {
   const panel = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -67,6 +68,7 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
     {error && <Notice tone="error">{error}</Notice>}
     {task.error && <Notice tone="error">{t(task.error)}</Notice>}
     <div className="cete_work_actions">
+      {!onFlow && active && !steer && <MemberChip id={task.ownerId} name={task.ownerName} />}
       {onFlow && <button className="cete_btn cete_btn_sm" type="button" onClick={() => onFlow(task)}><Icon name="relay" size={13} />{t("View workflow")}</button>}
       {task.status === 'completed' && task.result && !task.resultMore && <a className="cete_btn cete_btn_sm"
         href={ceteApi.taskTextDownloadUrl({ id: task.id, conversationId: task.conversationId, field: 'result' })}
@@ -77,7 +79,8 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
         <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_btn cete_btn_sm"} disabled={busy} onClick={() => void change('toggle')}>
           {task.status === 'paused' ? resumeLabel(task) : t("Pause")}
         </button>}
-      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>{t("Add guidance")}</button>}
+      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>
+        <Icon name="edit" size={13} />{t("Add guidance")}</button>}
     </div>
     {steer && <GuidanceForm recipient={task} draft={draft} setDraft={setDraft} active={active} busy={busy}
       onDismiss={() => setSteer(false)} onSubmit={() => void change('steer')} />}
@@ -85,17 +88,23 @@ function Inspect({ task, state, tasks, onJump, onFlow }: Omit<Props, 'id'> & {
       <summary><Icon name="chevronRight" size={14} />{task.outdatedBasis ? t("Past delivery · Check the current decision") : t("Deliverable")}</summary>
       <TaskText id={task.id} conversationId={task.conversationId} field="result" outdated={task.outdatedBasis} text={task.result} more={task.resultMore} />
     </details>}
-    <details className="cete_work_text">
+    {!objectiveShown && <details className="cete_work_text">
       <summary><Icon name="chevronRight" size={14} />{t("Task requirements")}</summary>
       <TaskText id={task.id} conversationId={task.conversationId} field="objective" text={task.objective} more={task.objectiveMore} />
-    </details>
+    </details>}
     <TaskTimeline task={task} tasks={new Map(tasks.map(item => [item.id, item]))} />
   </div>
 }
 
-function Heading({ title, refresh, error }: { title: string; refresh: () => void; error?: string }) {
+function Heading({ title, refresh, error, steps }: { title: string; refresh: () => void; error?: string; steps?: Task[] }) {
   return <>
     <div className="cete_inspector_heading"><strong>{title}</strong>
+      {steps && steps.length > 0 && <div className="cete_flow_count">
+        <div aria-hidden="true" style={{ gap: steps.length > 16 ? 0 : undefined }}>
+          {steps.map(task => <i key={task.id} data-status={task.status} />)}
+        </div>
+        <span>{t("{done}/{count} complete", { done: steps.filter(task => task.status === 'completed').length, count: steps.length })}</span>
+      </div>}
       <button type="button" className="cete_icon_btn" aria-label={t("Refresh room tasks")} onClick={refresh}><Icon name="refresh" size={14} /></button>
     </div>
     {error && <Notice tone="error">{error}</Notice>}
@@ -111,7 +120,9 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
   for (const task of extra) if (!rows.has(task.id)) rows.set(task.id, task)
   const flows = taskFlows([...rows.values()], id)
   const flow = (target ? flows.find(group => group.some(task => task.id === target)) : flows[0]) ?? []
-  const selected = flow.find(task => task.id === target) ?? flow.find(isActiveTask) ?? flow[0]
+  const selected = flow.find(task => task.id === target) ?? focusTask(flow)
+  const common = !!selected && flow.length > 1 && flow.every(task => sameObjective(task, selected))
+  const layout = layoutFlow(flow)
   const requested = target ?? selected?.id
   const chain = recent.find(task => task.id === requested)?.chainId
   const missing = !!target && !recent.some(task => task.id === target)
@@ -135,9 +146,9 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
   }, [chain, id, state.sessionId, missing, requested, revision])
   if (!selected && !error && !state.error && state.page && !target) return <Empty lead={<Icon name="plan" size={20} />}>{t("No background tasks in this room yet.")}</Empty>
   return <>
-    <Heading title={t("Workflow")} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
+    <Heading title={t("Workflow")} steps={layout.levels.flat()} refresh={() => { state.refresh(); reload(n => n + 1) }} error={error || state.error} />
     {(flows.length > 1 || (!flow.length && flows.length > 0)) && <select aria-label={t("Select workflow")} className="cete_flow_select" value={flows.indexOf(flow)}
-      onChange={e => setTarget(flows[Number(e.target.value)]![0]!.id)}>
+      onChange={e => setTarget(focusTask(flows[Number(e.target.value)]!)!.id)}>
       {!flow.length && <option disabled value={-1}>{t("Select workflow")}</option>}
       {flows.map((group, index) => <option key={group[0]!.id} value={index}>
         {subject(group.at(-1)!).slice(0, 50)} · {group.length}
@@ -145,13 +156,11 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
     </select>}
     {state.page?.truncated && <span className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</span>}
     {selected ? <>
-      <div className="cete_flow_count">
-        <span>{t("{done}/{count} complete", { done: flow.filter(task => task.status === 'completed').length, count: flow.length })}</span>
-        <div style={{ gap: flow.length > 32 ? 0 : undefined }}>{flow.map(task => <i key={task.id} data-status={task.status} />)}</div>
-      </div>
-      <FlowGraph tasks={flow} selected={selected} onSelect={setTarget} />
-      {!selected.question && <div className="cete_focus_heading">{subject(selected)}</div>}
-      <Inspect key={selected.id} task={selected} tasks={flow} state={state} onJump={onJump} />
+      {common && <div className="cete_focus_heading" title={subject(selected, true)}>{sharedSubject(flow, selected)}</div>}
+      <FlowGraph tasks={flow} selected={selected} onSelect={setTarget} activity={state.activity} common={common} layout={layout} />
+      {!common && !selected.question && flow.length > 1 && <div className="cete_focus_heading">{subject(selected)}</div>}
+      <Inspect key={selected.id} task={selected} tasks={flow} state={state} onJump={onJump}
+        objectiveShown={common && subject(selected) === selected.objective.trim() && selected.objective.length < 100} />
     </> : !error && <span className="cete_hint">{t("Loading tasks…")}</span>}
   </>
 }

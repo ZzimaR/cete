@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { overlayTop } from './useShellDialog.ts'
 
 interface TipState {
   text: string
@@ -147,17 +148,18 @@ export function TooltipLayer({ containerRef }: { containerRef: React.RefObject<H
     const tipRect = node.getBoundingClientRect()
     const gap = 7
     const margin = 8
+    const topEdge = overlayTop()
     // Beside an open list, so the note never covers the next option.
     if (tip.target instanceof HTMLOptionElement) {
       const right = rect.right + 24
       node.style.left = `${Math.round(right + tipRect.width + margin <= window.innerWidth ? right : Math.max(margin, rect.left - tipRect.width - 16))}px`
-      node.style.top = `${Math.round(Math.max(margin, Math.min(window.innerHeight - tipRect.height - margin, rect.top + (rect.height - tipRect.height) / 2)))}px`
+      node.style.top = `${Math.round(Math.max(topEdge, Math.min(window.innerHeight - tipRect.height - margin, rect.top + (rect.height - tipRect.height) / 2)))}px`
       return
     }
-    const preferBottom = rect.top < tipRect.height + gap + 12
+    const preferBottom = rect.top < tipRect.height + gap + topEdge
     const top = preferBottom
       ? Math.min(window.innerHeight - tipRect.height - margin, rect.bottom + gap)
-      : Math.max(margin, rect.top - tipRect.height - gap)
+      : rect.top - tipRect.height - gap
     const center = rect.left + rect.width / 2 - tipRect.width / 2
     const left = Math.max(margin, Math.min(window.innerWidth - tipRect.width - margin, center))
     node.style.top = `${Math.round(top)}px`

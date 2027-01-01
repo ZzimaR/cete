@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
 
+/** Clear the 51px Windows/Linux title bar and leave a small gutter. */
+export const overlayTop = () =>
+  document.documentElement.dataset.ceteDesktop === 'true' && document.documentElement.dataset.ceteMac !== 'true' ? 56 : 8
+
 // Native modal dialogs live in the top layer, outside the shell's CSS containing block.
 // Use the shell edges as insets so browser focus trapping and Escape still work.
 export function useShellDialog() {
@@ -10,11 +14,9 @@ export function useShellDialog() {
     const fit = () => {
       if (!shell) return
       const { left, top, right, bottom, width, height } = shell.getBoundingClientRect()
-      // Keep tall dialogs symmetrically below the 51px Windows/Linux titleBarOverlay while staying centered in the shell.
-      const chromeClearance = document.documentElement.dataset.ceteDesktop === 'true' && document.documentElement.dataset.ceteMac !== 'true' ? 112 : 16
       dialog.style.inset = [top, window.innerWidth - right, window.innerHeight - bottom, left].map(px => px + 'px').join(' ')
       dialog.style.maxWidth = Math.max(0, width - 16) + 'px'
-      dialog.style.maxHeight = Math.max(0, height - chromeClearance) + 'px'
+      dialog.style.maxHeight = Math.max(0, height - 2 * overlayTop()) + 'px'
     }
     fit()
     const opener = document.activeElement

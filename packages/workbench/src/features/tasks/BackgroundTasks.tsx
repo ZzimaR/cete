@@ -7,12 +7,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { TaskQuestion } from './TaskQuestion.tsx'
-import { isActiveTask, recentTasks } from './useTaskCenter.ts'
+import { focusTask, isActiveTask, recentTasks } from './useTaskCenter.ts'
+import type { SessionAction } from '../attention/sessionActivity.ts'
 
 // The task bar and room drawer share one snapshot and one poll per conversation.
 export function useConversationTasks(
   id: string, drawer: boolean, sending: boolean, lastMessage: string | undefined,
-  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>, refreshMemories: (id: string) => void, sessionId?: string,
+  loadMessages: (id: string) => Promise<void>, refreshAll: () => Promise<void>, refreshMemories: (id: string) => void,
+  activity: ReadonlyMap<string, SessionAction>, sessionId?: string,
 ) {
   const scope = sessionId ?? id
   const [page, setPage] = useState<{ id: string; tasks: CollabTaskRecord[]; truncated: boolean }>()
@@ -88,16 +90,18 @@ export function useConversationTasks(
     value: drafts.get(key) ?? '',
     set: (value: string) => setDrafts(prev => new Map(prev).set(key, value)),
   })
-  return { sessionId, page: page?.id === scope ? page : undefined, refresh, error, pending, change, reply }
+  return { sessionId, activity, page: page?.id === scope ? page : undefined, refresh, error, pending, change, reply }
 }
 
 export type ConversationTasks = ReturnType<typeof useConversationTasks>
 
-export function BackgroundTasks({ state, studioId, onError, onOpen }: {
+export function BackgroundTasks({ state, studioId, onError, onOpen, onTrack, tracking }: {
   state: ConversationTasks
   studioId?: string
   onError: (message: string) => void
   onOpen: () => void
+  onTrack?: (taskId: string) => void
+  tracking?: boolean
 }) {
   const { page, pending, change } = state
   // The studio controls the whole workflow. Keep unrelated tasks and requests for input here.
@@ -121,6 +125,8 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   const running = tasks.filter(t => t.status === 'running').length - checking
   const paused = tasks.filter(t => t.status === 'paused').length
   const waiting = tasks.length - running - paused - checking
+  const focus = focusTask(tasks)
+  const track = focus && onTrack && !tracking ? () => onTrack(focus.id) : undefined
   const summary = [
     checking && t("Checking task status…"),
     running && t("{count} running", { count: running }),
@@ -131,11 +137,20 @@ export function BackgroundTasks({ state, studioId, onError, onOpen }: {
   return (
     <div className="cete_bg_tasks_bar" aria-label={t("Background progress")}>
       {tasks.length > 0 && <div className="cete_bg_tasks_head">
-        {running > 0 ? <span className="cete_spinner" /> : null}
-        <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {t("Background tasks: {count}", { count: tasks.length })} · {summary} <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
+        <button type="button" className="cete_bg_tasks_title" aria-expanded={expanded} title={summary} onClick={() => setExpanded(!expanded)}>
+          {questions.length ? <Icon name="ask" size={14} /> : running ? <span className="cete_spinner" /> : <Icon name="clock" size={14} />}
+          <span>{summary}</span><Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={13} />
         </button>
-        <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("View task")}</button>
+        {track ? <>
+          <button type="button" className="cete_text_action" onClick={track}>
+            <Icon name="gitBranch" size={14} />{t("View workflow")}
+          </button>
+          <button type="button" className="cete_icon_btn" title={t("View task")} aria-label={t("View task")} onClick={onOpen}>
+            <Icon name="plan" size={15} />
+          </button>
+        </> : <button type="button" className="cete_text_action" onClick={onOpen}>
+          <Icon name="plan" size={14} />{t("View task")}
+        </button>}
       </div>}
       {!!questions.length && <div className="cete_questions">
         {questions.map(task => <TaskQuestion key={task.question!.id} task={task} refresh={state.refresh} reply={state.reply(task.question!.id)} />)}

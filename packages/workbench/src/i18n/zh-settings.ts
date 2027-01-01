@@ -81,6 +81,7 @@ export const zhSettings: Record<string, string> = {
   "Find agents, sessions and messages": "查找智能体、会话和历史消息",
   "Search agents, rooms or sessions": "搜索智能体、群聊或会话",
   "Agents and rooms": "智能体与群聊",
+  "1 member": "1 位成员",
   "{count} members": "{count} 位成员",
   "Sessions": "会话",
   "Could not save the key. Try again.": "未能保存密钥，请重试。",

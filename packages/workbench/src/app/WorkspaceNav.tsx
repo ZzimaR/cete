@@ -3,7 +3,7 @@ import { t } from '../i18n/index.ts'
 import { Dialog, DialogHead } from '../components/ui/Dialog.tsx'
 import { Icon } from '../components/ui/icons.tsx'
 import { MenuButton, MenuItem } from '../components/ui/Menu.tsx'
-import { withKeys } from '../components/ui/shortcuts.ts'
+import { shortcutKeys, withKeys } from '../components/ui/shortcuts.ts'
 import { buttonIcons, navigationButtons, useWorkbenchPreferences, type NavigationButton } from '../preferences/workbenchPreferences.ts'
 import { SidebarButtonOptions } from '../features/settings/WorkbenchOptions.tsx'
 
@@ -46,23 +46,22 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, children, ma
     <span className="cete_nav_badge cete_nav_badge_need">{needCount > 99 ? '99+' : needCount}</span>
   </span>
   const navigation = <nav className="cete_workspace_nav" aria-label={t("Cete workbench")}>
-    {visible.map((id, idx) => {
+    {visible.map(id => {
       const label = t(navigationButtons[id])
-      const groupBreak = idx > 0 && isUtility(visible[idx - 1]!) !== isUtility(id)
-      const action = { 'data-group-break': groupBreak || undefined, onClick: actions[id], disabled: disabled(id) }
+      const action = { onClick: actions[id], disabled: disabled(id) }
       if (id === 'new') return <button key={id} type="button" className="cete_session_launch" {...action}
-        title={withKeys(label, 'new')}>
+        aria-label={label} title={withKeys(label, 'new')} data-shortcut={shortcutKeys('new')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
       if (id === 'search') return <button key={id} type="button" className="cete_nav_search" {...action}
-        aria-label={label} title={withKeys(t("Find agents, sessions and messages"), 'find')}>
+        aria-label={label} title={withKeys(t("Find agents, sessions and messages"), 'find')} data-shortcut={shortcutKeys('find')}>
         <Icon name={buttonIcons[id]} size={16} />{label}
       </button>
       if (id === 'inbox') return <button key={id} {...page('tasks')} {...action} className="cete_nav_inbox_btn" aria-label={inbox} title={inbox}>
-        <Icon name={buttonIcons[id]} size={16} />{label}{badges}
+        <Icon name={buttonIcons[id]} size={16} />{needCount ? t("nav::Tasks") : label}{badges}
       </button>
-      if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" {...action} aria-haspopup="dialog">
-        <Icon name={buttonIcons[id]} size={18} />{label}<small>{t("Crew and hiring")}</small>
+      if (id === 'dock') return <button key={id} type="button" className="cete_dock_btn" {...action} aria-haspopup="dialog" title={t("Crew and hiring")}>
+        <Icon name={buttonIcons[id]} size={18} />{label}
       </button>
       return <button key={id} {...page(id)} {...action} data-page={id}><Icon name={buttonIcons[id]} size={16} />{label}</button>
     })}

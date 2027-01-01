@@ -23,7 +23,7 @@ For new room review assignments, expand **Original request** in **View review hi
 
 Select **Try an example** to fill an editable draft with two room members. You decide when to send it.
 
-In a room, send a message for Cete to choose who replies. To start background work, open **Message tools → This message**. Choose **Parallel** to start the named members together or **Sequence** to start each member after the previous one succeeds. Put their names first, as in `@Dev @QA Fix and verify the login flow`. Click the arrangement to cancel it. It clears after sending.
+In a room, send a message for Cete to choose who replies. Select **Launch crew** to pick members. Choose **Parallel** to start them together or **Sequence** to set their order. Select **Start work** to send or **Use in draft** to edit. You can also use **Message tools → This message** and put names first, as in `@Dev @QA Fix and verify the login flow`. In sequence, QA starts once Dev succeeds. Click the arrangement to cancel it. It clears after sending.
 
 ## Answer a background task
 
@@ -52,6 +52,8 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 - When a background task in a room waits for you, it appears under **Needs you** at the top of the **Inbox**, and the room shows the reason in the sidebar. This covers questions, members who left, unexpected pauses and planning or review queues of 30 minutes or more. Answer a question right there, or select **View task** to open its node in the room. The blocked count covers direct dependents only. The entry disappears once it is resolved. The check runs locally, makes no model calls and never changes a task.
 
 ## Track a delivery
+
+Expand a session in the sidebar to see what each member is doing, a file name when available, or who they are waiting for. Approvals and questions come first. Select a room task to open that member on the right. Parallel tasks appear side by side and sequential steps are numbered. In more complex workflows, solid arrows show dependencies and dashed arrows show delegation. Select a member to see progress, pause work or add guidance. Open **Run details** for the task ID and timeout. Select **View workflow** in the message to revisit completed work.
 
 - Open **Side panel → Overview → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
 - Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.

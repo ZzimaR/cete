@@ -370,6 +370,8 @@ export interface MessageRecord extends QuotedMessage {
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
   /** Read-time flag only. The original message remains unchanged. */
   outdatedBasis?: boolean
+  /** A room dispatch receipt. Older clients still display the original text. */
+  crew?: { mode: 'parallel' | 'sequence'; taskIds: string[] }
   reviewTaskId?: string
   reviewLimited?: boolean
   reviewerBotId?: string
@@ -572,6 +574,8 @@ export interface RunningCommand {
 }
 
 export interface AttentionSnapshot {
+  /** Active assignments only. No prompts, tool arguments, results or private drafts. */
+  activity?: TaskActivity[]
   commands: RunningCommand[]
   approvals: PendingApproval[]
   failures: FailedConversation[]
@@ -579,6 +583,20 @@ export interface AttentionSnapshot {
   /** Agents and rooms at work on this host, including runs that no open page started. */
   running: string[]
 }
+
+export interface TaskActivity {
+  taskId: string
+  conversationId: string
+  sessionId?: string
+  ownerId: string
+  status: 'pending' | 'running' | 'waiting' | 'paused'
+  reviewPhase?: 'plan' | 'review'
+  dependsOnTaskIds?: string[]
+  step?: ActivityStep
+  checking?: boolean
+}
+
+export type ActivityStep = Pick<ToolStep, 'name' | 'status' | 'queued'> & { file?: string }
 
 /** Members who answer at the same time. `index` is the order the user addressed them in. */
 export interface ReplyGroup {
@@ -728,6 +746,7 @@ export interface HostToolInfo {
 }
 
 export interface CollabTaskLiveProgress {
+  step?: ActivityStep
   reviewing?: boolean
   planning?: boolean
   elapsedMs: number

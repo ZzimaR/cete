@@ -134,8 +134,8 @@ export function ConversationHeader({
                   <span key={m.id} className="cete_member_stack_item">{avatarFor(m, 22, botStateFor(m.id).state, false)}</span>
                 ))}
               </span>
-              <span className="cete_member_count" aria-hidden="true">{roomMembers.length}</span>
-              <span className="cete_panel_name">{t("Room panel")}</span><span className="cete_panel_glyph"><Icon name="users" size={16} /></span>
+              <span className="cete_panel_name">{roomMembers.length === 1 ? t("1 member") : t("{count} members", { count: roomMembers.length })}</span>
+              <span className="cete_panel_glyph"><Icon name="users" size={16} /></span>
             </button>
           ) : null}
           {sessions && (
