@@ -1,7 +1,7 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { appendReplyStage, rewindReplyStages, type ReplyStage } from '@cete/contracts/sessions/reply-stages.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { isUserCorrection } from '../memory/extraction.ts'
+import { isUserCorrection } from '../memory/learning/extraction.ts'
 import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
@@ -137,9 +137,9 @@ async function runModel(
   let conversationTokens: number
   const activeWindow = speaker.mode === 'agent' ? Math.min(cfg.maxHistoryMessages, 16) : cfg.maxHistoryMessages
   // An opaque checkpoint or the raw conversation can repeat a rejected
-  // clause. Atlas returns the eligible live window from the same snapshot.
-  const { messages, compaction, earlier } = builtContext.atlasHistory
-    ? { messages: [...builtContext.atlasHistory, userMessage], compaction: null, earlier: '' }
+  // clause. Coda returns the eligible live window from the same snapshot.
+  const { messages, compaction, earlier } = builtContext.codaHistory
+    ? { messages: [...builtContext.codaHistory, userMessage], compaction: null, earlier: '' }
     : await prepareHistory(
         services.store, services.maintenance, target.id, run, activeWindow, signal, earlierReplies, collabContext.sessionId,
       )
@@ -157,7 +157,7 @@ async function runModel(
     const turnImages = (userMessage.attachments ?? []).filter(a => a.isImage)
     collabContext.correction = isUserCorrection(userMessage.text)
     collabContext.excludedMemoryKeys = builtContext.excludedMemoryKeys
-    collabContext.atlasMode = builtContext.trace.atlas
+    collabContext.codaMode = builtContext.trace.coda?.mode
     output = await services.agentRunner.run(
       speaker,
       route,
@@ -388,7 +388,7 @@ export async function executeSpeakerTurn(
       ...(output.plan ? { plan: output.plan } : {}),
       modelUsed: output.modelUsed,
       ...(output.usage ? { usage: output.usage } : {}),
-      ...(trace.atlas && !(target.kind === 'room' && trace.atlasReason === 'changed') || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
+      ...(trace.coda?.mode && !(target.kind === 'room' && trace.coda?.reason === 'changed') || trace.memoryGap || trace.loadedMemories.length > 0 || trace.loadedSkills.length > 0
         ? { contextTrace: trace }
         : {}),
       status: 'done',

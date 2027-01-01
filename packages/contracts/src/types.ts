@@ -63,7 +63,7 @@ export interface MemoryRecord {
   judgmentHealth?: Partial<Record<JudgmentHealth, number>>
   judgmentCounts?: Partial<Record<JudgmentSignal, number>>
   recallPaused?: boolean
-  /** Recalled only in the session it was said in while Atlas is on. */
+  /** Recalled only in the session it was said in under Coda. */
   sessionOnly?: boolean
   /** The conversation it was saved from, when that message can still be opened. */
   sourceSession?: { title: string; legacy: boolean }
@@ -147,14 +147,14 @@ export interface SkillRecord {
   updatedAtMs: number
 }
 
-export interface AtlasSource {
+export interface CodaQuoteSource {
   messageId: string
   version: number
   spans: Array<{ seq: number; at: number; role: 'user' | 'assistant'; start: number; end: number; use: string }>
 }
 
 export interface ContextTraceMemoryItem {
-  atlas?: AtlasSource
+  quote?: CodaQuoteSource
   judgmentRef?: JudgmentRef
   use?: MemoryUse
   sourceIds?: string[]
@@ -175,8 +175,14 @@ export interface ContextTraceSkillItem {
   truncated?: boolean
 }
 
+export type CodaMode = 'closed' | 'background' | 'requested' | 'connected' | 'due' | 'unavailable'
+export type CodaReason = 'current_only' | 'asked' | 'sharing' | 'sensitive' | 'long' | 'changed'
+
 export interface CodaTrace {
   route: 'lexical' | 'closed' | 'empty'
+  mode?: CodaMode
+  /** Why saved memories were left out of this turn. Recent conversation is not affected unless noted. */
+  reason?: CodaReason
   lexical: number
   duplicates: number
   filtered: number
@@ -189,9 +195,6 @@ export interface CodaTrace {
 
 export interface ContextTrace {
   coda?: CodaTrace
-  atlas?: 'closed' | 'background' | 'requested' | 'connected' | 'due' | 'unavailable'
-  /** Why saved memories were left out of this turn. Recent conversation is not affected unless noted. */
-  atlasReason?: 'current_only' | 'asked' | 'sharing' | 'sensitive' | 'long' | 'changed'
   judgmentSource?: 'cache' | JudgmentDecision
   memoryGap?: MemoryGap
   loadedMemories: ContextTraceMemoryItem[]

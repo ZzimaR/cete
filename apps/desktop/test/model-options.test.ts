@@ -106,10 +106,10 @@ test('Requests follow the options of their model', async t => {
 test('Desktop keeps the saving policy and ignores retired Coda settings on upgrade', async t => {
   const { load, file } = await saved(t)
   assert.deepEqual(load().publicSettings().config, {
-    memoryWritePolicy: 'local', memoryAtlas: true, backgroundModelMode: 'off',
+    memoryWritePolicy: 'local', backgroundModelMode: 'off',
   })
-  const config = { memoryWritePolicy: 'manual', backgroundModelMode: 'follow_bot', memoryAtlas: false }
-  writeFileSync(file, JSON.stringify({ config: { ...config, codaMode: 'enhanced', codaPort: 8089, codaChannel: 'auto' } }))
+  const config = { memoryWritePolicy: 'manual', backgroundModelMode: 'follow_bot' }
+  writeFileSync(file, JSON.stringify({ config: { ...config, memoryAtlas: true, codaMode: 'enhanced', codaPort: 8089, codaChannel: 'auto' } }))
   const preferences = load()
   assert.deepEqual(preferences.publicSettings().config, config)
   preferences.save({ notifications: false })

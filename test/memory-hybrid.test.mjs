@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
-import { recallMemories } from '../packages/core/src/memory/retrieval.ts'
-import { fuseRanks, LocalRecall } from '../packages/core/src/memory/hybrid.ts'
-import { selectSemanticMatches } from '../packages/core/src/memory/semantic.ts'
+import { recallMemories } from '../packages/core/src/memory/recall/retrieval.ts'
+import { fuseRanks, LocalRecall } from '../packages/core/src/memory/recall/hybrid.ts'
+import { selectSemanticMatches } from '../packages/core/src/memory/recall/semantic.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const scope = { botId: 'member', roomId: 'board', includeBotMemory: false }

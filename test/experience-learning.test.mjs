@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { buildTurnContext } from '../packages/core/src/context/builder.ts'
-import { searchMemories } from '../packages/core/src/memory/retrieval.ts'
-import { taskLessonInput, parseTaskLesson } from '../packages/core/src/memory/lessons.ts'
-import { roomChoiceContext, isUserCorrection } from '../packages/core/src/memory/extraction.ts'
+import { searchMemories } from '../packages/core/src/memory/recall/retrieval.ts'
+import { taskLessonInput, parseTaskLesson } from '../packages/core/src/memory/learning/lessons.ts'
+import { roomChoiceContext, isUserCorrection } from '../packages/core/src/memory/learning/extraction.ts'
 import { registerAgentExperienceTools } from '../packages/core/src/agent-tools.ts'
 import { trackDisposable, testTempDir } from './fixtures/cleanup.ts'
 
@@ -38,7 +38,7 @@ function setup(t, config = {}, generate = () => lesson, delivery = 'submission-p
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
-  const rt = new CeteRuntime({ get: key => key === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'auto', ...config })
+  const rt = new CeteRuntime({ get: key => key === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'learn', ...config })
   trackDisposable(t, rt)
   const [worker, reviewer] = ['甲', '乙'].map(name => store.saveBot({ name, kind: 'bot', mode: 'chat',
     modelConfig: { source: 'dsh', provider: 'mock', model: 'm' } }))
@@ -107,7 +107,7 @@ test('Search, list and mutation tools all honor the worker and channel intersect
     [reviewer, room, false], [worker, other, false], [worker, { ...room, useRoleMemory: false }, false]]) {
     const defs = new Map()
     registerAgentExperienceTools({ tools: { register(tool) { defs.set(tool.name, tool) } }, bot, room: channel,
-      allSkills: [], deniedTools: new Set(), memoryService: rt.memory, conversationId: channel?.id ?? bot.id })
+      allSkills: [], deniedTools: new Set(), memoryService: rt.memory, memoryWritePolicy: 'learn', conversationId: channel?.id ?? bot.id })
     assert.equal(searchMemories(rt.memory, { botId: bot.id, roomId: channel?.id, includeBotMemory: channel?.useRoleMemory !== false,
       queryText: '有效率' }).length, Number(expected))
     for (const name of ['cete_memory_search', 'cete_memory_list']) {
@@ -119,16 +119,16 @@ test('Search, list and mutation tools all honor the worker and channel intersect
   }
 })
 
-for (const mode of ['suggest', 'manual', 'off', 'role-off', 'invalid']) {
+for (const mode of ['learn', 'manual', 'off', 'role-off', 'invalid']) {
   test('Task lessons respect ' + mode + ' without affecting acceptance', async t => {
     const { store, room, calls, memories, run } = setup(t, {
-      memoryWritePolicy: ['suggest', 'manual'].includes(mode) ? mode : 'auto',
+      memoryWritePolicy: mode === 'manual' ? 'manual' : 'learn',
       ...(mode === 'off' && { backgroundModelMode: 'off' }),
     }, () => mode === 'invalid' ? { ...lesson, evidence: 'not in source' } : lesson)
     if (mode === 'role-off') store.saveBot({ ...room, useRoleMemory: false })
     assert.equal((await run(1)).status, 'completed')
-    assert.equal(calls.length, Number(['suggest', 'invalid'].includes(mode)))
-    assert.deepEqual(memories().map(m => m.status), mode === 'suggest' ? ['pending'] : [])
+    assert.equal(calls.length, Number(['learn', 'invalid'].includes(mode)))
+    assert.deepEqual(memories().map(m => m.status), mode === 'learn' ? ['pending'] : [])
   })
 }
 
@@ -140,7 +140,7 @@ test('A correction stays in its conversation even if the model tries to widen it
   for (const target of [worker, room]) {
     scope = target.kind
     const message = { role: 'user', id: 'request', seq: 1, text: '分母应该是签收人数', status: 'done' }
-    assert.equal(await rt.extractMemoriesForRun(target, message, [{ role: 'bot', id: 'reply', senderId: worker.id, status: 'done', text: '收到' }]), 1)
+    assert.equal(await rt.extractMemoriesForRun(target, message, [{ role: 'bot', id: 'reply', senderId: worker.id, status: 'done', text: '收到' }], { force: target.kind === 'bot' }), 1)
     assert.equal(rt.memory.list({ scope: 'user' }).length, 0)
     const entry = memories().find(m => m.sourceConversationId === target.id)
     assert.equal(entry.status, 'pending')

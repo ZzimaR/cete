@@ -1,7 +1,7 @@
 import type {
   CollabTaskRecord, CollabTaskStatus, CollabTaskTerminationReason, InboxItemKind, InboxItemRecord, MessageRecord,
 } from '@cete/contracts/types.ts'
-import type { RecallEvidence } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/learning/evidence.ts'
 
 // Only list projections and read windows are bounded. SQLite holds the original text.
 export const PREVIEW = 800

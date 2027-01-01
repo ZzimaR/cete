@@ -4,7 +4,7 @@ import { buildSkillDraftPrompt } from '../packages/core/src/skills/generator.ts'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { buildMemoryExtractionPrompt, parseExtractionSuggestions, shouldAttemptMemoryExtraction } from '../packages/core/src/memory/extraction.ts'
+import { buildMemoryExtractionPrompt, parseExtractionSuggestions, shouldAttemptMemoryExtraction } from '../packages/core/src/memory/learning/extraction.ts'
 import { buildTurnContext } from '../packages/core/src/context/builder.ts'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
@@ -12,7 +12,7 @@ import { containsSecretPattern, redactSecrets } from '../packages/contracts/src/
 import { estimateTokens } from '../packages/core/src/context/budget.ts'
 import { exportSkillToMarkdown, parseSkillMarkdown } from '../packages/core/src/skills/importer.ts'
 import { normalizeSkillBindings, resolveSkillsForTurn } from '../packages/core/src/skills/resolver.ts'
-import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
+import { recallMemories, searchMemories } from '../packages/core/src/memory/recall/retrieval.ts'
 
 function makeFixture(t: TestContext) {
   const dir = testTempDir(t, 'cete-mem-skill-')
@@ -146,7 +146,7 @@ test('Unified Context Builder, ContextTrace persistence, and memory/skill-draft 
     },
   }
 
-  const runtime = new CeteRuntime(ctx as never, store)
+  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
 
@@ -393,7 +393,7 @@ test('Scheduled runs load structured memories and auto-matched skills via unifie
       return undefined
     },
   }
-  const runtime = new CeteRuntime(ctx as never, store)
+  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
 
   const skill = store.saveSkill({
@@ -492,7 +492,7 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
     },
   }
 
-  const runtime = new CeteRuntime(ctx as never, store)
+  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
   const routes = createCeteFetchRoutes(runtime)
   const confirmRoute = routes.find(r => r.path === '/api/cete/memories-confirm')!
@@ -506,7 +506,7 @@ test('Memory extraction pre-filter, secret guard, conflict UPDATE/ARCHIVE, confi
   const userMsg = store.appendMessage(room.id, { role: 'user', text: '我们决定前端从 Vue 迁移到 React，以后默认先给结论。', status: 'done' })
   const botMsg = store.appendMessage(room.id, { role: 'bot', senderId: bot.id, senderName: bot.name, text: '收到，已确认迁移到 React。', status: 'done' })
 
-  const created = await runtime.extractMemoriesForRun(room, userMsg, [botMsg])
+  const created = await runtime.extractMemoriesForRun(room, userMsg, [botMsg], { force: true })
   assert.equal(created, 2)
 
   // Pending suggestions must NOT appear in active recall yet
@@ -609,7 +609,7 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
     },
   }
 
-  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
 
   const manualSkill = store.saveSkill({
@@ -631,14 +631,14 @@ test('Agent mounts scoped cete_memory_* and cete_skill_read tools, respects deni
   assert.ok(registeredTools.has('cete_memory_save'))
   const save = registeredTools.get('cete_memory_save')!
   await save.execute({ content: 'Only in this conversation', scope: 'bot' })
-  assert.equal(runtime.memory.list({ scope: 'bot' }).find(m => m.content === 'Only in this conversation')?.dmOnly, true)
+  assert.equal(runtime.memory.list({ status: 'pending', scope: 'bot' }).find(m => m.content === 'Only in this conversation')?.dmOnly, true)
   await save.execute({ content: 'Sharing requires approval', scope: 'user' })
   assert.ok(runtime.memory.list({ status: 'pending' }).some(m => m.content === 'Sharing requires approval'))
   assert.ok(registeredTools.has('cete_skill_read'))
   assert.equal(registeredTools.has('cete_memory_forget'), false, 'deniedTools must prevent mounting cete_memory_forget')
 
-  // Verify Agent saved memory into bot scope
-  const savedMems = runtime.memory.list({ scope: 'bot', scopeId: agentBot.id })
+  // Verify Agent proposed memory into bot scope
+  const savedMems = runtime.memory.list({ status: 'pending', scope: 'bot', scopeId: agentBot.id })
   assert.ok(savedMems.some(m => m.content.includes('并发安全')))
 
   // Verify cete_memory_save rejects secrets
@@ -738,7 +738,7 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
       return undefined
     },
   }
-  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'auto' })
+  const runtime = new CeteRuntime(ctx as never, store, { backgroundModelMode: 'off', memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
 
   const skill = store.saveSkill({
@@ -867,7 +867,7 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
       return undefined
     },
   }
-  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'suggest' })
+  const runtime = new CeteRuntime(ctx as never, store, { memoryWritePolicy: 'learn' })
   afterTest(t, () => runtime.dispose())
 
   const bot = store.saveBot({ name: 'LumiTest', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'mock', model: 'm1' } })

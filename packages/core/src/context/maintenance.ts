@@ -1,18 +1,18 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
-import { AtlasReader, personalSource, refusesHistory } from '../memory/atlas-reader.ts'
-import { restrictHistory, withdrawing } from '../memory/atlas-decision.ts'
-import { SelectionCache } from '../memory/selection-cache.ts'
+import { CodaReader, personalSource, refusesHistory } from '../memory/coda/reader.ts'
+import { restrictHistory, withdrawing } from '../memory/coda/decision.ts'
+import { SelectionCache } from '../memory/recall/selection-cache.ts'
 import { calendarDates, commitmentSubjects, commitmentWindow } from '../memory/lifecycle.ts'
-import { writeLocal } from '../memory/coda-write.ts'
-import { CodaRequest, codaEnabled } from '../memory/coda.ts'
-import { LocalRecall } from '../memory/hybrid.ts'
-import { feedbackEligible, requestKey } from '../memory/feedback.ts'
-import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/judgment.ts'
+import { writeLocal, writeLocalRoom } from '../memory/coda/write.ts'
+import { CodaRequest, codaEnabled } from '../memory/coda/request.ts'
+import { LocalRecall } from '../memory/recall/hybrid.ts'
+import { feedbackEligible, requestKey } from '../memory/learning/feedback.ts'
+import { JudgmentCache, canJudge, JUDGMENT_SYSTEM, judgeObservations } from '../memory/recall/judgment.ts'
 import type { MemorySource } from '@cete/contracts/consolidation.ts'
-import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/consolidation.ts'
-import type { RecallEvidence } from '../memory/evidence.ts'
+import { CONSOLIDATION_SYSTEM, parseSummary } from '../memory/learning/consolidation.ts'
+import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import type { Context } from '../services.ts'
-import type { BotRecord, CollabTaskRecord, CompactionSummary, ContextTrace, MessageRecord } from '@cete/contracts/types.ts'
+import type { BotRecord, CodaMode, CodaReason, CollabTaskRecord, CompactionSummary, ContextTrace, MessageRecord } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import {
@@ -30,12 +30,12 @@ import {
   classifyAgreement,
   parseExtractionSuggestions,
   extractionMode,
-} from '../memory/extraction.ts'
+} from '../memory/learning/extraction.ts'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/lessons.ts'
-import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/semantic.ts'
+import { revisionPrompt, taskLessonInput, TASK_LESSON_SYSTEM, parseTaskLesson } from '../memory/learning/lessons.ts'
+import { selectSemanticMatches, SEMANTIC_SYSTEM } from '../memory/recall/semantic.ts'
 import { assembleContext, buildTurnContext, recallOptions, type BuildTurnContextInput } from './builder.ts'
-import { extractSearchTerms, recallCandidates, recallMemories } from '../memory/retrieval.ts'
+import { extractSearchTerms, recallCandidates, recallMemories } from '../memory/recall/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
@@ -59,8 +59,16 @@ const COMPACTION_RULES = [
 // Section labels and message framing come on top of the fixed text.
 const COMPACTION_OVERHEAD_TOKENS = estimateTokens(COMPACTION_SYSTEM + COMPACTION_RULES) + 64
 
+function setCodaState(trace: ContextTrace, mode: CodaMode, reason?: CodaReason) {
+  trace.coda = {
+    ...(trace.coda ?? { route: 'closed', lexical: 0, duplicates: 0, filtered: 0, truncated: 0, tokens: 0, elapsedMs: 0 }),
+    mode,
+    ...(reason ? { reason } : {}),
+  }
+}
+
 export class ConversationMaintenance {
-  readonly atlas = new AtlasReader()
+  readonly coda = new CodaReader()
   readonly localRecall = LocalRecall.configured()
   private readonly ranks = new SelectionCache<number>()
   private readonly cache = new JudgmentCache()
@@ -103,26 +111,29 @@ export class ConversationMaintenance {
     signal.throwIfAborted()
     // Deletion and edits also apply when switching off the reader. Ordinary
     // history (including older compactions) cannot attest those versions.
-    if (!built.atlasHistory && input.personalTurn && !input.room && input.speaker.kind === 'bot' &&
+    if (!built.codaHistory && input.personalTurn && !input.room && input.speaker.kind === 'bot' &&
         (!input.conversationId || input.conversationId === input.speaker.id)) {
       const bot = input.speaker.id
       const session = input.sessionId ?? ''
       const ref = historyTarget(bot, input.sessionId)
       const states = this.memory.sources.states(bot, session, Date.now())
       if ([...states.values()].some(state => state.withheld || state.edited?.length)) {
-        built.atlasHistory = this.atlas.recent(this.memory, {
+        built.codaHistory = this.coda.recent(this.memory, {
           bot, session, history: () => this.store.readAllMessages(ref), beforeSeq: input.beforeSeq,
           afterSeq: this.store.getCompaction(ref)?.upToSeq, projectId: this.store.projectFor(bot, input.sessionId)?.id,
           window: input.speaker.mode === 'agent' ? Math.min(16, this.getConfig().maxHistoryMessages) : this.getConfig().maxHistoryMessages,
         })
-        built.trace.atlas ??= 'background'
+        if (coda) setCodaState(built.trace, built.trace.coda?.mode ?? 'background', built.trace.coda?.reason)
       }
     }
     if (coda) {
+      const state = built.trace.coda
       const trace = coda.trace
-      if (built.trace.atlas === 'closed' || built.trace.atlas === 'unavailable') {
+      if (state?.mode) trace.mode = state.mode
+      if (state?.reason) trace.reason = state.reason
+      if (trace.mode === 'closed' || trace.mode === 'unavailable') {
         trace.route = 'closed'
-        trace.fallback = built.trace.atlasReason === 'changed' ? 'changed' : built.trace.atlasReason ? 'restricted' : 'disabled'
+        trace.fallback = trace.reason === 'changed' ? 'changed' : trace.reason ? 'restricted' : 'disabled'
       } else if (trace.route === 'empty' && built.trace.loadedMemories.length) trace.route = 'lexical'
       trace.elapsedMs = Math.round(performance.now() - coda.started)
       built.trace.coda = trace
@@ -137,7 +148,7 @@ export class ConversationMaintenance {
     const targetId = input.conversationId ?? target.id
     const ref = historyTarget(targetId, input.sessionId)
     input = { ...input,
-      privateSession: (input.coda || cfg.memoryAtlas) && target.kind === 'bot' && targetId === target.id ? input.sessionId ?? '' : undefined,
+      privateSession: codaEnabled() && target.kind === 'bot' && targetId === target.id ? input.sessionId ?? '' : undefined,
       readLocalHistory: () => target.id === targetId ? this.store.readAllMessages(ref) : [],
       includeLocalAgreements: (cfg.memoryWritePolicy === 'learn' || cfg.memoryWritePolicy === 'local') && !input.memoryQueries && !input.currentTaskId }
     const liveRoom = () => {
@@ -150,13 +161,12 @@ export class ConversationMaintenance {
     }
     const room = liveRoom()
     const session = input.sessionId && this.store.getSession(targetId, input.sessionId)
-    const withoutRecall = (reason: ContextTrace['atlasReason']) => {
+    const withoutRecall = (reason: CodaReason) => {
       const built = buildTurnContext({ ...input, memoryService: undefined, readLocalHistory: undefined,
         speaker: { ...input.speaker, roleMemory: undefined },
         room: room && { ...room, channelMemory: undefined, useRoleMemory: false } })
-      built.trace.atlas = reason === 'changed' ? 'unavailable' : 'closed'
-      built.trace.atlasReason = reason
-      built.atlasHistory = []
+      setCodaState(built.trace, reason === 'changed' ? 'unavailable' : 'closed', reason)
+      built.codaHistory = []
       return built
     }
     const queries = [input.userText, ...input.memoryQueries ?? []]
@@ -184,45 +194,46 @@ export class ConversationMaintenance {
       const entry = input.sessionId && this.store.getSession(targetId, input.sessionId)
       return !signal.aborted && !this.isDisposed() &&
         (!initialSpeaker || this.store.getBot(input.speaker.id)?.kind === initialSpeaker.kind) &&
-        live.memoryAtlas === cfg.memoryAtlas &&
         live.memoryWritePolicy === cfg.memoryWritePolicy && live.backgroundModelMode === cfg.backgroundModelMode &&
-        live.memoryAtlasProactive === cfg.memoryAtlasProactive && live.maxHistoryMessages === cfg.maxHistoryMessages &&
+        live.memoryReminders === cfg.memoryReminders && live.maxHistoryMessages === cfg.maxHistoryMessages &&
         (!entry || entry.contextMode !== 'clean' && entry.archivedAtMs === undefined) &&
         this.store.historyRevision(ref) === revision &&
         (this.store.getBot(targetId) && this.store.projectFor(targetId, input.sessionId))?.id === project?.id
     }
     const local = cfg.memoryWritePolicy === 'local'
-    // This is a terminal route. Neither the background classifier nor
-    // conventional agreement recall may retry a rejected projection.
-    if (cfg.memoryAtlas && input.personalTurn && target.kind === 'bot' && target.id === targetId &&
+    const directCoda = codaEnabled() && (local || (cfg.memoryWritePolicy === 'learn' && cfg.backgroundModelMode !== 'off'))
+    // This is a terminal route for direct chats under Coda. Neither the
+    // background classifier nor conventional agreement recall may retry a rejected projection.
+    if (directCoda && input.personalTurn && target.kind === 'bot' && target.id === targetId &&
         !input.room && !input.currentTaskId && !input.memoryQueries && !input.independentReview &&
-        !input.inspectOnly && (input.coda || /\p{Script=Han}/u.test(input.userText)) &&
+        !input.inspectOnly &&
         (!local || this.memory.sources.protectedIds(targetId, input.sessionId ?? '').size ||
-          input.coda && this.memory.coda.pointers(targetId, input.sessionId ?? '', input.projectId).size)) {
+          this.memory.coda.pointers(targetId, input.sessionId ?? '', input.projectId).size)) {
       const audience = {
-        projectId: input.projectId, options: recallOptions(input), bot: targetId, session: input.sessionId ?? '', history: input.readLocalHistory!, beforeSeq: input.beforeSeq,
+        projectId: input.projectId, options: { ...recallOptions(input), proactive: cfg.memoryReminders }, bot: targetId, session: input.sessionId ?? '', history: input.readLocalHistory!, beforeSeq: input.beforeSeq,
         afterSeq: this.store.getCompaction(ref)?.upToSeq,
         window: input.speaker.mode === 'agent' ? Math.min(16, cfg.maxHistoryMessages) : cfg.maxHistoryMessages,
         revision: () => this.store.historyRevision(ref),
       }
-      const closed = (mode: 'closed' | 'unavailable', reason?: ContextTrace['atlasReason']) => {
+      const closed = (mode: 'closed' | 'unavailable', reason?: CodaReason) => {
         const built = buildTurnContext({ ...input, speaker: { ...input.speaker, roleMemory: undefined },
           memoryService: undefined, includeLocalAgreements: false, readLocalHistory: undefined })
-        built.trace.atlas = mode
         // A turn without recall still belongs to the conversation in front of the user.
-        built.atlasHistory = []
+        built.codaHistory = []
+        let displayReason: CodaReason | undefined
         try {
-          if (reason && this.memory.counts().active) built.trace.atlasReason = reason
-          if (reason !== 'current_only') built.atlasHistory = this.atlas.recent(this.memory, audience)
+          if (reason && this.memory.counts().active) displayReason = reason
+          if (reason !== 'current_only') built.codaHistory = this.coda.recent(this.memory, audience)
         } catch (error) {
           if (this.isDisposed()) throw error
         }
+        setCodaState(built.trace, mode, displayReason)
         return built
       }
       const active = () => {
         const live = this.getConfig()
-        if (!unchanged() || !live.memoryAtlas || !local && (live.memoryWritePolicy !== 'learn' || live.backgroundModelMode === 'off') ||
-            cfg.memoryAtlasProactive !== live.memoryAtlasProactive || this.isDisposed() || signal.aborted ||
+        if (!unchanged() || (!local && (live.memoryWritePolicy !== 'learn' || live.backgroundModelMode === 'off')) ||
+            cfg.memoryReminders !== live.memoryReminders || this.isDisposed() || signal.aborted ||
             this.store.getBot(targetId)?.kind !== 'bot') return false
         const entry = this.store.getSession(targetId, input.sessionId)
         return entry.contextMode !== 'clean' && entry.archivedAtMs === undefined
@@ -232,8 +243,8 @@ export class ConversationMaintenance {
       if (restrictHistory(text)) return closed('closed', /翻旧账|提过去|提以前|提之前/u.test(text) ? 'asked' : 'sharing')
       if (text.length > 1600) return closed('closed', 'long')
       try {
-        const read = await this.atlas.prepare(this.memory, {
-          ...audience, active, query: text, signal, proactive: cfg.memoryAtlasProactive, localSources: local && !!input.coda,
+        const read = await this.coda.prepare(this.memory, {
+          ...audience, active, query: text, signal, proactive: cfg.memoryReminders, localSources: local && !!input.coda,
         }, local ? undefined : this.localRecall)
         signal.throwIfAborted()
         if (!active()) return withoutRecall('current_only')
@@ -241,16 +252,16 @@ export class ConversationMaintenance {
         if (!focus) return withoutRecall('changed')
         if (focus.mode === 'closed') {
           // A focused task can still refer to material in the live conversation.
-          return { ...closed('closed'), atlasHistory: focus.history() }
+          return { ...closed('closed'), codaHistory: focus.history() }
         }
-        const built = buildTurnContext({ ...input, journalRead: () => focus })
-        if (focus.protectedCount || /\p{Script=Han}/u.test(text)) built.trace.atlas = focus.mode
-        built.atlasHistory = focus.history(built.trace.loadedMemories)
+        const built = buildTurnContext({ ...input, codaRead: () => focus, proactive: cfg.memoryReminders })
+        if (focus.protectedCount || /\p{Script=Han}/u.test(text)) setCodaState(built.trace, focus.mode)
+        built.codaHistory = focus.history(built.trace.loadedMemories)
         return built
       } catch (error) {
         signal.throwIfAborted()
         if (this.isDisposed()) throw error
-        this.atlas.clear()
+        this.coda.clear()
         return closed('unavailable', 'changed')
       }
     }
@@ -353,20 +364,29 @@ export class ConversationMaintenance {
     if (this.isDisposed() || userMessage.dmFromBotId) return 0
     const cfg = this.getConfig()
     if (cfg.memoryWritePolicy === 'manual' || options?.signal?.aborted) return 0
-    const direct = target.kind === 'bot' && cfg.memoryAtlas
+    const direct = target.kind === 'bot' && codaEnabled()
     if (cfg.memoryWritePolicy === 'local' || direct && cfg.memoryWritePolicy === 'learn' &&
         cfg.backgroundModelMode !== 'off' && withdrawing(userMessage.text)) {
-      if (!direct || !replies.some(r => r.status === 'done' && r.senderId === target.id && r.text.trim())) return 0
+      const done = target.kind === 'room'
+        ? replies.some(r => r.status === 'done' && r.text.trim())
+        : replies.some(r => r.status === 'done' && r.senderId === target.id && r.text.trim())
+      if (!done) return 0
       try {
-        if (this.store.getBot(target.id)?.kind !== 'bot') return 0
+        if (this.store.getBot(target.id)?.kind !== target.kind) return 0
         const session = this.store.getSession(target.id, options?.sessionId)
         if (session.contextMode === 'clean' || session.archivedAtMs !== undefined) return 0
         const ref = historyTarget(target.id, options?.sessionId)
         const source = this.store.getMessages(ref, { beforeSeq: userMessage.seq + 1, limit: 1 })[0]
         if (!source || source.id !== userMessage.id || source.text !== userMessage.text) return 0
+        const projectId = this.store.projectFor(target.id, options?.sessionId)?.id
+        if (target.kind === 'room') {
+          return cfg.memoryWritePolicy === 'local'
+            ? writeLocalRoom(this.memory, target.id, options?.sessionId, source, projectId) : 0
+        }
+        if (!direct) return 0
         const local = cfg.memoryWritePolicy === 'local'
         return writeLocal(this.memory, target.id, options?.sessionId, source,
-          this.store.projectFor(target.id, options?.sessionId)?.id, () => this.store.readAllMessages(ref), local)
+          projectId, () => this.store.readAllMessages(ref), local)
       } catch { return 0 }
     }
     if (cfg.backgroundModelMode === 'off' || refusesHistory(userMessage.text)) return 0
@@ -374,12 +394,12 @@ export class ConversationMaintenance {
     if (doneReplies.length === 0) return 0
 
     const choice = target.kind === 'room' && roomChoiceNumber(userMessage.text)
-    const learn = cfg.memoryWritePolicy === 'learn' && !choice && !options?.force
+    const correction = isUserCorrection(userMessage.text)
+    const verbatim = cfg.memoryWritePolicy === 'learn' && !choice && !(target.kind === 'room' && correction) && !options?.force
     this.extractingCounts.set(target.id, (this.extractingCounts.get(target.id) ?? 0) + 1)
     try {
-      const correction = isUserCorrection(userMessage.text)
       const mode = choice || options?.force ? 'exchange'
-        : extractionMode(userMessage.text, learn || (cfg.semanticRecall && cfg.memoryWritePolicy === 'suggest'))
+        : extractionMode(userMessage.text, verbatim)
       if (!mode) return 0
       const statement = mode === 'statement'
       const ref = historyTarget(target.id, options?.sessionId)
@@ -392,9 +412,9 @@ export class ConversationMaintenance {
           doneReplies.every(r => !!r.senderId && live.memberIds?.includes(r.senderId)))
       }
       if (!inScope()) return 0
-      if (learn) {
+      if (verbatim) {
         if (userMessage.role !== 'user' || userMessage.status !== 'done' || userMessage.text.trim().length > 400) return 0
-        if (cfg.memoryAtlas && target.kind === 'bot' && (!personalSource(userMessage, target.id, Date.now()) ||
+        if (target.kind === 'bot' && (!personalSource(userMessage, target.id, Date.now()) ||
             restrictHistory(userMessage.text))) return 0
         const content = userMessage.text.trim()
         const current = () => {
@@ -406,7 +426,7 @@ export class ConversationMaintenance {
             if (entry.contextMode === 'clean' || entry.archivedAtMs !== undefined) return false
           }
           const source = this.store.getMessages(ref, { beforeSeq: userMessage.seq + 1, limit: 1 })[0]
-          if (live.memoryAtlas && target.kind === 'bot' && (!source || !personalSource(source, target.id, Date.now()) ||
+          if (target.kind === 'bot' && (!source || !personalSource(source, target.id, Date.now()) ||
               restrictHistory(source.text))) return false
           return source?.id === userMessage.id && source.role === 'user' && !source.dmFromBotId &&
             source.status === 'done' && source.text.trim() === content
@@ -419,7 +439,7 @@ export class ConversationMaintenance {
         const related = recallCandidates(this.memory, {
           botId: target.id, roomId: target.kind === 'room' ? target.id : undefined,
           localOnly: true, includeBotMemory: target.kind === 'bot', projectId,
-          privateSession: (codaEnabled() || cfg.memoryAtlas) && target.kind === 'bot' ? options?.sessionId ?? '' : undefined,
+          privateSession: codaEnabled() && target.kind === 'bot' ? options?.sessionId ?? '' : undefined,
         }, extractSearchTerms(content), 8, true).records
         let messages: MessageRecord[] | undefined
         const history = () => messages ??= this.store.readAllMessages(ref)
@@ -540,7 +560,7 @@ export class ConversationMaintenance {
       if (statement) {
         const live = this.getConfig()
         const [draft] = parsed
-        if (!live.semanticRecall || live.memoryWritePolicy !== 'suggest' || parsed.length !== 1 ||
+        if (!live.semanticRecall || live.memoryWritePolicy !== 'learn' || parsed.length !== 1 ||
             !draft || draft.action !== 'add' || draft.content !== userMessage.text.trim()) return 0
       }
       const suggestions = choiceContext
@@ -563,7 +583,6 @@ export class ConversationMaintenance {
           ? this.memory.matchPendingOrActive(s.scope, scopeId, s.content, correction ? target.id : undefined, dmOnly, project)
           : undefined
         if (match === 'same') continue
-        const autoSaveAdd = !match && !correction && cfg.memoryWritePolicy === 'auto' && this.getConfig().memoryWritePolicy === 'auto' && s.action === 'add'
         this.memory.create({
           scope: s.scope,
           scopeId,
@@ -574,12 +593,10 @@ export class ConversationMaintenance {
           importance: s.importance,
           lessonKind: correction ? 'correction' : undefined,
           dmOnly,
-          status: autoSaveAdd ? 'active' : 'pending',
-          ...(!autoSaveAdd ? {
-            suggestedAction: action,
-            targetMemoryId: typeof match === 'object' ? match.id : separate ? undefined : s.targetMemoryId,
-            previousContent: typeof match === 'object' ? match.content : separate ? undefined : s.previousContent,
-          } : {}),
+          status: 'pending',
+          suggestedAction: action,
+          targetMemoryId: typeof match === 'object' ? match.id : separate ? undefined : s.targetMemoryId,
+          previousContent: typeof match === 'object' ? match.content : separate ? undefined : s.previousContent,
           sourceMessageId: userMessage.id,
           sourceSessionId: options?.sessionId,
           sourceConversationId: target.id,
@@ -591,7 +608,7 @@ export class ConversationMaintenance {
       // Background extraction must never disrupt the main conversation
       return 0
     } finally {
-      if (!learn && !options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId, options?.sessionId).catch(() => {})
+      if ((target.kind === 'room' || !verbatim) && !options?.signal?.aborted) await this.organize(target.id, doneReplies[0]?.senderId, options?.sessionId).catch(() => {})
       const next = (this.extractingCounts.get(target.id) ?? 1) - 1
       if (next <= 0) this.extractingCounts.delete(target.id)
       else this.extractingCounts.set(target.id, next)

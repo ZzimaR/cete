@@ -2,7 +2,7 @@ import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { JudgmentRef } from '@cete/contracts/types.ts'
-import type { RecallEvidence } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
 import { parseQuestion } from './questions.ts'
 import { reviewWorkspace } from '../context/workspace.ts'
@@ -93,7 +93,7 @@ export interface CollaborationContext {
   answeredRefs?: JudgmentRef[]
   /** Separate business inputs from instructions, submissions and other agents' evidence. */
   memoryQueries?: string[]
-  atlasMode?: import('@cete/contracts/types.ts').ContextTrace['atlas']
+  codaMode?: import('@cete/contracts/types.ts').CodaMode
   excludedMemoryKeys?: ReadonlySet<string>
 }
 

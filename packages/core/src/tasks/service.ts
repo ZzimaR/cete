@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type { CollabTaskRecord, CollabTaskStatus, TaskIssue, TaskTextField, TaskTextPage } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import type { RecallEvidence } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import { TaskInbox } from './inbox.ts'
 import {
   PAGE, parseStringArray, PREVIEW, rowToTask, TASK_PREVIEW, taskPreview,

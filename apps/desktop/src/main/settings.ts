@@ -190,7 +190,7 @@ export class Preferences {
   private stored: Stored = {
     provider: official, profiles: {}, customProviders: [], model: 'deepseek-flash', reasoningEffort: 'off', defaultWorkspace: '',
     notifications: false, closeToTray: process.platform !== 'linux', startAtLogin: false, defaultPermission: defaultDesktopPolicy, maxToolSteps: DEFAULT_TOOL_STEPS, maxSubagents: DEFAULT_SUBAGENTS,
-    config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
+    config: { memoryWritePolicy: 'local', backgroundModelMode: 'off' },
   }
   // Keep dormant plugin preferences across unrelated saves without registering a provider or decrypting keys.
   private dormant = new Map<string, Profile>()
@@ -203,7 +203,7 @@ export class Preferences {
     this.file = join(dir, 'settings.json')
     this.dataDir = join(dir, 'data')
     if (!existsSync(this.file)) {
-      this.stored.config = { memoryWritePolicy: 'local', memoryAtlas: true, backgroundModelMode: 'off' }
+      this.stored.config = { memoryWritePolicy: 'local', backgroundModelMode: 'off' }
     } else {
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<Stored>
       if (Array.isArray(saved.customProviders)) {

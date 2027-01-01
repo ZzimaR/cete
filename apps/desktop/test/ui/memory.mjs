@@ -555,7 +555,7 @@ async function checkJudgment(page, shell, db, bot, room, dataDir) {
   add('本周会员转化率统计覆盖所有门店。\n例外「试营业门店」：单独统计。', {
     lessonKind: 'correction', type: 'constraint', sourceConversationId: target.id })
   const note = add('会员转化率的原始数据来自门店签到表。', { type: 'fact' })
-  const { requestKey } = await import('../../../../packages/core/src/memory/feedback.ts')
+  const { requestKey } = await import('../../../../packages/core/src/memory/learning/feedback.ts')
   const key = requestKey({ roomId:target.id, botId:bot.id, queryText:userText, includeBotMemory:false }, false)
   const ref = { id:note.id, updatedAtMs:note.updatedAtMs, key }
   for (const [i, signal] of ['accepted','returned','needed'].entries()) {

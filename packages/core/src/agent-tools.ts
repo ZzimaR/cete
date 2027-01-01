@@ -1,11 +1,11 @@
-import { duplicateKey } from './memory/diversity.ts'
+import { duplicateKey } from './memory/recall/diversity.ts'
 import { defineTool, type ToolDefinition } from './tools/index.ts'
 import type { BotRecord, MemoryRecord, MemoryScope, MemoryType, SkillRecord } from '@cete/contracts/types.ts'
 import { defaultProject } from '@cete/contracts/projects.ts'
 import type { MemoryWritePolicy } from './config.ts'
 import { CeteError } from './errors.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
-import { searchMemories } from './memory/retrieval.ts'
+import { searchMemories } from './memory/recall/retrieval.ts'
 import type { CeteMemoryService } from './memory/service.ts'
 import { formatSkillBlock, normalizeSkillBindings } from './skills/resolver.ts'
 
@@ -61,7 +61,7 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     (!m.projectId || m.projectId === options.projectId) &&
     (!m.dmOnly || conversationId === bot.id && (options.privateSession === undefined ||
       m.sourceConversationId !== bot.id || (m.sourceSessionId ?? '') === options.privateSession))
-  const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'suggest'
+  const writePolicy: MemoryWritePolicy = options.memoryWritePolicy ?? 'local'
 
   const registerIfAllowed = (name: string, toolDef: ToolDefinition) => {
     if (deniedTools.has(name) || (options.disableMemory && name.startsWith('cete_memory_'))) return
@@ -165,13 +165,11 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     },
   }))
 
-  // 3. cete_memory_save (respects memoryWritePolicy & room.useRoleMemory)
-  if (writePolicy !== 'local' && writePolicy !== 'manual' && conversationId === (room?.id ?? bot.id)) {
+  // 3. cete_memory_save (only enabled in learn policy; always proposes a pending suggestion)
+  if (writePolicy === 'learn' && conversationId === (room?.id ?? bot.id)) {
     registerIfAllowed('cete_memory_save', defineTool({
       name: 'cete_memory_save',
-      description: writePolicy !== 'auto'
-        ? 'Propose a durable user preference, project decision, constraint, or fact as a pending memory suggestion for user confirmation. Never save passwords, API keys, or secrets.'
-        : 'Save a durable user preference, project decision, constraint, or fact to long-term memory. Never save passwords, API keys, or secrets.',
+      description: 'Propose a durable user preference, project decision, constraint, or fact as a pending memory suggestion for user confirmation. Never save passwords, API keys, or secrets.',
       parameters: {
         content: { type: 'string', required: true, description: 'Concise, self-contained memory statement.' },
         scope: { type: 'string', enum: ['user', 'bot', 'room'], description: 'Target scope: "user" (global), "bot" (this role), or "room" (current project channel).' },
@@ -205,8 +203,6 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           throw new CeteError('Role memory is disabled for this project channel; save to "room" or "user" instead.', 'CETE_INVALID_ARGS')
         }
         const scopeId = requestedScope === 'user' ? undefined : requestedScope === 'room' ? room!.id : bot.id
-        // Sharing beyond the originating conversation requires explicit approval.
-        const isPending = writePolicy !== 'auto' || requestedScope !== (room ? 'room' : 'bot')
         const type = (args.type as MemoryType | undefined) ?? 'fact'
         const dmOnly = requestedScope === 'bot' && !room
         const saved = memoryService.create({
@@ -219,15 +215,13 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
           importance: typeof args.importance === 'number' ? args.importance : 3,
           pinned: Boolean(args.pinned),
           tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
-          status: isPending ? 'pending' : 'active',
-          ...(isPending ? { suggestedAction: 'add' as const } : {}),
+          status: 'pending',
+          suggestedAction: 'add',
           sourceConversationId: conversationId,
           sourceSessionId: options.sessionId,
         })
         return {
-          summary: isPending
-            ? `Suggested memory [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', this project only' : ''}). It takes effect once the user confirms it: ${saved.content}`
-            : `Saved memory [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', this project only' : ''}): ${saved.content}`,
+          summary: `Suggested memory [${saved.id}] (${saved.scope}/${saved.type}${saved.projectId ? ', this project only' : ''}). It takes effect once the user confirms it: ${saved.content}`,
         }
       },
     }))
@@ -367,4 +361,4 @@ export function registerAgentExperienceTools(options: RegisterAgentExperienceToo
     }))
   }
 }
-import type { LessonRef } from './memory/evidence.ts'
+import type { LessonRef } from './memory/learning/evidence.ts'

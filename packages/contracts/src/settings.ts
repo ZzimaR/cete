@@ -18,10 +18,9 @@ export const settings = {
   enableAgentMode: { kind: 'switch', default: true },
   /** Empty selects the default directory. Read once at startup. */
   dataDir: { kind: 'text', default: '' },
-  memoryAtlas: { kind: 'switch', default: false },
-  memoryAtlasProactive: { kind: 'switch', default: false },
+  memoryReminders: { kind: 'switch', default: false },
   semanticRecall: { kind: 'switch', default: false },
-  memoryWritePolicy: { kind: 'choice', default: 'suggest', options: ['manual', 'suggest', 'auto', 'learn', 'local'] },
+  memoryWritePolicy: { kind: 'choice', default: 'local', options: ['manual', 'local', 'learn'] },
   backgroundModelMode: { kind: 'choice', default: 'follow_bot', options: ['follow_bot', 'dsh_default', 'custom', 'off'] },
   backgroundProvider: { kind: 'text', default: '' },
   backgroundModel: { kind: 'text', default: '' },

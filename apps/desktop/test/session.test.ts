@@ -34,7 +34,7 @@ test('Desktop honors clean history and effective file permissions on the actual 
     get: (name: keyof typeof services) => services[name], effect() {},
   }
   const runtime = trackDisposable(t, new CeteRuntime(context as never, store, {
-    memoryWritePolicy: 'suggest', backgroundModelMode: 'off',
+    memoryWritePolicy: 'local', backgroundModelMode: 'off',
   }))
   registerCeteTools(context as never, runtime)
   const bot = store.saveBot({

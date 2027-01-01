@@ -1,9 +1,9 @@
-import { feedbackEligible, type FeedbackHistory } from '../memory/feedback.ts'
-import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/judgment.ts'
-import type { LessonRef } from '../memory/evidence.ts'
+import { feedbackEligible, type FeedbackHistory } from '../memory/learning/feedback.ts'
+import { canJudge, selectForTurn, type Judgments, type SelectedMemory } from '../memory/recall/judgment.ts'
+import type { LessonRef } from '../memory/learning/evidence.ts'
 import type { BotRecord, ContextTrace, JudgmentRef, MemoryScope, MessageRecord, SkillRecord } from '@cete/contracts/types.ts'
-import { atlasLine } from '../memory/atlas-assembly.ts'
-import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/retrieval.ts'
+import { codaQuoteLine } from '../memory/coda/assembly.ts'
+import { dueLine, recallMemories, type SemanticSelection, type RecallMemoriesOptions, type RecallMemoriesResult, type RecalledMemoryItem } from '../memory/recall/retrieval.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import { formatSkillBlock, resolveSkillsForTurn } from '../skills/resolver.ts'
 import { estimateTokens, truncateToTokenBudget } from './budget.ts'
@@ -33,8 +33,9 @@ export interface BuildTurnContextInput {
   readLocalHistory?: () => MessageRecord[]
   includeLocalAgreements?: boolean
   privateSession?: string
-  coda?: import('../memory/coda.ts').CodaRequest
-  journalRead?: RecallMemoriesOptions['journalRead']
+  coda?: import('../memory/coda/request.ts').CodaRequest
+  codaRead?: RecallMemoriesOptions['codaRead']
+  proactive?: boolean
   beforeSeq?: number
   personalTurn?: boolean
   roomContextHint?: string
@@ -45,7 +46,7 @@ export interface BuildTurnContextInput {
 }
 
 export interface BuildTurnContextOutput {
-  atlasHistory?: MessageRecord[]
+  codaHistory?: MessageRecord[]
   excludedMemoryKeys: ReadonlySet<string>
   questionRef?: JudgmentRef
   judgmentRefs: JudgmentRef[]
@@ -83,7 +84,7 @@ function agreementTimeline(items: SelectedMemory[], input: BuildTurnContextInput
   const bySource = new Map<string, SelectedMemory>()
   for (const item of items) {
     const m = item.record
-    if (!item.atlas && !item.due && (item.use.reason === 'agreement' || item.use.reason === 'observation') && !m.lessonKind && m.sourceMessageId &&
+    if (!item.quote && !item.due && (item.use.reason === 'agreement' || item.use.reason === 'observation') && !m.lessonKind && m.sourceMessageId &&
         m.sourceConversationId === target.id && m.scopeId === target.id &&
         m.scope === target.kind && (m.scope === 'room' || m.dmOnly)) {
       bySource.set(m.sourceMessageId, item)
@@ -121,7 +122,7 @@ function formatStructuredMemories(items: SelectedMemory[], input: BuildTurnConte
       return `[${guidance}] ${record.projectId ? '[this project] ' : ''}${record.pinned ? '[pinned] ' : ''}[${label}] ${content}`
     }
     const timeline = agreementTimeline(list, input)
-    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.atlas ? atlasLine(item.content, item.atlas) : format(item)}`)
+    const lines = list.filter(i => !timeline.has(i)).map(item => `- ${item.quote ? codaQuoteLine(item.content, item.quote) : format(item)}`)
     for (const item of list) if (item.reviewCue) lines.push(item.reviewCue)
     if (timeline.size) {
       lines.push('The items below follow the user’s messages in this session from earliest to latest. Apply the changes in order for the time and conditions being asked about. A new agreement replaces only an old one with the same scope, and an exception applies only under its own condition.',
@@ -161,7 +162,8 @@ export function recallOptions(input: BuildTurnContextInput): RecallMemoriesOptio
     includeLocalAgreements: input.includeLocalAgreements,
     privateSession: input.privateSession,
     coda: input.coda,
-    journalRead: input.journalRead,
+    codaRead: input.codaRead,
+    proactive: input.proactive,
     reminderHistory: input.personalTurn && input.includeLocalAgreements && !input.currentTaskId &&
       !input.memoryQueries && !input.room && !input.inspectOnly && !input.independentReview
       ? input.readLocalHistory : undefined,
@@ -339,7 +341,7 @@ export function assembleContext(input: BuildTurnContextInput, recalled?: RecallM
     ...(gap && { memoryGap: { action: mode === 'readonly' ? 'verify' : 'ask', reason: gap } }),
     loadedMemories: selected.map(item => ({
       id: item.record.id,
-      ...(item.atlas && { atlas: item.atlas }),
+      ...(item.quote && { quote: item.quote }),
       use: item.use,
       ...(input.feedbackKey && { judgmentRef: reference(item) }),
       ...(item.sourceIds && { sourceIds: item.sourceIds }),

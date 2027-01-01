@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 统一记忆系统至 Cete Coda 架构，移除遗留的 Atlas 开关与历史命名，并将写入策略收敛为「在当前私聊中自动回忆（本机零模型）」「我自己保存」和「用模型从对话中学习」三档。本机模式下群聊支持显式「记住……」「忘记……」口令并生成待确认提案，不索引普通讨论；模型学习模式统一整合原话协议分类、群聊方案选择、纠正例外与群聊自主整理。
+
 - 智能体概览中，最近的工作、最近改动的文件和下次运行的悬停高亮贴合卡片边框和圆角。悬停可查看被截断的工作标题和摘要。设置搜索优先高亮名称完全匹配的设置行，避免误选分组标题。
 
 - 在侧栏右键点击智能体或群聊，或点击行尾的「⋯」，即可新建会话、查看全部会话、置顶或取消置顶、编辑和删除。群聊还可以移动到分组。删除前会要求确认。
@@ -156,6 +158,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Unified the memory system under Cete Coda, retired legacy Atlas naming and switches, and converged write policies into three choices: local recall (default, zero background model), manual saving, and model-assisted learning. In local mode, rooms handle explicit “Remember …” and “Forget …” commands as pending proposals without indexing ordinary discussion; model learning combines verbatim agreement classification, room option selection, correction rules with exceptions, and automatic room organization.
 
 - Hover highlights follow the card edges and corners for recent work, changed files and the next run on agent pages. Hover to read truncated work titles and summaries. Settings search highlights the exact matching row before considering a partial match in a group heading.
 

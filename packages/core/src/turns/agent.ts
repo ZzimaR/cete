@@ -18,7 +18,7 @@ import { collaborationToolAccess, delegationOptions, type CollaborationTurnTools
 import type { ResolvedCeteConfig } from '../config.ts'
 import { folderGrants, resolveWorkingDirectory } from '../context/workspace.ts'
 import { CeteError } from '../errors.ts'
-import { codaEnabled } from '../memory/coda.ts'
+import { codaEnabled } from '../memory/coda/request.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { ResolvedRoute } from '../model-routing.ts'
 import { safeGetService, type Context, type ToolInfo } from '../services.ts'
@@ -131,7 +131,7 @@ export class AgentTurnRunner {
       const dmMetaByCallId = new Map<string, DmMeta>()
       const invokedSkillIds = new Set<string>()
       const delegatedDm = collabContext && !collabContext.room && collabContext.conversationId !== bot.id
-      if (!delegatedDm && !collabContext?.atlasMode && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
+      if (!delegatedDm && !collabContext?.codaMode && !collabContext?.privateConsultation && !collabContext?.freshEvidence && !bot.deniedTools?.includes('cete_history')) {
         this.historyScopes.set(sessionId, { targetId: collabContext?.room?.id ?? bot.id, sessionId: collabContext?.sessionId })
       }
       handle = await agents.create({
@@ -191,16 +191,15 @@ export class AgentTurnRunner {
               bot,
               room: collabContext?.room,
               deniedTools: new Set([...(bot.deniedTools ?? []),
-                ...(collabContext?.atlasMode ? ['cete_memory_search', 'cete_memory_list'] : [])]),
-              disableMemory: collabContext?.cleanContext || collabContext?.atlasMode === 'closed' ||
-                collabContext?.atlasMode === 'unavailable',
+                ...(collabContext?.codaMode ? ['cete_memory_search', 'cete_memory_list'] : [])]),
+              disableMemory: collabContext?.cleanContext || collabContext?.codaMode === 'closed' ||
+                collabContext?.codaMode === 'unavailable',
               sessionId: collabContext?.sessionId,
-              privateSession: (codaEnabled() || cfg.memoryAtlas) && !collabContext?.room ? collabContext?.sessionId ?? '' : undefined,
+              privateSession: codaEnabled() && !collabContext?.room ? collabContext?.sessionId ?? '' : undefined,
               currentRoom: () => this.deps.store.getBot(collabContext?.room?.id ?? ''),
               excludedMemoryKeys: collabContext?.excludedMemoryKeys,
               memoryService: this.deps.memory,
-              memoryWritePolicy: cfg.memoryWritePolicy === 'auto' && (liveState || collabContext?.correction)
-                ? 'suggest' : cfg.memoryWritePolicy,
+              memoryWritePolicy: cfg.memoryWritePolicy,
               allSkills: this.deps.store.listSkills(),
               conversationId: collabContext?.conversationId ?? bot.id,
               decisionRefs: collabContext?.decisionRefs,

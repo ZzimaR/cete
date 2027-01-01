@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { buildTurnContext } from '../packages/core/src/context/builder.ts'
-import { recallMemories } from '../packages/core/src/memory/retrieval.ts'
-import { supportBonus } from '../packages/core/src/memory/evidence.ts'
+import { recallMemories } from '../packages/core/src/memory/recall/retrieval.ts'
+import { supportBonus } from '../packages/core/src/memory/learning/evidence.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const day = 86400000

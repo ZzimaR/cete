@@ -6,7 +6,7 @@ import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 function fixture(t, overrides = {}) {
   const root = testTempDir(t, 'cete-coda-')
   const store = new CeteStore(root, { seedDefaults: false })
-  const config = { memoryWritePolicy: 'local', memoryAtlas: true, backgroundModelMode: 'off', ...overrides }
+  const config = { memoryWritePolicy: 'local', backgroundModelMode: 'off', ...overrides }
   const calls = []
   const llm = {
     listProviders: () => [{ id: 'mock', models: [{ id: 'm', name: 'm' }], available: true }],
@@ -31,7 +31,7 @@ function fixture(t, overrides = {}) {
   return { root, store, config, calls, runtime, bot, db, open, read, learn }
 }
 
-const wire = built => JSON.stringify([built.systemPrompt, built.atlasHistory])
+const wire = built => JSON.stringify([built.systemPrompt, built.codaHistory])
 
 test('Coda uses the normal write and chat path, English, Chinese, mixed IDs, no external calls', async t => {
   const { runtime, calls, bot, db, learn, read, config } = fixture(t)
@@ -42,7 +42,7 @@ test('Coda uses the normal write and chat path, English, Chinese, mixed IDs, no 
   assert.equal(db.list()[0].status, 'active')
   const reply = await ask('蓝鲸仓库的提货编号是什么？')
   assert.match(calls.at(-1).system, /CX-7409/)
-  assert.ok(reply.replies[0].contextTrace.loadedMemories[0].atlas)
+  assert.ok(reply.replies[0].contextTrace.loadedMemories[0].quote)
   assert.equal(calls.length, 2)
   assert.equal(await learn('Remember my lighthouse reference LW994.'), 1)
   assert.equal(await learn('Remember my lighthouse reference LW994.'), 0)
@@ -96,7 +96,7 @@ test('Only the amended project field is removed before indexing, and remaining o
   assert.doesNotMatch(wire(result), /6月2日/)
   for (const value of ['6月9日', '林岚', '西楼']) assert.ok(result.systemPrompt.includes(value))
   for (const item of result.trace.loadedMemories) {
-    for (const { start, end } of item.atlas.spans) assert.ok(result.systemPrompt.includes(db.require(item.id).content.slice(start, end)))
+    for (const { start, end } of item.quote.spans) assert.ok(result.systemPrompt.includes(db.require(item.id).content.slice(start, end)))
   }
   assert.match((await read('远山项目交付日期是什么？')).systemPrompt, /6月3日/)
   assert.equal(await learn('忘记星河项目地点'), 1)
@@ -128,13 +128,13 @@ test('Current-only and changed policy are terminal, including with model selecti
   runtime.maintenance.localRecall = { paths: () => assert.fail('Unexpected encoder'), dispose() {} }
   for (const q of ['Use only this message. Airport?', 'Do not use previous chats', '只看本轮，机场编号？']) {
     const result = await read(q)
-    assert.deepEqual(result.atlasHistory, [])
+    assert.deepEqual(result.codaHistory, [])
     assert.doesNotMatch(wire(result), /XTR9/)
   }
-  const prepare = runtime.maintenance.atlas.prepare.bind(runtime.maintenance.atlas)
-  runtime.maintenance.atlas.prepare = async (...args) => {
+  const prepare = runtime.maintenance.coda.prepare.bind(runtime.maintenance.coda)
+  runtime.maintenance.coda.prepare = async (...args) => {
     const read = await prepare(...args)
-    config.memoryAtlas = false
+    config.memoryWritePolicy = 'manual'
     return read
   }
   assert.doesNotMatch(wire(await read('airport code')), /XTR9/)
@@ -178,15 +178,15 @@ test('Rollback keeps deleted evidence out of actual chat and the live history wi
 test('A revoked source cannot enter the prompt after preparation', async t => {
   const { runtime, db, learn, read } = fixture(t)
   await learn('Remember the workshop code BB582.')
-  const prepare = runtime.maintenance.atlas.prepare.bind(runtime.maintenance.atlas)
-  runtime.maintenance.atlas.prepare = async (...args) => {
+  const prepare = runtime.maintenance.coda.prepare.bind(runtime.maintenance.coda)
+  runtime.maintenance.coda.prepare = async (...args) => {
     const result = await prepare(...args)
     db.remove(db.list()[0].id)
     return result
   }
   const built = await read('What was the workshop code?')
   assert.doesNotMatch(wire(built), /BB582/)
-  assert.equal(built.trace.atlas, 'unavailable')
+  assert.equal(built.trace.coda?.mode, 'unavailable')
 })
 
 test('Reminders require a delegation, a due date, permission and an open opportunity', async t => {
@@ -195,7 +195,7 @@ test('Reminders require a delegation, a due date, permission and an open opportu
   await learn('Remind me tomorrow to collect the winter package.')
   assert.equal(await learn('Remind me today if the ferry arrives.'), 0)
   assert.doesNotMatch((await read('Good morning')).systemPrompt, /orchid/)
-  config.memoryAtlasProactive = true
+  config.memoryReminders = true
   const due = await read('Good morning')
   assert.match(due.systemPrompt, /orchid/)
   assert.doesNotMatch(due.systemPrompt, /winter|ferry/)
@@ -205,7 +205,7 @@ test('Reminders require a delegation, a due date, permission and an open opportu
   await runtime.ask({ botIdOrName: bot.id, text: 'Good morning' })
   assert.doesNotMatch((await read('Good morning')).systemPrompt, /orchid/)
   for (const status of ['cancelled', 'completed']) {
-    const other = fixture(t, { memoryAtlasProactive: true })
+    const other = fixture(t, { memoryReminders: true })
     await other.learn('Remind me today to collect the orchid parcel.')
     await other.learn('I ' + status + ' the orchid parcel.')
     assert.doesNotMatch((await other.read('Good morning')).systemPrompt, /orchid/)
@@ -241,13 +241,13 @@ test('A derived summary cannot vote alongside its verified source or survive its
 })
 
 test('Passive plans do not trigger an unsolicited reminder in Coda', async t => {
-  const { learn, read } = fixture(t, { memoryAtlasProactive: true })
+  const { learn, read } = fixture(t, { memoryReminders: true })
   const now = new Date()
   const plan = '记住，' + (now.getMonth() + 1) + '月' + now.getDate() + '日约好了去医院复查。'
   assert.equal(await learn(plan), 1)
   const result = await read('早安')
   assert.doesNotMatch(result.systemPrompt, /医院复查/)
-  assert.notEqual(result.trace.atlas, 'due')
+  assert.notEqual(result.trace.coda?.mode, 'due')
 })
 
 test('Local references preserve statements without trigger words, beyond the recent window', async t => {
@@ -268,7 +268,7 @@ test('Local references preserve statements without trigger words, beyond the rec
   const result = await read('When did my cider press arrive?')
   assert.match(result.systemPrompt, /Thursday/)
   assert.doesNotMatch(result.systemPrompt, /should I pack|order a spare/)
-  const ref = result.trace.loadedMemories.find(m => m.preview.includes('Thursday')).atlas
+  const ref = result.trace.loadedMemories.find(m => m.preview.includes('Thursday')).quote
   const original = store.readAllMessages(bot.id).find(m => m.id === ref.messageId)
   assert.ok(ref.spans.some(s => original.text.slice(s.start, s.end).includes('Thursday')))
   config.memoryWritePolicy = 'manual'
@@ -335,4 +335,51 @@ test('Upgrading a preview profile discards derived data while preserving referen
   assert.match(result.systemPrompt, /platform 12/)
   assert.doesNotMatch(wire(result), /platform 34/)
   assert.equal(result.trace.coda.route, 'lexical')
+})
+
+test('Room local mode only handles explicit remember/forget commands as pending suggestions with zero model calls', async t => {
+  const { store, runtime, bot, db, calls } = fixture(t)
+  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [bot.id] })
+  const roomSay = async (text, reply = 'OK') => {
+    const user = store.appendMessage(room.id, { role: 'user', status: 'done', text })
+    const answer = store.appendMessage(room.id, { role: 'bot', senderId: bot.id, status: 'done', text: reply })
+    return runtime.extractMemoriesForRun(room, user, [answer])
+  }
+
+  // Ordinary room chatter is never indexed or saved in local mode.
+  assert.equal(await roomSay('今天下午三点开站会讨论进度。'), 0)
+  assert.equal(db.list({ status: 'all' }).length, 0)
+
+  // Tentative, question, one-off, and secret commands are rejected.
+  for (const text of [
+    '记住，如果下雨就改成线上。',
+    '记住，仅限本次用 CSV 格式。',
+    'Remember password=abcdefgh123456',
+    '记住，我们是不是改用 GraphQL？',
+  ]) {
+    assert.equal(await roomSay(text), 0)
+  }
+  assert.equal(db.list({ status: 'all' }).length, 0)
+
+  // Explicit Chinese and English remember commands create pending room decision proposals.
+  assert.equal(await roomSay('记住，所有接口统一返回 UTC 时间戳。'), 1)
+  assert.equal(await roomSay('记住，所有接口统一返回 UTC 时间戳。'), 0) // deduped
+  assert.equal(await roomSay('@Lin Remember: use pnpm for workspace builds.'), 1)
+  const pending = db.list({ status: 'pending', scope: 'room', scopeId: room.id })
+  assert.equal(pending.length, 2)
+  assert.deepEqual(pending.map(m => m.suggestedAction), ['add', 'add'])
+  assert.ok(pending.some(m => m.content === '所有接口统一返回 UTC 时间戳。'))
+  assert.ok(pending.some(m => m.content === 'use pnpm for workspace builds.'))
+  assert.equal(db.list({ status: 'active', scope: 'room', scopeId: room.id }).length, 0)
+
+  // Confirm one room decision, then test explicit forget creates a pending archive proposal.
+  const approved = db.confirmPending(pending.find(m => m.content.includes('UTC')).id, { action: 'approve' }).applied
+  assert.equal(approved.status, 'active')
+  assert.equal(await roomSay('忘记 UTC 时间戳'), 1)
+  const archiveSug = db.list({ status: 'pending', scope: 'room', scopeId: room.id }).find(m => m.suggestedAction === 'archive')
+  assert.ok(archiveSug)
+  assert.equal(archiveSug.targetMemoryId, approved.id)
+  // Original remains active until confirmed (and held from recall while pending).
+  assert.equal(db.require(approved.id).status, 'active')
+  assert.equal(calls.length, 0)
 })

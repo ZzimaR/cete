@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
-import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
+import { recallMemories, searchMemories } from '../packages/core/src/memory/recall/retrieval.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const setup = t => trackDisposable(t, new CeteMemoryService(testTempDir(t, 'cete-recall-')))
@@ -128,7 +128,7 @@ test('Uneditable defaults cannot crowd out a DM preference before extraction, ev
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
-  const runtime = trackDisposable(t, new CeteRuntime({ get: k => k === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'auto' }))
+  const runtime = trackDisposable(t, new CeteRuntime({ get: k => k === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'learn' }))
   const bot = store.saveBot({ name: 'Editor', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'test', model: 'm' } })
   const db = runtime.memory
   const pref = db.create({ scope: 'bot', scopeId: bot.id, dmOnly: true, type: 'preference', content: '海报默认尺寸为 A4' })
@@ -140,7 +140,7 @@ test('Uneditable defaults cannot crowd out a DM preference before extraction, ev
   db.create({ scope: 'bot', scopeId: bot.id, content: '角色海报默认尺寸为 A2' })
   await runtime.extractMemoriesForRun(bot,
     store.appendMessage(bot.id, { role: 'user', status: 'done', text: '请记住今后海报默认尺寸统一用 A3。' }),
-    [store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, status: 'done', text: '收到' })])
+    [store.appendMessage(bot.id, { role: 'bot', senderId: bot.id, status: 'done', text: '收到' })], { force: true })
   assert.equal(calls.length, 1)
   assert.ok(calls[0].includes(pref.id))
   assert.doesNotMatch(calls[0], /角色海报|全局海报/)

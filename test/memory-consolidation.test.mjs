@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { buildTurnContext } from '../packages/core/src/context/builder.ts'
-import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
+import { recallMemories, searchMemories } from '../packages/core/src/memory/recall/retrieval.ts'
 import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 

@@ -6,7 +6,7 @@ import test from 'node:test'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { registerAgentExperienceTools } from '../packages/core/src/agent-tools.ts'
-import { recallMemories, searchMemories } from '../packages/core/src/memory/retrieval.ts'
+import { recallMemories, searchMemories } from '../packages/core/src/memory/recall/retrieval.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 /** One room working in two folders, with a model that answers with `reply`. */
@@ -30,11 +30,11 @@ function fixture(t, config = {}) {
     return { sessionId: session.id, projectId: session.project.id }
   }
   const [alpha, beta] = [open(folder('alpha')), open(folder('beta'))]
-  const say = async (text, { sessionId }) => {
+  const say = async (text, { sessionId }, opts = {}) => {
     const ref = { targetId: room.id, sessionId }
     const user = store.appendMessage(ref, { role: 'user', status: 'done', text })
     const reply = store.appendMessage(ref, { role: 'bot', senderId: bot.id, status: 'done', text: '收到。' })
-    return runtime.extractMemoriesForRun(room, user, [reply], { sessionId })
+    return runtime.extractMemoriesForRun(room, user, [reply], { sessionId, ...opts })
   }
   const prompt = async ({ sessionId } = {}) => (await runtime.maintenance.buildContext({
     speaker: bot, room, conversationId: room.id, sessionId, userText: '包管理器用什么', baseSystemPrompt: '',
@@ -66,11 +66,12 @@ test('Agent tools save to the project, and cannot read or change another one', a
   const { db, bot, room, alpha, beta } = fixture(t)
   const tools = new Map()
   const mount = projectId => registerAgentExperienceTools({ tools: { register: tool => tools.set(tool.name, tool) }, bot, room, projectId,
-    conversationId: room.id, deniedTools: new Set(), memoryService: db, memoryWritePolicy: 'auto', allSkills: [] })
+    conversationId: room.id, deniedTools: new Set(), memoryService: db, memoryWritePolicy: 'learn', allSkills: [] })
   const call = (name, args) => tools.get('cete_memory_' + name).execute(args)
   mount(alpha.projectId)
   await call('save', { content: '接口用 REST', type: 'decision' })
   await call('save', { content: '回复要简短', type: 'preference' })
+  for (const p of db.list({ status: 'pending' })) db.confirmPending(p.id, { action: 'approve' })
   const [decision] = db.list({ type: 'decision' })
   assert.equal(decision.projectId, alpha.projectId)
   assert.equal(db.list({ type: 'preference' })[0].projectId, undefined)
@@ -82,18 +83,18 @@ test('Agent tools save to the project, and cannot read or change another one', a
 })
 
 test('Learning keeps a new decision in its project instead of rewriting the one of the whole room', async t => {
-  const { db, room, alpha, beta, say, model } = fixture(t, { memoryWritePolicy: 'suggest', backgroundModelMode: 'follow_bot' })
+  const { db, room, alpha, beta, say, model } = fixture(t, { memoryWritePolicy: 'learn', backgroundModelMode: 'follow_bot' })
   const shared = db.create({ scope: 'room', scopeId: room.id, type: 'decision', content: '构建脚本用 npm 运行' })
   const update = content => JSON.stringify({ suggestions: [{ action: 'update', targetMemoryId: shared.id, scope: 'room', type: 'decision', content, importance: 4 }] })
   model.reply = update('构建脚本用 pnpm 运行')
-  assert.equal(await say('以后构建脚本改用 pnpm 运行，记住这个决定', alpha), 1)
+  assert.equal(await say('以后构建脚本改用 pnpm 运行，记住这个决定', alpha, { force: true }), 1)
   const [pending] = db.list({ status: 'pending' })
   assert.deepEqual([pending.suggestedAction, pending.projectId, pending.targetMemoryId], ['add', alpha.projectId, undefined])
   db.confirmPending(pending.id, { action: 'approve' })
   assert.equal(db.get(shared.id).content, '构建脚本用 npm 运行')
   // The user can still decide that it counts for the whole room.
   model.reply = update('构建脚本用 bun 运行')
-  await say('以后构建脚本改用 bun 运行，记住这个决定', beta)
+  await say('以后构建脚本改用 bun 运行，记住这个决定', beta, { force: true })
   const [other] = db.list({ status: 'pending' })
   assert.equal(other.projectId, beta.projectId)
   assert.equal(db.confirmPending(other.id, { action: 'approve', projectId: null }).applied.projectId, undefined)
