@@ -1,5 +1,5 @@
 import { ROLE_DESIGN } from '@cete/contracts/roles.ts'
-import { DEFAULT_ROOM_MODE, isRoomMode, type TeamDraft } from '@cete/contracts/types.ts'
+import type { TeamDraft } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
@@ -25,7 +25,7 @@ export async function draftTeam(
     const output = await chatRunner.run(route, [
       'Draft a Cete role or project channel in the language of the user. Output only a JSON object.',
       'Schema: { "name": string, "description": string, "roles": [{ "name": string, "description": string, "mode": "chat" or "agent", "systemPrompt": string }] }.',
-      singleRole ? 'Return exactly one role and an empty team name.' : 'Return 2 to 8 distinct roles and a project name. Include roomMode (coordinator with the lead first, relay for flexible turns, roundtable for debate, once for one turn each) and channelMemory for shared project goals and constraints.',
+      singleRole ? 'Return exactly one role and an empty team name.' : 'Return 2 to 8 distinct roles and a project name. Include channelMemory for shared project goals and constraints.',
       ROLE_DESIGN,
       'Use the user’s requested language and names. For Chinese defaults use short names such as 开发鱼. Keep each prompt under 160 words. Avoid duplicate names.',
       'Use agent only for jobs that need files or native tools. Never include credentials, a custom endpoint, or file locations.',
@@ -44,9 +44,8 @@ export async function draftTeam(
       })
       const name = singleRole ? '' : String(draft.name ?? '').trim().slice(0, 80)
       if (!singleRole && !name) throw new Error()
-      const roomMode = isRoomMode(draft.roomMode) ? draft.roomMode : DEFAULT_ROOM_MODE
       return { name, description: String(draft.description ?? '').slice(0, 200), roles,
-        ...(!singleRole ? { roomMode, channelMemory: String(draft.channelMemory ?? '').trim().slice(0, 8000) } : {}) }
+        ...(!singleRole ? { channelMemory: String(draft.channelMemory ?? '').trim().slice(0, 8000) } : {}) }
     } catch {
       throw new CeteError('The model did not return a usable team draft. Try a shorter description.', 'CETE_RUN_FAILED')
     }

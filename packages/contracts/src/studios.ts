@@ -71,7 +71,6 @@ export function studioDraft(template: StudioKind, language: Language, report?: {
   return {
     name: report?.name ?? spec.name,
     description: spec.description,
-    ...(!report && { roomMode: 'coordinator' as const }),
     roles: spec.roles.map(([role, description], index) => {
       const [title, responsibility] = studioCatalog[template].en.roles[index]!
       return {

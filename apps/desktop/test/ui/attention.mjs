@@ -11,7 +11,7 @@ const bot = (id, name, extra = {}) => ({
 })
 const bots = [
   bot('bot-idle', 'Idle'), bot('bot-working', 'Working'), bot('bot-waiting', 'Waiting'), bot('bot-failed', 'Failed'),
-  bot('room-crew', 'Crew', { kind: 'room', mode: 'chat', memberIds: ['bot-idle', 'bot-working', 'bot-waiting'], roomMode: 'relay' }),
+  bot('room-crew', 'Crew', { kind: 'room', mode: 'chat', memberIds: ['bot-idle', 'bot-working', 'bot-waiting'] }),
 ]
 const failures = ['HTTP 401 Unauthorized', 'HTTP 429 Too Many Requests', 'terminated', '模型没有返回文本。', '请求超时，请重试。']
 const message = (id, extra) => ({ seq: extra.seq, id, timestampMs: now, ...extra })

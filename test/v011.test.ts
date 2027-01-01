@@ -33,7 +33,7 @@ test('a previewed team writes all roles together and a conflicting name writes n
   const { store } = fixture(t)
   const draft = {
     name: 'Release team', description: 'Weekly project team',
-    roomMode: 'coordinator' as const, channelMemory: 'Keep the release reproducible.',
+    channelMemory: 'Keep the release reproducible.',
     roles: [
       { name: 'RD fixture', mode: 'agent' as const, description: 'Writes the module', systemPrompt: 'Verify changes.' },
       { name: 'QA fixture', mode: 'agent' as const, description: 'Checks the module', systemPrompt: 'Independently verify.' },
@@ -42,7 +42,7 @@ test('a previewed team writes all roles together and a conflicting name writes n
   const saved = store.saveTeamDraft(draft)
   assert.deepEqual(saved[2]?.memberIds, [saved[0]?.id, saved[1]?.id])
   assert.equal(saved[2]?.channelMemory, draft.channelMemory)
-  assert.equal(saved[2]?.roomMode, 'coordinator')
+  assert.ok(!('roomMode' in saved[2]!))
   assert.ok(saved.slice(0, 2).every(role => !role.channelMemory && !role.systemPrompt.includes('release reproducible')))
   const number = store.listBots().length
   assert.throws(() => store.saveTeamDraft({
@@ -360,7 +360,6 @@ test('channelMemory and roleMemory inject into DM and project channel turns, and
       name: '示例项目频道',
       kind: 'room',
       mode: 'chat',
-      roomMode: 'once',
       memberIds: [bot.id],
       channelMemory: '本项目目标：交付清爽的频道体验',
     })
@@ -371,7 +370,7 @@ test('channelMemory and roleMemory inject into DM and project channel turns, and
     assert.doesNotMatch(seenSystems[0] ?? '', /交付清爽的频道体验/)
 
     // Project channel turn receives BOTH roleMemory and channelMemory
-    await runtime.ask({ botIdOrName: room.id, text: '同步一下进展' })
+    await runtime.ask({ botIdOrName: room.id, text: '@记忆测试角色 同步一下进展' })
     assert.match(seenSystems[1] ?? '', /回答务必使用中文要点/)
     assert.match(seenSystems[1] ?? '', /交付清爽的频道体验/)
 

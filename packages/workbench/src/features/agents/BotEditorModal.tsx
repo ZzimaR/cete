@@ -3,13 +3,12 @@ import { nearestEffort } from '@cete/contracts/reasoning.ts'
 import { ModelLevel } from '../models/ModelBrowser.tsx'
 import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ProviderMark } from '../models/ProviderMark.tsx'
-import { ROOM_MODE_META, ROOM_MODE_ORDER } from '../teams/roomModes.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { DEFAULT_ROOM_MODE, type AgentPermissionPreset, type AvailableModelInfo, type ModelSelection, type PublicBotRecord,
-  type RoomMode, type SkillBinding, type SkillLoadMode, type SkillRecord } from '@cete/contracts/types.ts'
+import type { AgentPermissionPreset, AvailableModelInfo, ModelSelection, PublicBotRecord,
+  SkillBinding, SkillLoadMode, SkillRecord } from '@cete/contracts/types.ts'
 import type { BotSavePayload } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { AvatarFields, useAvatarDraft } from './AvatarFields.tsx'
@@ -215,7 +214,6 @@ export function BotEditorModal({
   const [roleMemoryEnabled, setRoleMemoryEnabled] = useState<boolean>(Boolean(initial?.roleMemory?.enabled))
   const [roleMemoryContent, setRoleMemoryContent] = useState<string>(initial?.roleMemory?.content ?? '')
   const [useRoleMemory, setUseRoleMemory] = useState<boolean>(initial?.useRoleMemory !== false)
-  const [roomMode, setRoomMode] = useState<RoomMode>(initial?.roomMode ?? DEFAULT_ROOM_MODE)
   const [maxTurns, setMaxTurns] = useState<number>(initial?.maxTurns ?? roomTurns.default)
   const [saving, setSaving] = useState(false)
   const [saveState, setSaveState] = useState<boolean | 'saving'>()
@@ -228,7 +226,7 @@ export function BotEditorModal({
   const fingerprint = JSON.stringify([
     name, description, mode, permission, avatarDraft.editedPreset, avatarEmoji, systemPrompt,
     channelMemory, cwd, extraCwds, writeCwds, timeoutSecText, modelDraft.editedValues, memberIds, memberModels, skillBindings, deniedTools, roleMemoryEnabled,
-    roleMemoryContent, useRoleMemory, roomMode, maxTurns,
+    roleMemoryContent, useRoleMemory, maxTurns,
   ])
   const opened = useRef(fingerprint)
   const changed = fingerprint !== opened.current
@@ -299,7 +297,6 @@ export function BotEditorModal({
         } : {
           memberIds,
           memberModels: Object.fromEntries(Object.entries(memberModels).filter(([id]) => memberIds.includes(id))),
-          roomMode,
           maxTurns: withinLimits(maxTurns, roomTurns),
           ...(changeDefaults ? mergedFolders : {}),
           channelMemory: channelMemory.trim(),
@@ -620,14 +617,13 @@ export function BotEditorModal({
               </details>
               <div className="cete_field">
                 <span className="cete_label">{t("Member models")}</span>
-                <div className="cete_hint">{t("Model and reasoning effort apply only in this room. Members speak in the order you add them.")}</div>
-                {memberIds.map((id, order) => {
+                <div className="cete_hint">{t("Model and reasoning effort apply only in this room.")}</div>
+                {memberIds.map(id => {
                   const bot = soloBots.find(item => item.id === id)
                   if (!bot) return null
                   const route = memberModels[id]
                   const label = displayRosterName(bot)
                   return <div key={id} className="cete_room_member">
-                    <span className="cete_hint" title={t("Speaking order: {order}", { order: order + 1 })}>{order + 1}</span>
                     <BotAvatar preset={bot.avatarPreset} seed={id} color={bot.avatarColor} letter={bot.avatarEmoji ? t(bot.avatarEmoji) : label.slice(0, 1)} size={26} />
                     <span className="cete_room_member_name" title={label}>{label}</span>
                     <div className="cete_member_controls">
@@ -665,28 +661,19 @@ export function BotEditorModal({
               </div>
 
               <details className="cete_agreement">
-                <summary>{t("Advanced")}{roomMode !== DEFAULT_ROOM_MODE && <span>{ROOM_MODE_META[roomMode].label}</span>}</summary>
-                <div className="cete_field">
-                  <span className="cete_label">{t("Collaboration mode")}</span>
-                  <Tabs kind="choice" fill className="cete_segment_4" label={t("Collaboration mode")} value={roomMode} onChange={setRoomMode}
-                    items={ROOM_MODE_ORDER.map(id => ({ id, icon: ROOM_MODE_META[id].icon, label: ROOM_MODE_META[id].short }))} />
-                  <span className="cete_hint">{ROOM_MODE_META[roomMode]?.editorHint ?? ROOM_MODE_META.once.editorHint}</span>
-                </div>
-
+                <summary>{t("Advanced")}</summary>
                 <div className="cete_field_grid">
-                  {roomMode !== 'once' ? (
-                    <label className="cete_field">
-                      <span className="cete_label">{t("Max turns (1–16)")}</span>
-                      <input
-                        className="cete_input"
-                        type="number"
-                        min={roomTurns.min}
-                        max={roomTurns.max}
-                        value={maxTurns}
-                        onChange={e => setMaxTurns(withinLimits(e.target.value, { ...roomTurns, default: roomTurns.min }))}
-                      />
-                    </label>
-                  ) : null}
+                  <label className="cete_field">
+                    <span className="cete_label">{t("Max turns (1–16)")}</span>
+                    <input
+                      className="cete_input"
+                      type="number"
+                      min={roomTurns.min}
+                      max={roomTurns.max}
+                      value={maxTurns}
+                      onChange={e => setMaxTurns(withinLimits(e.target.value, { ...roomTurns, default: roomTurns.min }))}
+                    />
+                  </label>
                   <label className="cete_field">
                     <span className="cete_label">{t("Stop after no progress (seconds, 10–1800)")}</span>
                     <input

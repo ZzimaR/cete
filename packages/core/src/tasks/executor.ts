@@ -77,7 +77,7 @@ export interface CollaborationContext {
   /** Reachable peer bots (room members in a Room, or other workspace bots in 1:1 DM). */
   peers: BotRecord[]
   dmBudget: { remaining: number }
-  /** When true (relay or coordinator with sufficient turns), speaker may call `cete_handoff` to explicitly pass the public floor. */
+  /** When true, the speaker may call `cete_handoff` to explicitly pass the public floor. */
   allowHandoff?: boolean
   /** Populated during a speaker turn if the bot explicitly invokes `cete_handoff`. */
   handoffTargets?: BotRecord[]

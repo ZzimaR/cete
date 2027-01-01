@@ -23,7 +23,7 @@ For new room review assignments, expand **Original request** in **View review hi
 
 Select **Try an example** to fill an editable draft with two room members. You decide when to send it.
 
-The **collaboration mode** at the top of the room controls who replies and how members collaborate. Send normally to use that setting. For a single message, open **This message** in the composer. Choose **Parallel** to start mentioned members together or **Sequence** to start each member after the preceding member succeeds. For sequential work, put the mentions first, e.g. `@Dev @QA Fix and verify the login flow`. **Coordinator for this message** asks the first member to coordinate and summarize. Click the tag to cancel the override. It also clears after submission.
+In a room, send a message for Cete to choose who replies. To start background work, open **Message tools → This message**. Choose **Parallel** to start the named members together or **Sequence** to start each member after the previous one succeeds. Put their names first, as in `@Dev @QA Fix and verify the login flow`. Click the arrangement to cancel it. It clears after sending.
 
 ## Answer a background task
 

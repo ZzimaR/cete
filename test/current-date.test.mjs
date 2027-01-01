@@ -42,7 +42,7 @@ test('Room members and consulted teammates get the date once', async t => {
     !request.messages.some(m => m.role === 'tool')
       ? { name: 'cete_dm', arguments: JSON.stringify({ bot: 'Ben', message: '明天开放吗？' }) } : undefined)
   const ann = add('Ann'), ben = add('Ben')
-  const room = store.saveBot({ kind: 'room', name: 'Team', memberIds: [ann.id, ben.id], roomMode: 'once' })
+  const room = store.saveBot({ kind: 'room', name: 'Team', memberIds: [ann.id, ben.id] })
   await runtime.ask({ botIdOrName: ann.id, text: '帮我问问 Ben' })
   assert.ok(systems.some(s => s.includes('[Private Teammate DM Context]')))
   await runtime.ask({ botIdOrName: room.id, text: '@Ann @Ben 明天有什么安排？' })

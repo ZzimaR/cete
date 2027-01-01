@@ -19,7 +19,7 @@ test('studio teams use normal project access and only guided reports follow stag
       assert.deepEqual(team.roles.map(r => r.avatarPreset), studioAvatars[kind])
       assert.equal(new Set(studioAvatars[kind]).size, spec.roles.length)
       assert.ok(studioAvatars[kind].every(id => Object.hasOwn(SEA_CREATURE_PRESETS, id)))
-      assert.equal(team.roomMode, 'coordinator')
+      assert.ok(!('roomMode' in team))
       assert.deepEqual(team.roles.map(r => [r.name, r.description]), spec.roles)
       for (const [i, role] of team.roles.entries()) {
         assert.equal(role.mode, 'agent')

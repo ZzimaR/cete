@@ -170,7 +170,7 @@ test('Auto room members can read references and edit writable roots without appr
   ] })
   writeFileSync(join(other, 'notes.md'), 'ref')
   writeFileSync(join(other, '.env'), 'private')
-  const room = f.store.saveBot({ name: 'Team', kind: 'room', memberIds: [f.bot.id], roomMode: 'once' })
+  const room = f.store.saveBot({ name: 'Team', kind: 'room', memberIds: [f.bot.id] })
   const session = f.store.createSession(room.id, { title: 'Task', workspace: { cwd: f.cwd, extraCwds: [other], writeCwds: [f.cwd] },
     memberPermissions: { [f.bot.id]: 'auto' } })
   const run = () => f.runtime.ask({ botIdOrName: room.id, sessionId: session.id, text: '@Worker Check' })

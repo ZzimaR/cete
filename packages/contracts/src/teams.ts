@@ -1,6 +1,5 @@
 import type { ROLE_TEMPLATES } from './roles.ts'
 import type { StudioKind } from './studios.ts'
-import type { RoomMode } from './types.ts'
 
 export type RoleId = typeof ROLE_TEMPLATES[number]['id']
 export const categories = [
@@ -21,7 +20,7 @@ type TeamText = { title: string; goal: string; agreement: string; example?: stri
 export const teams = [
   {
     id: 'software-delivery', category: 'engineering', icon: 'layers',
-    ids: ['coordinator', 'tester', 'developer', 'reviewer'], mode: 'coordinator',
+    ids: ['coordinator', 'tester', 'developer', 'reviewer'],
     roleModes: { coordinator: 'agent' },
     title: '软件开发组',
     goal: '开发功能、修复缺陷、测试与审查',
@@ -34,7 +33,7 @@ export const teams = [
   },
   {
     id: 'product-design', category: 'product', icon: 'layers',
-    ids: ['product', 'ux', 'reviewer'], mode: 'coordinator',
+    ids: ['product', 'ux', 'reviewer'],
     title: '产品设计组',
     goal: '评审需求、设计交互和验收标准',
     agreement: '产品负责人确定用户价值、范围和优先级。设计师梳理界面状态与交互。复核者检查主路径、失败路径和实现风险，列出需要验证的假设。交付需求稿和可验证的验收样例。',
@@ -46,7 +45,7 @@ export const teams = [
   },
   {
     id: 'editorial', category: 'writing', icon: 'edit',
-    ids: ['editor', 'docs', 'tester', 'reviewer'], mode: 'relay',
+    ids: ['editor', 'docs', 'tester', 'reviewer'],
     title: '写作与文档组',
     goal: '写文章、校对文稿、验证操作指南',
     agreement: '编辑负责文章结构、事实核对与出处，文档作者负责技术指南。仅在需要验证步骤时由测试人员在授权环境逐步验证。复核人站在读者角度检查遗漏，标明未核实的内容。',
@@ -58,7 +57,7 @@ export const teams = [
   },
   {
     id: 'video-production', category: 'video', icon: 'layers',
-    ids: ['video-script', 'researcher', 'video-editor'], mode: 'coordinator',
+    ids: ['video-script', 'researcher', 'video-editor'],
     title: '视频创作组',
     goal: '写脚本、规划分镜、整理访谈剪辑单',
     agreement: '编导根据任务规划脚本和分镜或整理现有访谈。调研员核对事实和引语。剪辑师按目标时长安排片段、字幕、转场和补拍清单。没有时间码时按段落定位，不虚构时间或渲染结果。',
@@ -70,7 +69,7 @@ export const teams = [
   },
   {
     id: 'daily-plan', category: 'daily', icon: 'clock',
-    ids: ['daily-qa', 'daily-planner'], mode: 'relay',
+    ids: ['daily-qa', 'daily-planner'],
     title: '生活规划组',
     goal: '日常答疑、比较方案、规划出行',
     agreement: '问答助手解释问题，比较选项并指出需要查证的时效信息。需要安排日程时，计划助手按时间、地点和预算规划行程和备选方案。不代替用户预约、下单或修改日历。',
@@ -82,7 +81,7 @@ export const teams = [
   },
   {
     id: 'logic-challenge', category: 'daily', icon: 'brain',
-    ids: ['daily-qa', 'researcher', 'editor'], mode: 'once',
+    ids: ['daily-qa', 'researcher', 'editor'],
     title: '推理挑战组',
     goal: '提出假设、寻找反例、检验推理',
     agreement: '先提出假设，再找反例，最后独立裁定。只用给出的条件，分清已知事实和额外假设。每人只做自己的部分，简短作答。',
@@ -125,7 +124,6 @@ export const teams = [
   category: CategoryId
   icon: string
   ids: readonly RoleId[]
-  mode: RoomMode
   en: TeamText
   briefs?: TeamBriefs
   roleModes?: Partial<Record<RoleId, 'agent' | 'chat'>>

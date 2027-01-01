@@ -8,7 +8,7 @@ Where agents work, what they can change and how to undo it.
 
 ## Rooms, projects and sessions
 
-- A **room** decides who does the work. Its members, collaboration mode and room agreement apply to all its projects.
+- A **room** decides who does the work. Its members and room agreement apply to all its projects.
 - A **project** is a folder with its own conventions and the decisions that only matter there. One room can work on several projects, and several rooms or agents can share a project.
 - A **session** is one conversation in a project. Sessions without a folder use the directory managed by Cete.
 

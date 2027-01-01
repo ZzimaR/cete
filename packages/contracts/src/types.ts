@@ -4,14 +4,6 @@ export type BotKind = 'bot' | 'room'
 
 export type BotMode = 'chat' | 'agent'
 
-export const ROOM_MODES = ['once', 'relay', 'roundtable', 'coordinator'] as const
-export type RoomMode = typeof ROOM_MODES[number]
-export const DEFAULT_ROOM_MODE = 'relay' satisfies RoomMode
-
-export function isRoomMode(value: unknown): value is RoomMode {
-  return ROOM_MODES.some(mode => mode === value)
-}
-
 export type ModelSource = 'dsh' | 'custom'
 
 export interface RoleMemoryConfig {
@@ -247,8 +239,6 @@ export interface BotRecord {
   channelMemory?: string
   /** Whether a room injects member bots' role memory (rooms only, default true). */
   useRoleMemory?: boolean
-  /** Room collaboration mode when kind === 'room' (default: 'relay'). */
-  roomMode?: RoomMode
   /** Maximum bot replies per user prompt in a room (default: 8, range 1..16). */
   maxTurns?: number
   /** Primary working directory for mode === 'agent' bots, or explicit shared working directory for kind === 'room' (overrides member bot cwd; empty falls back to managed Cete workspace dir). Not a security sandbox. */
@@ -393,7 +383,7 @@ export interface MessageRecord extends QuotedMessage {
   replyToBotName?: string
   /** Teammates explicitly @mentioned in this message. */
   mentionedBotNames?: string[]
-  /** Discussion round index (1-based) in room relay/roundtable runs. */
+  /** Handoff depth in a room, starting at 1. */
   round?: number
   /** Set when several members answered at the same time. */
   together?: ReplyGroup
@@ -640,7 +630,6 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
   | { type: 'model-retry'; runId: string; botId: string; notice: RetryNotice; discarded: DiscardedOutput }
   | { type: 'text-delta'; runId: string; botId: string; delta: string }
   | { type: 'bot-done'; runId: string; botId: string; message: MessageRecord; replacesMessageId?: string }
-  | { type: 'bot-pass'; runId: string; botId: string; botName: string; round?: number; replacesMessageId?: string }
   | { type: 'bot-error'; runId: string; botId: string; error: string; message?: MessageRecord; replacesMessageId?: string }
   | { type: 'run-done'; runId: string; replies: MessageRecord[] }
   | { type: 'run-error'; runId: string; error: string }
@@ -686,7 +675,6 @@ export interface HistorySearchHit {
 }
 
 export interface TeamDraft {
-  roomMode?: RoomMode
   channelMemory?: string
   name: string
   description: string
@@ -889,7 +877,8 @@ export interface InboxItemRecord {
   createdAtMs: number
 }
 
-export type DispatchMode = 'chat' | 'parallel' | 'review' | 'sequence' | 'coordinator'
+export const DISPATCH_MODES = ['chat', 'parallel', 'review', 'sequence'] as const
+export type DispatchMode = typeof DISPATCH_MODES[number]
 
 export interface OutgoingMessage extends QuotedMessage {
   sessionId?: string

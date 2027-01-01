@@ -98,13 +98,18 @@ try {
         memberIds.push(await add({ name, kind: 'bot', mode: 'agent', permissionPreset: i ? 'read-only' : 'auto',
           modelConfig: { source: 'dsh', provider, model: models[0] } }))
       }
-      await add({ name: 'Invoice team', kind: 'room', memberIds, roomMode: 'relay', cwd, workspaceWriteCwds: [cwd] })
+      await add({ name: 'Invoice team', kind: 'room', memberIds, cwd, workspaceWriteCwds: [cwd] })
     }, { cwd, provider, models })
     await page.reload()
     await page.locator('.cete_item').filter({ hasText: 'Invoice team' }).first().click()
     const settings = page.getByRole('button', { name: 'Room panel', exact: true })
     await settings.click()
     const editor = page.locator('#cete-editor')
+    const advanced = editor.getByText('Advanced', { exact: true })
+    await advanced.click()
+    const limit = editor.getByRole('spinbutton', { name: /Max turns/ })
+    await limit.fill('6')
+    await advanced.click()
     const picker = editor.getByRole('button', { name: 'Model for Reviewer' })
     const dial = page.locator('.cete_effort_menu:popover-open')
     const level = name => editor.getByRole('button', { name: new RegExp('Reasoning effort of ' + name + ':') })
@@ -132,9 +137,12 @@ try {
     await dial.getByRole('button', { name: 'Max', exact: true }).click()
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
+    const room = bots.find(bot => bot.name === 'Invoice team')
+    assert.equal(room.maxTurns, 6)
+    assert.ok(!('roomMode' in room))
     const reviewer = bots.find(bot => bot.name === 'Reviewer')
     assert.equal(reviewer.modelConfig.model, models[0])
-    assert.deepEqual(bots.find(bot => bot.name === 'Invoice team').memberModels, {
+    assert.deepEqual(room.memberModels, {
       [bots.find(bot => bot.name === 'Coder').id]: { reasoningEffort: 'low' },
       [reviewer.id]: { provider, model: models[1], reasoningEffort: 'max' },
     })

@@ -1,7 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { BUTLER_ID, butlerProfile, BUTLER_NAME, BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { DEFAULT_ROOM_MODE, type PublicBotRecord, type TeamDraft } from '@cete/contracts/types.ts'
+import type { PublicBotRecord, TeamDraft } from '@cete/contracts/types.ts'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { useShellDialog } from '../../components/ui/useShellDialog.ts'
@@ -137,7 +137,7 @@ export function ButlerWizard({ initialMode, disconnected, botStateFor, onOpenAge
     setRenamed(name !== next.name || roles.some((r, i) => r.name !== next.roles[i]?.name))
     setError('')
     setIndex(single ? 0 : -1)
-    const shown: TeamDraft = { ...next, name, roles, ...(!single && { roomMode: DEFAULT_ROOM_MODE }) }
+    const shown: TeamDraft = { ...next, name, roles }
     setAdjust(generated || reuse)
     setPristine(generated ? undefined : JSON.stringify(shown))
     setDraft(shown)

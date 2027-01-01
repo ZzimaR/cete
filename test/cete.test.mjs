@@ -73,8 +73,8 @@ test('An agent permission is checked when saved and handed to each new session',
   store.saveBot({ id: bot.id, name: bot.name, description: 'updated' })
   assert.equal(new CeteStore(dir, { seedDefaults: false }).requireBot(bot.id).permissionPreset, 'read-only')
   const writer = store.saveBot({ name: 'Writer', mode: 'agent', permissionPreset: 'workspace-write' })
-  const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: [bot.id, writer.id], roomMode: 'once' })
-  await runtime.ask({ botIdOrName: room.id, text: 'Use your own settings' })
+  const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: [bot.id, writer.id] })
+  await runtime.ask({ botIdOrName: room.id, text: '@Reader @Writer Use your own settings', replyOrder: 'in-order' })
   assert.deepEqual(started.map(s => s.permission), ['read-only', 'workspace-write'])
   assert.notEqual(started[0].id, started[1].id)
   for (const permissionPreset of ['danger-full-access', 'auto', null]) {
@@ -366,7 +366,7 @@ test('Only explicit mentions in prose identify members, in order and without dup
   assert.deepEqual(extractExplicitRoomMentions('@Dev Ops go', members, 'Dev Ops'), [])
 })
 
-test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm with cycle guard', async t => {
+test('Room routing, maxTurns cap, and Agent cete_dm with cycle guard', async t => {
   const dir = testTempDir(t, 'dsh-cete-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const botA = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat', description: '架构师', systemPrompt: 'You are Alpha.' })
@@ -384,7 +384,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     ['Beta'],
   )
 
-  // 2. Relay mode: prose @Beta mentions do NOT trigger ping-pong loops; Semantic Router picks natural-language targets
+  // 2. Prose @Beta mentions do NOT trigger ping-pong loops; Semantic Router picks natural-language targets
   let turnCount = 0
   const systemsSeen = []
   const offeredTools = []
@@ -419,7 +419,6 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     name: 'Relay Room',
     kind: 'room',
     memberIds: [botA.id, botB.id],
-    roomMode: 'relay',
     maxTurns: 3,
   })
 
@@ -429,7 +428,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     text: '@Alpha 开始讨论',
     onEvent: ev => events.push(ev),
   })
-  assert.equal(relayRes.replies.length, 1, 'prose @Beta mention in relay mode must NOT trigger ping-pong loop')
+  assert.equal(relayRes.replies.length, 1, 'prose @Beta mention in a reply must NOT trigger ping-pong loop')
   assert.equal(relayRes.replies[0].senderName, 'Alpha')
   assert.equal(relayRes.replies[0].mentionedBotNames, undefined, 'casual prose mention should not set delegation mentionedBotNames')
   assert.ok(events.some(e => e.type === 'queue-update'), 'should emit queue-update events')
@@ -493,7 +492,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   for (const tools of offeredTools.slice(-2)) {
     assert.ok(!tools.includes('cete_dm') && !tools.includes('cete_handoff'))
   }
-  const soloRoom = store.saveBot({ name: 'Solo', kind: 'room', memberIds: [botA.id], roomMode: 'relay' })
+  const soloRoom = store.saveBot({ name: 'Solo', kind: 'room', memberIds: [botA.id] })
   await relayRuntime.ask({ botIdOrName: soloRoom.id, text: '@Alpha 讲个故事' })
   assert.ok(!offeredTools.at(-1).includes('cete_handoff'))
   decision = '{"speakers":[]}'
@@ -574,32 +573,7 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
   // Verify Beta's standalone persisted history was NOT polluted by Alpha's 1:1 cete_dm
   assert.equal(store.getMessages(botB.id, { limit: 10 }).length, 0, '1:1 workspace cete_dm must not mutate target bot standalone history')
 
-  // 3. Roundtable mode with [PASS] early termination
-  let rtStep = 0
-  const rtCtx = createMockCtx({
-    llm: {
-      listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
-      listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
-      async *stream() {
-        rtStep += 1
-        const text = rtStep <= 2 ? `Round 1 point ${rtStep}` : '[PASS]'
-        yield { type: 'text-delta', index: 0, text }
-        yield { type: 'finish', reason: { kind: 'stop' } }
-      },
-    },
-  })
-  const rtRuntime = trackDisposable(t, new CeteRuntime(rtCtx, store))
-  const rtRoom = store.saveBot({
-    name: 'Roundtable Room',
-    kind: 'room',
-    memberIds: [botA.id, botB.id],
-    roomMode: 'roundtable',
-    maxTurns: 6,
-  })
-  const rtRes = await rtRuntime.ask({ botIdOrName: rtRoom.id, text: '讨论架构' })
-  assert.equal(rtRes.replies.length, 2, 'roundtable should stop cleanly after all members [PASS]')
-
-  // 4. Agent mode receives roomHint + scoped cete_dm tool with cycle/self/room guards
+  // 3. Agent mode receives roomHint + scoped cete_dm tool with cycle/self/room guards
   let capturedSystem = ''
   let registeredDmTool = null
   const dmCtx = createMockCtx({
@@ -639,7 +613,6 @@ test('Room @relay handoff, maxTurns cap, roundtable [PASS], and Agent cete_dm wi
     name: 'Agent Room',
     kind: 'room',
     memberIds: [botAgent.id, botA.id],
-    roomMode: 'relay',
   })
   await dmRuntime.ask({ botIdOrName: agentRoom.id, text: '@Worker 请先私下问下 Alpha' })
   assert.match(capturedSystem, /\[Room Context\]/, 'Agent mode in a room must receive roomHint')
@@ -952,13 +925,12 @@ test('room author attribution preserves peer authors and original user task acro
     name: 'Attribution Room',
     kind: 'room',
     memberIds: [botAlpha.id, botBeta.id, botWorker.id],
-    roomMode: 'once',
   })
 
   // Seed an older bot message without senderId to ensure it is NOT mislabeled as self
   store.appendMessage(room.id, { role: 'bot', senderName: 'LegacyPeer', text: 'old note', status: 'done' })
 
-  await runtime.ask({ botIdOrName: room.id, text: 'Audit the payment flow' })
+  await runtime.ask({ botIdOrName: room.id, text: '@Alpha @Beta @Worker Audit the payment flow', replyOrder: 'in-order' })
 
   // Beta (2nd chat speaker) must NOT see Alpha or LegacyPeer as assistant/self, and must see original user task
   const betaMsgs = chatRequests[1]
@@ -966,24 +938,24 @@ test('room author attribution preserves peer authors and original user task acro
   const betaJoined = betaMsgs.map(m => m.content.map(b => b.text).join('')).join('\n')
   assert.match(betaJoined, /\[Teammate LegacyPeer\]: old note/)
   assert.match(betaJoined, /\[Teammate Alpha\]: Alpha initial analysis/)
-  assert.match(betaJoined, /Original user request:\nAudit the payment flow/)
+  assert.match(betaJoined, /Original user request:\n@Alpha @Beta @Worker Audit the payment flow/)
 
   // Worker (3rd agent speaker) must see Original user request AND attributed peer replies
   assert.equal(agentPrompts.length, 1)
-  assert.match(agentPrompts[0], /Original user request:\nAudit the payment flow/)
+  assert.match(agentPrompts[0], /Original user request:\n@Alpha @Beta @Worker Audit the payment flow/)
   assert.match(agentPrompts[0], /\[Teammate Alpha\]: Alpha initial analysis/)
   assert.doesNotMatch(agentPrompts[0], /User: \[Alpha\]/)
 
   // One copy fits with the prior decision and both peers. Charging twice erases all three.
-  const task = 'CURRENT_TASK' + '文'.repeat(4200)
-  await runtime.ask({ botIdOrName: room.id, text: task })
+  const task = '@Alpha @Beta @Worker CURRENT_TASK' + '文'.repeat(4200)
+  await runtime.ask({ botIdOrName: room.id, text: task, replyOrder: 'in-order' })
   assert.equal(agentPrompts[1].split(task).length, 2)
   assert.match(agentPrompts[1], /LegacyPeer\]: old note/)
   assert.match(agentPrompts[1], /\[Teammate Alpha\]: Alpha initial analysis/)
   assert.match(agentPrompts[1], /\[Teammate Beta\]: Alpha initial analysis/)
 })
 
-test('route errors stay per-speaker in rooms, DM budget & depth are bounded, cancellation & roundtable [PASS] emit clean events', async t => {
+test('route errors stay per-speaker in rooms, DM budget & depth are bounded, cancellation emits clean events', async t => {
   const dir = testTempDir(t, 'dsh-cete-test-')
   const store = new CeteStore(dir, { seedDefaults: false })
   const brokenBot = store.saveBot({
@@ -997,7 +969,6 @@ test('route errors stay per-speaker in rooms, DM budget & depth are bounded, can
     name: 'Resilient Room',
     kind: 'room',
     memberIds: [brokenBot.id, healthyBot.id],
-    roomMode: 'once',
   })
 
   const ctx = createMockCtx()
@@ -1007,7 +978,7 @@ test('route errors stay per-speaker in rooms, DM budget & depth are bounded, can
   const roomEvents = []
   const res = await runtime.ask({
     botIdOrName: room.id,
-    text: 'check resilience',
+    text: '@Broken @Healthy check resilience',
     onEvent: ev => roomEvents.push(ev),
   })
   assert.equal(res.replies.length, 2)
@@ -1064,30 +1035,10 @@ test('route errors stay per-speaker in rooms, DM budget & depth are bounded, can
   assert.equal(lastHealthyMsg?.status, 'aborted')
   assert.equal(lastHealthyMsg?.text, 'Partial output')
 
-  // 4. Roundtable [PASS] emits bot-pass for live UI draft clearing
-  let step = 0
-  const passCtx = createMockCtx({
-    llm: {
-      listProviders: () => [{ id: 'mock-provider', name: 'Mock' }],
-      listModels: async () => [{ provider: 'mock-provider', id: 'mock-1', name: 'Mock 1' }],
-      async *stream() {
-        step += 1
-        yield { type: 'text-delta', index: 0, text: step === 1 ? 'Point 1' : '[PASS]' }
-        yield { type: 'finish', reason: { kind: 'stop' } }
-      },
-    },
-  })
-  const passRuntime = trackDisposable(t, new CeteRuntime(passCtx, store))
-  const bot2 = store.saveBot({ name: 'Peer2', kind: 'bot', mode: 'chat' })
-  const passRoom = store.saveBot({ name: 'PassRoom', kind: 'room', memberIds: [healthyBot.id, bot2.id], roomMode: 'roundtable', maxTurns: 6 })
-  const passEvents = []
-  await passRuntime.ask({ botIdOrName: passRoom.id, text: 'discuss', onEvent: ev => passEvents.push(ev) })
-  assert.ok(passEvents.some(e => e.type === 'bot-pass'), 'roundtable [PASS] must emit bot-pass event')
-
-  // 5. DM budget cap & recursion depth limit
+  // 4. DM budget cap & recursion depth limit
   const dmAgent1 = store.saveBot({ name: 'DmAgent1', kind: 'bot', mode: 'agent' })
   const dmAgent2 = store.saveBot({ name: 'DmAgent2', kind: 'bot', mode: 'agent' })
-  const dmRoom = store.saveBot({ name: 'DmRoom', kind: 'room', memberIds: [dmAgent1.id, dmAgent2.id], roomMode: 'once' })
+  const dmRoom = store.saveBot({ name: 'DmRoom', kind: 'room', memberIds: [dmAgent1.id, dmAgent2.id] })
   const registeredDmToolsByBot = new Map()
   const dmBudgetCtx = createMockCtx({
     agents: {
@@ -1124,7 +1075,7 @@ test('route errors stay per-speaker in rooms, DM budget & depth are bounded, can
     },
   })
   const dmBudgetRuntime = trackDisposable(t, new CeteRuntime(dmBudgetCtx, store))
-  await dmBudgetRuntime.ask({ botIdOrName: dmRoom.id, text: '@DmAgent1 start' })
+  await dmBudgetRuntime.ask({ botIdOrName: dmRoom.id, text: '@DmAgent1 consult DmAgent2' })
   const rootDmTool = [...registeredDmToolsByBot.values()][0]
   assert.ok(rootDmTool)
   const beforeCount = registeredDmToolsByBot.size
@@ -1559,7 +1510,7 @@ test('Butler creates a specialized team without transferring project context int
   assert.doesNotMatch(editor.systemPrompt + editor.description, /\p{Script=Han}/u)
   const members = [lead.id, dev.id, reviewer.id]
   await invoke({ action: 'create', kind: 'room', name: 'Migration review', memberIds: members,
-    roomMode: 'coordinator', channelMemory: 'Freeze schema at revision 41.' })
+    channelMemory: 'Freeze schema at revision 41.' })
   const room = store.requireBot('Migration review')
   assert.deepEqual(room.memberIds, members)
   assert.equal(room.channelMemory, 'Freeze schema at revision 41.')

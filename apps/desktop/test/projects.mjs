@@ -34,7 +34,7 @@ try {
     return '已更新 ' + String.fromCharCode(96) + 'src/demo.ts' + String.fromCharCode(96) + ' 和 [库存清单](src/items.csv)'
   })
   const role = store.saveBot({ name: 'Project tester', mode: 'agent' })
-  store.saveBot({ name: 'Project team', kind: 'room', roomMode: 'once', memberIds: [role.id] })
+  store.saveBot({ name: 'Project team', kind: 'room', memberIds: [role.id] })
   const session = store.createSession(role.id, { title: 'First project', project: { cwd: alpha, extraCwds: [shared] } })
   await runtime.ask({ botIdOrName: role.id, sessionId: session.id, text: 'Update the report' })
   store.configureSession(role.id, session.id, { permission: 'workspace-write' })

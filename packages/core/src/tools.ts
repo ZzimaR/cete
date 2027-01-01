@@ -3,7 +3,7 @@ import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns } from '@cete/contracts/settings.ts'
 import { defineTool } from './tools/index.ts'
 import { GROUP_AVATAR_PRESETS, LETTER_PRESET, SEA_CREATURE_PRESET_IDS } from '@cete/contracts/avatars.ts'
-import { ROOM_MODES, type BotKind, type BotMode, type RoomMode } from '@cete/contracts/types.ts'
+import type { BotKind, BotMode } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError } from './errors.ts'
 import type { Context } from './services.ts'
@@ -98,7 +98,6 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
       },
       memberIds: { type: 'array', items: { type: 'string' }, description: 'Member Bot IDs when kind is "room".' },
       skillIds: { type: 'array', items: { type: 'string' }, description: 'Opt-in private skill IDs from the Cete shared skill library (bots only).' },
-      roomMode: { type: 'string', enum: [...ROOM_MODES], description: 'Collaboration mode for a room: relay (default, smart routing + private cete_dm + explicit cete_handoff tool), coordinator (first member acts as Chief of Staff, delegates and synthesizes), roundtable (multi-round discussion), or once (single pass).' },
       maxTurns: { type: 'integer', description: `Maximum bot replies per prompt in a room (${roomTurns.min}..${roomTurns.max}, default ${roomTurns.default}).` },
       timeoutSec: { type: 'integer', description: 'Optional per-turn timeout override in seconds (10..1800, default inherits 300s).' },
     },
@@ -145,7 +144,6 @@ export function registerCeteTools(ctx: Context, runtime: CeteRuntime): Array<() 
         ...(args.avatarPreset !== undefined ? { avatarPreset: args.avatarPreset } : {}),
         ...(args.memberIds !== undefined ? { memberIds: args.memberIds } : {}),
         ...(args.skillIds !== undefined ? { skillIds: args.skillIds } : {}),
-        ...(args.roomMode !== undefined ? { roomMode: args.roomMode as RoomMode } : {}),
         ...(args.maxTurns !== undefined ? { maxTurns: args.maxTurns } : {}),
         ...(args.timeoutSec !== undefined ? { timeoutSec: args.timeoutSec } : {}),
       })

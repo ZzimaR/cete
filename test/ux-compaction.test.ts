@@ -69,42 +69,6 @@ test('a late model reply cannot succeed after the run is cancelled', async t => 
   }
 })
 
-test('three-member roundtable preserves independent votes and stops after verbatim repeats', async t => {
-  const store = new CeteStore(testTempDir(t, 'cete-rounds-'), { seedDefaults: false })
-  let calls = 0
-  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(() => {
-    calls++
-    return calls % 3 === 0 ? 'Capacity is 120.' : 'Budget is 6000.'
-  }) as never, store, { backgroundModelMode: 'off' }))
-  const memberIds = ['A', 'B', 'C'].map(name => store.saveBot({ name, kind: 'bot', mode: 'chat' }).id)
-  const room = store.saveBot({ name: 'Votes', kind: 'room', memberIds, roomMode: 'roundtable', maxTurns: 12 })
-  const result = await runtime.ask({ botIdOrName: room.id, text: 'Review' })
-  assert.deepEqual(result.replies.map(reply => reply.senderId), memberIds)
-  assert.equal(calls, 6)
-  assert.equal(store.getMessages(room.id).length, 4)
-})
-
-test('a roundtable retry that passes removes only the failed reply and reports its ID', async t => {
-  const store = new CeteStore(testTempDir(t, 'cete-pass-'), { seedDefaults: false })
-  const runtime = trackDisposable(t, new CeteRuntime(createMockCtx(() => '[PASS]') as never, store))
-  const bot = store.saveBot({ name: 'Peer', kind: 'bot', mode: 'chat' })
-  const room = store.saveBot({ name: 'Roundtable', kind: 'room', memberIds: [bot.id], roomMode: 'roundtable' })
-  const user = store.appendMessage(room.id, { role: 'user', text: 'Discuss', status: 'done' })
-  const failed = store.appendMessage(room.id, { role: 'bot', senderId: bot.id, text: '', status: 'error' })
-  const later = store.appendMessage(room.id, { role: 'user', text: 'Later', status: 'done' })
-  let replaced: string | undefined
-  const result = await runtime.ask({
-    botIdOrName: room.id, resumeFromMessageId: failed.id,
-    onEvent(event) {
-      if (event.type === 'bot-pass') replaced = event.replacesMessageId
-    },
-  })
-  assert.equal(replaced, failed.id)
-  assert.deepEqual(result.replies, [])
-  assert.deepEqual(store.getMessages(room.id), [user, later])
-  assert.equal(store.isConversationBusy(room.id), false)
-})
-
 test('a cancelled retry keeps the original reply until a replacement is committed', async t => {
   const dir = testTempDir(t, 'cete-ux-compaction-')
   const store = new CeteStore(dir, { seedDefaults: false })
@@ -309,7 +273,7 @@ test('breakpoint resume retries only the failed/aborted room speaker without wip
 
     const alpha = store.saveBot({ name: 'Alpha', kind: 'bot', mode: 'chat', systemPrompt: 'You are Alpha' })
     const beta = store.saveBot({ name: 'Beta', kind: 'bot', mode: 'chat', systemPrompt: 'You are Beta' })
-    const room = store.saveBot({ name: 'Review Room', kind: 'room', roomMode: 'once', memberIds: [alpha.id, beta.id] })
+    const room = store.saveBot({ name: 'Review Room', kind: 'room', memberIds: [alpha.id, beta.id] })
 
     const userMsg = store.appendMessage(room.id, { role: 'user', text: 'Plan the release', status: 'done' })
     const alphaMsg = store.appendMessage(room.id, {
@@ -536,12 +500,12 @@ test('a failed automatic checkpoint falls back once per room run and preserves t
   })
   const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
   const memberIds = ['One', 'Two', 'Three', 'Four', 'Five'].map(name => store.saveBot({ name, mode: 'chat' }).id)
-  const room = store.saveBot({ kind: 'room', name: 'Study', memberIds, roomMode: 'once' })
+  const room = store.saveBot({ kind: 'room', name: 'Study', memberIds })
   for (const text of ['old', 'BEGIN' + '🌊'.repeat(4000) + 'END', 'B', 'C', 'D']) {
     store.appendMessage(room.id, { role: 'user', status: 'done', text })
   }
   const checkpoint = store.saveCompaction(room.id, { summary: 'previous decision', upToSeq: 1, summarizedCount: 1, updatedAtMs: 1 })
-  await rt.ask({ botIdOrName: room.id, text: 'CURRENT_REQUEST' })
+  await rt.ask({ botIdOrName: room.id, text: '@One @Two @Three @Four @Five CURRENT_REQUEST', replyOrder: 'in-order' })
   assert.equal(attempts, 1)
   assert.equal(prompts.length, 5)
   assert.deepEqual(store.getCompaction(room.id), checkpoint)
@@ -641,9 +605,9 @@ test('room handoffs keep a large request and its attachment once even after the 
   const rt = trackDisposable(t, new CeteRuntime(ctx as never, store, { maxHistoryMessages: 4, memoryWritePolicy: 'manual' }))
   const memberIds = ['One', 'Two', 'Three', 'Four', 'Five'].map(name =>
     store.saveBot({ name, mode: 'chat', modelConfig: { source: 'dsh', maxTokens: 1024 } }).id)
-  const room = store.saveBot({ name: 'Study', kind: 'room', memberIds, roomMode: 'once' })
+  const room = store.saveBot({ name: 'Study', kind: 'room', memberIds })
   const file = store.saveAttachmentBuffer('note.txt', Buffer.from('FILE_RULE' + '文'.repeat(6300)), 20_000)
-  await rt.ask({ botIdOrName: room.id, text: 'CURRENT_TASK', attachmentIds: [file.id] })
+  await rt.ask({ botIdOrName: room.id, text: '@One @Two @Three @Four @Five CURRENT_TASK', replyOrder: 'in-order', attachmentIds: [file.id] })
   assert.equal(prompts.length, 5)
   for (const [i, prompt] of prompts.entries()) {
     assert.equal(prompt.split('CURRENT_TASK').length, 2)

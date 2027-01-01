@@ -18,8 +18,6 @@ export const tabStyles = `
 .cete_segment_opt:disabled { opacity: .45; cursor: not-allowed; }
 .cete_segment[data-fill] { display: flex; align-self: stretch; }
 .cete_segment[data-fill] .cete_segment_opt { flex: 1; padding-inline: 6px; }
-.cete_segment_4 { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 560px) { .cete_segment_4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cete_line_tabs { display: flex; flex-shrink: 0; align-items: center; gap: 6px; border-bottom: 1px solid var(--cete-line); overflow-x: auto; scrollbar-width: none; }
 .cete_line_tab {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border: 0; background: transparent;

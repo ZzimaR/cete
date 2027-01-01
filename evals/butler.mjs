@@ -34,7 +34,7 @@ try {
       assert.equal(draft.roles[0].mode, 'chat')
     } else {
       assert.equal(draft.name, '候鸟研究')
-      assert.equal(draft.roomMode, 'coordinator')
+      assert.ok(!('roomMode' in draft))
       assert.match(draft.channelMemory, /季度/)
       assert.match(draft.roles[0].systemPrompt, /统筹|协调|分派|派工|分配|分工/)
       assert.ok(draft.roles.some(r => r.mode === 'agent' && /复算/.test(r.systemPrompt)))
@@ -70,7 +70,7 @@ try {
   assert.equal(store.listBots().length, 0)
   await turn('按刚才的方案直接创建三名成员和群聊，使用托管目录，保存项目约定。')
   const room = store.requireBot('存储迁移')
-  assert.equal(room.roomMode, 'coordinator')
+  assert.ok(!('roomMode' in room))
   assert.equal(room.memberIds.length, 3)
   assert.match(room.channelMemory, /兼容/)
   const members = room.memberIds.map(id => store.requireBot(id))

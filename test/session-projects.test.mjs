@@ -98,7 +98,7 @@ test('A streaming room accepts access edits without releasing its run or changin
     await release.promise
     return 'finished'
   })
-  const room = store.saveBot({ name: 'Team', kind: 'room', roomMode: 'once', memberIds: [bot.id], cwd: a })
+  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [bot.id], cwd: a })
   const row = store.createSession(room.id, { title: 'Shared' })
   const grants = session => folderGrants(store, resolveWorkingDirectory(store, bot, room, session), bot, room, false, session)
   const initial = grants(row)
@@ -294,7 +294,7 @@ test('Interleaved updates are excluded from both direct and room receipts', asyn
   })
   const msg = await send()
   assert.equal(msg.changes, undefined)
-  const room = store.saveBot({ name: 'Group', kind: 'room', roomMode: 'once', memberIds: [bot.id] })
+  const room = store.saveBot({ name: 'Group', kind: 'room', memberIds: [bot.id] })
   const shared = store.createSession(room.id, { title: 'Test', project: { cwd: a } })
   assert.equal((await send(shared.id, room.id)).changes, undefined)
   assert.equal(readFileSync(join(a,'src/a.txt'), 'utf8'), 'second')

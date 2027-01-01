@@ -26,9 +26,9 @@ Build persistent AI agents with their own models, memory, skills, and permission
 </picture>
 
 **One room, many agents**<br>
-Agents can work in parallel, take turns or delegate through a coordinator. You can change the order for a single message before sending it.
+Describe the task and Cete picks who replies. Mention several members to hear independent views or ask one to build on another’s work.
 
-[Collaboration modes](docs/guide.en.md#collaboration-modes)
+[Smart collaboration](docs/guide.en.md#smart-collaboration)
 
 </td>
 <td width="50%" valign="top">
@@ -110,7 +110,7 @@ The first agent drafts the summary. The second reviews it read-only. Open the re
 
 Try the same survey in **Parallel** to compare two independent summaries, or choose **Sequence** to have an analyst check the numbers before a writer drafts the summary.
 
-[Collaboration modes](docs/guide.en.md#collaboration-modes) · [Assignment and review](docs/guide.en.md#assignment-and-review) · [Memory and sources](docs/guide.en.md#cete-coda)
+[Smart collaboration](docs/guide.en.md#smart-collaboration) · [Assignment and review](docs/guide.en.md#assignment-and-review) · [Memory and sources](docs/guide.en.md#cete-coda)
 
 Your model provider receives the context for each turn. Parallel replies, reviews and revisions can add usage. Check folder permissions before granting access and verify the actual files and test results before shipping.
 

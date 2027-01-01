@@ -20,7 +20,7 @@ import {
   type AgentPermissionPreset, type AttachmentRecord, type BotKind, type BotRecord, type BotTeamActivityItem,
   type CompactionSummary, type MessageRecord, type HistorySearchHit, type TeamDraft,
   type FailedConversation, type PublicBotRecord, type SkillRecord, type WorkspaceFilesSnapshot,
-  type WorkspaceDirStatus, type WorkspaceFileEntry, DEFAULT_ROOM_MODE, isAgentPermissionPreset,
+  type WorkspaceDirStatus, type WorkspaceFileEntry, isAgentPermissionPreset,
 } from '@cete/contracts/types.ts'
 import { CeteError } from './errors.ts'
 import { SEA_CREATURE_PRESETS } from '@cete/contracts/avatars.ts'
@@ -243,7 +243,10 @@ export class CeteStore {
 
   listBots(): BotRecord[] {
     const raw = readJsonFile<BotRecord[]>(this.botsFile, [])
-    return (Array.isArray(raw) ? raw : []).sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
+    if (!Array.isArray(raw)) return []
+    // Old rosters can still contain a saved collaboration mode. Drop it in memory only.
+    for (const bot of raw) if ('roomMode' in bot) delete bot.roomMode
+    return raw.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
   }
 
   private preview(open: () => SessionHistory, room = false): HistorySummary {
@@ -309,7 +312,7 @@ export class CeteStore {
           id: item.id, name, description: item.description, avatarPreset: item.avatar,
           modelConfig: { source: 'dsh' }, memberIds, createdAtMs: now, updatedAtMs: now,
           ...('members' in item ? {
-            kind: 'room' as const, mode: 'chat' as const, roomMode: DEFAULT_ROOM_MODE, maxTurns: roomTurns.default,
+            kind: 'room' as const, mode: 'chat' as const, maxTurns: roomTurns.default,
             systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
           } : {
             kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
@@ -350,7 +353,7 @@ export class CeteStore {
       })
       const team = draft.name?.trim() ? applyBotInput(this, bots, {
         kind: 'room', name: options?.numberDuplicates ? availableName(bots, draft.name) : draft.name,
-        description: draft.description, roomMode: draft.roomMode,
+        description: draft.description,
         channelMemory: draft.channelMemory, memberIds: roles.map(role => role.id),
       }) : undefined
       atomicWriteJson(this.botsFile, bots)
@@ -983,18 +986,7 @@ export class CeteStore {
       release()
       throw error
     }
-    let active = true
-    return {
-      removePassedReply: (messageId: string) => {
-        if (!active) throw new Error('Conversation claim already released')
-        // The run already owns the session lock. Only serialize the history write.
-        withStoreLock(this.dir, () => this.deleteMessageLocked(ref, messageId, false))
-      },
-      release() {
-        active = false
-        release()
-      },
-    }
+    return { release }
   }
 
   isConversationBusy(target: HistoryTarget): boolean {
@@ -1027,13 +1019,10 @@ export class CeteStore {
 
   deleteMessage(target: HistoryTarget, messageId: string, options?: { truncateAfter?: boolean }): { deletedCount: number; remaining: number } {
     const ref = typeof target === 'string' ? this.requireBot(target).id : target
-    return this.withIdleConversation(ref,
-      () => this.deleteMessageLocked(ref, messageId, !!options?.truncateAfter))
-  }
-
-  private deleteMessageLocked(target: HistoryTarget, messageId: string, truncateAfter: boolean) {
-    if (typeof target === 'string') this.requireSessionTarget(target)
-    return this.history(target, true).deleteMessage(messageId, { truncateAfter })
+    return this.withIdleConversation(ref, () => {
+      if (typeof ref === 'string') this.requireSessionTarget(ref)
+      return this.history(ref, true).deleteMessage(messageId, { truncateAfter: !!options?.truncateAfter })
+    })
   }
 
   /**

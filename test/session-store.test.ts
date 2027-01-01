@@ -164,9 +164,10 @@ test('Cursor prefixes and an in-flight claim stay bound to the original session 
   try {
     selection.sessionId = b.sessionId
     assert.throws(() => store.archiveSession(targetId, a.sessionId), { code: 'CETE_RUN_ACTIVE' })
-    claim.removePassedReply('duplicate')
-    assert.equal(store.getMessageCount(a), 0)
-    assert.equal(store.getMessageCount(b), 1)
+    assert.throws(() => store.deleteMessage(a, 'duplicate'), { code: 'CETE_RUN_ACTIVE' })
+    store.deleteMessage(selection, 'duplicate')
+    assert.equal(store.getMessageCount(a), 1)
+    assert.equal(store.getMessageCount(b), 0)
   } finally {
     claim.release()
   }

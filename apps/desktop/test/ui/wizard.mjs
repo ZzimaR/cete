@@ -108,7 +108,7 @@ try {
   const saved = await getBots()
   const room = saved.find(bot => bot.name === roomName)
   assert.equal(saved.length, initial.length + 4)
-  assert.equal(room.roomMode, 'relay')
+  assert.ok(!('roomMode' in room))
   assert.match(room.channelMemory, /原始数据/)
   const analyst = saved.find(bot => room.memberIds.includes(bot.id) && bot.name === analystName)
   assert.equal(analyst.name, analystName)

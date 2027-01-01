@@ -103,7 +103,6 @@ async function run(s, iteration) {
       name: '议会',
       memberIds: bots.map((b) => b.id),
       maxTurns: 6,
-      roomMode: 'relay',
     })
     const target =
       s.target === 'room' ? room : bots.find((b) => b.name === s.target)

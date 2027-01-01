@@ -4,7 +4,7 @@ import { extractExplicitRoomMentions, isDirectAssignment } from '@cete/contracts
 import { quoteFields, quotesOf } from '@cete/contracts/quote.ts'
 import { reviewAssignment, validateSequence } from '../collaboration/router.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import type { BotRecord, CeteStreamEvent, DeliverySnapshot, OutgoingMessage } from '@cete/contracts/types.ts'
+import { DISPATCH_MODES, type BotRecord, type CeteStreamEvent, type DeliverySnapshot, type OutgoingMessage } from '@cete/contracts/types.ts'
 import type { AskOptions } from '../collaboration/conversation.ts'
 import { withStoreLock } from '../persistence.ts'
 import type { CeteStore } from '../store.ts'
@@ -44,6 +44,13 @@ function submissionHash(item: OutgoingMessage): string {
     ...quotesOf(item).map(quote => quote.messageId),
     ...(item.replyOrder ? [{ replyOrder: item.replyOrder }] : []),
   ])).digest('hex')
+}
+
+// Older queued messages may request the retired lead arrangement. Keep their original submission hash.
+function readQueuedMessage(payload: string): OutgoingMessage {
+  const item = JSON.parse(payload)
+  if (item.dispatchMode === 'coordinator') delete item.dispatchMode
+  return item
 }
 
 export class MessageOutbox {
@@ -132,7 +139,7 @@ export class MessageOutbox {
     if (!bot) throw new CeteError('目标会话已删除。', 'CETE_NOT_FOUND')
     this.store.resolveSessionId(target, item.sessionId, true)
     if (!item.text.trim() && !item.attachmentIds.length) throw new CeteError('消息不能为空。', 'CETE_INVALID_ARGS')
-    if (item.dispatchMode !== undefined && !['chat', 'parallel', 'sequence', 'review', 'coordinator'].includes(item.dispatchMode)) {
+    if (item.dispatchMode !== undefined && !DISPATCH_MODES.includes(item.dispatchMode)) {
       throw new CeteError('未知派活方式。', 'CETE_INVALID_ARGS')
     }
     if (item.dispatchMode === 'review') {
@@ -243,7 +250,7 @@ export class MessageOutbox {
           ? { id: row.id, local, recoveryRemainingMs: Math.max(0, (row.expires ?? 0) - now) }
           : { id: row.id, local, waitingFor: row.waiting }
       } else if (row.status !== 'dispatching') {
-        snapshot.queued.push({ ...JSON.parse(row.payload), error: row.error,
+        snapshot.queued.push({ ...readQueuedMessage(row.payload), error: row.error,
           ...(row.status === 'interrupted' && !row.error ? { held: true } : {}) })
       }
     }
@@ -281,7 +288,7 @@ export class MessageOutbox {
         const row = this.db.prepare(`SELECT payload FROM outbox WHERE target=? AND session_id IS ? AND id=?
           AND status IN ('queued','interrupted')`).get(target, sessionId ?? null, id)
         if (!row) return false
-        const item: OutgoingMessage = { ...JSON.parse(String(row.payload)), text: text.trim() }
+        const item = { ...readQueuedMessage(String(row.payload)), text: text.trim() }
         this.validate(target, item)
         return !!this.db.prepare(`UPDATE outbox SET payload=?,updated=?
           WHERE target=? AND session_id IS ? AND id=? AND status IN ('queued','interrupted') AND payload=?`)
@@ -332,7 +339,7 @@ export class MessageOutbox {
   }
 
   private async deliver(target: string, row: Row, sessionId?: string) {
-    const item = JSON.parse(row.payload) as OutgoingMessage
+    const item = readQueuedMessage(row.payload)
     const delivery: Delivery = { token: row.token, controller: new AbortController(), events: [], subscribers: new Set() }
     this.live.set(row.id, delivery)
     let started = false
@@ -348,7 +355,7 @@ export class MessageOutbox {
         // Another member may still be waiting while this one starts.
         this.db.prepare('UPDATE outbox SET waiting=NULL WHERE id=? AND token=? AND waiting=?').run(row.id, row.token, event.botName)
       }
-      if (event.type === 'bot-done' || event.type === 'bot-pass' || event.type === 'bot-error') {
+      if (event.type === 'bot-done' || event.type === 'bot-error') {
         replied = true
         delivery.events = unfinishedEvents(delivery.events, event.botId)
       }

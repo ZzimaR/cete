@@ -8,7 +8,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
-import { DEFAULT_ROOM_MODE, type CeteStatusSnapshot, type DispatchMode, type PublicBotRecord, type SkillRecord } from '@cete/contracts/types.ts'
+import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { FileIcon } from '../../components/ui/FileIcon.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -25,7 +25,6 @@ const DISPATCH_OPTIONS = localize([
   { mode: 'parallel', icon: 'layers', label: 'Parallel', hint: '@ several members to start at once' },
   { mode: 'sequence', icon: 'arrowRight', label: 'Sequence', hint: '@ members in order, and hand off after each success' },
   { mode: 'review', icon: 'check', label: 'Review delivery', hint: 'Mention the assignee first, then the reviewer' },
-  { mode: 'coordinator', icon: 'sparkle', label: 'Coordinator for this message', hint: 'The first member assigns the work and summarizes it in the room' },
 ] as const)
 
 export interface Arrangement {
@@ -199,7 +198,7 @@ export function MessageComposer({
     ? suggestReview(composerText, roomMembers) : undefined
   const dispatchOption = DISPATCH_OPTIONS.find(option => option.mode === dispatchMode)
   const arrangements = selectedBot?.kind === 'room' && <div role="group" aria-label={t("This message")}>
-    <span className="cete_menu_title">{t("This message only · Room default after sending")}</span>
+    <span className="cete_menu_title">{t("This message only")}</span>
     {DISPATCH_OPTIONS.map(option => <MenuItem key={option.mode} icon={option.icon} checked={dispatchMode === option.mode} hint={option.hint}
       onClick={() => { setArrangement({ mode: option.mode }); textareaRef.current?.focus() }}>{option.label}</MenuItem>)}
   </div>
@@ -432,7 +431,7 @@ export function MessageComposer({
         <span>{t("Read-only review")} · {t("Retries ≤ {count}", { count: suggestion.limit })}</span>
       </div>}
       {dispatchMode === 'chat' && selectedBot.kind === 'room' && (
-        <ReplyOrderLine text={composerText} members={roomMembers} roomMode={selectedBot.roomMode ?? DEFAULT_ROOM_MODE}
+        <ReplyOrderLine text={composerText} members={roomMembers}
           chosen={arrangement.order} onChoose={order => setArrangement({ ...arrangement, order })} />
       )}
       {dispatchMode === 'review' && (
@@ -553,7 +552,7 @@ export function MessageComposer({
         placeholder={dispatchMode === 'review' ? t("@Worker @Reviewer Describe the task and acceptance criteria…") : sending
           ? selectedBot.kind === 'room' ? t("Start with @ to assign in parallel, or queue a message…")
             : interruptDefault ? t("Type a message to interrupt the current reply…") : t("Queue a message for after this run…")
-          : selectedBot.kind === 'room' && (selectedBot.roomMode ?? DEFAULT_ROOM_MODE) === 'relay' && dispatchMode === 'chat'
+          : selectedBot.kind === 'room' && dispatchMode === 'chat'
           ? t("Describe your goal or @ a member…")
           : selectedName.length > 14
           ? t("Send a message…")
@@ -604,7 +603,7 @@ export function MessageComposer({
             </button>
           )}
           {selectedBot.kind === 'room' && dispatchOption ? (
-            <button type="button" className="cete_dispatch_tag" title={t("Cancel this and restore the room default")} onClick={() => {
+            <button type="button" className="cete_dispatch_tag" title={t("Cancel this arrangement")} onClick={() => {
               const original = arrangement.original
               if (original && composerText === original.after) setComposerText(original.before)
               setArrangement({ mode: 'chat' })

@@ -1,5 +1,5 @@
 export const collaborationStyles = `
-/* ── Collaboration: Mode switcher, Roster popover, Relay ribbon & DM cards ──── */
+/* ── Collaboration: Roster popover, relay ribbon and DM cards ──── */
 .cete_member_count {
   font-variant-numeric: tabular-nums;
   color: var(--cete-fg-3);

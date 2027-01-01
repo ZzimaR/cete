@@ -86,7 +86,7 @@ Each stage has a separate reviewer. Turns include reviews and retries. They do n
 
 Choose **Crew Dock → Team templates → Logic challenge**. Select the sample draft, add the team and send it. The proposer offers one possibility, the skeptic tests a counterexample, and the judge explains what would settle the question. With one coin and an empty box A, both B and C are possible. Checking one of those two boxes settles it.
 
-For two independent first opinions, switch the room to **Smart collaboration**. Mention the two members together, then the judge. Check the reply order above the input before sending. Use the names actually shown in the room.
+For two independent first opinions, mention the two members together, then the judge. Check the reply order above the input before sending. Use the names actually shown in the room.
 
 > @Proposer and @Skeptic independently assess whether these observations establish causation, then @Judge compare their explanations. Last week 30 of 50 people finished the task. This week 40 of 50 finished after a redesign and an extra training session. What would you measure next?
 
@@ -128,17 +128,9 @@ You can also write `@Orca fix the duplicate invites, then @Lumi verify the chang
 [View still](screenshots/en/software-feature.png)
 </details>
 
-### 3. Ask a coordinator for a launch recommendation
+### 3. Ask for a launch recommendation
 
-For a fixed lead, choose Coordinator under Members and collaboration → Advanced in the room panel. The coordinator can ask the developer to confirm the scope and the reviewer to verify retries before recommending a rollout plan.
-
-<details>
-<summary>Inspect the coordinator mode and team feedback</summary>
-
-<img src="screenshots/en/team-coordinator.gif" alt="Inspect the coordinator mode and team feedback" width="940">
-
-[View still](screenshots/en/team-coordinator.png)
-</details>
+Ask two members for independent checks and a third for a decision. For example, send `@Dev and @QA check the rollout scope and retry behavior, then @Lead recommend whether to expand access.` Check the order above the composer before sending.
 
 ### 4. Check which memories reached a reply
 
@@ -207,13 +199,12 @@ Open **Tasks → Notifications** to inspect a proposed file change before granti
 
 Select **Try an example** to fill an editable draft with two room members. A reviewer can be wrong, so check the actual files and test results yourself.
 
-The same menu has three arrangements without a review. Each applies to that message only.
+The same menu offers two background arrangements. Each applies to one message.
 
 | Arrangement | What happens |
 | --- | --- |
 | **Parallel** | The mentioned members start together |
 | **Sequence** | Each member starts after the one before succeeds |
-| **Coordinator for this message** | The first room member assigns the work and summarizes |
 
 While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `@Dev resume` to continue and `@Dev cancel` to stop it and the tasks waiting on it. If information is missing, the task shows **Awaiting your answer**. Reply in the Tasks → Notifications or above the message box.
 
@@ -231,18 +222,11 @@ While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `
 
 [Everything about folders and permissions](workspace.en.md): several projects, undo, work across folders, execution permissions and common errors.
 
-## Collaboration modes
+## Smart collaboration
 
-New rooms use Smart collaboration. Send a message directly, or mention several members and adjust their reply order above the composer. Existing rooms keep their settings.
+Describe the task and Cete chooses who replies. To choose someone yourself, start with `@name`. If you want that person to delegate, say so in the request. A member can explicitly hand off the next reply. Mentioning a teammate in an answer does not start another turn.
 
-In coordinator mode, start with just the lead’s mention, such as `@Lead Fix the login page`, for the lead to handle it personally. Use `@Lead Please delegate the login review` or send an unaddressed task for the lead to coordinate.
-
-| Mode | When to use it |
-| --- | --- |
-| **Coordinator** | Give a request to the first member. They delegate through `cete_handoff` and synthesize the specialists’ replies. |
-| **Smart collaboration** | Let Cete route your request based on intent, or use `@name` to select a teammate. Members can explicitly hand off the next public turn. |
-| **Roundtable** | Ask members to discuss an issue over several rounds. They can use `[PASS]` when they have nothing to add. |
-| **Single round** | Get one reply from each selected member in order. |
+All rooms use smart collaboration, including rooms created in earlier versions. They retain their members, conversations, models and room agreement. **Room panel → Members and collaboration → Advanced** lets you limit the number of replies and set the timeout for stalled work.
 
 ### Mention several members
 
@@ -253,7 +237,7 @@ In coordinator mode, start with just the lead’s mention, such as `@Lead Fix th
 | `@A draft it, then @B review it` | A replies first. B reads the result, then replies. |
 | `@A review what @B wrote` | Only A replies. |
 
-Before you send, a line above the message box shows who will reply and whether they reply together. Use the button next to it to switch. This works the same way in all four modes. A roundtable first collects independent views at the same time, then discusses them in turn. Members who reply together cannot message or hand off to each other, and take turns running commands in a shared folder.
+Before you send, a line above the message box shows who will reply and whether they reply together. Use the button next to it to switch. Members who reply together cannot message or hand off to each other, and take turns running commands in a shared folder.
 
 Teammates can consult each other with `cete_dm`. The current task can use the result. Write `@name` in a message to link to a teammate’s chat. Matching words in prose, filenames and code examples stay as written.
 

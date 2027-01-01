@@ -26,7 +26,7 @@ export const starters = [
   },
   { id: 'room-acceptance', name: '验收记录', avatar: 'pod-lighthouse', category: 'writing', label: 'Lumi · Moby', description: '复核交付结果，记录问题与证据', members: ['bot-scribe', 'bot-architect'] },
   { id: 'room-board', name: '看板开发', avatar: 'pod-submarine', category: 'engineering', label: 'Orca · Moby · Lumi', description: '拆解功能，协同开发与交付', members: ['bot-researcher', 'bot-architect', 'bot-scribe'] },
-  { id: 'room-council', name: '鲸群议会', avatar: 'pod-crew', category: 'daily', label: 'Moby · Orca · Lumi', description: '多角色协作讨论室 · 支持 @接力互聊、圆桌讨论与私信分工', members: ['bot-architect', 'bot-researcher', 'bot-scribe'] },
+  { id: 'room-council', name: '鲸群议会', avatar: 'pod-crew', category: 'daily', label: 'Moby · Orca · Lumi', description: '多角色协作讨论室 · 支持 @点名、公开接力与私信分工', members: ['bot-architect', 'bot-researcher', 'bot-scribe'] },
   { id: 'room-discussion', name: '自由讨论', avatar: 'pod-boat', category: 'daily', label: 'Moby · Orca · Lumi', description: '提问、构思与自由讨论', members: ['bot-architect', 'bot-researcher', 'bot-scribe'] },
 ] as const
 

@@ -38,11 +38,10 @@ test('Phase 4 & 5: explicit cete_handoff, async task delegation, persistent Inbo
       name: '鲸群议会',
       kind: 'room',
       memberIds: [botA.id, botB.id],
-      roomMode: 'relay',
       maxTurns: 4,
     })
 
-    // 1. Explicit cete_handoff in relay mode transfers public floor cleanly
+    // 1. Explicit cete_handoff transfers public floor cleanly
     const handoffCtx = {
       get(key: string) {
         if (key === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'mock', model: 'm1' }) }
@@ -321,7 +320,6 @@ test('Event-driven async tasks unblock dependencies, wake coordinator, preserve 
   const room = store.saveBot({
     name: 'ProjectRoom',
     kind: 'room',
-    roomMode: 'coordinator',
     timeoutSec: 480,
     memberIds: [lead.id, dev.id, qa.id],
   })
@@ -437,7 +435,6 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
   const room = store.saveBot({
     name: 'DeliveryRoom',
     kind: 'room',
-    roomMode: 'coordinator',
     memberIds: [lead.id, rd.id, qa.id],
   })
 
@@ -604,7 +601,6 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
   const room = store.saveBot({
     name: 'AsyncRoom',
     kind: 'room',
-    roomMode: 'coordinator',
     memberIds: [lead.id, rd.id],
   })
 
@@ -674,7 +670,6 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   const room = store.saveBot({
     name: 'MultiProjectRoom',
     kind: 'room',
-    roomMode: 'coordinator',
     memberIds: [qaLead.id, pmLead.id, rd.id, designer.id],
   })
 
@@ -803,7 +798,7 @@ function controlledTeam(t: import('node:test').TestContext, partialOutput?: stri
   const lead = member('Lead')
   const dev = member('Developer')
   const qa = member('QA')
-  const room = store.saveBot({ name: 'Controls', kind: 'room', roomMode: 'coordinator', memberIds: [lead.id, dev.id, qa.id] })
+  const room = store.saveBot({ name: 'Controls', kind: 'room', memberIds: [lead.id, dev.id, qa.id] })
   const turns: Array<{ name: string; prompt: string; release: () => void; signal?: AbortSignal }> = []
   const ctx = {
     get(key: string) {
@@ -841,7 +836,7 @@ function controlledTeam(t: import('node:test').TestContext, partialOutput?: stri
 test('native agent receives the public handoff objective on first attempt and retry', async t => {
   const { host, store, ctx, lead, dev } = controlledTeam(t)
   store.saveBot({ ...dev, mode: 'agent' })
-  const room = store.saveBot({ name: 'Handoff', kind: 'room', roomMode: 'relay', memberIds: [lead.id, dev.id] })
+  const room = store.saveBot({ name: 'Handoff', kind: 'room', memberIds: [lead.id, dev.id] })
   const original = ctx.get.bind(ctx)
   const prompts: string[] = []
   const agents = {
@@ -935,7 +930,7 @@ test('Ambiguous commands require an ID, pause retains dependencies and resume re
   assert.equal(host.tasks.getTask(a.id)?.result, 'extra-check done')
 })
 
-test('Explicit parallel assignments yield one coordinator review after both deliveries', async t => {
+test('Parallel assignments deliver both results without waking an unassigned member', async t => {
   const { host, turns, room, lead } = controlledTeam(t)
   await host.ask({ botIdOrName: room.id, text: '@Developer @QA 联合交付', asyncDispatch: true })
   await waitUntil(() => turns.length === 2)
@@ -946,12 +941,9 @@ test('Explicit parallel assignments yield one coordinator review after both deli
   await waitUntil(() => host.tasks.listTasks({ status: 'completed' }).length === 1)
   assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 0)
   turns[1]!.release()
-  await waitUntil(() => turns.length === 3)
-  assert.equal(turns[2]!.name, 'Lead')
-  assert.ok(tasks.every(task => turns[2]!.prompt.includes(task.id)))
-  turns[2]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
-  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+  assert.equal(turns.length, 2)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 0)
 })
 
 test('The owning host aborts an outstanding request after another host cancels it', async t => {
@@ -1078,7 +1070,7 @@ test('An unavailable inbox cannot prevent delivery or starting a dependent task'
   assert.deepEqual(host.tasks.inbox.list().map(item => item.taskId).sort(), [a.id, b.id].sort())
 })
 
-test('Cancelling the last parallel branch triggers exactly one partial review', async t => {
+test('Cancelling the last parallel branch does not start an unsolicited review', async t => {
   const { host, other, room, turns, lead } = controlledTeam(t)
   await host.ask({ botIdOrName: room.id, text: '@Developer @QA 联合交付', asyncDispatch: true })
   await waitUntil(() => turns.length === 2)
@@ -1088,12 +1080,9 @@ test('Cancelling the last parallel branch triggers exactly one partial review', 
   other.cancelAsyncTask(last.id)
   host.cancelAsyncTask(last.id)
   turns[1]!.release()
-  await waitUntil(() => turns.length === 3)
-  assert.equal(turns[2]!.name, 'Lead')
-  assert.match(turns[2]!.prompt, /cancelled/)
-  turns[2]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
-  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+  assert.equal(turns.length, 2)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 0)
 })
 
 test('A removed room member cannot resume a paused task', async t => {
@@ -1165,9 +1154,8 @@ test('Sequential dispatch waits for the previous assignee across recovery', asyn
   assert.equal(turns[1]!.name, 'QA')
   assert.match(turns[1]!.prompt, /Developer done/)
   turns[1]!.release()
-  await waitUntil(() => turns.length === 3)
-  turns[2]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(turns.length, 2)
 })
 
 test('Interrupted deliveries block deletion by name or ID across hosts', async t => {
@@ -1196,6 +1184,22 @@ test('Legacy orphaned deliveries do not block global cleanup', async t => {
   store.deleteBot(dev.id) // Simulate a previous host without an outbox guard.
   other.outbox.assertIdle()
   assert.equal(other.outbox.snapshot(dev.id).queued[0]?.text, 'old')
+})
+
+test('A legacy queued assignment can be edited and sent as a normal room message', async t => {
+  const { host, room, turns } = controlledTeam(t)
+  const item = { id: 'legacy-room', text: '@QA original', attachmentIds: [], fileNames: [], dispatchMode: 'coordinator' }
+  host.tasks.database.prepare('INSERT INTO outbox(id,target,payload,status,updated) VALUES (?,?,?,?,?)')
+    .run(item.id, room.id, JSON.stringify(item), 'interrupted', Date.now())
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.dispatchMode, undefined)
+  host.outbox.change(room.id, item.id, 'edit', '@Developer revised')
+  assert.equal(host.outbox.snapshot(room.id).queued[0]?.text, '@Developer revised')
+  host.outbox.change(room.id, item.id, 'resume')
+  await waitUntil(() => turns.length === 1)
+  assert.equal(turns[0]!.name, 'Developer')
+  turns[0]!.release()
+  await waitUntil(() => !host.outbox.snapshot(room.id).active)
+  assert.equal(turns.length, 1)
 })
 
 test('Outbox upgrades old rows without replaying deliveries whose payload was discarded', t => {
@@ -1245,8 +1249,7 @@ test('Outbox retries compare the original content across hosts, edits and comple
 
 test('A cancelled foreground turn resumes its own prompt after parallel dispatch', async t => {
   const { host, room, turns, store } = controlledTeam(t)
-  store.saveBot({ ...room, roomMode: 'once' })
-  const item = { id: 'foreground', text: 'original request', attachmentIds: [], fileNames: [] }
+  const item = { id: 'foreground', text: '@Lead original request, then @Developer continue', attachmentIds: [], fileNames: [] }
   host.outbox.submit(room.id, item)
   await waitUntil(() => turns.length === 1)
   host.outbox.submit(room.id, { ...item, id: 'independent', text: '@QA independent work', dispatchMode: 'parallel' })

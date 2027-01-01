@@ -78,7 +78,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.cete_composer_input')?.value.includes('订单表'))
     const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
     const room = bots.find(bot => bot.kind === 'room')
-    assert.equal(room.roomMode, 'relay')
+    assert.ok(!('roomMode' in room))
     assert.equal(room.memberIds.length, 3)
     assert.equal(room.messageCount, 0)
     assert.doesNotMatch(JSON.stringify(room), /订单表/)

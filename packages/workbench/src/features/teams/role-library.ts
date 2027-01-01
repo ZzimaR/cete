@@ -55,6 +55,5 @@ export function makeTeam(team: TeamPreset): TeamDraft {
       return brief ? { ...role, name: brief.name ? t(brief.name) : role.name,
         description: t(brief.description), systemPrompt: t(brief.prompt) } : role
     }),
-    roomMode: team.mode,
   }
 }

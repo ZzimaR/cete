@@ -31,6 +31,9 @@ test('desktop portable backup restores isolated session text and reviewed data w
   store.organizeSession(targetId, session.id, { muted: true, tags: [{ color: 3, name: 'Review' }] })
   const archived = store.archiveSession(targetId, session.id)
   const bots = JSON.parse(readFileSync(join(data, 'bots.json'), 'utf8'))
+  const oldRoom = bots.find((bot: { id: string }) => bot.id === 'room-council')
+  oldRoom.roomMode = 'roundtable'
+  oldRoom.maxTurns = 5
   const first = bots[0]
   first.cwd = join(root, 'private-dir')
   first.modelConfig = { source: 'custom', baseUrl: 'https://provider.invalid', apiKey: 'private-value', apiKeyEnv: 'PRIVATE_KEY' }
@@ -59,6 +62,7 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.equal(new BackupManager(root).applyPending(), 'export')
   assert.equal(manager.status()?.state, 'complete')
   const text = readFileSync(job.path, 'utf8')
+  assert.doesNotMatch(text, /"roomMode"/)
   assert.doesNotMatch(text, /local-workspace|private-dir|private-value|PRIVATE_KEY|provider.invalid|sk-123456|private reasoning|withdrawable publication/)
   const restore = manager.preview('restore', job.path)
   assert.equal(restore.messages, 4)
@@ -71,6 +75,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.ok(result.previous)
   assert.equal(new CeteStore(result.previous).getMessages(targetId)[1]?.text, 'keep original profile')
   const restored = new CeteStore(data)
+  assert.equal(restored.requireBot('room-council').maxTurns, 5)
+  assert.deepEqual(restored.requireBot('room-council').memberIds, oldRoom.memberIds)
   assert.equal(restored.getSession(targetId, session.id).muted, true)
   assert.deepEqual(restored.getSession(targetId, session.id).tags, [{ color: 3, name: 'Review' }])
   assert.equal(restored.getBot(targetId)?.avatarPreset, photo)

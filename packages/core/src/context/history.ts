@@ -118,7 +118,7 @@ export async function prepareHistory(
   const all = maintenance.forPrompt(targetId, [...history.messages, ...replies])
   const messages = all.slice(-limit)
   const overflow = all.slice(0, -limit)
-  // Even a long roundtable must keep the original request and its attachments.
+  // Even a long conversation must keep the original request and its attachments.
   const current = overflow.findIndex(m => m.id === userMessage.id)
   if (current >= 0) {
     overflow.push(messages.shift()!)

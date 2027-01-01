@@ -5,8 +5,8 @@ import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
 import { planRoomReply, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
 import {
-  DEFAULT_ROOM_MODE, type BotRecord, type CeteStreamEvent, type DispatchMode,
-  type MessageQuote, type MessageRecord, type OutgoingMessage, type RoomMode,
+  DISPATCH_MODES, type BotRecord, type CeteStreamEvent, type DispatchMode,
+  type MessageQuote, type MessageRecord, type OutgoingMessage,
 } from '@cete/contracts/types.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAttachmentContext, resolveAttachments } from '../context/attachments.ts'
@@ -16,8 +16,8 @@ import { taskCommandReply } from '../tasks/commands.ts'
 import { MAX_DM_CALLS_PER_RUN, type CollaborationContext } from '../tasks/executor.ts'
 import { executeSpeakerTurn, type SpeakerRun, type SpeakerServices } from '../turns/speaker.ts'
 import type { ToolCatalog } from '../turns/tool-catalog.ts'
-import { openingTurns, planRoomContinuation, takeTurns, type QueuedTurn } from './room-queue.ts'
-import { extractExplicitRoomMentions, isCoordinatorAssignment, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
+import { openingTurns, takeTurns, type QueuedTurn } from './room-queue.ts'
+import { extractExplicitRoomMentions, isSoloAssignment, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
 import type { CollaborationService } from './service.ts'
 
 interface ActiveRun {
@@ -36,7 +36,6 @@ export interface AskOptions {
   attachmentIds?: string[]
   files?: string[]
   timeoutSec?: number
-  roomMode?: RoomMode
   maxTurns?: number
   /** When true in a room, dispatch targeted/assigned specialists as background async tasks and return immediately. */
   asyncDispatch?: boolean
@@ -88,8 +87,6 @@ interface Request {
   target: BotRecord
   /** Room members, or the target itself in a direct message. */
   members: BotRecord[]
-  coordinator?: BotRecord
-  roomMode: RoomMode
   dispatch: DispatchMode
   review?: ReturnType<typeof reviewAssignment>
   text: string
@@ -106,7 +103,6 @@ interface Opening {
   taskContent: string
   speakers: BotRecord[]
   queue: QueuedTurn[]
-  pendingSynthesis: boolean
   excluded?: ReadonlySet<BotRecord>
   resume?: { messageId: string; history: MessageRecord[]; context: MessageRecord['resumeContext'] }
 }
@@ -156,7 +152,7 @@ export class ConversationRuns {
 
   /** Wake a finished chain only after the conversation that started it has dispatched every sibling. */
   afterDispatch(chainId: string | undefined, wake: () => void): void {
-    // A fast worker may finish before the coordinator dispatches its siblings.
+    // A fast worker may finish before the requester dispatches its siblings.
     const run = chainId && this.active.get(chainId)
     if (!run) return wake()
     const previous = run.afterDispatch
@@ -228,7 +224,7 @@ export class ConversationRuns {
         opening = accepted
       }
 
-      const replies = await this.takeAllTurns(request, opening, cleanContext, conversation.removePassedReply)
+      const replies = await this.takeAllTurns(request, opening, cleanContext)
       emit({ type: 'run-done', runId, replies })
       // Fire-and-forget async memory extraction (aggregated once per run, never blocks reply delivery).
       // Skip if an Agent speaker already invoked a cete_memory_* write tool during this run to avoid duplicate suggestions.
@@ -262,22 +258,19 @@ export class ConversationRuns {
       role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds,
       ...sanitizeQuotes(item), status: 'done',
     })
-    const coordinator = room.roomMode === 'coordinator' ? store.requireBot(room.memberIds[0]!) : undefined
-    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), message.id, coordinator, item.sessionId)
+    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), message.id, item.sessionId)
   }
 
   /** Check the mode, members and assignment before the user message is saved. */
-  private readRequest(input: Omit<Request, 'members' | 'coordinator' | 'roomMode' | 'dispatch' | 'review'>): Request {
+  private readRequest(input: Omit<Request, 'members' | 'dispatch' | 'review'>): Request {
     const { target, text, options } = input
     const room = target.kind === 'room'
     const members = room ? this.roomMembers(target) : [target]
-    const dispatch = options.dispatchMode ?? (options.asyncDispatch ? 'parallel' : 'chat')
+    const requested = options.dispatchMode ?? (options.asyncDispatch ? 'parallel' : 'chat')
+    const dispatch = DISPATCH_MODES.includes(requested) ? requested : 'chat'
     const review = dispatch === 'review' ? reviewAssignment(text, room ? members : [], options.reviewReworks) : undefined
     if (dispatch === 'sequence') validateSequence(text, members)
-    const roomMode: RoomMode = room
-      ? (dispatch === 'coordinator' ? 'coordinator' : options.roomMode ?? target.roomMode ?? DEFAULT_ROOM_MODE)
-      : 'once'
-    return { ...input, members, dispatch, review, roomMode, coordinator: room && roomMode === 'coordinator' ? members[0] : undefined }
+    return { ...input, members, dispatch, review }
   }
 
   private roomMembers(room: BotRecord): BotRecord[] {
@@ -303,7 +296,7 @@ export class ConversationRuns {
   }
 
   /** Continue from a stopped or failed reply without re-running earlier speakers. */
-  private resume({ runId, sessionId, target, members, coordinator, emit }: Request, messageId: string): Opening {
+  private resume({ runId, sessionId, target, members, emit }: Request, messageId: string): Opening {
     const { store } = this.host.services
     const checkpoint = store.getResumeContext(historyTarget(target.id, sessionId), messageId)
     const { failedMsg, prevUser, preceding } = checkpoint
@@ -327,7 +320,6 @@ export class ConversationRuns {
         round: failedMsg.round ?? 1,
         ...(failedMsg.together ? { together: failedMsg.together } : {}),
       }],
-      pendingSynthesis: !!coordinator && speaker.id !== coordinator.id,
       resume: { messageId, history: preceding, context: checkpoint.resumeContext },
     }
     emit({ type: 'run-start', runId, botId: target.id, userMessage: prevUser })
@@ -369,38 +361,31 @@ export class ConversationRuns {
     const taskContent = this.taskContent(review ? { ...userMessage, text: review.objective } : userMessage)
     const reply = this.handOver(request, userMessage, taskContent, speakers, mentions)
     return reply ? { userMessage, reply }
-      : { userMessage, taskContent, speakers, queue: openingTurns(stages), pendingSynthesis: false,
+      : { userMessage, taskContent, speakers, queue: openingTurns(stages),
         excluded: request.dispatch === 'chat' ? plan?.excluded : undefined }
   }
 
   /** Members in one stage answer together. Stages answer in turn. */
   private async chooseSpeakers(
-    { sessionId, target, members, roomMode, dispatch, review, text, cfg, signal }: Request,
+    { sessionId, target, members, dispatch, review, text, cfg, signal }: Request,
     mentions: BotRecord[], hostToolNames: ReadonlySet<string>,
     { stages: planned, excluded }: ReturnType<typeof planRoomReply<BotRecord>>,
   ): Promise<{ speakers: BotRecord[]; stages: BotRecord[][] }> {
     // The user's own choice of speakers. A router could return fewer and drop someone silently.
     const addressed = [...new Set(planned.flat())]
     const together = (speakers: BotRecord[]) => ({ speakers, stages: [speakers] })
-    const inPlannedOrder = (speakers: BotRecord[]) => ({ speakers, stages: planned.length ? planned : [speakers] })
-    if (review) return inPlannedOrder([review.owner])
-    if (dispatch === 'coordinator') return together([members[0]!])
-    if (addressed.length) return inPlannedOrder(addressed)
-    if (roomMode === 'coordinator' && !mentions.length) return together([members[0]!])
-    if (roomMode === 'relay' || mentions.length) {
-      // Both semantic routing and the local fallback must respect the same exclusions.
-      const eligible = (bot: BotRecord) => dispatch !== 'chat' || !excluded.has(bot)
-      return together(await routeRoomSpeakers(
-        this.host.services, target, members.filter(eligible), text, hostToolNames, cfg, signal, mentions.filter(eligible), sessionId,
-      ))
-    }
-    // Independent first views, then a discussion. Single-round members answer in turn.
-    return { speakers: members, stages: roomMode === 'roundtable' ? [members] : members.map(member => [member]) }
+    if (review) return together([review.owner])
+    if (addressed.length) return { speakers: addressed, stages: planned }
+    // Both semantic routing and the local fallback must respect the same exclusions.
+    const eligible = (bot: BotRecord) => dispatch !== 'chat' || !excluded.has(bot)
+    return together(await routeRoomSpeakers(
+      this.host.services, target, members.filter(eligible), text, hostToolNames, cfg, signal, mentions.filter(eligible), sessionId,
+    ))
   }
 
   /** Reviews, task commands and background dispatch get an acknowledgement instead of a conversation. */
   private handOver(
-    { runId, sessionId, target, coordinator, dispatch, review, text }: Request,
+    { runId, sessionId, target, dispatch, review, text }: Request,
     userMessage: MessageRecord, taskContent: string, speakers: BotRecord[], mentions: BotRecord[],
   ): MessageRecord | undefined {
     const { background, collaboration, services: { tasks } } = this.host
@@ -422,7 +407,7 @@ export class ConversationRuns {
       return reply ? background.acknowledge(target, recipient, reply, sessionId) : undefined
     }
     if (dispatch === 'parallel' || dispatch === 'sequence') {
-      return background.dispatchToMembers(target, runId, dispatch, speakers, taskContent, userMessage.id, coordinator, sessionId)
+      return background.dispatchToMembers(target, runId, dispatch, speakers, taskContent, userMessage.id, sessionId)
     }
   }
 
@@ -440,24 +425,19 @@ export class ConversationRuns {
     }
   }
 
-  /** Let members speak until the queue is empty, everyone passes or the turn limit is reached. */
-  private async takeAllTurns(
-    request: Request, opening: Opening, cleanContext: boolean, removePassedReply: SpeakerRun['removePassedReply'],
-  ): Promise<MessageRecord[]> {
-    // A handoff, private consultation or final summary uses the same roster as the opening reply.
+  /** Let members speak until the queue is empty or the turn limit is reached. */
+  private async takeAllTurns(request: Request, opening: Opening, cleanContext: boolean): Promise<MessageRecord[]> {
+    // A handoff or private consultation uses the same roster as the opening reply.
     const { excluded } = opening
     if (excluded?.size) request = {
       ...request,
       members: request.members.filter(member => !excluded.has(member)),
-      coordinator: request.coordinator && excluded.has(request.coordinator) ? undefined : request.coordinator,
     }
     const { runId, target, options, cfg, signal, emit } = request
     const { userMessage, speakers, queue, resume } = opening
-    const direct = request.dispatch === 'chat' && !!request.coordinator && speakers.length === 1 &&
-      speakers[0]?.id === request.coordinator.id && isCoordinatorAssignment(userMessage.text, request.coordinator, request.members)
-    const roomMode = direct ? 'once' : request.roomMode
-    const coordinator = direct ? undefined : request.coordinator
-    // A direct reply has no other member eligible for consultation, handoff or background dispatch.
+    // A job addressed directly to one agent stays with that agent unless delegation was requested.
+    const direct = target.kind === 'room' && request.dispatch === 'chat' && speakers.length === 1 &&
+      speakers[0]?.mode === 'agent' && isSoloAssignment(userMessage.text, speakers[0], request.members)
     const collabContext = this.collaborationContext(direct ? { ...request, members: speakers } : request, cleanContext)
     if (direct) collabContext.directAssignment = true
     const room = target.kind === 'room'
@@ -466,15 +446,13 @@ export class ConversationRuns {
     const run: SpeakerRun = {
       runId, target, userMessage, originalTaskContent: opening.taskContent, options, cfg, signal, emit,
       turnTimeoutSec: withinLimits(options.timeoutSec || target.timeoutSec || cfg.defaultTimeoutSec, settings.defaultTimeoutSec),
-      roomMode, initialSpeakers: speakers, maxTurns, coordinatorBot: coordinator,
+      maxTurns,
       collabContext,
       hostToolNames: new Set(this.host.catalog.list().map(t => t.name)), replies,
-      resumeHistory: resume?.history, removePassedReply,
+      resumeHistory: resume?.history,
       resumeContext: resume?.context ?? { userMessageId: userMessage.id, beforeSeq: userMessage.seq + 1 },
     }
-    let pendingSynthesis = !direct && opening.pendingSynthesis
     let turnsExecuted = 0
-    let consecutivePasses = 0
 
     while (queue.length > 0 && turnsExecuted < maxTurns) {
       if (signal.aborted) {
@@ -512,31 +490,10 @@ export class ConversationRuns {
         }
       }))
       if (turns.length > 1) replies.push(...inAddressedOrder(replies.splice(repliesBefore)))
-      const outcomes = results.map(result => {
+      for (const result of results) {
         if (result.status === 'rejected') throw result.reason
-        return result.value
-      })
-      if (!room) continue
-
-      for (const outcome of outcomes) {
-        if (outcome.kind === 'pass') consecutivePasses += 1
-        else if (outcome.kind === 'reply') consecutivePasses = 0
-      }
-      if (consecutivePasses >= speakers.length) break
-      for (const [index, item] of turns.entries()) {
-        const next = planRoomContinuation({
-          mode: roomMode,
-          current: item,
-          queue,
-          initialSpeakers: speakers,
-          turnsRemaining: maxTurns - turnsExecuted,
-          coordinator,
-          pendingSynthesis,
-          outcome: outcomes[index]!,
-        })
-        pendingSynthesis = next.pendingSynthesis
-        if (!next.added.length) continue
-        queue.push(...next.added)
+        if (!result.value.length) continue
+        queue.push(...result.value)
         emitQueueUpdate()
       }
     }
