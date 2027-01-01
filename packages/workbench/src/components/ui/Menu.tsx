@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Icon } from './icons.tsx'
 import { Popover } from './Popover.tsx'
 
@@ -34,6 +34,32 @@ export function MenuButton({ label, text, icon = 'more', className = 'cete_icon_
 }
 
 export interface MenuPoint { x: number; y: number; anchor: HTMLElement }
+
+/** Right-click, keyboard and an explicit action button all open the same row menu. */
+export function useContextMenu<T>() {
+  const [menu, setMenu] = useState<{ point: MenuPoint; row: T }>()
+  const openMenu = (row: T, anchor: HTMLElement) => {
+    const box = anchor.getBoundingClientRect()
+    setMenu({ row, point: { anchor, x: box.right, y: box.bottom } })
+  }
+  const bindings = (row: T) => {
+    function show(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) {
+      event.preventDefault()
+      const anchor = event.currentTarget
+      anchor.focus({ preventScroll: true })
+      const box = anchor.getBoundingClientRect()
+      const pointer = 'clientX' in event && (event.clientX || event.clientY)
+      setMenu({ row, point: { anchor, x: pointer ? event.clientX : box.left, y: pointer ? event.clientY : box.bottom } })
+    }
+    return {
+      onContextMenu: show,
+      onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) show(e)
+      },
+    }
+  }
+  return { bindings, openMenu, menu, close: () => setMenu(undefined) }
+}
 
 export function ContextMenu({ point, label, close, children }: {
   point: MenuPoint; label: string; close: () => void; children: ReactNode

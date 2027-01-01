@@ -43,14 +43,8 @@ async function showDetails(card) {
 
 async function edit(name, tab) {
   const item = shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) })
-  // Closing a host dialog moves the pointer away, and the button only works while the row is hovered.
-  for (let left = 3; ; left--) {
-    await item.hover()
-    try {
-      await item.locator('.cete_item_edit').click({ timeout: 2000 })
-      break
-    } catch (error) { if (!left) throw error }
-  }
+  await item.click({ button: 'right' })
+  await shell.getByRole('menuitem', { name: /编辑群聊|编辑智能体/ }).click()
   await editor.getByRole('tab', { name: tab, exact: true }).click()
   await editor.locator('.cete_memory_entry').first().waitFor()
 }

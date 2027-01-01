@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- 智能体概览中，最近的工作、最近改动的文件和下次运行的悬停高亮贴合卡片边框和圆角。悬停可查看被截断的工作标题和摘要。设置搜索优先高亮名称完全匹配的设置行，避免误选分组标题。
+
+- 在侧栏右键点击智能体或群聊，或点击行尾的「⋯」，即可新建会话、查看全部会话、置顶或取消置顶、编辑和删除。群聊还可以移动到分组。删除前会要求确认。
+
 - 侧栏用数字显示群聊未读回复，单聊显示圆点。任务中心只为待处理事项显示角标，通知移入任务中心。移除会话颜色标签和颜色筛选，保留已有数据。清空会话时明确说明影响范围。
 
 - 群聊并行和接力会参考本会话最近的公开消息，支持用「请安排」指定成员。私下咨询次数用完后停止提供该工具。主会话运行中也能从公开消息发起只读侧问。重启后等待确认的任务单独标注，汇总卡隐藏调度指令。
@@ -150,6 +154,10 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Hover highlights follow the card edges and corners for recent work, changed files and the next run on agent pages. Hover to read truncated work titles and summaries. Settings search highlights the exact matching row before considering a partial match in a group heading.
+
+- Right-click an agent or room in the sidebar or use its ⋯ button to start a session, browse all its sessions, pin or unpin it, edit it, or delete it with confirmation. Rooms can also be moved to a group.
 
 - Rooms show unread reply counts and direct chats show dots. The Tasks badge counts only items needing attention. Other notifications remain in a separate tab. Session color labels and filters are hidden without deleting saved data. Clearing a session names the affected conversation.
 

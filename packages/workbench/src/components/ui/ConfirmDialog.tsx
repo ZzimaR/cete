@@ -1,10 +1,12 @@
 import { useId } from 'react'
 import { t } from '../../i18n/index.ts'
+import { Notice } from './Notice.tsx'
 import { Dialog, DialogHead } from './Dialog.tsx'
 
 export interface ConfirmDialogProps {
   title: string
   message: string
+  error?: string
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
@@ -19,6 +21,7 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   message,
+  error,
   confirmLabel = t("Confirm"),
   cancelLabel = t("Cancel"),
   danger = true,
@@ -36,6 +39,7 @@ export function ConfirmDialog({
         <DialogHead id={titleId} title={title} busy={busy} onClose={onCancel} />
         <div className="cete_modal_body">
           <p id={msgId} className="cete_confirm_msg">{message}</p>
+          {error && <Notice tone="error">{error}</Notice>}
           {checkboxLabel && onCheckboxChange ? (
             <label className="cete_member_row cete_confirm_check">
               <input

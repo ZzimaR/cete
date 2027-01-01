@@ -14,6 +14,7 @@ import { SessionListMenu } from './SessionListMenu.tsx'
 import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
+import { ContextMenu, MenuItem, useContextMenu } from '../../components/ui/Menu.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
@@ -118,6 +119,7 @@ interface Props {
   onGuide: () => void
   botStateFor: BotStateFor
   selectItem: (id: string) => void
+  requestDelete: (bot: PublicBotRecord) => void
   setEditorMode: (value: EditorMode) => void
   openSettings: () => void
   onCustomize: () => void
@@ -126,7 +128,7 @@ interface Props {
 
 export function ConversationSidebar({
   sessions, titleFor, openSession, startSession, chatting, selectedId, bots, targetUnread, sessionUnread, viewer, statusWarning, onCollapseSidebar, onUsage, onGuide, botStateFor,
-  selectItem, setEditorMode, openSettings, onCustomize, children,
+  selectItem, setEditorMode, requestDelete, openSettings, onCustomize, children,
 }: Props) {
   const [groups, setGroups] = useState(readChannelGroups)
   const roster = useRef<HTMLDivElement>(null)
@@ -184,7 +186,17 @@ export function ConversationSidebar({
   const allRooms = useSteadyOrder(sortRoster(bots.filter(b => b.kind === 'room'), pinnedTargets, rosterSort, rosterOrder), pointing, intent)
   const sorted = useSteadyOrder(sessions.sorted, pointing, [prefs.sessionSort, ...sessions.pins].join('\n'))
   const botMap = new Map(bots.map(b => [b.id, b]))
+  const rosterMenu = useContextMenu<string>()
+  const target = rosterMenu.menu && botMap.get(rosterMenu.menu.row)
+  const newSession = (id: string) => {
+    ensureTreeExpanded(id)
+    startSession(id)
+  }
   const groupFor = (room: PublicBotRecord) => groups.get(room.id) ?? ''
+  const chooseGroup = (room: PublicBotRecord) => {
+    setGrouping(room)
+    setGroupName(groupFor(room))
+  }
   const moveToGroup = (id: string, name: string) => {
     const next = new Map(groups)
     if (name) next.set(id, name)
@@ -300,6 +312,7 @@ export function ConversationSidebar({
     const live = botStateFor(bot.id)
     const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = targetUnread(bot)
+    const actions = rosterMenu.bindings(bot.id)
     const pinned = pinnedTargets.has(bot.id)
     const allTargetSessions = treeMode ? listed(bot.id) : []
     const hasTreeSessions = treeMode && (status !== 'active'
@@ -325,7 +338,14 @@ export function ConversationSidebar({
           data-live={live.label !== undefined && !live.need}
           data-need={live.need}
           onClick={() => selectItem(bot.id)}
-          onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectItem(bot.id) } }}
+          onContextMenu={actions.onContextMenu}
+          onKeyDown={event => {
+            actions.onKeyDown(event)
+            if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault()
+              selectItem(bot.id)
+            }
+          }}
         >
           {avatarFor(bot, 36, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
@@ -356,19 +376,21 @@ export function ConversationSidebar({
                 <Icon name="pin" size={13} />
               </button>
               {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("Move to group")} aria-label={t("Move to group")}
-                onClick={event => { event.stopPropagation(); setGrouping(bot); setGroupName(groupFor(bot)) }}>
+                onClick={event => { event.stopPropagation(); chooseGroup(bot) }}>
                 <Icon name="folder" size={13} />
               </button>}
               <button type="button" className="cete_icon_btn cete_item_new" title={t("New session with {name}", { name })} aria-label={t("New session with {name}", { name })}
-                onClick={event => { event.stopPropagation(); ensureTreeExpanded(bot.id); startSession(bot.id) }}>
+                onClick={event => { event.stopPropagation(); newSession(bot.id) }}>
                 <Icon name="plus" size={14} />
               </button>
               <button
                 type="button"
-                className="cete_icon_btn cete_item_edit"
-                title={t("Edit")}
-                aria-label={t("Edit")}
-                onClick={(e) => { e.stopPropagation(); setEditorMode({ open: true, target: bot }) }}
+                className="cete_icon_btn cete_item_more"
+                title={t("More actions")}
+                aria-label={t("More actions")}
+                aria-haspopup="menu"
+                aria-expanded={target?.id === bot.id}
+                onClick={event => { event.stopPropagation(); rosterMenu.openMenu(bot.id, event.currentTarget) }}
               >
                 <Icon name="more" size={14} />
               </button>
@@ -434,6 +456,20 @@ export function ConversationSidebar({
       onCustomize()
     }}>
       {menu}
+      {rosterMenu.menu && target && <ContextMenu label={displayRosterName(target)} point={rosterMenu.menu.point} close={rosterMenu.close}>
+        <div role="group">
+          <MenuItem icon="plus" onClick={() => newSession(target.id)}>{t("action::New session")}</MenuItem>
+          <MenuItem icon="history" onClick={() => sessions.openBrowser(target.id)}>{t("All sessions")}</MenuItem>
+        </div>
+        <div role="group">
+          <MenuItem icon="pin" onClick={() => togglePinTarget(target.id)}>{pinnedTargets.has(target.id) ? t("Unpin") : t("Pin")}</MenuItem>
+          {target.kind === 'room' && <MenuItem icon="folder" onClick={() => chooseGroup(target)}>{t("Move to group")}</MenuItem>}
+          <MenuItem icon="edit" onClick={() => setEditorMode({ open: true, target })}>{target.kind === 'room' ? t("Edit room") : t("Edit agent")}</MenuItem>
+        </div>
+        <div role="group">
+          <MenuItem icon="trash" onClick={() => requestDelete(target)}>{target.kind === 'room' ? t("Delete room") : t("Delete agent")}</MenuItem>
+        </div>
+      </ContextMenu>}
       <div className="cete_sidebar_top" data-window-drag="">
         <div data-window-drag-controls="">
           {prefs.buttonOrder.map(action => {
@@ -462,7 +498,7 @@ export function ConversationSidebar({
           {rooms.map(room => {
             const live = botStateFor(room.id)
             const name = displayRosterName(room)
-            return <button type="button" key={room.id} {...dragProps(room)} title={name} aria-label={name} data-target={room.id}
+            return <button type="button" key={room.id} {...dragProps(room)} {...rosterMenu.bindings(room.id)} title={name} aria-label={name} data-target={room.id}
               aria-pressed={room === openRoom} onClick={() => selectItem(room.id)}>
               {avatarFor(room, 40, live.state, live.state !== 'idle' && room !== openRoom)}
               {room !== openRoom && <GroupMark items={[room]} botStateFor={botStateFor} targetUnread={targetUnread} />}

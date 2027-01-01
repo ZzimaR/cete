@@ -128,7 +128,8 @@ export const settingsStyles = `
 .cete_coda_saved { margin: 4px auto 12px; text-align: center; font-size: 12px; color: var(--cete-fg-3); }
 .cete_set_note { max-width: 620px; margin: -4px 0 10px; font-size: 13px; line-height: 1.55; color: var(--cete-fg-3); }
 .cete_set_card {
-  background: var(--cete-surface-raised); border: 1px solid var(--cete-line); border-radius: 8px; padding: 0 16px;
+  --card-inset: 16px;
+  background: var(--cete-surface-raised); border: 1px solid var(--cete-line); border-radius: 8px; padding: 0 var(--card-inset);
 }
 .cete_set_card:has(> .cete_plugin_grid, > .cete_providers, > .cete_provider_empty) {
   background: transparent; border: 0; border-radius: 0; padding: 0;
@@ -136,7 +137,13 @@ export const settingsStyles = `
 .cete_set_card > * + * { border-top: 1px solid var(--cete-line); }
 .cete_set_card:has(> .cete_plugin_grid, > .cete_providers) > * + * { border-top: 0; }
 .cete_set_row { display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; min-height: 56px; padding: 12px 0; border-radius: 6px; transition: background var(--cete-move) ease; }
-.cete_set_row[data-flash=true] { margin-inline: -10px; padding-inline: 10px; background: var(--cete-brand-soft); }
+/* Extend row backgrounds to the card edge without moving the content or clipping controls. */
+.cete_set_card > :is(.cete_set_row, .cete_agent_row) {
+  width: stretch; margin-inline: calc(-1 * var(--card-inset)); padding-inline: var(--card-inset); border-radius: 0;
+}
+.cete_set_card > :is(.cete_set_row, .cete_agent_row):first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.cete_set_card > :is(.cete_set_row, .cete_agent_row):last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+.cete_set_row[data-flash=true] { background: var(--cete-brand-soft); }
 .cete_set_group[data-flash=true] { background: var(--cete-brand-soft); border-radius: 8px; }
 .cete_set_copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 240px; }
 .cete_set_copy label { cursor: pointer; }
