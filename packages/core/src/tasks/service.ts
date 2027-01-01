@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import type { CollabTaskRecord, CollabTaskStatus, TaskIssue, TaskTextField, TaskTextPage } from '@cete/contracts/types.ts'
+import type { CollabTaskRecord, CollabTaskStatus, TaskActivity, TaskIssue, TaskTextField, TaskTextPage } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import { TaskInbox } from './inbox.ts'
@@ -221,18 +221,25 @@ export class CeteTaskInboxService {
   }
 
   // Scan only active task metadata. Never read private submissions or invoke an agent.
-  issues(rooms: ReadonlyMap<string, ReadonlySet<string>>, now = Date.now()): TaskIssue[] {
+  attention(rooms: ReadonlyMap<string, ReadonlySet<string>>, now = Date.now()) {
     const rows = this.ensureDb().prepare(`
       SELECT id, conversation_id, session_id, owner_id, owner_name, substr(objective,1,120) AS objective,
         status, pause_reason, review_phase, review_at_ms, updated_at_ms, depends_on_json,
         question_json IS NOT NULL AS question, json_extract(acceptance_json,'$.reviewer.id') AS reviewer
       FROM collab_tasks WHERE mode='async' AND status IN ('pending','running','waiting','paused')
-      ORDER BY updated_at_ms, id`).all() as unknown as (Pick<TaskRow,
+      ORDER BY created_at_ms, rowid`).all() as unknown as (Pick<TaskRow,
         'id' | 'conversation_id' | 'session_id' | 'owner_id' | 'owner_name' | 'objective' | 'status' | 'pause_reason' |
         'review_phase' | 'review_at_ms' | 'updated_at_ms' | 'depends_on_json'> &
         { question: number; reviewer: string | null })[]
     const issues = new Map<string, TaskIssue>()
+    const activity: TaskActivity[] = []
     for (const row of rows) {
+      const identity = { taskId: row.id, conversationId: row.conversation_id, ...(row.session_id && { sessionId: row.session_id }) }
+      activity.push({
+        ...identity, ownerId: (row.review_phase && row.reviewer) || row.owner_id,
+        status: row.status as TaskActivity['status'], reviewPhase: row.review_phase ?? undefined,
+        dependsOnTaskIds: row.status === 'waiting' ? parseStringArray(row.depends_on_json) : undefined,
+      })
       const members = rooms.get(row.conversation_id)
       if (!members) continue
       const minutes = Math.max(0, Math.floor((now - (row.review_at_ms ?? row.updated_at_ms)) / 60000))
@@ -244,19 +251,19 @@ export class CeteTaskInboxService {
         else if (row.pause_reason === 'verification' || row.pause_reason === 'file_conflict' || row.pause_reason === 'interrupted') reason = row.pause_reason
       } else if (row.status === 'pending' && row.review_phase && minutes >= 30) reason = row.review_phase
       if (reason) issues.set(row.id, {
-        taskId: row.id, conversationId: row.conversation_id, ...(row.session_id && { sessionId: row.session_id }), ownerId: row.owner_id, ownerName: row.owner_name,
+        ...identity, ownerId: row.owner_id, ownerName: row.owner_name,
         objective: row.objective.split('\n')[0]!, reason, minutes, blocked: 0,
       })
     }
-    for (const row of rows) {
-      if (row.status !== 'waiting') continue
-      for (const id of parseStringArray(row.depends_on_json) ?? []) {
+    for (const task of activity) {
+      for (const id of task.dependsOnTaskIds ?? []) {
         const issue = issues.get(id)
-        if (issue?.conversationId === row.conversation_id) issue.blocked++
+        if (issue?.conversationId === task.conversationId && issue.sessionId === task.sessionId) issue.blocked++
       }
     }
-    return [...issues.values()].sort((a, b) => Number(b.reason === 'answer') - Number(a.reason === 'answer')
+    const tasks = [...issues.values()].sort((a, b) => Number(b.reason === 'answer') - Number(a.reason === 'answer')
       || b.blocked - a.blocked || b.minutes - a.minutes)
+    return { tasks, activity }
   }
 
   listTasks(filter: ListCollabTasksFilter = {}): CollabTaskRecord[] {

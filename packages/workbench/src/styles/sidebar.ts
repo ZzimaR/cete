@@ -4,10 +4,10 @@ export const sidebarStyles = `
    with margin-inline: calc((var(--cete-row-lead) - W) / 2). A heading starts where the marks below it do, so it
    reads as one level up. test/ui/sidebar.mjs in the desktop app measures the result. */
 .cete_sidebar {
-  --cete-row-h: 42px;
+  --cete-row-h: 34px;
   --cete-row-x: 16px;
   --cete-row-pad: 8px;
-  --cete-row-lead: 36px;
+  --cete-row-lead: 26px;
   --cete-row-gap: 8px;
   width: calc(var(--cete-sidebar-w) + var(--cete-rail-w, 0px));
   flex: none;
@@ -41,12 +41,21 @@ export const sidebarStyles = `
 /* Keep the window controls in place when the sidebar opens or closes. */
 .cete_sidebar_top {
   height: 52px;
-  padding: 0 10px 0 max(18px, var(--cete-frame-leading, 18px));
+  padding: 0 var(--cete-row-x) 0 max(24px, var(--cete-frame-leading, 24px));
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex: none;
 }
-.cete_sidebar_top > div { display: inline-flex; align-items: center; gap: 2px; }
+.cete_sidebar_top > strong { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.cete_sidebar_top > div { display: inline-flex; flex: 1; align-items: center; justify-content: flex-end; margin-inline-start: 6px; }
+.cete_sidebar_top .cete_sidebar_collapse_btn:first-child { margin-inline-end: auto; }
+.cete_sidebar_top .cete_icon_btn { height: 26px; width: 26px; }
+.cete_sidebar_top .cete_icon_btn:not(:hover,:focus-visible,[aria-expanded=true],[data-filtered=true]) { color: var(--cete-fg-3); }
+:root[data-cete-mac=true] .cete_sidebar_top > strong { display: none; }
+@media (hover: hover) {
+  .cete_sidebar_top:not(:hover,:focus-within) .cete_icon_btn:not(.cete_sidebar_collapse_btn,.cete_list_trigger) { opacity: 0; }
+}
 
 .cete_sidebar_scroll {
   flex: 1;
@@ -55,7 +64,7 @@ export const sidebarStyles = `
   padding: 2px 9px 12px;
 }
 
-.cete_section + .cete_section { margin-top: 24px; }
+.cete_section + .cete_section { margin-top: 8px; }
 .cete_section_head {
   height: 32px;
   padding: 0 4px 0 var(--cete-row-pad);
@@ -89,8 +98,8 @@ export const sidebarStyles = `
   gap: 5px;
   color: var(--cete-fg-3);
   font: inherit;
-  font-size: 13px;
-  font-weight: 450;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 :is(.cete_section_toggle, .cete_recent_head) > svg { flex: none; }
@@ -116,21 +125,17 @@ export const sidebarStyles = `
   outline: none;
   transition: background var(--cete-fast) ease;
 }
-.cete_item:has(.cete_item_sub) { padding-block: 6px; }
+.cete_item:has(.cete_item_sub) { padding-block: 5px; }
 @media (hover: hover) {
   .cete_item:hover { background: var(--cete-hover); }
 }
 .cete_item[data-selected='true'] { background: var(--cete-selected-rail); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cete_item .cete_av { transition: transform var(--cete-fast) ease; }
-  .cete_item:hover .cete_av { transform: translateY(-1px); }
-}
 .cete_item_meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cete_item_name {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 450;
   line-height: 1.25;
   color: var(--cete-fg);
@@ -144,13 +149,13 @@ export const sidebarStyles = `
 }
 .cete_item[data-selected='true'] .cete_agent_mark { color: var(--cete-fg-3); }
 .cete_item_sub {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--cete-fg-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cete_item_sub[data-live='true'] { color: var(--cete-accent); }
+.cete_item_sub[data-live='true'] { color: var(--cete-brand); }
 .cete_item_tail {
   flex: none;
   display: flex;
@@ -180,26 +185,25 @@ export const sidebarStyles = `
 
 .cete_sidebar_foot {
   flex: none;
-  min-height: 54px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: 4px;
   position: relative;
   padding: 6px var(--cete-row-x);
   border-top: 1px solid var(--cete-line);
-  background: color-mix(in srgb, var(--cete-surface) 38%, transparent);
 }
 .cete_viewer_wrap { flex: 1; min-width: 0; }
 .cete_viewer {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cete-row-gap);
   min-width: 0;
   flex: 1;
   color: var(--cete-fg);
   background: none;
   border: none;
-  padding: 5px 8px 5px 2px;
+  padding: 5px var(--cete-row-pad);
   border-radius: 8px;
   font: inherit;
   text-align: start;
@@ -207,7 +211,6 @@ export const sidebarStyles = `
 }
 button.cete_viewer { cursor: pointer; width: 100%; }
 button.cete_viewer:hover { background: var(--cete-hover); }
-/* A portrait is 18 pixels wide, so 36px draws every one of them at the same size. */
 .cete_viewer_avatar {
   display: block;
   width: 36px;
@@ -218,6 +221,7 @@ button.cete_viewer:hover { background: var(--cete-hover); }
   overflow: hidden;
 }
 .cete_viewer_avatar > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cete_viewer .cete_viewer_avatar { width: var(--cete-row-lead); height: var(--cete-row-lead); }
 .cete_viewer_copy {
   display: flex;
   flex-direction: column;

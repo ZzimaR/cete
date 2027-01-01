@@ -65,7 +65,8 @@ test('switching languages updates persisted Butler labels, prompts and completed
     assert.equal(t('Source'), 'Source')
     assert.equal(t('code::Source'), 'Source')
     assert.equal(displayTaskMessage('**[后台任务已完成 · task-1]**\n正文'), '**[Background task completed · task-1]**\n正文')
-    assert.equal(displayTaskMessage('**[已后台派发 · 并行执行]** @小明'), '**[Dispatched in background · In parallel]** @小明')
+    assert.equal(displayTaskMessage('**[已后台派发 · 并行执行]** @小明'), '**Parallel** @小明')
+    assert.equal(displayTaskMessage('**[已后台派发 · 按点名顺序执行]** @A → @B'), '**Sequence** @A → @B')
     assert.doesNotMatch(displayTaskMessage('**[交付验收]** @A 执行，@B 只读验收，最多返工 2 次。任务 task-2'), /\p{Script=Han}/u)
     assert.equal(displayTaskMessage('**[后台任务已完成 · task-1]**\n\n@A 已只读验收 · 1 次返工\n\n中文正文'), '**[Background task completed · task-1]**\n\n@A completed a read-only review · Revisions: 1\n\n中文正文')
     // Text written by the host keeps the parts it filled in.

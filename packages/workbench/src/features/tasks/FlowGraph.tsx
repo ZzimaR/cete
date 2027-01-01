@@ -1,22 +1,28 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
-import { layoutFlow, links, subject } from './taskFlow.ts'
+import { type layoutFlow, links, subject } from './taskFlow.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { taskStatus } from './TaskProgress.tsx'
-import { t } from '../../i18n/index.ts'
+import type { SessionAction } from '../attention/sessionActivity.ts'
+import { displayBotName, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 
-const nodeHeight = 106
-const rowGap = 30
-
-export function FlowGraph({ tasks, selected, onSelect }: {
+export function FlowGraph({ tasks, selected, onSelect, activity, common, layout }: {
+  layout: ReturnType<typeof layoutFlow>
+  common: boolean
+  activity: ReadonlyMap<string, SessionAction>
   tasks: Task[]; selected: Task; onSelect: (id: string) => void
 }) {
   const arrowId = useId()
   const viewport = useRef<HTMLDivElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
   const [measuredWidth, setMeasuredWidth] = useState(0)
-  const { levels, missing, cycle } = layoutFlow(tasks)
+  const { levels, missing, cycle } = layout
+  // A simple relay reads as a sequence. Keep every explicit edge for forks, reviews and delegation.
+  const sequence = common && !missing && !cycle && levels.every(([task, ...rest], index) => task && !rest.length &&
+    !task.acceptance?.reviewer && !task.parentTaskId && (!index ||
+    (task.dependsOnTaskIds?.length === 1 && task.dependsOnTaskIds[0] === levels[index - 1]![0]!.id)))
+  const rowGap = sequence ? 6 : 28
   const minWidth = Math.max(264, ...levels.map(level => level.length * 136)) + 16
   const width = Math.max(minWidth, measuredWidth)
   useLayoutEffect(() => {
@@ -35,7 +41,7 @@ export function FlowGraph({ tasks, selected, onSelect }: {
   const positions = new Map<string, { x: number; y: number; height: number }>()
   let height = 0
   for (const level of levels) {
-    const rowHeight = nodeHeight + (level.length > 1 && level.some(task => task.acceptance?.reviewer) ? 28 : 0)
+    const rowHeight = sequence ? 44 : (common ? 72 : 106) + (level.length > 1 && level.some(task => task.acceptance?.reviewer) ? 28 : 0)
     if (height) height += rowGap
     level.forEach((task, col) => positions.set(task.id, {
       x: (col + .5) * (width - 16) / level.length + 8, y: height, height: rowHeight,
@@ -67,9 +73,9 @@ export function FlowGraph({ tasks, selected, onSelect }: {
   }, [selected.id, position?.x, position?.y, position?.height, width])
   const parentLinks = tasks.some(task => task.parentTaskId && !task.dependsOnTaskIds?.includes(task.parentTaskId))
   return <>
-    <div className="cete_flow_scroll" ref={viewport}>
+    <div className="cete_flow_scroll" data-sequence={sequence || undefined} ref={viewport}>
       <div className="cete_flow_map" ref={mapRef} style={{ minWidth: minWidth > 288 ? minWidth : undefined, height }}>
-        <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        {!sequence && <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
           <defs>
             <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <polygon points="1,1 7,4 1,7" fill="currentColor" />
@@ -93,21 +99,35 @@ export function FlowGraph({ tasks, selected, onSelect }: {
                 strokeDasharray={task.dependsOnTaskIds?.includes(id) ? undefined : '4 3'} />
             }))
           })()}
-        </svg>
-        {levels.map(level => level.map(task => {
+        </svg>}
+        {levels.map((level, index) => level.map(task => {
           const pos = positions.get(task.id)!
           const reviewer = task.acceptance?.reviewer
-          return <div key={task.id} className="cete_flow_node" data-status={task.status}
-            style={{ top: pos.y, height: pos.height, left: pos.x / width * 100 + '%', width: level.length === 1 ? 'calc(100% - 32px)' : `calc(${(width - 16) / width * 100 / level.length}% - 8px)` }}>
+          const action = task.status === 'completed' || task.status === 'cancelled' || task.status === 'failed' ? undefined : activity.get(task.id)
+          const status = action?.label ?? taskStatus(task)
+          const icon = action?.state === 'approval' ? 'shield' : action?.state === 'attention' || task.question ? 'ask'
+            : task.status === 'completed' ? 'checkCircle' : task.status === 'failed' ? 'errorCircle'
+            : task.status === 'cancelled' ? 'close' : task.status === 'paused' ? 'stop' : 'clock'
+          const detail = <small title={status} data-state={action?.state}>
+            {!sequence && (task.status === 'running' && (!action || action.state === 'working')
+              ? <span className="cete_spinner" /> : <Icon name={icon} size={13} />)}
+            <span>{status}</span>
+          </small>
+          return <div key={task.id} className="cete_flow_node" data-status={task.status} data-common={common || undefined}
+            style={{ top: pos.y, height: pos.height, left: pos.x / width * 100 + '%', width: sequence ? '100%' : level.length === 1 ? 'calc(100% - 32px)' : `calc(${(width - 16) / width * 100 / level.length}% - 8px)` }}>
+            {sequence && <span className="cete_flow_step" aria-hidden="true">
+              {task.status === 'completed' ? <Icon name="check" size={13} strokeWidth={2.4} /> : index + 1}
+            </span>}
             <div className="cete_flow_people" data-stacked={level.length > 1 && !!reviewer}>
               <MemberChip id={task.ownerId} name={task.ownerName} />
               {reviewer && <><Icon name="arrowRight" size={12} /><MemberChip {...reviewer} /></>}
             </div>
             <button type="button" className="cete_flow_action" aria-pressed={task.id === selected.id}
-              onClick={() => onSelect(task.id)} title={subject(task, true)}>
-              <strong>{subject(task)}</strong>
+              onClick={() => onSelect(task.id)} title={subject(task, true)}
+              aria-label={common ? displayBotName(task.ownerId, task.ownerName) + ' · ' + status : undefined}>
+              {common ? detail : <strong>{subject(task)}</strong>}
             </button>
-            <small title={taskStatus(task)}><span>{taskStatus(task)}</span></small>
+            {!common && detail}
           </div>
         }))}
       </div>

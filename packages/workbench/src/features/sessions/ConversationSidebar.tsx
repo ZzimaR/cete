@@ -6,14 +6,15 @@ import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { rosterSorts, updatePreferences, useWorkbenchPreferences, type WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import { NeedMark, type BotStateFor } from '../attention/NeedMark.tsx'
 import { readChannelGroups, roomsByGroup, saveChannelGroups } from './channelGroups.ts'
-import { groupByProject, limitSessions, orderedSessions, type SessionFilter, type SessionProjectGroup } from './sessionList.ts'
-import { ProjectSessions, UnreadMark } from './ProjectSessions.tsx'
+import { groupByProject, inlineOriginal, orderedSessions, sessionWindow, type SessionFilter, type SessionProjectGroup } from './sessionList.ts'
+import { ProjectSessions, SessionActivity, SessionStamp, UnreadMark } from './ProjectSessions.tsx'
+import type { SessionAction } from '../attention/sessionActivity.ts'
 import { SessionNavigation, useSessionMenu, useSessionTree } from './SessionNavigation.tsx'
 import { SessionMarks } from './SessionActions.tsx'
 import { SessionListMenu } from './SessionListMenu.tsx'
 import { useSteadyOrder } from '../../components/ui/useSteadyOrder.ts'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
-import { avatarFor } from '../../components/avatars/avatars.tsx'
+import { avatarFor, CeteLogo } from '../../components/avatars/avatars.tsx'
 import { ContextMenu, MenuItem, useContextMenu } from '../../components/ui/Menu.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
@@ -118,6 +119,8 @@ interface Props {
   onUsage: () => void
   onGuide: () => void
   botStateFor: BotStateFor
+  activity: ReadonlyMap<string, SessionAction[]>
+  openActivity: (row: WorkSession, item: SessionAction) => void
   selectItem: (id: string) => void
   requestDelete: (bot: PublicBotRecord) => void
   setEditorMode: (value: EditorMode) => void
@@ -128,7 +131,7 @@ interface Props {
 
 export function ConversationSidebar({
   sessions, titleFor, openSession, startSession, chatting, selectedId, bots, targetUnread, sessionUnread, viewer, statusWarning, onCollapseSidebar, onUsage, onGuide, botStateFor,
-  selectItem, setEditorMode, requestDelete, openSettings, onCustomize, children,
+  selectItem, setEditorMode, requestDelete, openSettings, onCustomize, children, activity, openActivity,
 }: Props) {
   const [groups, setGroups] = useState(readChannelGroups)
   const roster = useRef<HTMLDivElement>(null)
@@ -240,11 +243,33 @@ export function ConversationSidebar({
   const treeMode = prefs.sessionScope === 'tree'
   const globalRecent = prefs.sessionScope === 'all'
   const visible = sorted.filter(row => botMap.has(row.targetId))
+  const workingInRooms = new Set<string>()
+  for (const row of visible) {
+    if (botMap.get(row.targetId)?.kind !== 'room') continue
+    for (const step of activity.get(row.id) ?? []) if (step.state === 'working') workingInRooms.add(step.ownerId)
+  }
   const listed = (target: string) => orderedSessions(visible, target, sessions.key, sessions.pins, status, prefs, titleFor)
-  const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) => groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit, prefs.groupByFolder)
+  const original = (rows: WorkSession[]) => status === 'active' && rows[0]
+    ? inlineOriginal(rows, sessions.pins, sessions.selections.get(rows[0].targetId)) : undefined
+  const menuSession = treeMode && target ? original(listed(target.id)) : undefined
+  const [moreWork, setMoreWork] = useState<Set<string>>(new Set())
+  const overflowToggle = (id: string, count: number) => count > 0 && <button type="button"
+    className="cete_tree_more cete_session_overflow" aria-expanded={moreWork.has(id)}
+    onClick={() => setMoreWork(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })}>
+    <Icon name={moreWork.has(id) ? 'chevronUp' : 'chevronDown'} size={12} />
+    {moreWork.has(id) ? t("Show fewer sessions") : t("{count} more active", { count })}
+  </button>
+  const projectsOf = (bot: PublicBotRecord, rows: WorkSession[]) =>
+    groupByProject(rows, bot.cwd ?? '', sessions.key, prefs.recentLimit, prefs.groupByFolder, activity, moreWork.has(bot.id))
   const selected = bots.find(bot => bot.id === selectedId)
   const recentProjects = treeMode || globalRecent || !selected ? [] : projectsOf(selected, listed(selected.id))
-  const recent = globalRecent ? limitSessions(listed('*'), sessions.key, prefs.recentLimit) : recentProjects.flatMap(group => group.shown)
+  const globalList = globalRecent ? sessionWindow(listed('*'), sessions.key, prefs.recentLimit, activity, moreWork.has('*')) : undefined
+  const recent = globalList?.shown ?? recentProjects.flatMap(group => group.shown)
   const loadingRecent = treeMode
     ? false
     : globalRecent
@@ -299,29 +324,47 @@ export function ConversationSidebar({
       onDragEnd: () => { setDragState(null); setDropTarget(null) },
     }
   }
+  const summaryFor = (row: WorkSession) => {
+    const items = activity.get(row.id)
+    if (activity.size > 1 && sessions.key !== row.id && items?.[0]?.state !== 'approval' && items?.[0]?.state !== 'attention') return items
+  }
+  const activityFor = (row: WorkSession) => {
+    if (summaryFor(row)) return
+    const items = activity.get(row.id)
+    return items && <SessionActivity items={items} bots={botMap} room={botMap.get(row.targetId)?.kind === 'room'}
+      open={item => openActivity(row, item)} />
+  }
   const renderProjects = (bot: PublicBotRecord, list: SessionProjectGroup[]) => {
     const key = (folder: string) => bot.id + '\n' + folder
-    return <ProjectSessions bindings={bindings} openMenu={openMenu} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
-      titleFor={titleFor} room={bot.kind === 'room'} sessionUnread={sessionUnread} mark={statusIcon} open={openSession}
+    return <><ProjectSessions bindings={bindings} openMenu={openMenu} groups={list} current={chatting && bot.id === selectedId ? sessions.key : undefined} preview={prefs.sessionPreview}
+      titleFor={titleFor} room={bot.kind === 'room'} sessionUnread={sessionUnread} mark={statusIcon} open={openSession} activityFor={activityFor}
+      summaryFor={summaryFor}
       start={group => startSession(bot.id, group.rows.find(row => row.project)?.id ?? null)}
       isFolded={folder => treeExpanded[key(folder)] === false}
       toggle={folder => toggleTreeExpanded(key(folder), treeExpanded[key(folder)] !== false)} />
+      {overflowToggle(bot.id, list.reduce((total, group) => total + (list.length > 1 && group.cwd && treeExpanded[key(group.key)] === false ? 0 : group.overflow), 0))}
+    </>
   }
   const renderRosterItem = (bot: PublicBotRecord) => {
     const name = displayRosterName(bot)
     const live = botStateFor(bot.id)
-    const preview = live.label ?? live.note ?? (displayTaskMessage(bot.lastMessagePreview ?? ''))
     const unread = targetUnread(bot)
     const actions = rosterMenu.bindings(bot.id)
     const pinned = pinnedTargets.has(bot.id)
     const allTargetSessions = treeMode ? listed(bot.id) : []
-    const hasTreeSessions = treeMode && (status !== 'active'
-      ? allTargetSessions.length > 0
-      : allTargetSessions.length > 1 || allTargetSessions.some(r => r.messageCount) || allTargetSessions.some(r => Boolean(r.draft) || Boolean(r.title) || r.muted || Boolean(r.project) || sessions.pins.has(r.id)))
+    const single = original(allTargetSessions)
+    const hasTreeSessions = !single && allTargetSessions.length > 0
     const expanded = hasTreeSessions && (bot.id in treeExpanded ? Boolean(treeExpanded[bot.id]) : true)
     const projects = expanded ? projectsOf(bot, allTargetSessions) : []
+    const singleActivity = single && activityFor(single)
+    const detailVisible = !!singleActivity || projects.some(group => (!group.cwd || projects.length === 1 || treeExpanded[bot.id + '\n' + group.key] !== false)
+      && group.shown.some(row => activity.has(row.id)))
+    const summary = allTargetSessions.map(row => activity.get(row.id)?.[0]).find(Boolean)
+    const roomWork = !live.need && !summary && workingInRooms.has(bot.id)
+    const preview = detailVisible || roomWork ? undefined : live.need ? live.label : summary?.label ?? live.label ?? live.note ??
+      (expanded ? undefined : displayTaskMessage(bot.lastMessagePreview ?? ''))
     // The sessions below already show their own marks and times.
-    const shownBelow = projects.some(group => group.shown.length)
+    const shownBelow = singleActivity || projects.some(group => group.shown.length)
     const unreadRows = projects.flatMap(group => group.rows.filter(sessionUnread).map(row => group.shown.includes(row)))
     const unreadBelow = unreadRows.length > 0 && !unreadRows.includes(false)
     return (
@@ -334,6 +377,8 @@ export function ConversationSidebar({
           data-pinned={pinned || undefined}
           data-dragging={dragState?.id === bot.id || undefined}
           data-target={bot.id}
+          data-session-row={single?.id}
+          aria-current={single && chatting && single.id === sessions.key}
           data-selected={chatting && bot.id === selectedId}
           data-live={live.label !== undefined && !live.need}
           data-need={live.need}
@@ -347,10 +392,11 @@ export function ConversationSidebar({
             }
           }}
         >
-          {avatarFor(bot, 36, live.state, live.state !== 'idle' && bot.id !== selectedId)}
+          {avatarFor(bot, 26, live.state, live.state !== 'idle' && bot.id !== selectedId)}
           <div className="cete_item_meta">
             <div className="cete_item_name">
               <span title={name}>{name}</span>
+              {roomWork && <i className="cete_member_busy" role="img" title={t("Working")} aria-label={t("Working")} />}
               {hasTreeSessions && (
                 <button
                   type="button"
@@ -369,16 +415,8 @@ export function ConversationSidebar({
           </div>
           <div className="cete_item_tail">
             {pinned && <span className="cete_pin_mark" title={t("Pinned")}><Icon name="pin" size={10} /></span>}
-            {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <UnreadMark count={unread} room={bot.kind === 'room'} /> : !shownBelow && <span className="cete_item_time">{relativeTime(bot.lastMessageAtMs, true)}</span>}
+            {live.need ? <NeedMark need={live.need} /> : unread && !unreadBelow ? <UnreadMark count={unread} room={bot.kind === 'room'} /> : !shownBelow && <span className="cete_item_time">{single?.hasDraft ? t("Draft") : relativeTime(bot.lastMessageAtMs, true)}</span>}
             <span className="cete_item_actions">
-              <button type="button" className="cete_icon_btn" data-active={pinned || undefined} title={pinned ? t("Unpin") : t("Pin")} aria-label={pinned ? t("Unpin") : t("Pin")}
-                onClick={event => { event.stopPropagation(); togglePinTarget(bot.id) }}>
-                <Icon name="pin" size={13} />
-              </button>
-              {bot.kind === 'room' && <button type="button" className="cete_icon_btn cete_item_group" title={t("Move to group")} aria-label={t("Move to group")}
-                onClick={event => { event.stopPropagation(); chooseGroup(bot) }}>
-                <Icon name="folder" size={13} />
-              </button>}
               <button type="button" className="cete_icon_btn cete_item_new" title={t("New session with {name}", { name })} aria-label={t("New session with {name}", { name })}
                 onClick={event => { event.stopPropagation(); newSession(bot.id) }}>
                 <Icon name="plus" size={14} />
@@ -397,10 +435,11 @@ export function ConversationSidebar({
             </span>
           </div>
         </div>
+        {singleActivity && <div className="cete_tree_sessions">{singleActivity}</div>}
         {expanded && (
           <div className="cete_tree_sessions">
             {renderProjects(bot, projects)}
-            {projects.some(group => group.rows.length > group.shown.length) && (
+            {projects.some(group => group.rows.length > group.shown.length + (moreWork.has(bot.id) ? 0 : group.overflow)) && (
               <button type="button" className="cete_tree_more" onClick={() => sessions.openBrowser(bot.id)}>
                 {t("View all {count} sessions…", { count: allTargetSessions.length })}
               </button>
@@ -460,6 +499,7 @@ export function ConversationSidebar({
         <div role="group">
           <MenuItem icon="plus" onClick={() => newSession(target.id)}>{t("action::New session")}</MenuItem>
           <MenuItem icon="history" onClick={() => sessions.openBrowser(target.id)}>{t("All sessions")}</MenuItem>
+          {menuSession && <MenuItem icon="more" onClick={() => openMenu(menuSession, rosterMenu.menu!.point.anchor)}>{t("More session actions")}</MenuItem>}
         </div>
         <div role="group">
           <MenuItem icon="pin" onClick={() => togglePinTarget(target.id)}>{pinnedTargets.has(target.id) ? t("Unpin") : t("Pin")}</MenuItem>
@@ -471,6 +511,7 @@ export function ConversationSidebar({
         </div>
       </ContextMenu>}
       <div className="cete_sidebar_top" data-window-drag="">
+        <strong><CeteLogo size={24} />Cete</strong>
         <div data-window-drag-controls="">
           {prefs.buttonOrder.map(action => {
             if (prefs.hiddenButtons.includes(action)) return null
@@ -536,30 +577,34 @@ export function ConversationSidebar({
             const owner = botMap.get(row.targetId)
             const ownerName = owner ? displayRosterName(owner) : ''
             const subParts = [owner?.kind === 'room' ? `# ${ownerName}` : ownerName, row.project && projectName(row.project.cwd),
-              prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
+              !activity.has(row.id) && prefs.sessionPreview && row.lastPreview && displayTaskMessage(row.lastPreview)].filter(Boolean)
             return (
-              <div key={row.id} className="cete_session_wrap">
-                <button type="button" {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
-                  title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
-                  {owner ? avatarFor(owner, 26, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
-                  <span className="cete_session_row_body">
-                    <span className="cete_session_row_top">
-                      <span className="cete_session_row_title">{titleFor(row)}</span>
-                      <SessionMarks row={row} />
-                      <UnreadMark room={owner?.kind === 'room'} count={sessionUnread(row)} />
-                      {statusIcon(row, 11)}
-                      <small>{row.draft || row.hasDraft ? t("Draft") : relativeTime(row.lastAtMs, true)}</small>
+              <React.Fragment key={row.id}>
+                <div className="cete_session_wrap">
+                  <button type="button" {...bindings(row)} className="cete_session_row" data-global="true" aria-current={chatting && row.id === sessions.key}
+                    title={[titleFor(row), ownerName, row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
+                    {owner ? avatarFor(owner, 26, botStateFor(owner.id).state, false) : <Icon name="chat" size={14} />}
+                    <span className="cete_session_row_body">
+                      <span className="cete_session_row_top">
+                        <span className="cete_session_row_title">{titleFor(row)}</span>
+                        <SessionMarks row={row} />
+                        <UnreadMark room={owner?.kind === 'room'} count={sessionUnread(row)} />
+                        {statusIcon(row, 11)}
+                        <SessionStamp row={row} summary={summaryFor(row)} />
+                      </span>
+                      <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
                     </span>
-                    <em className="cete_session_row_sub">{subParts.join(' · ') || '\u00a0'}</em>
-                  </span>
-                </button>
-                <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
-                  onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
-                  <Icon name="more" size={13} />
-                </button>
-              </div>
+                  </button>
+                  <button type="button" className="cete_icon_btn cete_session_more" title={t("More actions")} aria-label={t("More session actions")}
+                    onClick={event => { event.stopPropagation(); openMenu(row, event.currentTarget) }}>
+                    <Icon name="more" size={13} />
+                  </button>
+                </div>
+                {activityFor(row)}
+              </React.Fragment>
             )
           })}
+          {!collapsed.recent && globalList && overflowToggle('*', globalList.overflow)}
           {sessions.error && <button type="button" className="cete_text_action" onClick={() => void sessions.refresh(selectedId)}>{t("Retry loading sessions")}</button>}
         </div>}
         <div className="cete_channel_sections">

@@ -14,7 +14,7 @@ export const conversationStyles = `
 .cete_header {
   height: 52px;
   border-bottom: 1px solid var(--cete-line);
-  padding: 0 14px 0 12px;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -141,14 +141,13 @@ export const conversationStyles = `
 .cete_starters > small { grid-column: 1 / -1; font-size: 12px; color: var(--cete-fg-3); margin-top: 4px; }
 .cete_starter {
   display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--cete-line);
-  border-radius: 16px; font: inherit; text-align: left; background: var(--cete-surface);
+  border-radius: 10px; font: inherit; text-align: left; background: var(--cete-surface);
   color: var(--cete-fg); cursor: pointer; transition: border-color var(--cete-fast) ease, background var(--cete-fast) ease, transform var(--cete-move) ease, box-shadow var(--cete-move) ease;
 }
 .cete_starter:not(:disabled):hover {
   border-color: color-mix(in srgb,var(--cete-brand, var(--cete-accent)) 36%,var(--cete-line-strong));
   background: color-mix(in srgb,var(--cete-brand, var(--cete-accent)) 3%,var(--cete-surface));
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--cete-control-shadow);
 }
 .cete_starter:not(:disabled):hover > svg { transform: translateX(2px); color: var(--cete-accent); }
 .cete_starter:disabled { cursor: default; opacity: .66; }
@@ -190,7 +189,8 @@ export const conversationStyles = `
 .cete_hero > .cete_av { margin-bottom: 6px; }
 .cete_connect {
   width: 100%; display: grid; gap: 14px; padding: 18px; margin-top: 14px; text-align: start;
-  border: 1px solid color-mix(in srgb, var(--cete-brand) 45%, var(--cete-line)); border-radius: 16px; background: var(--cete-surface);
+  border: 1px solid var(--cete-line); border-radius: 12px; background: var(--cete-surface);
+  box-shadow: var(--cete-control-shadow);
 }
 .cete_connect header { display: flex; align-items: center; gap: 12px; }
 .cete_connect header > div { flex: 1; min-width: 0; }
@@ -210,18 +210,18 @@ export const conversationStyles = `
 .cete_hero_title { font-size: 24px; font-weight: 680; letter-spacing: -.025em; overflow-wrap: anywhere; }
 /* Starters fill the message box, so they share its width and left edge. */
 .cete_starters { box-sizing: border-box; width: 100%; max-width: var(--cete-content-width); margin: 0 auto 10px; }
-.cete_try { display: flex; align-items: flex-end; gap: 8px; font-size: 13px; transition: opacity var(--cete-fast) ease, visibility var(--cete-fast); }
+.cete_try { display: flex; flex-direction: column; gap: 4px; font-size: 13px; transition: opacity var(--cete-fast) ease, visibility var(--cete-fast); }
 /* Keep the space so the page does not jump when typing starts. */
 .cete_try[data-idle=true] { visibility: hidden; opacity: 0; }
-.cete_try_rows { flex: 1; min-width: 0; display: grid; justify-items: start; animation: cete_in var(--cete-move) ease-out both; }
+.cete_try_rows { min-width: 0; display: grid; gap: 4px 8px; grid-template-columns: minmax(0, 1fr); animation: cete_in var(--cete-move) ease-out both; }
 .cete_try button {
-  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 9px 12px; border: 0; border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 0; border-radius: 8px;
   color: var(--cete-fg-2); background: none; font: inherit; line-height: 1.4; text-align: left; cursor: pointer;
 }
 .cete_try button > svg { flex: none; color: var(--cete-fg-3); }
 .cete_try button:disabled { cursor: default; opacity: .45; }
-.cete_try footer { flex: none; display: flex; }
-.cete_try footer button { gap: 6px; padding: 9px 10px; color: var(--cete-fg-3); font-size: 12px; }
+.cete_try footer { flex: none; display: flex; align-self: flex-end; }
+.cete_try footer button { gap: 6px; padding: 5px 8px; color: var(--cete-fg-3); font-size: 12px; }
 @container conversation (width < 460px) {
   .cete_try footer button > span { display: none; }
 }
@@ -232,11 +232,10 @@ export const conversationStyles = `
 @media (max-height: 760px), (max-width: 767px) {
   .cete_tide { height: 88px; }
 }
-/* Two columns leave the welcome art its room on short screens. */
-@media (max-height: 760px) {
-  @container conversation (width >= 610px) {
-    .cete_try_rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
+@container conversation (width >= 680px) {
+  .cete_try_rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cete_try_rows button { background: var(--cete-subtle); min-height: 40px; }
+  .cete_try_rows button:not(:disabled):hover { background: var(--cete-selected); }
 }
 /* Connecting a model comes first, so its card and the starters share the first screen. */
 @media (max-height: 940px) {
@@ -276,8 +275,8 @@ export const conversationStyles = `
 .cete_user_bubble {
   max-width: min(78%, 620px);
   padding: 10px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
+  border-radius: 12px;
+  background: var(--cete-surface-2);
   color: var(--cete-fg);
   line-height: 1.6;
 }
@@ -389,7 +388,7 @@ export const conversationStyles = `
 }
 .cete_turn_body, .cete_user_text { font-size: max(14px, 1em); }
 .cete_turn_body .cete_md { line-height: 1.72; }
-.cete_turn_body .cete_md .cete_md_bot_chip { margin-inline: 6px; max-width: calc(100% - 12px); }
+.cete_turn_body .cete_md .cete_md_bot_chip { margin-inline: 3px; max-width: calc(100% - 6px); }
 .cete_turn_name { overflow-wrap: anywhere; font-size: 14px; font-weight: 600; color: var(--cete-fg); }
 .cete_turn_head > .cete_turn_time { margin-left: 0; white-space: nowrap; }
 .cete_turn_time { margin-left: auto; font-size: 12px; color: var(--cete-fg-3); font-variant-numeric: tabular-nums; }
@@ -690,10 +689,11 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
 }
 
 /* ── Jump to bottom ─────────────────────────────────────────────────────────── */
+.cete_jump_anchor { position: relative; flex: none; }
 .cete_jump {
   position: absolute;
   left: 50%;
-  bottom: 132px;
+  bottom: 8px;
   transform: translateX(-50%);
   width: 32px;
   height: 32px;
@@ -750,7 +750,6 @@ summary.cete_process_line { cursor: pointer; border-radius: 6px; }
   .cete_step_head[aria-expanded=true] .cete_step_name { white-space: normal; overflow-wrap: anywhere; max-width: none; flex: 1; }
   .cete_step_body { padding: 2px 0 8px; }
 
-  .cete_header_actions .cete_member_count { display: none; }
   .cete_header { padding-inline: 7px; }
   .cete_header_left > .cete_icon_btn { flex: none; }
 }

@@ -1,6 +1,6 @@
 export const deliveryStyles = `
 
-.cete_folder_switch > span { overflow: hidden; text-overflow: ellipsis; max-width: 15ch; }
+.cete_folder_switch > span { overflow: hidden; text-overflow: ellipsis; max-width: 21ch; }
 .cete_model_menu:has(.cete_project_choices) { width: min(320px, 100vw - 16px); max-height: min(70dvh, 440px); }
 .cete_model_menu:has(.cete_project_choices .cete_folders_box) { width: min(480px, 100vw - 16px); }
 .cete_project_choices .cete_field { padding: 6px 10px; }
@@ -97,12 +97,11 @@ export const deliveryStyles = `
 .cete_csv td { padding: 5px 10px; border: 1px solid var(--cete-line); min-width: 64px; white-space: pre-wrap; }
 .cete_csv tr:first-child { background: var(--cete-subtle); font-weight: 600; }
 @container (max-width: 760px) {
-  .cete_folder_switch > span { max-width: 16ch; }
   .cete_composer_tools:has(.cete_shortcut:not(.cete_quick_tool), .cete_dispatch_tag) .cete_project_access:not(.cete_folder_switch) > span { display: none; }
 }
 @container (min-width: 460px) and (max-width: 580px) {
   .cete_project_access.cete_folder_switch { width: auto; }
-  .cete_project_access.cete_folder_switch > span { display: block; max-width: 9ch; }
+  .cete_project_access.cete_folder_switch > span { display: block; max-width: 6em; }
 }
 @container (max-width: 580px) {
   .cete_folder_switch > svg:last-child { display: none; }

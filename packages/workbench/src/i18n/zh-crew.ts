@@ -1,0 +1,18 @@
+export const zhCrew: Record<string, string> = {
+  "Launch crew": "组队协作",
+  "Assigned to {name}": "已交给 {name}",
+  "Shared task": "共同任务",
+  "What should the team work on?": "希望大家一起完成什么？",
+  "How the team works": "协作方式",
+  "Choose at least two members. Each starts when the previous one succeeds.": "选择至少两位成员。前一位成功完成，下一位再接手。",
+  "Everyone selected starts together and posts their result here.": "选中的成员同时开始，完成后分别把结果发到群里。",
+  "Run order": "接力顺序",
+  "Deselect all": "取消全选",
+  "Select everyone": "全选",
+  "Move {name} earlier": "将 {name} 前移",
+  "Move {name} later": "将 {name} 后移",
+  "Choose members from the list and remove @mentions from the task.": "请在列表里选择成员，并移除任务中的 @ 点名。",
+  "Use in draft": "放入草稿",
+  "Queue sequence": "接力排队",
+  "Start work": "开始协作",
+}

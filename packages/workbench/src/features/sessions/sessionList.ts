@@ -1,5 +1,6 @@
 import type { WorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
 import type { WorkSession } from './useWorkSessions.ts'
+import type { SessionAction } from '../attention/sessionActivity.ts'
 import { folderKey } from '../workspace/projects.ts'
 
 export type SessionFilter = 'active' | 'archived' | 'all' | 'pinned' | 'drafts'
@@ -48,12 +49,33 @@ export function orderedSessions(rows: readonly WorkSession[], target: string, se
   return ordered
 }
 
-/** The first few sessions. The open one always stays among them. */
+/** The selected session holds its place even if it falls outside the recent list. */
 export function limitSessions(ordered: readonly WorkSession[], selected: string, limit: number) {
-  const visible = ordered.slice(0, limit)
   const current = ordered.findIndex(row => row.id === selected)
-  if (current >= limit) visible[visible.length - 1] = ordered[current]!
-  return visible
+  const count = current >= limit ? limit - 1 : limit
+  return ordered.filter((_, index) => index < count || index === current)
+}
+
+/** Leave room for older live work, giving requests priority. Preserve the user's sort order. */
+export function sessionWindow(rows: readonly WorkSession[], selected: string, limit: number,
+  activity: ReadonlyMap<string, readonly SessionAction[]>, expanded: boolean) {
+  const recent = new Set(limitSessions(rows, selected, limit))
+  const busy = rows.filter(row => !recent.has(row) && activity.has(row.id))
+  const urgent = (row: WorkSession) => activity.get(row.id)?.some(item => item.state === 'attention' || item.state === 'approval')
+  const extra = 2
+  const overflow = Math.max(0, busy.length - extra)
+  if (!expanded && overflow) busy.sort((a, b) => Number(urgent(b)) - Number(urgent(a)))
+  for (const row of expanded ? busy : busy.slice(0, extra)) recent.add(row)
+  return { shown: rows.filter(row => recent.has(row)), overflow }
+}
+
+/** Only a plain, unnamed, single conversation can share its owner's row. */
+export function inlineOriginal(rows: readonly WorkSession[], pins: ReadonlySet<string>, lastSession?: string) {
+  const first = rows[0]
+  // Clicking the owner reopens its previous session, which can be archived and absent from this list.
+  if (lastSession && first?.id !== lastSession) return
+  if (rows.length === 1 && first?.legacy && !first.title && !first.project && !first.muted &&
+      !first.archivedAtMs && !pins.has(first.id)) return first
 }
 
 export interface SessionProjectGroup {
@@ -62,11 +84,14 @@ export interface SessionProjectGroup {
   cwd: string
   rows: WorkSession[]
   shown: WorkSession[]
+  overflow: number
 }
 
 /** Sessions without a project come first. Projects follow in the order of their first session. */
-export function groupByProject(ordered: readonly WorkSession[], home: string, selected: string, limit: number, grouped = true): SessionProjectGroup[] {
-  if (!grouped) return ordered.length ? [{ key: '', cwd: home, rows: [...ordered], shown: limitSessions(ordered, selected, limit) }] : []
+export function groupByProject(ordered: readonly WorkSession[], home: string, selected: string, limit: number,
+  grouped = true, activity: ReadonlyMap<string, readonly SessionAction[]> = new Map(), expanded = false): SessionProjectGroup[] {
+  const visible = (rows: readonly WorkSession[]) => sessionWindow(rows, selected, limit, activity, expanded)
+  if (!grouped) return ordered.length ? [{ key: '', cwd: home, rows: [...ordered], ...visible(ordered) }] : []
   const groups = new Map<string, { cwd: string; rows: WorkSession[] }>()
   for (const row of ordered) {
     const cwd = row.project ? row.project.cwd : home
@@ -76,5 +101,5 @@ export function groupByProject(ordered: readonly WorkSession[], home: string, se
     else groups.set(key, { cwd, rows: [row] })
   }
   return [...groups].sort(([a], [b]) => Number(Boolean(a)) - Number(Boolean(b)))
-    .map(([key, group]) => ({ key, ...group, shown: limitSessions(group.rows, selected, limit) }))
+    .map(([key, group]) => ({ key, ...group, ...visible(group.rows) }))
 }

@@ -297,6 +297,7 @@ export class SessionHistory {
       id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
       role: msg.role,
       ...quoteFields(quotesOf(msg)),
+      ...(msg.crew ? { crew: msg.crew } : {}),
       ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
       ...(msg.reviewTaskId && msg.reviewLimited ? { reviewLimited: true } : {}),
       ...(msg.reviewerBotId ? { reviewerBotId: msg.reviewerBotId } : {}),

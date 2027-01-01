@@ -9,6 +9,11 @@ export function isActiveTask(task: CollabTaskRecord) {
   return taskGroup(task) === 'active' || task.status === 'paused'
 }
 
+/** Both entry points prioritize a reply that can unblock the team. */
+export function focusTask(tasks: readonly CollabTaskRecord[]) {
+  return tasks.find(task => task.question) ?? tasks.find(task => task.status === 'running') ?? tasks.find(isActiveTask) ?? tasks[0]
+}
+
 export async function recentTasks(conversationId?: string, sessionId?: string) {
   const page = await ceteApi.listTasks({ conversationId, sessionId, status: 'all', limit: 100 })
   if (page.activeCount <= page.tasks.filter(isActiveTask).length) return page

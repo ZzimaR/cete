@@ -1,9 +1,11 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
-import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
+import { MemberChip, MentionText, SafeMarkdown } from '../../components/markdown/markdown.tsx'
 import { displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
-import { stepActionLabel } from '../conversation/toolActivity.ts'
+import { activityLabel, stepActionLabel } from '../conversation/toolActivity.ts'
+import { sameObjective } from './taskFlow.ts'
 import { DeliveryFiles } from '../workspace/FilePreview.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
+import { formatTime } from '../../components/ui/time.ts'
 
 const labels: Record<Task['status'], string> = localize({
   pending: 'Waiting until idle', running: 'Running in the background', waiting: 'Waiting on dependencies',
@@ -58,8 +60,9 @@ export function stepSummary(task: Task) {
   if (!live || task.status !== 'running') return taskStatus(task)
   if (live.reviewing && task.acceptance?.reviewer) return <><MemberChip {...task.acceptance.reviewer} /> {live.planning ? t("Planning checks") : t("Reviewing")}</>
   const seconds = Math.max(1, Math.round(live.elapsedMs / 1000))
+  if (!live.stepCount && !live.currentStep) return [t("Working"), t("{seconds} s", { seconds })].join(' · ')
   return [live.stepCount === 1 ? t("{seconds}s · 1 step", { seconds }) : t("{seconds}s · {count} steps", { seconds, count: live.stepCount }),
-    live.currentStep].filter(Boolean).join(' · ')
+    live.step ? activityLabel(live.step) : live.currentStep].filter(Boolean).join(' · ')
 }
 
 export function reviewSummary(reason: string) {
@@ -91,62 +94,69 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
   const requester = task.requesterId === 'user' ? t("User") : <MemberChip id={task.requesterId} name={task.requesterName} />
   const owner = <MemberChip id={task.ownerId} name={task.ownerName} />
   const live = task.liveProgress
+  const lastStep = live?.recentSteps?.at(-1)
+  // The final timeline entry already names the file and the action, including a running read.
+  const preceding = live?.step?.file && live.step.status !== 'error' && lastStep?.name === live.step.name &&
+    lastStep.status === live.step.status ? live.recentSteps?.slice(0, -1) : live?.recentSteps
   const reviewer = task.acceptance?.reviewer
   const linked = new Set([task.parentTaskId, ...(task.dependsOnTaskIds ?? [])])
   const history = (
     <>
-      <ol aria-label={t("Activity timeline")}>
-        <li><time>{format(task.createdAtMs)}</time>{requester} {t("assigned to")} {owner}</li>
+      <ol className="cete_timeline_events" aria-label={t("Activity timeline")}>
+        <li><time>{formatTime(task.createdAtMs)}</time>{requester} {t("assigned to")} {owner}</li>
         {Array.from(linked, id => {
           if (!id) return null
           const related = tasks.get(id)
           return <li key={id}>
             <span>{id === task.parentTaskId ? t("Parent task") : t("Dependency")}</span>
-            {related ? <><MemberChip id={related.ownerId} name={related.ownerName} /> · <MentionText text={displayTaskObjective(related.objective)} /> · {taskStatus(related)}</> : id}
+            {related ? <><MemberChip id={related.ownerId} name={related.ownerName} />
+              {!sameObjective(related, task) && <> · <MentionText text={displayTaskObjective(related.objective)} /></>} · {taskStatus(related)}</> : id}
           </li>
         })}
         {task.acceptance?.firstLineChoices && <li><span>{t("Allowed first lines")}</span>{task.acceptance.firstLineChoices.join(' · ')}</li>}
         {task.acceptance?.criteria.map((item, index) =>
           <li key={'criterion-' + index}><span>{t("Acceptance criteria")}</span><MentionText text={item} /></li>)}
-        {task.startedAtMs != null && <li><time>{format(task.startedAtMs)}</time>{owner} {t("started work")}</li>}
+        {task.startedAtMs != null && <li><time>{formatTime(task.startedAtMs)}</time>{owner} {t("started work")}</li>}
         {task.answers?.map(item => <li key={item.id}>
-          <time>{format(item.answeredAtMs)}</time>{owner} <MentionText text={item.question} />
+          <time>{formatTime(item.answeredAtMs)}</time>{owner} <MentionText text={item.question} />
           <strong>{t("Your answer")}</strong> <MentionText text={item.answer} />
         </li>)}
         {task.acceptance?.reviews?.map((entry, i) => entry.interrupted && <li key={'attempt-' + i}>
-          <time>{format(entry.atMs)}</time>{t("Review interrupted")} · {reviewSummary(entry.reason)}
+          <time>{formatTime(entry.atMs)}</time>{t("Review interrupted")} · {reviewSummary(entry.reason)}
         </li>)}
-        {task.reviewQueuedAtMs != null && <li><time>{format(task.reviewQueuedAtMs)}</time>
+        {task.reviewQueuedAtMs != null && <li><time>{formatTime(task.reviewQueuedAtMs)}</time>
           {task.reviewPhase === 'plan' ? t("Waiting for review planning") : t("Submitted, awaiting review")}</li>}
         {reviewer && <li><span>{t("Read-only reviewer")}</span><MemberChip {...reviewer} /> · {t("Retries ≤ {count}", { count: task.acceptance!.maxReworks })}</li>}
         {!reviewer && task.acceptance?.reworks.map((entry, index) => (
-          <li key={'retry-' + index}><time>{format(entry.atMs)}</time>
+          <li key={'retry-' + index}><time>{formatTime(entry.atMs)}</time>
             {t("Automatic revision {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {reviewSummary(entry.reason) || t(entry.reason)}
           </li>
         ))}
-        {live?.recentSteps?.map((step, index) => (
+        {preceding?.map((step, index) => (
           <li key={index} data-status={step.status}>
             <span>{step.status === 'done' ? t("Completed") : step.status === 'error' ? t("Failed") : t("In progress")}</span>
             {stepActionLabel(step.name, step.status === 'running')}
           </li>
         ))}
-        {!reviewer && task.acceptance?.evidence && <li><span>{t("Evidence")}</span><MentionText text={task.acceptance.evidence} /></li>}
+        {!reviewer && task.acceptance?.evidence && <li><span>{t("Evidence")}</span><SafeMarkdown text={task.acceptance.evidence} /></li>}
         {task.acceptance?.manifest?.map(file => (
           <li key={file.name} title={file.sha256}><span>{t("Archived")}</span>{file.name} · {file.bytes} B</li>
         ))}
         <li data-status={task.status}>
-          <time>{format(task.completedAtMs ?? live?.lastActivityAtMs ?? task.updatedAtMs)}</time>
+          <time>{formatTime(task.completedAtMs ?? live?.lastActivityAtMs ?? task.updatedAtMs)}</time>
           {stepSummary(task)}
         </li>
       </ol>
       {live?.previewText && <p className="cete_live_preview">{live.previewText}</p>}
-      <div className="cete_timeline_meta">
-        <Icon name="history" size={13} />
-        {task.mode === 'public' ? t("Public hand off") : task.mode === 'async' ? t("Background") : t("Live DM")}
-        {task.timeoutSec ? <span>{t("Idle timeout {seconds}s", { seconds: task.timeoutSec })}</span> : null}
-        {task.notifyBotName && <span>{t("Notify on completion")} <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span>}
-        <code>{task.id}</code>
-      </div>
+      <details className="cete_run_details">
+        <summary><Icon name="chevronRight" size={13} />{t("Run details")}</summary>
+        <div className="cete_timeline_meta">
+          {task.mode === 'public' ? t("Public hand off") : task.mode === 'async' ? t("Background") : t("Live DM")}
+          {task.timeoutSec ? <span>{t("Idle timeout {seconds}s", { seconds: task.timeoutSec })}</span> : null}
+          {task.notifyBotName && <span>{t("Notify on completion")} <MemberChip id={task.notifyBotId} name={task.notifyBotName} /></span>}
+          <code>{task.id}</code>
+        </div>
+      </details>
     </>
   )
   const reviews = task.acceptance?.reviews
@@ -156,7 +166,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
   const filesInReceipt = last?.outcome === 'accepted' && !!last.proofs?.length
   const scope = (plan || checks?.command || checks?.projectCommand || (checks && !filesInReceipt)) && <details className="cete_review_plan">
     <summary><Icon name="chevronRight" size={13} />{plan?.scope === 'limited' ? t("Read-only review, no regression tests") : t("Review plan")}</summary>
-    {plan && <div className="cete_review_full">{plan.summary}</div>}
+    {plan && <div className="cete_review_full"><SafeMarkdown text={plan.summary} /></div>}
     {checks && <dl>
       {!filesInReceipt && !!checks.files.length && <><dt>{t("Deliverables")}</dt><dd><DeliveryFiles task={task} /></dd></>}
       {checks.command && <><dt>{t("Local check")}</dt><dd><code>{checks.command}</code></dd></>}
@@ -214,7 +224,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           {repair && <p>{reason}</p>}
           {entry.source === 'host' && !entry.failedCheck && <p>{t("System checks were incomplete or failed. No valid peer verdict for this revision.")}</p>}
           {entry.source === 'reviewer' && <p>{t("Reviewed by {name}", { name: reviewer?.name ?? task.verifierId ?? '' })}</p>}
-          <div className="cete_review_full"><MentionText text={entry.reason} /></div>
+          <div className="cete_review_full"><SafeMarkdown text={entry.reason} /></div>
           {!!entry.sharedRoomMemories && <p>{t("Worker and reviewer loaded {count} room memories in common. Check the actual verification results.", { count: entry.sharedRoomMemories })}</p>}
           {!!entry.proofs?.length && <details>
             <summary><Icon name="chevronRight" size={13} />{t("System checks")}</summary>
@@ -222,7 +232,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
               <p>{t("Checks are listed in launch order. They may finish in a different order.")}</p>}
             {entry.proofs.map(proof => <div key={proof}><code>{proof}</code></div>)}
           </details>}
-          <details><summary><Icon name="chevronRight" size={13} />{t("Submission preview")}</summary><MentionText text={entry.preview} /></details>
+          <details><summary><Icon name="chevronRight" size={13} />{t("Submission preview")}</summary><SafeMarkdown text={entry.preview} /></details>
         </details>
       </div>
     })}

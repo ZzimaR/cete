@@ -10,6 +10,7 @@ import { foundationStyles } from './foundation.ts'
 import { sidebarStyles } from './sidebar.ts'
 import { conversationStyles } from './conversation.ts'
 import { composerStyles } from './composer.ts'
+import { crewStyles } from './crew.ts'
 import { controlsStyles } from './controls.ts'
 import { tabStyles } from './tabs.ts'
 import { menuStyles } from './menu.ts'
@@ -44,6 +45,7 @@ export const CETE_CSS = [
   menuStyles,
   tabStyles,
   modalStyles,
+  crewStyles,
   noticeStyles,
   markdownStyles,
   configStyles,

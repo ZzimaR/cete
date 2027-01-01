@@ -6,6 +6,18 @@
 
 ### 简体中文
 
+- 「暖白」用杏橙色标示开关，深色模式对应浅杏色。菜单高亮跟随键盘和鼠标，关闭动效也会关闭弹窗遮罩动画。单会话的草稿留在原行，窄窗口里的「回到底部」不会盖住输入内容。
+
+- 在输入框按 Ctrl / ⌘ + Shift + P 可边写边预览 Markdown。上下文用量会区分估算与模型记录。聊天、任务中心和交付内容统一展示表格、公式、代码与多级清单。
+
+- 「定时任务」先显示已有安排，编辑时保留原有位置。新增「每日」选项，直接选择本地时间，也可继续使用固定间隔和 Cron。关闭前会提醒未保存的修改。
+
+- 任务列表优先展示已有工作。点击「新建任务」再选择单人执行或只读复核，临时收起表单会保留填写的内容。
+
+- 群聊输入框新增「组队协作」。写一次任务，选好成员，让大家并行协作或依次接力。点击分工记录里的「查看流程」，即可在右侧查看并排的任务或编号的接力步骤。任务完成后仍可从记录回看。
+
+- 侧栏导航从七行收为四行，保留自定义顺序，只高亮当前会话。展开后能看到谁在处理哪个文件、谁在等谁，以及哪些操作需要批准。其他运行中的会话可按需展开。点击群聊任务可直达对应成员，任务编号和超时时间收进「运行详情」。更新浅色和深色主题，统一选中项、按钮、输入框和设置页的样式。
+
 - 统一记忆系统至 Cete Coda 架构，移除遗留的 Atlas 开关与历史命名，并将写入策略收敛为「在当前私聊中自动回忆（本机零模型）」「我自己保存」和「用模型从对话中学习」三档。本机模式下群聊支持显式「记住……」「忘记……」口令并生成待确认提案，不索引普通讨论；模型学习模式统一整合原话协议分类、群聊方案选择、纠正例外与群聊自主整理。
 
 - 智能体概览中，最近的工作、最近改动的文件和下次运行的悬停高亮贴合卡片边框和圆角。悬停可查看被截断的工作标题和摘要。设置搜索优先高亮名称完全匹配的设置行，避免误选分组标题。
@@ -158,6 +170,18 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Warm white uses apricot switches with a lighter shade in dark mode. Menu highlights follow the keyboard and pointer. Reduced motion now covers dialog backdrops. A single chat keeps drafts in its own row, and Back to bottom stays above the composer in narrow windows.
+
+- Press Ctrl / ⌘ + Shift + P in the composer to preview Markdown as you write. Context usage distinguishes estimates from model reports. Chats, tasks and deliveries share formatting for tables, math, code and nested checklists.
+
+- Schedules opens on your list and keeps your place while editing. Select Daily to pick a local time, or use a fixed interval or cron. Closing the editor prompts you about unsaved changes.
+
+- The task list puts existing work first. Select **New task** to assign a task to one agent or request a read-only review. Collapsing the form keeps the draft.
+
+- Use **Launch crew** in a room to write a task once, choose members and start them in parallel or in sequence. Select **View workflow** in the message to see parallel tasks side by side or numbered steps on the right, even after the work ends.
+
+- The default sidebar fits seven navigation actions into four rows, preserves your custom order and highlights only the current session. Expand it to see who is working on which file, who is waiting for whom and what needs approval. Reveal other running sessions on demand. Select a room task to jump to that member. Task IDs and timeouts are under **Run details**. Light and dark themes now share consistent selections, buttons, inputs and settings.
 
 - Unified the memory system under Cete Coda, retired legacy Atlas naming and switches, and converged write policies into three choices: local recall (default, zero background model), manual saving, and model-assisted learning. In local mode, rooms handle explicit “Remember …” and “Forget …” commands as pending proposals without indexing ordinary discussion; model learning combines verbatim agreement classification, room option selection, correction rules with exceptions, and automatic room organization.
 

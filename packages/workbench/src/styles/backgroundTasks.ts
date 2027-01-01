@@ -33,22 +33,24 @@ export const backgroundTasksStyles = `
 }
 .cete_question [role=alert] { color: var(--cete-err); }
 .cete_bg_tasks_bar {
-  margin-bottom: 8px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface-2);
+  margin-bottom: 6px;
+  padding-inline: 4px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .cete_bg_tasks_head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   font-size: 12px;
   color: var(--cete-fg-2);
+  font-variant-numeric: tabular-nums;
 }
+.cete_bg_tasks_head > .cete_text_action { display: inline-flex; align-items: center; gap: 6px; margin: 0; flex: none; }
+.cete_bg_tasks_head > .cete_spinner, .cete_bg_tasks_title .cete_spinner { color: var(--cete-brand); }
+.cete_bg_tasks_head > .cete_spinner { margin-right: 4px; }
+.cete_bg_tasks_head > .cete_icon_btn { color: var(--cete-fg-3); }
 .cete_bg_command {
   flex: 1;
   min-width: 0;
@@ -57,7 +59,12 @@ export const backgroundTasksStyles = `
   text-overflow: ellipsis;
 }
 .cete_bg_tasks_title {
-  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  margin-right: auto;
   min-width: 0;
   background: transparent;
   border: 0;
@@ -65,6 +72,10 @@ export const backgroundTasksStyles = `
   font: inherit;
   cursor: pointer;
   text-align: left;
+}
+.cete_bg_tasks_title:hover { color: var(--cete-fg); background: var(--cete-hover); }
+.cete_bg_tasks_title > svg { flex: none; color: var(--cete-fg-3); }
+.cete_bg_tasks_title > span:not(.cete_spinner) {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -74,20 +85,20 @@ export const backgroundTasksStyles = `
   flex-direction: column;
   max-height: min(24vh, 220px);
   overflow-y: auto;
-  gap: 4px;
+  gap: 0;
+  border-block: 1px solid var(--cete-line);
 }
 .cete_bg_task_chip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
-  border-radius: 10px;
+  padding: 6px 4px;
   font-size: 12px;
-  background: var(--cete-surface);
-  color: var(--cete-fg);
+  color: var(--cete-fg-2);
   overflow-wrap: anywhere;
 }
+.cete_bg_task_chip + .cete_bg_task_chip { border-top: 1px solid var(--cete-line); }
 .cete_bg_objective, .cete_bg_task_chip strong {
   white-space: nowrap;
   overflow: hidden;
@@ -132,7 +143,7 @@ export const backgroundTasksStyles = `
 .cete_bg_steer_input:focus { outline: none; }
 .cete_bg_steer_form:focus-within { box-shadow: 0 0 0 3px var(--cete-accent-soft); }
 .cete_bg_steer_form { justify-content: flex-end; }
-.cete_bg_tasks_bar:has(.cete_bg_steer_form) { background: transparent; border: 0; padding: 0; }
+.cete_bg_tasks_bar:has(.cete_bg_steer_form) { padding: 0; }
 .cete_bg_steer_form > small { flex-basis: 100%; font-size: 13px; color: var(--cete-fg-2); }
 .cete_bg_steer_form [role="alert"] { flex-basis: 100%; font-size: 13px; color: var(--cete-err); }
 @media (max-width: 767px) {

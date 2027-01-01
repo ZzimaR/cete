@@ -2,7 +2,7 @@ export const menuStyles = `
 /* ── Menus: one surface and one row ── */
 .cete_popover {
   position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 168px; max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain;
+  max-height: calc(100dvh - var(--cete-menu-top, 8px) - 8px); overflow: auto; overscroll-behavior: contain;
   font-size: 13px;
 }
 .cete_shell .cete_popover::-webkit-scrollbar-track { margin-block: 10px; }
@@ -16,7 +16,8 @@ export const menuStyles = `
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; box-sizing: border-box; padding: 6px 10px; border: 0;
   border-radius: 6px; background: transparent; color: inherit; font: inherit; line-height: 1.45; text-align: start; cursor: pointer;
 }
-.cete_menu_row:enabled:is(:hover, :focus-visible) { background: var(--cete-hover); outline: none; }
+.cete_menu_row:enabled:is(:hover, :focus-visible) { background: var(--cete-hover); }
+.cete_popover .cete_menu_row:enabled:focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }
 .cete_menu_row:disabled { opacity: .5; cursor: default; }
 .cete_menu_row > :is(svg, img) { flex: none; color: var(--cete-fg-3); }
 .cete_menu_row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -10,12 +10,12 @@ export const tabStyles = `
   transition: color var(--cete-fast) ease, background var(--cete-fast) ease, box-shadow var(--cete-fast) ease;
 }
 .cete_segment_opt > span:not(.cete_count) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cete_segment_opt:hover:enabled { color: var(--cete-fg); }
+.cete_segment_opt:enabled:hover:not([data-active=true]) { color: var(--cete-fg); background: var(--cete-hover); }
 .cete_segment_opt[data-active=true] {
-  background: light-dark(var(--cete-surface-raised), color-mix(in srgb, var(--cete-fg) 17%, var(--cete-surface-raised))); color: var(--cete-fg); font-weight: 600;
+  background: light-dark(var(--cete-surface-raised), color-mix(in srgb, var(--cete-fg) 13%, var(--cete-surface-raised))); color: var(--cete-accent); font-weight: 600;
   box-shadow: var(--cete-shadow-raised);
 }
-.cete_segment_opt:disabled { opacity: .45; cursor: not-allowed; }
+:is(.cete_segment_opt, .cete_line_tab, .cete_rail_tab):disabled { opacity: .45; cursor: not-allowed; }
 .cete_segment[data-fill] { display: flex; align-self: stretch; }
 .cete_segment[data-fill] .cete_segment_opt { flex: 1; padding-inline: 6px; }
 .cete_line_tabs { display: flex; flex-shrink: 0; align-items: center; gap: 6px; border-bottom: 1px solid var(--cete-line); overflow-x: auto; scrollbar-width: none; }
@@ -23,7 +23,7 @@ export const tabStyles = `
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border: 0; background: transparent;
   color: var(--cete-fg-2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: color var(--cete-fast) ease;
 }
-.cete_line_tab:hover { color: var(--cete-fg); }
+.cete_line_tab:enabled:hover:not([data-active=true]) { color: var(--cete-fg); }
 .cete_line_tab[data-active=true] { color: var(--cete-brand); font-weight: 600; }
 .cete_line_tab[data-active=true]::after {
   content: ""; position: absolute; inset: auto 6px 0; height: 2px; border-radius: 999px; background: var(--cete-brand);
@@ -55,8 +55,8 @@ export const tabStyles = `
   position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px;
   background: transparent; color: var(--cete-fg-3); cursor: pointer; transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
-.cete_rail_tab:hover { background: var(--cete-hover); color: var(--cete-fg); }
-.cete_rail_tab[data-active=true] { background: var(--cete-selected); color: var(--cete-fg); }
+.cete_rail_tab:enabled:hover:not([data-active=true]) { background: var(--cete-hover); color: var(--cete-fg); }
+.cete_rail_tab[data-active=true] { background: var(--cete-brand-soft); color: var(--cete-accent); }
 .cete_rail_tab > .cete_count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 11px; }
 .cete_shell :is(.cete_line_tab, .cete_segment_opt, .cete_rail_tab):focus-visible { outline: 2px solid var(--cete-focus); outline-offset: -2px; }
 .cete_count {

@@ -9,7 +9,7 @@ export const sharedColors = {
   err: ['#be2036', '#ff8f9f'],
   /** Waiting for the user, or worth a second look. */
   amber: ['#a04a05', '#f5bd5c'],
-  done: ['#4f46e5', '#a5b4fc'],
+  done: ['#24684e', '#86d1ad'],
   sky: ['#2058d9', '#60a5fa'],
   peach: ['#a84b0e', '#f4a261'],
   /** The light on the pier. */
@@ -25,11 +25,11 @@ export const sharedColors = {
   'series-4': ['#7c62d6', '#9a86ea'],
   'series-5': ['#dd6f9c', '#d9608f'],
   /** Code syntax tokens tuned for WCAG AA contrast in both light and dark modes. */
-  'code-keyword': ['#7c3aed', '#c4a7ff'],
-  'code-name': ['#1d5fd6', '#8ab8ff'],
-  'code-string': ['#b83b18', '#ff9d7e'],
-  'code-number': ['#923968', '#efabc9'],
-  'code-title': ['#9a5b00', '#f5c26b'],
+  'code-keyword': ['#194fa0', '#91baff'],
+  'code-name': ['#185f70', '#8cd3dc'],
+  'code-string': ['#166441', '#8ed7ae'],
+  'code-number': ['#973450', '#ffa6b6'],
+  'code-title': ['#344876', '#c0cff2'],
 } as const satisfies Record<string, readonly [light: string, dark: string]>
 export type SharedColor = keyof typeof sharedColors
 

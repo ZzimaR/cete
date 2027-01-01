@@ -42,13 +42,14 @@ Each part has one implementation, and `test/ui-parts.test.ts` fails when a secon
 | --- | --- | --- |
 | `cete_btn` | An action in a window, form or page | 32 px |
 | `cete_btn cete_btn_primary` | The one action the view is for | 32 px |
-| `cete_btn cete_btn_sm` | An action in a row, card or notice | 26 px |
-| `cete_btn cete_btn_danger` | Deletes or stops something that cannot be brought back | 32 or 26 px |
-| `cete_btn cete_btn_subtle` | A quiet secondary action without an outline | 32 or 26 px |
+| `cete_btn cete_btn_sm` | An action in a row, card or notice | 28 px |
+| `cete_btn cete_btn_danger` | Deletes or stops something that cannot be brought back | 32 or 28 px |
+| `cete_btn cete_btn_subtle` | A quiet secondary action without an outline | 32 or 28 px |
 | `cete_text_action` | A quiet action in or under text, such as “Show all” | 28 px |
 | `cete_icon_btn` | A familiar action with an icon alone. Needs `title` and `aria-label` | 28 px |
 
-- **A button has an outline.** It has the color of the page and a 1 px line around it, `--cete-outline`. Search fields use the same line. The one primary button is filled.
+- **A button has an outline.** Use the page surface and the 1 px `--cete-outline` for secondary actions. The primary action uses `--cete-accent` against `--cete-on-accent`. Keep the stronger `--cete-border-input` available where the outline is the only way to recognize an input.
+- **One place to look for the current session.** Highlight one row in the tree. Keep the parent neutral when the child is selected. Show member actions for the current session and a count for other sessions. Open the side panel for history, dependencies and controls.
 - **A chosen row has a plate and no line or accent bar.** This holds for sessions, navigation, settings sections, providers, models and file tabs. The plate stands out from what lies behind it: `--cete-selected-rail` in the sidebar and the settings navigation, `--cete-selected` on a page, in a window or a menu. `--cete-hover` is weaker and only follows the pointer.
 - **Settings and the Agent page auto-save.** Edits take effect with a quiet status note in the header rather than a floating Save bar. Only creation modals and room editors require an explicit Save button.
 - **Discoverable actions.** Session rows expose a hover/focus `⋯` menu trigger alongside right-click, and sending while a reply is active offers both queuing and interrupting (`Alt+Enter`).
@@ -86,7 +87,7 @@ Every control has a hover, a visible keyboard focus and a disabled look. Lists a
 
 ## Words
 
-- Simplified Chinese in the source, English in `src/i18n`. Check both, because English is often twice as long.
+- Use English keys with `t()` and put Simplified Chinese in `src/i18n/zh-*.ts`. Check both languages in light and dark modes. English is often twice as long.
 - Say what the person can do or see. Keep names of tools, files and internal states out of it.
 - Use the same word for the same thing on every page.
 

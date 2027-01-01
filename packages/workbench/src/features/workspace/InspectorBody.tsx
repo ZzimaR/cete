@@ -32,6 +32,7 @@ interface Props {
   conversation: Conversation
   side: SideQuestions
   tasks: ConversationTasks
+  focusTask?: string
   stop: (id: string) => Promise<void>
   edit: () => void
   children: ReactNode
@@ -134,7 +135,7 @@ function Review({ query, children }: { query: string; children: ReactNode }) {
   </>
 }
 
-export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, stop, edit, children, bot }: Props) {
+export function InspectorBody({ target, sessions, section, workspace, waitingCalls, conversation, side, tasks, focusTask, stop, edit, children, bot }: Props) {
   const { messages, drafts } = conversation
   const session = sessions.active
   const sessionId = sessions.workspaceId
@@ -156,7 +157,7 @@ export function InspectorBody({ target, sessions, section, workspace, waitingCal
     {section === 'commands' && (session?.draft ? <Empty lead={<Icon name="terminal" size={20} />}>{t("No commands in this session since startup.")}</Empty>
       : <CommandLog query={query} stop={stop} />)}
     {section === 'tasks' && <>
-      {!idle && <RoomTasks room={bot.kind === 'room'} id={target} state={tasks} />}
+      {!idle && <RoomTasks key={focusTask} initialTask={focusTask} room={bot.kind === 'room'} id={target} state={tasks} />}
       {work.length > 0 && <>
         <div className="cete_inspector_heading"><strong>{t("Subagent")}</strong></div>
         <ToolSteps workspace={workspace} waitingCalls={waitingCalls} steps={work} live={!!drafts.length} />

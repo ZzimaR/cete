@@ -20,13 +20,19 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
         range.selectNode(text)
         const first = row.firstElementChild
         const box = row.getBoundingClientRect()
+        // The second navigation column repeats the same icon and label insets as the first.
+        const nav = row.closest('.cete_workspace_nav')
+        const navBox = nav?.getBoundingClientRect()
+        const column = navBox && box.left >= navBox.left + navBox.width / 2
+          ? (navBox.width + parseFloat(getComputedStyle(nav).columnGap)) / 2 : 0
         const all = document.createRange()
         all.selectNodeContents(row.querySelector('.cete_item_meta, .cete_session_row_body, .cete_tree_session_text') ?? text)
         const lines = [...all.getClientRects()].filter(line => line.height)
         return {
           name: text.textContent.trim(),
-          text: range.getBoundingClientRect().left,
-          mark: first?.matches('svg, .cete_av') ? middle(first) : undefined,
+          text: range.getBoundingClientRect().left - column,
+          mark: first?.matches('svg, .cete_av') ? middle(first) - column : undefined,
+          overflow: nav && row.scrollWidth > row.clientWidth,
           avatar: row.matches('.cete_item') && first?.matches('.cete_av') ? first.getBoundingClientRect().left : undefined,
           inset: row.matches('.cete_item, .cete_workspace_nav > button') ? Math.min(box.left - bounds.left, bounds.right - box.right) : undefined,
           head: row.matches('.cete_section_toggle, .cete_recent_head'),
@@ -44,6 +50,7 @@ export async function assertSidebarAligned(page, label = 'sidebar') {
       `${label}: ${kind} differs. ${list.map(row => `${row.name} ${value(row)}`).join(', ')}`)
   }
   assert.ok(rows.length > 5, `${label}: too few rows to compare`)
+  assert.deepEqual(rows.filter(row => row.overflow).map(row => row.name), [], `${label}: navigation must fit`)
   assert.ok(rows.filter(row => row.inset !== undefined).every(row => row.inset >= 14), `${label}: rows need space from both sidebar edges`)
   const tight = rows.filter(row => row.room < 3)
   assert.equal(tight.length, 0, `${label}: text touches the edge of its row. ${tight.map(row => `${row.name} ${row.room}`).join(', ')}`)

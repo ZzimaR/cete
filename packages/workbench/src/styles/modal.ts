@@ -49,8 +49,12 @@ export const modalStyles = `
   background: var(--cete-surface-overlay);
   box-shadow: var(--cete-shadow-modal);
 }
-.cete_modal::backdrop { background: var(--cete-scrim); animation: cete_fade var(--cete-fast) ease-out both; }
-@keyframes cete_pop { from { opacity: 0; transform: translateY(5px) scale(0.985); } to { opacity: 1; transform: none; } }
+.cete_modal::backdrop { background: var(--cete-scrim); }
+/* ::backdrop lives outside the normal descendant and pseudo-element motion reset. */
+@media (prefers-reduced-motion: no-preference) {
+  .cete_modal:not([data-cete-still=true] *)::backdrop { animation: cete_fade var(--cete-fast) ease-out both; }
+}
+@keyframes cete_pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .cete_modal_head {
   padding: 18px 18px 14px 22px;
   display: flex;

@@ -36,6 +36,7 @@ import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
 
 interface Props {
+  onTrackCrew: (ids: string[]) => void
   onBranch: (id: string) => void
   archived: boolean
   clean: boolean
@@ -78,6 +79,7 @@ interface Props {
 }
 
 export function MessageList({
+  onTrackCrew,
   onBranch, archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, savedSources, indexedSource, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
@@ -289,6 +291,7 @@ export function MessageList({
       : msg.text || ''
     const duplicateFailure = failed && !stopped && msg.error && rawBody.trim() === msg.error.trim()
     const body = duplicateFailure ? '' : displayTaskMessage(rawBody)
+    const crew = !failed && selectedBot.kind === 'room' && msg.crew?.taskIds.length ? msg.crew : undefined
     const model = [
       msg.modelUsed?.split('/').pop(),
       msg.durationMs != null ? formatDuration(msg.durationMs) : '',
@@ -314,7 +317,17 @@ export function MessageList({
     ) : null
     return (
       <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot">
-        <div className="cete_turn_head">
+        {crew ? <div className="cete_crew_receipt">
+          <Icon name={crew.mode === 'parallel' ? 'layers' : 'relay'} size={15} />
+          {crew.taskIds.length === 1 ? <strong>{t("Assigned to {name}", { name: senderName })}</strong> : <>
+            <strong>{crew.mode === 'parallel' ? t("Parallel") : t("Sequence")}</strong>
+            <span>{t("{count} members", { count: crew.taskIds.length })}</span>
+          </>}
+          <button type="button" className="cete_text_action" onClick={() => onTrackCrew(crew.taskIds)}>
+            {t("View workflow")}<Icon name="chevronRight" size={12} />
+          </button>
+          <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+        </div> : <div className="cete_turn_head">
           {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
             aria-label={t("View profile for {name}", { name: senderName })} onClick={() => setProfileId(sender.id)}>
             {portrait}
@@ -334,13 +347,13 @@ export function MessageList({
             </span>
           ) : null}
           <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
-        </div>
+        </div>}
         {processDetails}
         {!ordered && msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
           {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("Past reply · Shared decision expired, withdrawn or under review")}</span>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
-          {!body || ordered ? null : msg.plan
+          {!body || ordered || crew ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
             : <SafeMarkdown workspace={workspace} text={body} />}
           {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}

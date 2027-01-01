@@ -7,7 +7,8 @@ import { quoteFields } from '@cete/contracts/quote.ts'
 import type { DispatchMode, CeteStreamEvent, MessageQuote, MessageRecord, PublicBotRecord, ReplyGroup } from '@cete/contracts/types.ts'
 import { playAvatarCue } from '../../components/avatars/avatars.tsx'
 import { withoutSpeaker, withSpeaker, type RunState, type SpeakerState } from './speakers.ts'
-import { speakerToolLabel } from './toolActivity.ts'
+import { activityLabel, speakerToolLabel } from './toolActivity.ts'
+import { activityFile } from '@cete/contracts/workspacePreview.ts'
 import { useOutbox, type Submission } from './useOutbox.ts'
 import { ceteApi } from '../../api/index.ts'
 import { advanceReply, type ReplyProgress } from './streamingDraft.ts'
@@ -184,18 +185,15 @@ export function useRunStream(
               else consultations.delete(ev.botId)
               return { ...prev, consultations }
             })
-          } else if (ev.type === 'tool-call') {
-            updateDraft(ev.botId, draft => advanceReply(draft, ev))
-            const label = speakerToolLabel(ev.step.name)
-            if (ev.step.status === 'running') pendingTools.get(ev.botId)?.set(ev.step.callId, label)
-            updateSpeaker(ev.botId, { phase: 'working', label })
-          } else if (ev.type === 'tool-result') {
+          } else if (ev.type === 'tool-call' || ev.type === 'tool-result') {
             updateDraft(ev.botId, draft => advanceReply(draft, ev))
             const pending = pendingTools.get(ev.botId)
-            if (ev.step.status === 'running' && !ev.step.queued) pending?.set(ev.step.callId, speakerToolLabel(ev.step.name))
+            const file = activityFile(ev.step.name, ev.step.argsPreview)
+            const label = file ? activityLabel({ ...ev.step, file }) : speakerToolLabel(ev.step.name)
+            if (ev.step.status === 'running' && !ev.step.queued) pending?.set(ev.step.callId, label)
             else pending?.delete(ev.step.callId)
-            const next = pending?.values().next().value
-            updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("Wrapping up…") })
+            const next = ev.type === 'tool-call' ? label : pending?.values().next().value
+            updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? (file && ev.step.status === 'done' ? label : t("Wrapping up…")) })
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
             finishSpeaker(ev.botId)
             const message = ev.message

@@ -34,6 +34,8 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
   className?: string
 }) {
   const tabs = kind === 'tabs'
+  // A disabled selection (or a pending value) must still leave one way into the group.
+  const entry = items.find(item => item.id === value && !item.disabled) ?? items.find(item => !item.disabled)
   const [row, option] = { segment: ['cete_segment', 'cete_segment_opt'], line: ['cete_line_tabs', 'cete_line_tab'], rail: ['cete_rail_tabs', 'cete_rail_tab'] }[look]
   return <div className={[row, className].join(' ').trim()} data-fill={fill || undefined}
     role={tabs ? 'tablist' : 'radiogroup'} aria-orientation={look === 'rail' ? 'vertical' : undefined}
@@ -52,7 +54,7 @@ export function Tabs<T extends string | number>({ label, describedBy, value, ite
       const on = item.id === value
       return <button key={item.id} type="button" className={option} data-active={on} data-tab={item.id}
         {...(tabs ? { role: 'tab', 'aria-selected': on, id: panel && panel + '-tab-' + item.id, 'aria-controls': panel } : { role: 'radio', 'aria-checked': on })}
-        tabIndex={on || !items.some(other => other.id === value) ? 0 : -1} disabled={disabled || item.disabled} title={item.title} onClick={() => onChange(item.id)}>
+        tabIndex={!disabled && item === entry ? 0 : -1} disabled={disabled || item.disabled} title={item.title} onClick={() => onChange(item.id)}>
         {item.lead ?? (item.icon && <Icon name={item.icon} size={14} />)}
         <span className={look === 'rail' ? 'cete_sr_only' : undefined}>{item.label}</span>{!!item.count && <> <span className="cete_count">{item.count}</span></>}
       </button>

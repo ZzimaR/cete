@@ -1,6 +1,11 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { t } from '../../i18n/index.ts'
 
+/** A truncated preview cannot establish that two assignments share the same goal. */
+export function sameObjective(a: Task, b: Task) {
+  return !a.objectiveMore && !b.objectiveMore && a.objective === b.objective
+}
+
 export function subject(task: Pick<Task, 'id' | 'objective' | 'chainId'>, tooltip = false) {
   const text = task.objective.trim()
   const phase = task.chainId?.startsWith('goal-') && /^\[Goal (PLAN|WORK|REVIEW)\](?:\r?\n|$)/.exec(text)
@@ -14,6 +19,20 @@ export function subject(task: Pick<Task, 'id' | 'objective' | 'chainId'>, toolti
 
 export function links(task: Task) {
   return [...new Set([...(task.dependsOnTaskIds ?? []), ...(task.parentTaskId ? [task.parentTaskId] : [])])]
+}
+
+/** Members already have their own rows. Trim only a complete routing prefix in the display title. */
+export function sharedSubject(tasks: readonly Task[], selected: Task) {
+  const full = subject(selected)
+  const addressed = new Set(tasks.map(task => '@' + task.ownerName))
+  let text = full
+  while (addressed.size) {
+    const name = [...addressed].find(item => text.startsWith(item + ' '))
+    if (!name) return full
+    addressed.delete(name)
+    text = text.slice(name.length).trimStart()
+  }
+  return text || full
 }
 
 // A chain groups parallel work. Only explicit links create edges, including

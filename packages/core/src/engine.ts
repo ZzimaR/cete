@@ -410,9 +410,16 @@ export class CeteRuntime {
   attention(): AttentionSnapshot {
     const running = new Set([...this.executor.busyOwners(), ...this.conversations.speakingBots()])
     const rooms = new Map(this.store.listBots().filter(bot => bot.kind === 'room').map(room => [room.id, new Set(room.memberIds)]))
+    const { tasks, activity } = this.tasks.attention(rooms)
+    for (const task of activity) {
+      if (task.status !== 'running') continue
+      const live = this.executor.getTaskLiveProgress(task.taskId)
+      if (!live) task.checking = true
+      else if (!task.reviewPhase && !live.reviewing) task.step = live.step
+    }
     return {
       approvals: this.approvals.list(), commands: this.commands?.list() ?? [], failures: this.store.listFailures(),
-      tasks: rooms.size ? this.tasks.issues(rooms) : [], running: [...running],
+      tasks, activity, running: [...running],
     }
   }
 

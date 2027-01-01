@@ -15,7 +15,16 @@ export const pageStyles = `
 .cete_page_actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .cete_page > .cete_tasks_panel { padding-top: 18px; }
 .cete_page .cete_tasks_schedules { overflow-y: auto; scrollbar-gutter: stable; padding-bottom: 24px; gap: 12px; }
-.cete_page .cete_tasks_schedules > * { flex: none; margin-block: 0; }
+.cete_page .cete_tasks_schedules > :not(dialog) { flex: none; margin-block: 0; }
+.cete_tasks_schedules .cete_schedule_add { align-self: flex-start; }
+.cete_schedule_editor { container: schedule / inline-size; }
+@container schedule (min-width: 370px) {
+  .cete_schedule_editor .cete_field_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container schedule (max-width: 460px) {
+  .cete_schedule_editor .cete_modal_body { gap: 12px; padding-inline: 16px; }
+  .cete_schedule_editor .cete_textarea { min-height: 72px; }
+}
 @container page-head (max-width: 460px) {
   .cete_page_actions { gap: 6px; }
   .cete_page_actions > .cete_btn { padding-inline: 8px; }

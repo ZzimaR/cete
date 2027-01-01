@@ -30,6 +30,8 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 
 Settings, the light and dark switch and the guide are in the profile menu at the bottom left. `Ctrl+,` opens Settings directly. **Usage and budgets** in that menu opens the section of the same name in Settings. Under **Settings → Appearance**, **Theme** offers **Sea mist** (default) and **Warm white**, and **Mode** sets light or dark.
 
+Open **More → [Customize sidebar](screenshots/en/sidebar-warm.png)** to reorder or hide shortcuts. Hidden shortcuts stay available under **More**.
+
 Select your profile at the bottom left and open **Guide** to try parallel work, handoffs and reviews, or jump to workspace settings, memory, skills and schedules. Examples use your room’s teammates and fill in a draft. You choose when to send it. Your own avatar, which can be an uploaded photo, and nickname are in the same menu and stay on this device.
 
 ### Choose agents and teams
@@ -199,12 +201,18 @@ Open **Tasks → Notifications** to inspect a proposed file change before granti
 
 Select **Try an example** to fill an editable draft with two room members. A reviewer can be wrong, so check the actual files and test results yourself.
 
-The same menu offers two background arrangements. Each applies to one message.
+Select **Launch crew** next to the room message box. Write the shared task, choose members and set their order if working in sequence. Choose **Start work** to send it or **Use in draft** to edit first. Both arrangements are also available for a single message in the menu above.
 
 | Arrangement | What happens |
 | --- | --- |
 | **Parallel** | The mentioned members start together |
 | **Sequence** | Each member starts after the one before succeeds |
+
+Select **View workflow** in the message to see each member’s progress on the right. You can return here after the work ends.
+
+![The sidebar shows who edited retention.csv and the workflow shows who is waiting](screenshots/en/crew-workflow.png)
+
+For one agent, open **Tasks** and select **New task** on the task list. Pick an agent and describe the task. Check **Read-only review** to limit it to inspection. Collapsing the form keeps the draft.
 
 While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `@Dev resume` to continue and `@Dev cancel` to stop it and the tasks waiting on it. If information is missing, the task shows **Awaiting your answer**. Reply in the Tasks → Notifications or above the message box.
 
@@ -260,6 +268,8 @@ See [Desktop setup](../apps/desktop/README.md#commands-web-access-and-subagents)
 
 ## Day-to-day use
 
+**Preview a message.** Choose **Message tools → Format and preview** or press Ctrl + Shift + P (⌘ + Shift + P on Mac) in the composer. Use Ctrl / ⌘ with B, I or E for bold, italic or inline code. Close the preview to return to the draft with your selection intact. Enter inserts a line break in the editor.
+
 Use the session menu to pin or mute. Rooms show unread reply counts and DMs show a dot. Check context usage below the message box.
 
 **Import and desktop tools**  Open Settings → Data → Import chats. Select Codex or Claude Code, scan manually, pick chats and an agent, and confirm. Text is redacted for recognized secrets. Duplicate sessions are skipped. Load older entries as needed. Files over 32 MiB are skipped. Originals stay untouched and new chats use clean context and read-only permissions. In Message tools → Window screenshot, drag a region or attach the whole window. Remove it before sending if needed. Reorder, hide or reset top-left buttons in Appearance. Open the guide from your avatar for the handbook and shortcuts. Settings → About shows the version, checks for updates on request and takes feedback. Updates open a download page without installing. Review version and OS details before submitting a GitHub issue.
@@ -311,7 +321,7 @@ Select a passage in a reply, choose **Quote and ask**, and write your question. 
 **Context** below the message box shows how much room the last model input took. In a longer conversation, select **Summarize earlier messages** in its card. The original messages remain available.
 
 - **History search.** Search saved direct messages and room messages, preview matches in context, and jump to a conversation.
-- **Scheduled tasks.** Send a prompt to an agent or room on a minute interval or standard five-field cron expression such as `0 9 * * *`. Cete runs up to four tasks concurrently. Nothing runs while Cete is closed. Missed runs coalesce into one when you open it again. Run records identify partial completion and failed speakers.
+- **Scheduled tasks.** In Tasks → Schedules, select **New schedule**, choose an agent or room and select the session. To run at the same local time each day, choose **Daily**. You can also set a minute interval or a five-field cron expression such as `0 9 * * 1-5`. Cete runs up to four tasks concurrently. Nothing runs while Cete is closed. Missed runs coalesce into one when you open it again. Run records identify partial completion and failed speakers.
 
 ## Usage and budgets
 

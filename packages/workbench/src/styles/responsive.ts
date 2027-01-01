@@ -2,7 +2,7 @@ export const responsiveStyles = `
 /* ── Narrow layout ──────────────────────────────────────────────────────────── */
 @container conversation (max-width: 850px) {
   .cete_header_meta .cete_header_cwd_pill, .cete_header_actions .cete_member_stack,
-  .cete_header_actions .cete_member_count, .cete_header_left .cete_session_clean span { display: none; }
+  .cete_header_left .cete_session_clean span { display: none; }
   .cete_header .cete_header_left { gap: 3px; }
 }
 @container conversation (max-width: 640px) {
@@ -38,7 +38,7 @@ export const responsiveStyles = `
   .cete_shell .cete_process > summary { min-height: 44px; }
   .cete_shell .cete_reply_footer { gap: 0; }
   .cete_shell .cete_msg_actions { max-width: 100%; flex-wrap: wrap; }
-  .cete_shell .cete_task_input { font-size: 16px; }
+  .cete_shell .cete_task_create > .cete_input { font-size: 16px; }
   .cete_shell .cete_composer_input { font-size: 16px; }
   .cete_scroll { padding: 8px 6px 20px; }
   .cete_composer_wrap { padding: 4px 14px 12px; }

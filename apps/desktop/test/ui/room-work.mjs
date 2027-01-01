@@ -196,6 +196,13 @@ try {
   await capture('cete-retired', retired)
   await title.filter({ hasText: room.name }).waitFor()
   assert.equal(await drawer.isVisible(), false)
+  // A waiting question takes priority over the first listed task and opens its exact node.
+  const progress = shell.locator('.cete_bg_tasks_head')
+  await button(progress, '查看任务').waitFor()
+  await button(progress, '查看流程').click()
+  await drawer.locator('.cete_flow_map [aria-pressed=true]').getByText(stats.objective).waitFor()
+  await drawer.locator('.cete_question').waitFor()
+  await button(progress, '查看任务').waitFor()
   await openInbox()
   await memberLink.getByText(data.name).click()
   await title.filter({ hasText: data.name }).waitFor()

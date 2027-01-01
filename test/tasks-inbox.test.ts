@@ -642,6 +642,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
   const activeWithLive = runtime.attachLiveProgress(runtime.tasks.listTasks({ conversationId: room.id, status: 'active' }))
   assert.equal(activeWithLive.length, 1)
   assert.equal(activeWithLive[0]!.ownerId, rd.id)
+  assert.deepEqual(dispatchRes.replies[0]?.crew, { mode: 'parallel', taskIds: [activeWithLive[0]!.id] })
   assert.ok(activeWithLive[0]!.liveProgress, 'Running background task should expose liveProgress')
   assert.match(activeWithLive[0]!.liveProgress!.previewText ?? '', /Working on implementation/)
 

@@ -27,6 +27,15 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await nav.waitFor()
     const original = await items.allTextContents()
     assert.equal(original.length, 6)
+    const layout = await nav.evaluate(node => {
+      const actions = [...node.querySelectorAll(':scope > button')]
+      return {
+        first: actions[0].clientWidth === node.clientWidth,
+        rows: new Set(actions.map(el => el.offsetTop)).size,
+        clipped: actions.filter(el => el.scrollWidth > el.clientWidth).map(el => el.textContent),
+      }
+    })
+    assert.deepEqual(layout, { first: true, rows: 4, clipped: [] })
     assert.equal(await nav.locator(':scope > button').last().textContent(), en ? 'More' : '更多')
     assert.equal(await page.locator('.cete_sidebar_top .cete_nav_more').count(), 0)
     await customize()

@@ -1,4 +1,4 @@
-import type { ToolStep } from '@cete/contracts/types.ts'
+import type { ActivityStep, ToolStep } from '@cete/contracts/types.ts'
 import { TODO_TOOL } from '@cete/contracts/plan.ts'
 import { t } from '../../i18n/index.ts'
 
@@ -79,6 +79,20 @@ const speakerNames: Readonly<Record<string, string>> = {
   cete_dm: 'Messaging another agent…',
   subagent: childLabel,
   subagent_fork: childLabel,
+}
+
+export function activityLabel(step: ActivityStep): string {
+  if (step.queued) return t("Waiting until idle")
+  if (step.status === 'error') return t("Working")
+  if (step.file) {
+    const file = step.file
+    const done = step.status === 'done'
+    if (step.name === 'read') return done ? t("Read {file}", { file }) : t("Reading {file}", { file })
+    if (step.name === 'git_diff') return done ? t("Compared {file}", { file }) : t("Comparing {file}", { file })
+    return done ? t("Edited {file}", { file }) : t("Editing {file}", { file })
+  }
+  if (step.status === 'done') return t("Working")
+  return toolActivity(step.name) === 'other' ? t("Using tool") : stepActionLabel(step.name, true)
 }
 
 export function speakerToolLabel(name: string): string {

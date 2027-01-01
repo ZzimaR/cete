@@ -1,6 +1,6 @@
 export const collaborationStyles = `
 /* ── Collaboration: Roster popover, relay ribbon and DM cards ──── */
-.cete_member_count {
+.cete_panel_name {
   font-variant-numeric: tabular-nums;
   color: var(--cete-fg-3);
 }
@@ -367,17 +367,14 @@ export const collaborationStyles = `
   display: inline-flex;
   max-width: min(260px, 100%);
   align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--cete-line);
-  background: var(--cete-surface);
+  border-radius: 8px;
+  background: var(--cete-subtle);
   overflow: hidden;
-  transition: border-color var(--cete-fast) ease, box-shadow var(--cete-fast) ease, transform var(--cete-fast) ease;
+  transition: background var(--cete-fast) ease;
 }
 @media (hover: hover) {
   .cete_hero_member_card:hover {
-    border-color: var(--cete-line-strong);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-    transform: translateY(-1px);
+    background: var(--cete-selected);
   }
 }
 .cete_hero_member_btn {
@@ -398,7 +395,7 @@ export const collaborationStyles = `
 .cete_hero_member_role {
   display: inline-flex;
   align-items: center;
-  color: var(--cete-ok);
+  color: var(--cete-fg-3);
   flex: none;
 }
 .cete_hero_member_card button:focus-visible { outline-offset: -2px; }

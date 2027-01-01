@@ -44,6 +44,8 @@ export function attentionIndicators({
   const botStateFor: BotStateFor = id => {
     const approval = attention.approvals.find(item => item.botId === id || item.targetId === id)
     if (approval) return { state: 'waiting', label: approvalSummary(approval), need: 'approval' }
+    const issue = issues.find(item => item.conversationId === id)
+    if (issue) return { state: 'waiting', label: issueText(issue), need: 'task' }
     for (const current of runs.values()) {
       const sender = current?.consultations?.get(id)
       if (sender) return { state: 'working', label: t("Handling a message from {name}…", { name: sender }) }
@@ -53,8 +55,6 @@ export function attentionIndicators({
     if (live) return { state: live.waiting ? 'waiting' : live.phase, label: live.label }
     if (attention.running.includes(id)) return { state: 'working', label: t("Working") }
     if (unseenFailures.some(failure => failure.targetId === id)) return { state: 'failed', label: t("Reply failed"), need: 'failed' }
-    const issue = issues.find(item => item.conversationId === id)
-    if (issue) return { state: 'waiting', label: issueText(issue), need: 'task' }
     // After it was seen, only the latest conversation keeps the mark. Older failures are history.
     const last = attention.failures.filter(failure => failure.targetId === id).sort((a, b) => b.atMs - a.atMs)[0]
     if (last && !rows.some(row => row.targetId === id && (row.lastAtMs ?? 0) > last.atMs)) return { state: 'failed', note: t("Last reply failed") }

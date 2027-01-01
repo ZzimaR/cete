@@ -34,7 +34,7 @@ export function SessionFolders({ bot, sessions }: FolderProps) {
     void open(path).catch(e => setError(e instanceof Error ? e.message : t("Settings not saved")))
   }
   const disabled = sessions.pending || sessions.switching
-  return <section className="cete_session_folders" aria-label={t("Working folder")}>
+  return <section className="cete_session_folders" data-single={paths.length === 1 && !sessions.missingFolder || undefined} aria-label={t("Working folder")}>
     <header><strong>{t("Working folder")}</strong>
       <button type="button" className="cete_text_action" disabled={disabled} onClick={() => pick()}>
         <Icon name="plus" size={14} />{t("Choose folder…")}

@@ -258,6 +258,7 @@ test('Live progress never publishes credentials split across deltas or raw tool 
   await started.promise
   const live = () => runtime.attachLiveProgress([runtime.tasks.getTask(id)])[0].liveProgress
   assert.equal(live().recentSteps[0].name, 'read')
+  assert.doesNotMatch(JSON.stringify(runtime.attention().activity), /zzz|file_path|previewText|resultPreview/)
   assert.doesNotMatch(JSON.stringify(live()), /zzz|file_path/)
   gate.resolve()
   await until(() => live()?.recentSteps[0].status === 'done', 'tool result')

@@ -2,14 +2,16 @@ import type { Theme } from './theme.ts'
 
 export const warm: Theme = {
   name: { zh: '暖白', en: 'Warm white' },
-  swatch: ['#ece4d3', '#3b362f'],
+  swatch: ['#f8efe1', '#d86437'],
   colors: {
-    canvas: ['#f9f8f5', '#1f1f1e'],
-    rail: ['#f1f0ec', '#191918'],
-    surface: ['#ffffff', '#282826'],
-    'surface-2': ['#f3f2ee', '#30302e'],
-    overlay: ['#ffffff', '#31312e'],
-    accent: ['#1d1d1c', '#f5f4ef'],
+    canvas: ['#fcfaf6', '#201f1e'],
+    rail: ['#f4f1eb', '#1a1918'],
+    surface: ['#fffefa', '#292725'],
+    'surface-2': ['#f5f2ec', '#302e2b'],
+    overlay: ['#fffefa', '#32302e'],
+    accent: ['#292825', '#f6f2eb'],
+    brand: ['#af4021', '#ffb28b'],
+    'brand-fill': ['#d86437', '#f5a276'],
     'on-accent': ['#ffffff', '#1b1b1a'],
     fg: ['#1d1d1c', '#f0efe9'],
     'fg-2': ['#3d3d3a', '#d4d3cd'],

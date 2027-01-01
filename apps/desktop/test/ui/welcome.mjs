@@ -1,5 +1,6 @@
 // The first screen on an empty profile: connect a model, then start from a task.
 import assert from 'node:assert/strict'
+import { defaultTheme, themes } from '@cete/workbench/themes'
 import { openApp } from './app.mjs'
 import { openSettings } from './navigation.mjs'
 
@@ -63,18 +64,19 @@ try {
   await menu.getByRole('button', { name: '切换到深色' }).waitFor()
   await page.keyboard.press('Escape')
   const background = () => shell.evaluate(node => getComputedStyle(node).backgroundColor)
-  assert.equal(await background(), 'rgb(250, 252, 253)')
+  const lightCanvas = name => 'rgb(' + themes[name].colors.canvas[0].slice(1).match(/../g).map(pair => parseInt(pair, 16)).join(', ') + ')'
+  assert.equal(await background(), lightCanvas(defaultTheme))
   await openSettings(shell)
   await shell.getByRole('tab', { name: '外观' }).click()
   const theme = shell.getByRole('combobox', { name: '主题', exact: true })
-  assert.equal(await theme.inputValue(), 'mist')
+  assert.equal(await theme.inputValue(), defaultTheme)
   await theme.click()
   await theme.getByRole('option', { name: '暖白' }).click()
   assert.equal(await theme.inputValue(), 'warm')
-  assert.equal(await background(), 'rgb(249, 248, 245)')
+  assert.equal(await background(), lightCanvas('warm'))
   await page.reload()
   await shell.waitFor()
-  assert.equal(await background(), 'rgb(249, 248, 245)')
+  assert.equal(await background(), lightCanvas('warm'))
   assert.deepEqual(sent, [])
   console.log('Task-first onboarding and on-demand roster OK')
 } finally { await close() }
