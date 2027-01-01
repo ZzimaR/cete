@@ -5,9 +5,9 @@ Execution and persistence for Cete. See [the contribution guide](../../CONTRIBUT
 ## Trace a request
 
 1. The host uses [@cete/core/host](src/host.ts) to create the store and runtime. [routes.ts](src/routes.ts) combines domain handlers once. [routes/http.ts](src/routes/http.ts) handles request parsing, session selectors and error codes.
-2. [CeteRuntime](src/engine.ts) owns service lifetimes and foreground runs. [ConversationRuns](src/collaboration/conversation.ts) runs a direct message or room from first speaker to last, and [speaker routing](src/collaboration/router.ts) picks who goes next. [Speaker turns](src/turns/speaker.ts) and [teammate turns](src/turns/teammate.ts) build context and select a model and execution mode.
+2. [CeteRuntime](src/engine.ts) owns service lifetimes and foreground runs. [ConversationRuns](src/collaboration/conversation.ts) runs a direct message or room from first speaker to last, and [speaker routing](src/collaboration/router.ts) chooses the initial speakers when the user has not specified them. [Speaker turns](src/turns/speaker.ts) and [teammate turns](src/turns/teammate.ts) build context and select a model and execution mode.
 3. [Collaboration schemas](src/collaboration/tool-schemas.ts) define model-visible names, arguments and descriptions. [Tool access](src/collaboration/turn-tools.ts) determines eligibility. [CollaborationService](src/collaboration/service.ts) resolves teammates and manages private consultations. Chat and Agent retain their own execution and cancellation adapters.
-4. [BackgroundTasks](src/tasks/background.ts) claims queued work and hands it to [TaskExecutor](src/tasks/executor.ts). [Continuation](src/tasks/continuation.ts) handles dependent tasks, handoffs and coordinator wakeups. [GoalService](src/tasks/goals.ts) advances multi-step objectives.
+4. [BackgroundTasks](src/tasks/background.ts) claims queued work and hands it to [TaskExecutor](src/tasks/executor.ts). [Continuation](src/tasks/continuation.ts) handles dependent tasks, handoffs and notifications to the task requester. [GoalService](src/tasks/goals.ts) advances multi-step objectives.
 
 ## Memory and tasks
 

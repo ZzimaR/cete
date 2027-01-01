@@ -29,7 +29,6 @@ test('Every role library category has usable individual and team templates', () 
     assert.ok(draft.roles.length >= 2 && draft.roles.length <= 8)
     assert.equal(new Set(draft.roles.map(role => role.name)).size, draft.roles.length)
     assert.ok(team.ids.some(id => specialties[id].category === team.category), team.id)
-    assert.equal(draft.roomMode, team.mode)
     if ('briefs' in team) {
       assert.deepEqual(Object.keys(team.briefs), [...team.ids])
       assert.deepEqual(draft.roles.map(role => role.systemPrompt), Object.values(team.briefs).map(b => b.prompt))
@@ -94,12 +93,11 @@ test('Consolidated teams preserve bilingual names and keep studio examples out o
   } finally { off() }
 })
 
-test('Guided checks run chat roles in order and keep examples out of long-term instructions', () => {
+test('Guided checks use chat roles and keep examples out of long-term instructions', () => {
   const guided = teams.filter(team => 'example' in team)
   assert.deepEqual(guided.map(team => team.id).sort(), ['logic-challenge'])
   for (const team of guided) {
     const draft = makeTeam(team)
-    assert.equal(draft.roomMode, 'once')
     assert.deepEqual(draft.roles.map(role => role.mode), team.ids.map(() => 'chat'))
     assert.ok(!JSON.stringify(draft).includes(team.example))
   }

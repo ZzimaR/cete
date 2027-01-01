@@ -196,12 +196,6 @@ export function useRunStream(
             else pending?.delete(ev.step.callId)
             const next = pending?.values().next().value
             updateSpeaker(ev.botId, { phase: next ? 'working' : 'thinking', label: next ?? t("Wrapping up…") })
-          } else if (ev.type === 'bot-pass') {
-            if (ev.replacesMessageId) setMessages(prev => prev.filter(m => m.id !== ev.replacesMessageId))
-            finishSpeaker(ev.botId)
-            // Others may still be writing. Only the last one leaves a note until the next turn.
-            setRunForId(sessionKey, prev => prev && !prev.speakers?.size
-              ? { ...prev, phase: 'thinking', label: t("{name} has nothing to add and passes…", { name: ev.botName }) } : prev)
           } else if (ev.type === 'bot-done' || ev.type === 'bot-error') {
             finishSpeaker(ev.botId)
             const message = ev.message

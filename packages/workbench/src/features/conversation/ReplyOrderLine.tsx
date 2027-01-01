@@ -1,6 +1,6 @@
 import { extractExplicitRoomMentions } from '@cete/contracts/mentions.ts'
 import { maskQuotedText, planSpeakers, type ReplyOrder } from '@cete/contracts/speaker-plan.ts'
-import type { PublicBotRecord, RoomMode } from '@cete/contracts/types.ts'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { displayBotName, getLocale, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 
@@ -19,8 +19,8 @@ export function chosenOrder(text: string, members: PublicBotRecord[], chosen?: C
 }
 
 /** Says who will answer, and in what order, before the message is sent. */
-export function ReplyOrderLine({ text, members, roomMode, chosen, onChoose }: {
-  text: string; members: PublicBotRecord[]; roomMode: RoomMode; chosen?: ChosenOrder; onChoose: (order: ChosenOrder) => void
+export function ReplyOrderLine({ text, members, chosen, onChoose }: {
+  text: string; members: PublicBotRecord[]; chosen?: ChosenOrder; onChoose: (order: ChosenOrder) => void
 }) {
   const key = mentionKey(text, members)
   if (!key.includes(',')) return null
@@ -33,8 +33,7 @@ export function ReplyOrderLine({ text, members, roomMode, chosen, onChoose }: {
   const canChange = !only || (planSpeakers(text, members, 'together')[0]?.length ?? 0) > 1
   const plan = only ? t("Only {name} will reply", { name: names(stages[0]!) })
     : !together ? t("Replying in order: {order}", { order: stages.map(names).join(' → ') })
-      : roomMode === 'roundtable' ? t("{names} will reply at the same time, then discuss in turn", { names: names(stages[0]!) })
-        : t("{names} will reply at the same time", { names: names(stages[0]!) })
+      : t("{names} will reply at the same time", { names: names(stages[0]!) })
   const next: ReplyOrder = together && !only ? 'in-order' : 'together'
   return (
     <div className="cete_review_roles cete_reply_order">

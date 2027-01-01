@@ -409,6 +409,7 @@ export const editorStyles = `
 .cete_role_mode { grid-area: 1 / 3; font-size: 12px; }
 .cete_role_fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 8px; }
 .cete_agreement summary { padding-block: 10px; }
+.cete_agreement > summary + .cete_field_grid { margin-top: 12px; }
 .cete_agreement summary > span {
   flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis;
   overflow: hidden; font-size: 13px; color: var(--cete-fg-3);
@@ -425,7 +426,7 @@ export const editorStyles = `
 }
 
 .cete_room_member {
-  display: grid; grid-template-columns: 16px 26px minmax(0, 1fr) minmax(0, 2fr) 28px;
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 2fr) 28px;
   align-items: center; gap: 8px; padding-block: 4px;
 }
 .cete_room_member_name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -445,8 +446,8 @@ export const editorStyles = `
 .cete_room_directory bdi { flex: 1; overflow-wrap: anywhere; }
 .cete_modal_body .cete_session_folders { width: 100%; }
 @media (max-width: 540px) {
-  .cete_room_member { grid-template-columns: 16px 26px minmax(0, 1fr) 28px; }
-  .cete_room_member > .cete_member_controls { grid-row: 2; grid-column: 2 / -1; }
+  .cete_room_member { grid-template-columns: 26px minmax(0, 1fr) 28px; }
+  .cete_room_member > .cete_member_controls { grid-row: 2; grid-column: 1 / -1; }
 }
 .cete_member_list .cete_member_pick {
   border-color: transparent;

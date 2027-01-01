@@ -87,7 +87,7 @@ const { runtime, store } = deliveryHost(dir, async ({ cwd, prompt, signal, tool 
 })
 try {
   const members = ['Data', 'Methods', 'Analysis', 'Review'].map(name => store.saveBot({ name, kind: 'bot', mode: 'agent' }))
-  const room = store.saveBot({ name: 'Experiment', kind: 'room', roomMode: 'relay', memberIds: members.map(m => m.id) })
+  const room = store.saveBot({ name: 'Experiment', kind: 'room', memberIds: members.map(m => m.id) })
   const cwd = store.ensureManagedWorkspaceDir('room', room.id)
   files.forEach((file, i) => writeFileSync(join(cwd, file + '.sql'), starter[i]))
   let previous

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
 import { unfinishedEvents } from '../packages/core/src/messages/replay.ts'
@@ -16,7 +18,7 @@ interface Call {
 }
 
 /** Every model call waits until the test answers it, so overlap is observed instead of timed. */
-function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' | 'once' = 'relay', maxTurns = 8) {
+function setup(t: TestContext, maxTurns = 8) {
   const calls: Call[] = []
   let routed = 0
   const llm = {
@@ -62,7 +64,7 @@ function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' 
   } as never, store, { backgroundModelMode: 'off' }))
   const ids = Object.fromEntries(['Moby', 'Lumi', 'Orca'].map(name =>
     [name, store.saveBot({ name, kind: 'bot', mode: 'chat', systemPrompt: `You are bot ${name}.` }).id]))
-  const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: Object.values(ids), roomMode, maxTurns })
+  const room = store.saveBot({ name: 'Room', kind: 'room', memberIds: Object.values(ids), maxTurns })
   const waitFor = async (count: number) => {
     const deadline = Date.now() + 20_000
     while (calls.length < count) {
@@ -78,32 +80,59 @@ function setup(t: TestContext, roomMode: 'relay' | 'coordinator' | 'roundtable' 
   return { calls, store, runtime, room, ids, waitFor, saved, routed: () => routed }
 }
 
-for (const mode of ['relay', 'coordinator', 'once', 'roundtable'] as const) {
-  test(`${mode}: members addressed together overlap and do not see each other`, async t => {
-    const { runtime, room, waitFor, saved, routed } = setup(t, mode, 2)
-    const events: CeteStreamEvent[] = []
-    const asked = runtime.ask({ botIdOrName: room.id, text: '@Moby、@Lumi 比较方案', onEvent: event => events.push(event) })
-    const calls = await waitFor(2)
-    assert.deepEqual(calls.map(call => call.name).sort(), ['Lumi', 'Moby'])
-    const [moby, lumi] = ['Moby', 'Lumi'].map(name => calls.find(call => call.name === name)!)
-    for (const call of [moby!, lumi!]) {
-      assert.deepEqual(call.tools, [], 'a busy teammate cannot be consulted')
-      assert.match(call.input, new RegExp(`Reply only as ${call.name}`))
-    }
-    // The last one addressed finishes first.
-    lumi!.reply('second')
-    while (!events.some(event => event.type === 'bot-done')) await new Promise(resolve => setTimeout(resolve, 5))
-    assert.deepEqual(saved().map(message => message.senderName), ['Lumi'], 'a finished reply is saved right away')
-    moby!.reply('first')
-    const result = await asked
-    assert.deepEqual(result.replies.map(reply => reply.senderName), ['Moby', 'Lumi'])
-    assert.deepEqual(saved().map(message => message.senderName), ['Lumi', 'Moby'])
-    assert.deepEqual(inAddressedOrder(saved()).map(message => message.senderName), ['Moby', 'Lumi'])
-    const active = events.flatMap(event => event.type === 'queue-update' ? [event.activeBotIds?.length] : [])
-    assert.deepEqual(active, [2, 1])
-    assert.equal(routed(), 0, 'mentions never go through the router')
+for (const roomMode of ['coordinator', 'roundtable', 'once', 'relay']) {
+  test('saved ' + roomMode + ' rooms keep their history and use smart routing', async t => {
+    const { store, room, runtime, waitFor, routed, calls } = setup(t, 4)
+    const previous = store.appendMessage(room.id, { role: 'user', text: 'Keep this history', status: 'done' })
+    const file = join(store.dataDir, 'bots.json')
+    const legacy = JSON.stringify(store.listBots().map(bot => bot.id === room.id
+      ? { ...bot, roomMode, channelMemory: 'Keep the agreement', timeoutSec: 60 } : bot))
+    writeFileSync(file, legacy)
+    const loaded = store.requireBot(room.id)
+    assert.deepEqual(loaded.memberIds, room.memberIds)
+    assert.equal(loaded.channelMemory, 'Keep the agreement')
+    assert.equal(loaded.timeoutSec, 60)
+    assert.equal(loaded.maxTurns, 4)
+    assert.ok(!('roomMode' in loaded))
+    assert.ok(!('roomMode' in store.listPublicBots().find(bot => bot.id === room.id)!))
+    assert.equal(readFileSync(file, 'utf8'), legacy, 'reading leaves the original file alone')
+
+    const asked = runtime.ask({ botIdOrName: room.id, text: 'Check the update', signal: AbortSignal.timeout(5000) })
+    const [first] = await waitFor(1)
+    assert.equal(routed(), 1)
+    first!.reply('Done')
+    assert.equal((await asked).replies.length, 1)
+    assert.equal(calls.length, 1)
+    assert.equal(store.getMessages(room.id)[0]?.id, previous.id)
+    store.saveBot({ ...loaded, name: 'Renamed' })
+    assert.ok(!readFileSync(file, 'utf8').includes('"roomMode"'))
   })
 }
+
+test('members addressed together overlap and do not see each other', async t => {
+  const { runtime, room, waitFor, saved, routed } = setup(t, 2)
+  const events: CeteStreamEvent[] = []
+  const asked = runtime.ask({ botIdOrName: room.id, text: '@Moby、@Lumi 比较方案', onEvent: event => events.push(event) })
+  const calls = await waitFor(2)
+  assert.deepEqual(calls.map(call => call.name).sort(), ['Lumi', 'Moby'])
+  const [moby, lumi] = ['Moby', 'Lumi'].map(name => calls.find(call => call.name === name)!)
+  for (const call of [moby!, lumi!]) {
+    assert.deepEqual(call.tools, [], 'a busy teammate cannot be consulted')
+    assert.match(call.input, new RegExp(`Reply only as ${call.name}`))
+  }
+  // The last one addressed finishes first.
+  lumi!.reply('second')
+  while (!events.some(event => event.type === 'bot-done')) await new Promise(resolve => setTimeout(resolve, 5))
+  assert.deepEqual(saved().map(message => message.senderName), ['Lumi'], 'a finished reply is saved right away')
+  moby!.reply('first')
+  const result = await asked
+  assert.deepEqual(result.replies.map(reply => reply.senderName), ['Moby', 'Lumi'])
+  assert.deepEqual(saved().map(message => message.senderName), ['Lumi', 'Moby'])
+  assert.deepEqual(inAddressedOrder(saved()).map(message => message.senderName), ['Moby', 'Lumi'])
+  const active = events.flatMap(event => event.type === 'queue-update' ? [event.activeBotIds?.length] : [])
+  assert.deepEqual(active, [2, 1])
+  assert.equal(routed(), 0, 'mentions never go through the router')
+})
 
 test('room routing cannot fall back to a member the user excluded', async t => {
   const { runtime, room, waitFor } = setup(t)
@@ -134,8 +163,8 @@ test('a public handoff cannot bring back an excluded teammate, even on retry', a
   assert.deepEqual((await retry).replies.map(m => m.senderName), ['Moby'])
 })
 
-test('retrying a reply does not invite an excluded coordinator to summarize', async t => {
-  const { runtime, room, calls, waitFor } = setup(t, 'coordinator')
+test('retrying a reply does not invite an excluded first member to summarize', async t => {
+  const { runtime, room, calls, waitFor } = setup(t)
   const asked = runtime.ask({ botIdOrName: room.id, text: '@Lumi fix login without @Moby' })
   await waitFor(1)
   calls[0]!.fail('HTTP 503')
@@ -182,24 +211,6 @@ test('the chosen order wins over the wording', async t => {
   assert.ok(calls[1]!.input.includes('plan one'))
   calls[1]!.reply('done')
   assert.equal((await asked).replies.length, 2)
-})
-
-test('a roundtable opens with independent views and then discusses them in turn', async t => {
-  const { runtime, room, waitFor } = setup(t, 'roundtable', 5)
-  const asked = runtime.ask({ botIdOrName: room.id, text: '大家怎么看？' })
-  let calls = await waitFor(3)
-  for (const call of calls) {
-    assert.match(call.input, /independent first view/)
-    call.reply(`view of ${call.name}`)
-  }
-  calls = await waitFor(4)
-  assert.equal(calls[3]!.name, 'Moby')
-  for (const name of ['Moby', 'Lumi', 'Orca']) assert.ok(calls[3]!.input.includes(`view of ${name}`))
-  calls[3]!.reply('a correction')
-  calls = await waitFor(5)
-  assert.ok(calls[4]!.input.includes('a correction'))
-  calls[4]!.reply('agreed')
-  assert.equal((await asked).replies.length, 5)
 })
 
 test('one failure keeps the other reply, is reported, and retries without the sibling reply', async t => {

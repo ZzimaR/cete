@@ -98,7 +98,7 @@ try {
   assert.equal(await shell.locator('.cete_dispatch_tag').count(), 0)
   await shell.locator('.cete_item').filter({ hasText: room.name }).click()
   assert.equal(await input.inputValue(), withReviewer)
-  await shell.getByTitle('取消本次安排，恢复群聊默认').click()
+  await shell.getByTitle('取消本次安排').click()
   assert.equal(await input.inputValue(), draft)
   await input.fill('')
   await openUtility(shell, '使用指南')
@@ -131,14 +131,15 @@ try {
   await shell.getByRole('button', { name: 'Start a blank room' }).click()
   await editor.getByRole('button', { name: 'Create room', exact: true }).waitFor()
   await editor.getByRole('tab', { name: /Members and collaboration/ }).click()
-  const modes = editor.locator('.cete_segment_4')
-  assert.equal(await modes.isVisible(), false)
-  await editor.locator('details:has(.cete_segment_4)').locator('summary').click()
-  await modes.getByRole('radio', { name: 'Smart collaboration' }).waitFor()
+  const limit = editor.getByRole('spinbutton', { name: /Max turns/ })
+  assert.equal(await limit.isVisible(), false)
+  await editor.getByText('Advanced', { exact: true }).click()
+  await limit.waitFor()
+  assert.equal(await editor.getByText('Collaboration mode', { exact: true }).count(), 0)
   await page.setViewportSize({ width: 360, height: 800 })
   await page.waitForFunction(() => {
-    const group = document.querySelector('.cete_segment_4')
-    return group && group.clientWidth <= 360 && group.scrollWidth <= group.clientWidth + 1
+    const panel = document.querySelector('#cete-editor')
+    return panel && panel.clientWidth <= 360 && panel.scrollWidth <= panel.clientWidth + 1
   })
 } finally {
   await close()

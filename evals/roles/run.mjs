@@ -186,7 +186,6 @@ async function trial(group, seed) {
     const room = store.saveBot({
       name: 'Experiment',
       kind: 'room',
-      roomMode: 'relay',
       memberIds: owners.map((b) => b.id),
     })
     const cwd = store.ensureManagedWorkspaceDir('room', room.id)

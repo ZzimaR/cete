@@ -31,7 +31,7 @@ function fixture(t: TestContext) {
       body ? { method: 'POST', body: JSON.stringify(body) } : {}))
   }
   const bot = store.saveBot({ name: 'Reviewer', mode: 'chat', roleMemory: { enabled: true, content: 'ROLE-MARKER' } })
-  const room = store.saveBot({ name: 'Team', kind: 'room', roomMode: 'once', memberIds: [bot.id], channelMemory: 'ROOM-MARKER' })
+  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [bot.id], channelMemory: 'ROOM-MARKER' })
   return { bot, room, runtime, store, seen, request }
 }
 
@@ -58,20 +58,20 @@ for (const kind of ['bot', 'room'] as const) {
     assert.equal((await (await request('sessions?botId=' + botId)).json()).sessions.length, 3)
     runtime.memory.create({ scope: kind, scopeId: botId, type: 'constraint', content: 'LONG-TERM-MARKER', pinned: true })
     store.appendMessage(botId, { role: 'user', text: 'LEGACY-ONLY', status: 'done' })
-    const first = await request('send', { botId, sessionId: a, text: 'FIRST-ONLY', stream: false })
+    const first = await request('send', { botId, sessionId: a, text: '@Reviewer FIRST-ONLY', stream: false })
     assert.equal(first.status, 200)
     assert.match(seen[0]!, /FIRST-ONLY/)
     assert.match(seen[0]!, /LONG-TERM-MARKER/)
     assert.match(seen[0]!, /ROLE-MARKER/)
     if (kind === 'room') assert.match(seen[0]!, /ROOM-MARKER/)
     assert.doesNotMatch(seen[0]!, /LEGACY-ONLY/)
-    const response = await request('send', { botId, sessionId: b, text: 'CLEAN-ONLY' })
+    const response = await request('send', { botId, sessionId: b, text: '@Reviewer CLEAN-ONLY' })
     assert.equal(response.status, 200)
     const events = (await response.text()).trim().split('\n\n').map(line => JSON.parse(line.slice(6)))
     assert.equal(events[0].type, 'run-start')
     assert.equal(events.at(-1).type, 'run-done')
     assert.ok(events.every((ev, i) => ev.sessionId === b && ev.targetId === botId && ev.eventSeq === i + 1))
-    const last = await request('send', { botId, sessionId: b, text: 'FOLLOW-UP', stream: false })
+    const last = await request('send', { botId, sessionId: b, text: '@Reviewer FOLLOW-UP', stream: false })
     assert.equal(last.status, 200)
     assert.match(seen.at(-1)!, /CLEAN-ONLY/)
     for (const prompt of seen.slice(1)) assert.doesNotMatch(prompt, /FIRST-ONLY|LEGACY-ONLY|ROLE-MARKER|ROOM-MARKER|LONG-TERM-MARKER/)

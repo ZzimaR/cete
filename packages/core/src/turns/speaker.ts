@@ -5,11 +5,11 @@ import { isUserCorrection } from '../memory/extraction.ts'
 import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
-import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, RoomMode, ToolStep } from '@cete/contracts/types.ts'
+import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, ToolStep } from '@cete/contracts/types.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '@cete/contracts/butler.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
 import { forbidsPublicHandoff, isPersonalLookup } from '../collaboration/router.ts'
-import { selectHandoffTargets, type QueuedTurn, type RoomTurnOutcome } from '../collaboration/room-queue.ts'
+import { handoffTurns, selectHandoffTargets, type QueuedTurn } from '../collaboration/room-queue.ts'
 import { collaborationToolAccess } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAgentPrompt, buildChatHistory, buildConversationEntries, fitConversation } from '../context/conversation.ts'
@@ -30,17 +30,6 @@ import { runCustomOpenAiTurn } from './custom-openai.ts'
 import type { AgentTurnRunner } from './agent.ts'
 import type { ChatTurnRunner } from './chat.ts'
 import type { TurnOutput, TurnStreamCallbacks } from './types.ts'
-
-const ROUNDTABLE_PASS_RE = /^`?\[PASS\]`?[.。!！]?$/i
-
-function isRoundtablePass(item: QueuedTurn, output: TurnOutput, replies: MessageRecord[]) {
-  const text = output.text.trim()
-  if (ROUNDTABLE_PASS_RE.test(text)) return true
-  // Preserve agreement between members, new tool evidence and corrections.
-  if (item.round <= 1 || !text || output.steps?.length) return false
-  const previous = replies.findLast(reply => reply.senderId === item.bot.id)
-  return previous?.status === 'done' && !previous.steps?.length && previous.text.trim() === text
-}
 
 export interface SpeakerServices {
   ctx: Context
@@ -64,24 +53,17 @@ export interface SpeakerRun {
   signal: AbortSignal
   emit: (event: CeteStreamEvent) => void
   turnTimeoutSec: number
-  roomMode: RoomMode
-  initialSpeakers: BotRecord[]
   maxTurns: number
-  coordinatorBot?: BotRecord
   collabContext: CollaborationContext
   hostToolNames: ReadonlySet<string>
   replies: MessageRecord[]
   resumeHistory?: MessageRecord[]
   compaction?: Promise<unknown>
   resumeContext: NonNullable<MessageRecord['resumeContext']>
-  removePassedReply: (messageId: string) => void
 }
 
-function ownPart(speaker: BotRecord, item: QueuedTurn, roomMode: RoomMode, hasEarlierReplies: boolean): string {
+function ownPart(speaker: BotRecord, item: QueuedTurn, hasEarlierReplies: boolean): string {
   const who = `Reply only as ${speaker.name} (${speaker.description || 'team member'}).`
-  if (item.together && roomMode === 'roundtable') {
-    return `${who} Every member is giving an independent first view right now, so you cannot see theirs yet. Discussion follows in the next round.`
-  }
   return [
     who,
     item.together ? 'Other members are answering separately at the same time.' : 'Other members answer their own parts in their own turns.',
@@ -96,20 +78,17 @@ async function runModel(
   item: QueuedTurn, turnsExecuted: number,
   route: ResolvedRoute, signal: AbortSignal, callbacks: TurnStreamCallbacks,
 ) {
-  const { target, roomMode, maxTurns, coordinatorBot, hostToolNames, options,
+  const { target, maxTurns, hostToolNames, options,
     userMessage, originalTaskContent, cfg } = run
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
   // Teammates who answer at the same time are busy, so asking one would wait for a reply that is still running.
-  const separateReplies = Boolean(item.together) || (Boolean(item.shared) && (roomMode === 'relay' || roomMode === 'coordinator'))
-  const personalLookup = speaker.mode === 'chat' && target.kind === 'room' && roomMode === 'relay'
+  const separateReplies = Boolean(item.shared || item.together)
+  const personalLookup = speaker.mode === 'chat' && target.kind === 'room'
     && !item.replyTo && isPersonalLookup(userMessage.text, speaker, collabContext.peers)
   collabContext.allowHandoff = !separateReplies && !personalLookup && target.kind === 'room'
     && collabContext.peers.some(peer => peer.id !== speaker.id) && !forbidsPublicHandoff(userMessage.text)
-    && !speaker.deniedTools?.includes('cete_handoff') && (
-      (roomMode === 'relay' && turnsRemaining > 1) ||
-      (roomMode === 'coordinator' && speaker.id === coordinatorBot?.id && !item.isSynthesis && turnsRemaining >= 3)
-    )
+    && !speaker.deniedTools?.includes('cete_handoff') && turnsRemaining > 1
   collabContext.handoffTargets = []
   collabContext.noShell = forbidsShell(userMessage.text, [speaker, ...collabContext.peers])
   collabContext.assignments = new Map()
@@ -122,9 +101,6 @@ async function runModel(
         speaker,
         target,
         collabContext.peers,
-        roomMode,
-        turnsRemaining,
-        item.isSynthesis === true,
         hostToolNames,
         canUseDmTool,
         collabContext.allowHandoff && route.source === 'dsh',
@@ -171,7 +147,7 @@ async function runModel(
   const entries = buildConversationEntries(services.store, messages, {
     speaker, isRoom, currentUserMessageId: userMessage.id,
   })
-  const assignment = item.objective ?? (separateReplies ? ownPart(speaker, item, roomMode, earlierReplies.length > 0) : undefined)
+  const assignment = item.objective ?? (separateReplies ? ownPart(speaker, item, earlierReplies.length > 0) : undefined)
   const promptInput = fitConversation({
     entries, speaker, isRoom, originalTaskContent, assignment, replyToBotName: item.replyTo?.name, compaction, earlier,
   }, route, effectiveSystem)
@@ -232,8 +208,8 @@ async function runModel(
 export async function executeSpeakerTurn(
   services: SpeakerServices, run: SpeakerRun, item: QueuedTurn, turnsExecuted: number,
   queue: readonly QueuedTurn[], replacesMessageId?: string,
-): Promise<RoomTurnOutcome> {
-  const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, roomMode, replies, resumeContext } = run
+): Promise<QueuedTurn[]> {
+  const { runId, target, cfg, signal, emit, turnTimeoutSec, maxTurns, replies, resumeContext } = run
   // Turns can overlap, so each one keeps its own handoffs, evidence and task. The consultation budget stays shared.
   const collabContext = { ...run.collabContext }
   const earlierReplies = [...replies]
@@ -373,23 +349,9 @@ export async function executeSpeakerTurn(
 
     partialChanges = output.changes
     if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
-    if (!output.changes?.length && roomMode === 'roundtable' && isRoundtablePass(item, output, earlierReplies)) {
-      if (replacesMessageId) run.removePassedReply(replacesMessageId)
-      replyCommitted = true
-      if (publicTask) services.tasks.markCompleted(publicTask.id, output.text)
-      emit({
-        type: 'bot-pass',
-        ...(replacesMessageId ? { replacesMessageId } : {}),
-        runId,
-        botId: speaker.id,
-        botName: speaker.name,
-        round: item.round,
-      })
-      return { kind: 'pass' }
-    }
 
     const explicitHandoffTargets = selectHandoffTargets(
-      roomMode, queue, maxTurns - turnsExecuted, collabContext.handoffTargets ?? [],
+      queue, maxTurns - turnsExecuted, collabContext.handoffTargets ?? [],
     )
     const publicMentionNames = explicitHandoffTargets.map(m => m.name)
 
@@ -439,7 +401,7 @@ export async function executeSpeakerTurn(
       ...(replacesMessageId ? { replacesMessageId } : {}),
     })
 
-    return { kind: 'reply', handoffs: explicitHandoffTargets, assignments: collabContext.assignments }
+    return handoffTurns(item, explicitHandoffTargets, collabContext.assignments)
   } catch (err) {
     if (replyCommitted) throw err
     const timedOut = turnWatchdog.timedOut() || (turnController.signal.aborted && !signal.aborted)
@@ -479,7 +441,7 @@ export async function executeSpeakerTurn(
     if (target.kind === 'bot' || aborted) {
       throw timedOut ? new CeteError(msg, 'CETE_ABORTED') : err
     }
-    return { kind: 'error' }
+    return []
   } finally {
     cleanupTurn()
     releaseAgent()

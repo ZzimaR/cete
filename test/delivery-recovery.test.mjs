@@ -77,7 +77,7 @@ test('Cross-process ledger import, overlapping patch, crash, guarded restart and
   const { runtime, store } = deliveryHost(dir, work)
   trackDisposable(t, runtime)
   const members = ['Importer', 'Editor', 'Auditor', 'Publisher'].map(name => store.saveBot({ name, kind: 'bot', mode: 'agent' }))
-  const room = store.saveBot({ name: 'Settlement', kind: 'room', roomMode: 'relay', memberIds: members.map(m => m.id) })
+  const room = store.saveBot({ name: 'Settlement', kind: 'room', memberIds: members.map(m => m.id) })
   const cwd = store.ensureManagedWorkspaceDir('room', room.id)
   const dispatch = (role, name, deps = []) => runtime.dispatchAsyncTask({
     conversationId: room.id, ownerIdOrName: members[role].id, objective: 'STAGE-' + name, dependsOnTaskIds: deps,

@@ -199,12 +199,11 @@ export class BackgroundTasks {
 
   dispatchToMembers(
     target: BotRecord, runId: string, dispatch: 'sequence' | 'parallel',
-    initialSpeakers: BotRecord[], originalTaskContent: string, requestMessageId: string, coordinatorBot?: BotRecord, sessionId?: string,
+    initialSpeakers: BotRecord[], originalTaskContent: string, requestMessageId: string, sessionId?: string,
   ): MessageRecord {
     const dispatched: CollabTaskRecord[] = []
     this.host.tasks.transaction(() => {
       for (const sp of initialSpeakers) {
-        const shouldWakeCoord = Boolean(coordinatorBot && coordinatorBot.id !== sp.id)
         const t = this.dispatch({
           ownerIdOrName: sp.id,
           deferStart: true,
@@ -215,7 +214,6 @@ export class BackgroundTasks {
           requesterName: '用户',
           conversationId: target.id, sessionId,
           conversationName: target.name,
-          ...(shouldWakeCoord ? { notifyBotId: coordinatorBot!.id, notifyBotName: coordinatorBot!.name } : {}),
           postResultToConversation: true,
         })
         dispatched.push(t)

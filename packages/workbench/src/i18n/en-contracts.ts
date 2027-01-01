@@ -86,7 +86,7 @@ export const enContracts: Record<string, string> = {
   "虎鲸 · 能调用 DSH 工具的执行助手": "Orca · Runs tasks with DSH tools",
   "虎鲸 · 能调用本地工具的执行助手": "Orca · Runs tasks with local tools",
   "白鲸 · 文案润色与总结": "Beluga · Editing and summaries",
-  "多角色协作讨论室 · 支持 @接力互聊、圆桌讨论与私信分工": "Discussions with @mentions, roundtables and private assignments",
+  "多角色协作讨论室 · 支持 @点名、公开接力与私信分工": "Discussions with @mentions, handoffs and private assignments",
   "拆解功能，协同开发与交付": "Break down features and coordinate delivery",
   "复核交付结果，记录问题与证据": "Review deliverables and document findings",
   "提问、构思与自由讨论": "Ask questions, explore ideas and discuss projects",

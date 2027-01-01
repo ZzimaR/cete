@@ -14,7 +14,7 @@ body:
     attributes:
       label: 问题描述 / What happened
       description: 用一两句话说明遇到了什么问题，以及当时正在做什么操作。
-      placeholder: 在团队房间切换为总管模式后，点击发送没有触发成员接力。
+      placeholder: 群聊中先点名开发，再点名测试，发送后只有开发回复。
     validations:
       required: true
 
@@ -34,7 +34,7 @@ body:
     id: expected
     attributes:
       label: 预期行为 / Expected behavior
-      placeholder: 首位总管角色先回复并用 @ 点名成员继续执行。
+      placeholder: 开发先回复，测试读完开发的结果后再回复。
     validations:
       required: true
 

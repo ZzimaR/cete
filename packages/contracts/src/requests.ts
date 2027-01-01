@@ -4,7 +4,7 @@ import type { ReplyOrder } from './speaker-plan.ts'
 import type { StarterId } from './starters.ts'
 import type {
   ApprovalDecision, BotKind, BotMode, BotModelConfig, DispatchMode, MemoryScope, MemoryStatus, MemoryType,
-  MessageQuote, PublicBotRecord, RoleMemoryConfig, RoomMode, ScheduledTask, SkillBinding, SkillInput,
+  MessageQuote, PublicBotRecord, RoleMemoryConfig, ScheduledTask, SkillBinding, SkillInput,
   SkillSource, TaskTextField,
 } from './types.ts'
 
@@ -86,7 +86,6 @@ export interface BotSavePayload {
   roleMemory?: Partial<RoleMemoryConfig>
   channelMemory?: string
   useRoleMemory?: boolean
-  roomMode?: RoomMode
   maxTurns?: number
   cwd?: string
   extraCwds?: string[]
@@ -184,7 +183,6 @@ export interface OutboxPayload extends MessageOptions {
 export interface SendPayload extends ConversationPayload, MessageOptions {
   stream?: boolean
   timeoutSec?: number
-  roomMode?: RoomMode
   maxTurns?: number
   asyncDispatch?: boolean
   watchId?: string

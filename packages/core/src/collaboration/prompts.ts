@@ -1,5 +1,5 @@
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '@cete/contracts/roles.ts'
-import type { BotRecord, RoomMode } from '@cete/contracts/types.ts'
+import type { BotRecord } from '@cete/contracts/types.ts'
 import { communicationProfile, describeBotCapabilities, speakerCapabilityHint } from './router.ts'
 
 function buildCapabilityGuidance(
@@ -49,56 +49,32 @@ export function buildRoomContextHint(
   speaker: BotRecord,
   room: BotRecord,
   allMembers: BotRecord[],
-  roomMode: RoomMode,
-  turnsRemaining: number,
-  isCoordinatorSynthesis = false,
   hostToolNames: ReadonlySet<string> = new Set(),
   canUseDmTool = false,
   canHandoff = false,
 ): string {
-  const coordinator = allMembers[0]
   const webPeers: string[] = []
-  const rosterLines = allMembers.map((m, idx) => {
+  const rosterLines = allMembers.map(m => {
     const roleTag = m.mode === 'agent' ? 'Agent' : 'Chat'
     const caps = m.id === speaker.id ? undefined : describeBotCapabilities(m, hostToolNames)
     if (caps?.hasWeb) webPeers.push('@' + m.name)
     const summary = caps?.summary ?? speakerCapabilityHint(m)
     const capDetail = m.mode === 'agent' ? summary.replace(/^Agent\s*·\s*/, '') : 'no web, terminal or file access'
-    const coordTag = roomMode === 'coordinator' && idx === 0 ? ', Coordinator' : ''
     const selfTag = m.id === speaker.id ? ', you' : ''
     const desc = m.description ? `: ${m.description}` : ''
-    return `- ${m.name} (${roleTag}${coordTag}${selfTag}; ${capDetail}; ${communicationProfile(m)})${desc}`
+    return `- ${m.name} (${roleTag}${selfTag}; ${capDetail}; ${communicationProfile(m)})${desc}`
   }).join('\n')
 
-  let modeRule: string
-  if (roomMode === 'coordinator') {
-    const isCoord = coordinator && speaker.id === coordinator.id
-    if (isCoord && isCoordinatorSynthesis) {
-      modeRule = `The delegated stage is over. Synthesize the requested deliverable. Account for failed, timed-out, or still-running background tasks; if required checks are missing, delegate them via cete_delegate_async (never wait in place) instead of claiming completion. ${ASSIGNMENT_GUIDANCE}`
-    } else if (isCoord) {
-      modeRule = turnsRemaining < 3
-        ? 'There is no room for both a specialist reply and your synthesis. Answer directly without delegating.'
-        : `You are the Coordinator (Chief of Staff) for this team. For quick public replies use cete_handoff once per specialist (maximum ${turnsRemaining - 2}); @Name in prose never delegates. For long-running implementation/QA/review work, use cete_delegate_async (optionally chaining dependsOnTaskIds so QA waits for Dev, Review waits for QA) and conclude your turn—Cete will automatically advance dependent tasks and wake you when done; NEVER wait in place. ${ASSIGNMENT_GUIDANCE}`
-    } else {
-      modeRule = `You are a specialist consulted by Coordinator "${coordinator?.name ?? 'Coordinator'}". Complete your assigned part concisely without speaking for others. The Coordinator will synthesize the final answer.`
-    }
-  } else if (roomMode === 'relay') {
-    modeRule = [
-      'Complete your part directly. Consult a teammate only if their distinct expertise or access would materially change the answer and contact is authorized. An @Name in prose never schedules a reply.',
-      canHandoff
-        ? 'When the user asks for a public handoff (公开接力), call cete_handoff before writing your answer. The next speaker runs only AFTER you finish, so include your own requested contribution in your final reply. Do not hand off for a quote, credit, thanks, private consultation, or if the user forbids it.'
-        : 'No public handoff is available this turn. Do not promise a reply from another speaker.',
-      canUseDmTool || canHandoff ? ASSIGNMENT_GUIDANCE : '',
-    ].filter(Boolean).join(' ')
-  } else if (roomMode === 'roundtable') {
-    modeRule = 'Roundtable: give at most one independent point. Check the prior discussion and room notes first. On subsequent turns add only new evidence, a specific disagreement, a correction or an answer to an open question. Keep units and populations distinct. If nothing changes, reply exactly [PASS], including on the last turn. Do not restate consensus.'
-    if (turnsRemaining === 1 && speaker.id === coordinator?.id) modeRule += ' If a decision is still open, synthesize it briefly.'
-  } else {
-    modeRule = 'Answer only for your role. Use earlier contributions to complete your part concisely.'
-  }
+  const rules = [
+    'Complete your part directly. Consult a teammate only if their distinct expertise or access would materially change the answer and contact is authorized. An @Name in prose never schedules a reply.',
+    canHandoff
+      ? 'When the user asks for a public handoff (公开接力), call cete_handoff before writing your answer. The next speaker runs only AFTER you finish, so include your own requested contribution in your final reply. Do not hand off for a quote, credit, thanks, private consultation, or if the user forbids it.'
+      : 'No public handoff is available this turn. Do not promise a reply from another speaker.',
+    canUseDmTool || canHandoff ? ASSIGNMENT_GUIDANCE : '',
+  ].filter(Boolean).join(' ')
 
   // The room roster already includes the speaker's current capabilities.
   const listed = allMembers.some(m => m.id === speaker.id)
   const capabilityGuidance = buildCapabilityGuidance(listed ? undefined : speaker, webPeers, canUseDmTool)
-  return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${modeRule}\n\n${capabilityGuidance}\n${DELIVERY_GUIDANCE}`
+  return `\n\n[Room Context]\nYou are "${speaker.name}" in team room "${room.name}".\nTeam members:\n${rosterLines}\n\nCollaboration rules: ${rules}\n\n${capabilityGuidance}\n${DELIVERY_GUIDANCE}`
 }

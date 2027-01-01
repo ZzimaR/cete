@@ -78,7 +78,6 @@ export const zhAttention: Record<string, string> = {
   "Managed folders cleared: {count}": "已清理 {count} 个托管工作目录",
   "Cleanup failed: {error}": "清理失败：{error}",
   "{names} will reply at the same time": "{names} 会同时回复",
-  "{names} will reply at the same time, then discuss in turn": "{names} 先同时回复，再轮流讨论",
   "Replying in order: {order}": "依次回复：{order}",
   "Only {name} will reply": "只有 {name} 会回复",
   "Reply in order instead": "改为依次回复",

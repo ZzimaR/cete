@@ -56,7 +56,7 @@ try {
         modelConfig: { source: 'dsh', provider, model: name } }))
     }
     const room = 'Pair-room'
-    await add({ name: room, kind: 'room', memberIds: ids, avatarPreset: 'pod-reef', roomMode: 'relay', memoryWritePolicy: 'manual' })
+    await add({ name: room, kind: 'room', memberIds: ids, avatarPreset: 'pod-reef', memoryWritePolicy: 'manual' })
     const enter = async () => {
       await page.reload()
       await shell.locator('.cete_item').filter({ hasText: room }).first().click()
@@ -65,6 +65,36 @@ try {
     for (const root of ['.cete_item[data-channel=true][data-selected=true]', '.cete_session_select']) {
       await shell.locator(root).locator('.cete_av svg').waitFor({ state: 'visible' })
     }
+
+    // Room limits stay editable. Per-message tasks live only in the composer.
+    await shell.getByRole('button', { name: zh ? '群聊面板' : 'Room panel', exact: true }).click()
+    const editor = page.locator('#cete-editor')
+    const advanced = editor.getByText(zh ? '高级设置' : 'Advanced', { exact: true })
+    await advanced.click()
+    const limits = editor.getByRole('spinbutton')
+    await limits.first().waitFor()
+    assert.equal(await limits.count(), 2)
+    const gap = await advanced.evaluate(summary =>
+      summary.nextElementSibling.getBoundingClientRect().top - summary.getBoundingClientRect().bottom)
+    assert.ok(gap >= 12, 'leave space between the expanded heading and its fields')
+    assert.equal(await editor.getByText(/协作模式|Collaboration mode|总管统筹|Roundtable|Single round/).count(), 0)
+    if (process.env.CETE_VISUAL_DIR) {
+      for (const width of [900, 640, 420]) {
+        await page.setViewportSize({ width, height: 850 })
+        await page.emulateMedia({ colorScheme: width === 900 ? 'light' : 'dark' })
+        await limits.last().scrollIntoViewIfNeeded()
+        await shot('room-limits-' + width)
+      }
+      await page.setViewportSize({ width: 1360, height: 850 })
+      await page.emulateMedia({ colorScheme: 'light' })
+    }
+    await page.getByRole('button', { name: zh ? '取消' : 'Cancel', exact: true }).click()
+    await shell.getByRole('button', { name: zh ? '消息工具' : 'Message tools' }).click()
+    const tasks = page.getByRole('group', { name: zh ? '本条安排' : 'This message', exact: true })
+    await tasks.getByText(zh ? '交付验收' : 'Review delivery', { exact: true }).waitFor()
+    assert.equal(await tasks.getByText(/总管带队|Coordinator/).count(), 0)
+    await shot('arrangements')
+    await page.keyboard.press('Escape')
 
     const input = shell.locator('.cete_composer_input')
     const plan = shell.locator('.cete_reply_order')

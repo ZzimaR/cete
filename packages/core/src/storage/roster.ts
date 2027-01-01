@@ -11,8 +11,8 @@ import { customModelEndpoint } from '../custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import {
   type BotKind, type BotMode, type BotModelConfig, type BotRecord, type PublicBotRecord,
-  type RoleMemoryConfig, type SkillBinding, type SkillRecord, DEFAULT_ROOM_MODE,
-  isAgentPermissionPreset, isRoomMode,
+  type RoleMemoryConfig, type SkillBinding, type SkillRecord,
+  isAgentPermissionPreset,
 } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import { normalizeSkillBindings } from '../skills/resolver.ts'
@@ -114,7 +114,6 @@ export function toPublicBot(bot: BotRecord, stats?: { count: number; lastPreview
     } : {}),
     ...(bot.kind === 'room' ? {
       ...(bot.memberModels && { memberModels: roomModels(bot.memberIds, bot.memberModels) }),
-      roomMode: bot.roomMode ?? DEFAULT_ROOM_MODE,
       maxTurns: bot.maxTurns ?? roomTurns.default,
       useRoleMemory: bot.useRoleMemory !== false,
       ...(bot.channelMemory ? { channelMemory: bot.channelMemory } : {}),
@@ -353,10 +352,6 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
   const useRoleMemory = kind === 'room'
     ? (input.useRoleMemory !== undefined ? Boolean(input.useRoleMemory) : (existing?.useRoleMemory !== false))
     : undefined
-  const rawRoomMode = input.roomMode ?? existing?.roomMode ?? DEFAULT_ROOM_MODE
-  if (kind === 'room' && !isRoomMode(rawRoomMode)) {
-    throw new CeteError(`Invalid roomMode "${String(rawRoomMode)}"; expected "once", "relay", "roundtable", or "coordinator".`, 'CETE_INVALID_ARGS')
-  }
   const maxTurns = withinLimits(input.maxTurns ?? existing?.maxTurns, roomTurns)
   const rawTimeoutSec = input.timeoutSec !== undefined
     ? (input.timeoutSec === null || input.timeoutSec === 0 || String(input.timeoutSec).trim() === '' ? undefined : Number(input.timeoutSec))
@@ -389,7 +384,7 @@ export function applyBotInput(store: { photos: AvatarPhotos; listSkills(): Skill
     ...(nativeAgent && permissionPreset ? { permissionPreset } : {}),
     ...(kind === 'bot' && (input.canManageBots ?? existing?.canManageBots) ? { canManageBots: true } : {}),
     ...(kind === 'bot' && roleMemory ? { roleMemory } : {}),
-    ...(kind === 'room' ? { roomMode: rawRoomMode, maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
+    ...(kind === 'room' ? { maxTurns, useRoleMemory, ...(channelMemory ? { channelMemory } : {}) } : {}),
     ...(cwd ? { cwd } : {}),
     ...(extraCwds.length > 0 ? { extraCwds } : {}),
     ...(writeCwds ? { workspaceWriteCwds: writeCwds } : {}),

@@ -85,7 +85,7 @@ try {
   }))
   const [lead, data, study, qa] = members
   const room = { ...seed.find(bot => bot.name === '鲸群议会'), id: 'room-demo', name: '增长分析组',
-    memberIds: members.map(m => m.id), roomMode: 'coordinator', avatarPreset: 'pod-reef', lastMessagePreview: '11 月复购分析' }
+    memberIds: members.map(m => m.id), avatarPreset: 'pod-reef', lastMessagePreview: '11 月复购分析' }
   const bots = [...seed.filter(b => ['Moby', 'Cete 管家', '鲸群议会'].includes(b.name)), ...members, room]
   const task = (bot, objective, status) => ({
     id: 'task-' + bot.id, ownerId: bot.id, ownerName: bot.name, requesterId: lead.id, requesterName: lead.name,

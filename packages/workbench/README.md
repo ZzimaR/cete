@@ -7,7 +7,7 @@ React interface of Cete. See [DESIGN.md](DESIGN.md) for how it looks and behaves
 - [WorkbenchPanel](src/app/WorkbenchPanel.tsx) connects the active session, pane layout and pages. [useNavigation](src/app/useNavigation.ts) handles page transitions, unsaved edits and returning from settings.
 - [SessionBrowser](src/features/sessions/SessionBrowser.tsx) opens sessions. [HistorySearch](src/features/sessions/HistorySearch.tsx) searches their messages. [MessageComposer](src/features/conversation/MessageComposer.tsx) and [useRunStream](src/features/conversation/useRunStream.ts) own sending and streaming.
 - [BotEditorModal](src/features/agents/BotEditorModal.tsx) composes the agent editor. Change permissions and tool exclusions in [AccessFields](src/features/agents/AccessFields.tsx), and model connection settings in [models](src/features/models).
-- [Team presets](src/features/teams/role-library.ts), [room labels](src/features/teams/roomModes.ts) and [skill templates](src/features/skills/templates.ts) have separate owners. [ScheduleEditor](src/features/tasks/ScheduleEditor.tsx) is shared by the agent and tasks pages.
+- [Team presets](src/features/teams/role-library.ts) and [skill templates](src/features/skills/templates.ts) have separate owners. [ScheduleEditor](src/features/tasks/ScheduleEditor.tsx) is shared by the agent and tasks pages.
 - [Attention indicators](src/features/attention/indicators.ts) combine approvals, live speakers, task issues and read receipts. [Preferences](src/preferences/workbenchPreferences.ts) define valid stored choices.
 
 ## Shared layers

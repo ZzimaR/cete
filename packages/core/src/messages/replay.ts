@@ -6,7 +6,7 @@ export function unfinishedEvents(events: readonly CeteStreamEvent[], finishedBot
   const open = new Set<string>()
   for (const event of events) {
     if (event.type === 'bot-start' || event.type === 'agent-waiting') open.add(event.botId)
-    else if (event.type === 'bot-done' || event.type === 'bot-pass' || event.type === 'bot-error') open.delete(event.botId)
+    else if (event.type === 'bot-done' || event.type === 'bot-error') open.delete(event.botId)
   }
   open.delete(finishedBotId)
   const queue = open.size ? events.findLast(event => event.type === 'queue-update') : undefined

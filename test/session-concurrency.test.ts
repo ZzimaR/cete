@@ -97,7 +97,7 @@ test('same Agent bot runs concurrently in DM and Group Room without blocking eac
   const dir = mkdtempSync(join(tmpdir(), 'cete-dm-room-parallel-'))
   const store = new CeteStore(dir)
   const dev = store.saveBot({ name: 'Dev', kind: 'bot', mode: 'agent', description: 'Engineer', systemPrompt: 'Code.' })
-  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [dev.id], roomMode: 'once' })
+  const room = store.saveBot({ name: 'Team', kind: 'room', memberIds: [dev.id] })
 
   let inFlight = 0
   let peak = 0

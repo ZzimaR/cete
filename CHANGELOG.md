@@ -14,7 +14,9 @@
 
 - 群聊并行和接力会参考本会话最近的公开消息，支持用「请安排」指定成员。私下咨询次数用完后停止提供该工具。主会话运行中也能从公开消息发起只读侧问。重启后等待确认的任务单独标注，汇总卡隐藏调度指令。
 
-- 新群默认智能协作，其他模式收进高级设置。可以从单条消息新建分支，交接草稿移到更多菜单。区分同名文件、历史计划和记忆范围，合并重复的失败提示。
+- 新群和已有群统一使用智能协作。发送任务时自动选择成员，也可点名并调整回复顺序。旧群保留成员、聊天记录和群聊约定，原有的协作模式设置不再生效。
+
+- 可以从单条消息新建分支，交接草稿移到更多菜单。区分同名文件、历史计划和记忆范围，合并重复的失败提示。
 
 - 修复使用账号插件的智能体在单聊和群聊中携带工具时无法发送请求的问题。本地执行函数留在桌面端。
 
@@ -27,7 +29,7 @@
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) 独立提供 ChatGPT 和 Antigravity 插件。桌面安装包不再包含这两个插件。在「插件 → 插件市场」下载安装签名包，安装后读取已有账号和连接。插件自带登录、模型、用量和图标动画，断开或退出全部账号后可卸载。新增界面 SDK，支持沙箱页面、侧栏、弹窗和纯界面插件。市场新增 DeepWiki、Microsoft Learn、只读 GitHub 和只读 Linear 模板。模板更新按安装来源匹配。
 
 - 自动改文件模式下，常见的 `rg`、`grep`、`Select-String` 和部分 `git grep` 搜索直接返回结果。修正只读目录影响联网审批的问题，扩大敏感文件保护范围，并收紧外部助手的授权判断。
-- 总管统筹模式下，开头只点名总管时由本人处理，明确要求派工时仍可分工。会话菜单可直接选颜色，输入框下方只保留上下文和草稿用量。从收件箱返回时恢复网页面板和浏览历史。
+- 会话菜单可直接选颜色，输入框下方只保留上下文和草稿用量。从收件箱返回时恢复网页面板和浏览历史。
 - Windows 便携版不再接管安装版的快捷方式。无法定位开始菜单时跳过快捷方式修复，应用仍可启动。
 
 - 单聊和群聊都可以在同一个会话里设置主目录，添加只读或可修改的文件夹。输入 @ 可为本条消息指定目录。回复中也能调整目录和权限，本地智能体下一步会读取新设置。文件变更和撤销按所属目录区分。
@@ -163,7 +165,9 @@
 
 - Parallel and sequential room work can use recent public messages in the same session. Chinese requests to assign named teammates now work. Consultations stop at the limit, read-only side questions can start during a run, and task cards distinguish unconfirmed runs and hide internal summary instructions.
 
-- New rooms use Smart collaboration with other modes under Advanced. Branch from a message or find handoff drafts under More. Distinguish same-name files, past plans and memory scope, and show duplicate errors only once.
+- All rooms now use smart collaboration. Cete chooses speakers for each request, or you can mention members and adjust the reply order. Existing rooms keep their members, history and agreements. Previous collaboration settings no longer apply.
+
+- Branch from a message or find handoff drafts under More. Distinguish same-name files, past plans and memory scope, and show duplicate errors only once.
 
 - Fix agent requests failing in DMs and rooms when account plugins receive tools. Local handlers stay in the desktop app.
 
@@ -176,7 +180,7 @@
 - [cete-plugins](https://github.com/ZzimaR/cete-plugins) provides separate ChatGPT and Antigravity packages. Desktop no longer bundles them. Download signed packages in Plugins → Marketplace to restore existing accounts and connections. The new UI SDK supports sandboxed pages, panels, dialogs and view-only plugins. Packages supply sign-in, models, usage and animated icons. Disconnect or sign out of all accounts to uninstall. The market adds DeepWiki, Microsoft Learn, read-only GitHub and read-only Linear templates. Template updates follow the installation source.
 
 - Auto-edit answers common `rg`, `grep`, `Select-String` and some `git grep` searches directly. Read-only folders no longer change web approvals. More sensitive files are protected and external agent requests are checked more strictly.
-- In coordinator mode, address only the lead at the start of a message for a direct response, or explicitly ask for delegation. Pick colors directly in the session menu. Only context and draft usage stay below the composer. Returning from the Inbox restores the browser panel and its history.
+- Pick colors directly in the session menu. Only context and draft usage stay below the composer. Returning from the Inbox restores the browser panel and its history.
 - On Windows, portable builds preserve the installed app’s shortcut. Cete skips shortcut repair when the Start menu location is unavailable so startup can continue.
 
 - Set a primary folder and add read-only or editable folders to a room or direct chat session. Type @ to target a folder for one message. Change folders and permissions during a reply and local agents pick them up at the next step. File changes and undo distinguish files by folder.

@@ -47,7 +47,7 @@ interface TaskChain {
  * 1. Inspect existing waiting dependent tasks first (dedup against worker `cete_handoff` to the same role!).
  * 2. Dispatch explicit `cete_handoff` targets that don't already have a waiting dependent task.
  * 3. Unblock ready dependent tasks (or cascade-fail them if upstream failed).
- * 4. If no downstream tasks remain active, auto-wake `notifyBotId` (Coordinator) with the full stage table.
+ * 4. If no downstream tasks remain active, auto-wake `notifyBotId` with the full stage table.
  */
 export function continueTaskChain(
   chain: TaskChain,
@@ -127,10 +127,10 @@ export function continueTaskChain(
   }
 
   if (spawnedDownstream > 0) return
-  chain.afterDispatch(settledTask.chainId, () => wakeCoordinator(chain, settledTask, owner, postResultToConversation))
+  chain.afterDispatch(settledTask.chainId, () => notifyRequester(chain, settledTask, owner, postResultToConversation))
 }
 
-function wakeCoordinator(chain: TaskChain, settledTask: CollabTaskRecord, owner: BotRecord, postResultToConversation: boolean): void {
+function notifyRequester(chain: TaskChain, settledTask: CollabTaskRecord, owner: BotRecord, postResultToConversation: boolean): void {
   const nextHop = (settledTask.hopCount ?? 0) + 1
   if (!settledTask.notifyBotId || settledTask.notifyBotId === owner.id || nextHop > MAX_ASYNC_HOPS) return
   const scope = { preview: true, conversationId: settledTask.conversationId, sessionId: settledTask.sessionId, chainId: settledTask.chainId }
