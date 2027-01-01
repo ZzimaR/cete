@@ -192,7 +192,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
     <SettingGroup title={t("Recent work")}>
       {work.map(item => <button type="button" className="cete_agent_row" key={item.icon + item.id} onClick={item.open}>
         <Icon name={item.icon} size={16} />
-        <span><strong>{item.title}</strong>{item.note && <small data-tone={item.tone}>{item.note}</small>}</span>
+        <span><strong title={item.title}>{item.title}</strong>{item.note && <small data-tone={item.tone} title={item.note}>{item.note}</small>}</span>
         <time>{formatTime(item.at)}</time>
       </button>)}
       {state.tasks === 'error' && retry(t("Task history is temporarily unavailable."))}

@@ -10,11 +10,16 @@ page.on('pageerror', error => errors.push(error.message))
 const button = name => page.getByRole('button', { name, exact: true })
 const item = name => shell.locator('.cete_item').filter({ hasText: name }).first()
 const select = name => shell.locator('.cete_item_name').getByText(name, { exact: true }).click()
-const removeRoom = async name => {
+const removeRoom = async (name, fromEditor = false) => {
   const row = item(name)
-  await row.hover()
-  await row.locator('.cete_item_edit').click()
-  await button('删除').click()
+  await row.click({ button: 'right' })
+  if (fromEditor) {
+    await shell.getByRole('menuitem', { name: '编辑群聊' }).click()
+    await button('删除').click()
+  } else {
+    await shell.getByRole('menuitem', { name: '删除群聊' }).click()
+  }
+  assert.ok((await page.getByRole('alertdialog').innerText()).includes(name))
   const response = page.waitForResponse(res => res.url().endsWith('/api/cete/bots-delete'))
   await button('确认删除').click()
   const deleted = await (await response).json()
@@ -59,7 +64,7 @@ try {
   await button('侧面板').click()
   await openSection(page, '概览')
   await shell.locator('[role=tab][data-section=overview]').waitFor()
-  const result = await removeRoom(room.name)
+  const result = await removeRoom(room.name, true)
   assert.equal(result.deletedId, room.id)
   assert.equal(result.archivedMemories, 1)
   assert.equal(result.workspaceRemoved, false)

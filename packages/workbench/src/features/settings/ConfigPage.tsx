@@ -259,7 +259,9 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
       if (!root) return
       const targetText = t(jumpTarget).toLowerCase()
       const nodes = Array.from(root.querySelectorAll<HTMLElement>('.cete_set_row, .cete_set_group h3, .cete_set_more summary, [role="tab"]'))
-      const hit = nodes.find(node => node.textContent?.toLowerCase().includes(targetText))
+      // A heading such as "Language & region" may contain the label of a row below it.
+      const hit = nodes.find(node => node.querySelector('.cete_set_copy strong')?.textContent?.trim().toLowerCase() === targetText)
+        ?? nodes.find(node => node.textContent?.toLowerCase().includes(targetText))
       if (hit) {
         if (hit.getAttribute('role') === 'tab') {
           hit.click()

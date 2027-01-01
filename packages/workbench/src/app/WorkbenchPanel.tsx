@@ -34,6 +34,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
 import { ceteApi, type BotSavePayload } from '../api/index.ts'
 import { BotAvatar, avatarFor } from '../components/avatars/avatars.tsx'
+import { DeleteBotDialog } from '../features/agents/DeleteBotDialog.tsx'
 import { BotEditorModal } from '../features/agents/BotEditorModal.tsx'
 import { AgentOverview } from '../features/agents/AgentPage.tsx'
 import { DivingIndicator } from '../features/conversation/chatParts.tsx'
@@ -153,6 +154,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   // The session whose send is waiting for a model, then the one to send as soon as the key is in place.
   const [keyPrompt, setKeyPrompt] = useState('')
   const [resumeSend, setResumeSend] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<PublicBotRecord>()
   const [clearConfirmBot, setClearConfirmBot] = useState<PublicBotRecord | null>(null)
   const [clearingMessages, setClearingMessages] = useState(false)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
@@ -419,11 +421,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     await refreshAll()
   }
 
-  const handleDeleteBot = async (id: string, deleteWorkspace = false) => {
-    await ceteApi.deleteBot(id, deleteWorkspace)
-    await refreshAll()
-  }
-
   const handleClearMessages = () => {
     if (!selectedBot || sending || loadingEarlier || archived || sessions.active?.draft) return
     setClearConfirmBot(selectedBot)
@@ -512,7 +509,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     && selectedBot?.mode === 'agent' && selectedBot.modelConfig?.source !== 'custom'
   const canRead = !covered && mainView === 'chat' && atBottom && historyReady && !historyError &&
     !editorMode.open && !wizard && !hostTools && !saveMemoryTarget && !saveSkillTarget &&
-    !keyPrompt && !clearConfirmBot && !lightboxUrl && !(narrow && sidebarOpen)
+    !keyPrompt && !deleteTarget && !clearConfirmBot && !lightboxUrl && !(narrow && sidebarOpen)
   const unread = useReadReceipts(sessionId ?? selectedId, messages.at(-1)?.timestampMs ?? 0,
     canRead && !sessions.unavailable && !sessions.active?.draft && !sessions.browser && !handoff, scrollRef)
   const { issues, unseenFailures, hereApprovals, waitingCalls, waitingHere, botStateFor, sessionUnread, targetUnread } =
@@ -548,7 +545,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           statusWarning={disconnected ? t("API key needed") : undefined}
           onCollapseSidebar={() => setSidebarOpen(false)} onCustomize={customize}
           onUsage={() => openSettings('usage')} onGuide={() => openPage('guide')}
-          botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode}
+          botStateFor={botStateFor} selectItem={selectItem} setEditorMode={setEditorMode} requestDelete={setDeleteTarget}
           openSettings={() => openSettings()}>
           {navigation}
         </ConversationSidebar>}
@@ -651,7 +648,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               void refreshStatusAndSkills()
             }}
             initial={agent} allBots={bots} skills={skills} models={status?.models ?? []} defaultSelection={status?.defaultSelection ?? null}
-            onSave={saveAgent} onDelete={handleDeleteBot} onClose={() => setMainView('chat')} />
+            onSave={saveAgent} onDelete={setDeleteTarget} onClose={() => setMainView('chat')} />
         ) : mainView === 'memory' ? (
           <MemoryCenter
             closeGuard={memoryCloseGuard}
@@ -968,7 +965,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           models={status?.models ?? []}
           defaultSelection={status?.defaultSelection ?? null}
           onSave={handleSaveBot}
-          onDelete={editorMode.target ? handleDeleteBot : undefined}
+          onDelete={setDeleteTarget}
           onClose={() => setEditorMode({ open: false })}
         />
       ) : null}
@@ -980,6 +977,14 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         onConnected={() => { connected(); setResumeSend(keyPrompt); setKeyPrompt('') }}
         onMore={() => { setKeyPrompt(''); openSettings('models') }}
         onClose={() => { setKeyPrompt(''); textareaRef.current?.focus() }} />}
+
+      {deleteTarget && <DeleteBotDialog target={deleteTarget} onCancel={() => setDeleteTarget(undefined)}
+        onDeleted={() => {
+          setDeleteTarget(undefined)
+          if (editorMode.target?.id === deleteTarget.id) setEditorMode({ open: false })
+          if (mainView === 'agent' && agent?.id === deleteTarget.id) setMainView('chat')
+          void refreshAll()
+        }} />}
 
       {clearConfirmBot ? (
         <ConfirmDialog

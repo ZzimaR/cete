@@ -14,7 +14,6 @@ import type { BotSavePayload } from '../../api/index.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { AvatarFields, useAvatarDraft } from './AvatarFields.tsx'
 import { useDiscardGuard, usePageGuard } from '../../components/ui/useDiscardGuard.tsx'
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Dialog } from '../../components/ui/Dialog.tsx'
 import { closePopover, Popover } from '../../components/ui/Popover.tsx'
 import { ModelFields, useModelDraft } from './ModelFields.tsx'
@@ -148,7 +147,7 @@ interface BotEditorModalProps {
   models: AvailableModelInfo[]
   defaultSelection: ModelSelection | null
   onSave: (payload: BotSavePayload) => Promise<void>
-  onDelete?: (id: string, deleteWorkspace?: boolean) => Promise<void>
+  onDelete: (target: PublicBotRecord) => void
   onClose: () => void
 }
 
@@ -175,6 +174,7 @@ export function BotEditorModal({
   onClose,
 }: BotEditorModalProps) {
   const isEdit = Boolean(initial)
+  const requestDelete = initial ? () => onDelete(initial) : undefined
   const [kind, setKind] = useState<'bot' | 'room'>(initial?.kind ?? defaultKind)
   const [activeTab, setActiveTab] = useState<'basic' | 'prompt' | 'model' | 'memory' | 'advanced'>(openMemory ? 'memory' : (openPermissions || openWorkspace || openModel) ? 'model' : 'basic')
   const initialName = displayRosterName(initial)
@@ -221,7 +221,6 @@ export function BotEditorModal({
   const [saveState, setSaveState] = useState<boolean | 'saving'>()
   const fadeTimer = useRef<number | undefined>(undefined)
   const pageBodyRef = useRef<HTMLDivElement | null>(null)
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [error, setError] = useState('')
   const nameRef = useRef<HTMLInputElement | null>(null)
 
@@ -336,22 +335,6 @@ export function BotEditorModal({
     }, 350)
     return () => window.clearTimeout(timer)
   }, [page, changed, saving, fingerprint])
-
-  const handleDelete = async () => {
-    if (!initial || !onDelete) return
-    setSaving(true)
-    setError('')
-    try {
-      await onDelete(initial.id, false)
-      setDeleteDialogOpen(false)
-      onClose()
-    } catch (err) {
-      setDeleteDialogOpen(false)
-      setError(t(err instanceof Error ? err.message : String(err)))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const room = kind === 'room'
   const title = isEdit ? t(room ? "Edit room" : "Edit agent") : t(room ? "New room" : "New agent")
@@ -513,20 +496,6 @@ export function BotEditorModal({
               </div>
     </>
   )
-  const deleteDialog = deleteDialogOpen && initial ? (
-        <ConfirmDialog
-          title={t(room ? "Delete room" : "Delete agent")}
-          message={room
-            ? t("Delete “{name}” and all its sessions? Room memories will be archived. Members, their own memories and local folders will be kept. This cannot be undone.", { name: initialName })
-            : initial.canManageBots
-              ? t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. You can create a new Butler from the sidebar later, but this configuration and history cannot be restored.", { name: initialName })
-              : t("Delete “{name}”, its chat history, and its agent memory? Your local project folders will not be touched. This cannot be undone.", { name: initialName })}
-          confirmLabel={t("confirm::Delete")}
-          busy={saving}
-          onConfirm={() => void handleDelete()}
-          onCancel={() => setDeleteDialogOpen(false)}
-        />
-      ) : null
   const memoryFields = <EditorMemory key={initial?.id ?? kind} kind={kind} targetId={initial?.id} bots={allBots}
     enabled={kind === 'room' ? useRoleMemory : roleMemoryEnabled}
     setEnabled={kind === 'room' ? setUseRoleMemory : setRoleMemoryEnabled}
@@ -542,11 +511,11 @@ export function BotEditorModal({
           <Card title={t("Model and skills")}>{modelFields}{skillFields}</Card>
           <Card title={t("Avatar")}>{avatarFields}</Card>
           {page.overview}
-          {onDelete && <Card title={t("Delete")}>
+          {requestDelete && <Card title={t("Delete")}>
             <div className="cete_agent_delete">
               <span className="cete_hint">{t("Delete this agent and its chat history. This cannot be undone.")}</span>
               <button type="button" className="cete_btn cete_btn_danger" disabled={saving}
-                onClick={() => setDeleteDialogOpen(true)}>
+                onClick={requestDelete}>
                 <Icon name="trash" size={14} /> {t("Delete agent")}
               </button>
             </div>
@@ -566,7 +535,6 @@ export function BotEditorModal({
         </>,
       }}>
       {guard.prompt}
-      {deleteDialog}
     </AgentPageFrame>
   )
 
@@ -761,11 +729,11 @@ export function BotEditorModal({
 
         <div className="cete_modal_foot">
           <div>
-            {isEdit && onDelete ? (
+            {requestDelete ? (
               <button
                 type="button"
                 className="cete_btn cete_btn_danger"
-                onClick={() => setDeleteDialogOpen(true)}
+                onClick={requestDelete}
                 disabled={saving}
               >
                 <Icon name="trash" size={14} /> {t("Delete")}
@@ -782,7 +750,6 @@ export function BotEditorModal({
       </form>
     </Dialog>
       {guard.prompt}
-      {deleteDialog}
     </>
   )
 }

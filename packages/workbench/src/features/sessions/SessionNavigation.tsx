@@ -1,5 +1,5 @@
-import { useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { ContextMenu, type MenuPoint } from '../../components/ui/Menu.tsx'
+import { useState } from 'react'
+import { ContextMenu, useContextMenu } from '../../components/ui/Menu.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { t } from '../../i18n/index.ts'
@@ -7,31 +7,14 @@ import { SessionActions } from './SessionActions.tsx'
 import type { WorkSession, WorkSessions } from './useWorkSessions.ts'
 
 export function useSessionMenu(sessions: WorkSessions) {
-  const [menu, setMenu] = useState<{ point: MenuPoint; row: WorkSession }>()
-  const openMenu = (row: WorkSession, anchor: HTMLElement) => {
-    const box = anchor.getBoundingClientRect()
-    setMenu({ row, point: { anchor, x: box.right, y: box.bottom } })
+  const { menu, openMenu, bindings, close } = useContextMenu<WorkSession>()
+  return {
+    bindings: (row: WorkSession) => ({ 'data-session-row': row.id, ...bindings(row) }),
+    openMenu,
+    menu: menu && <ContextMenu label={t("More session actions")} point={menu.point} close={close}>
+      <SessionActions row={menu.row} sessions={sessions} />
+    </ContextMenu>,
   }
-  const bindings = (row: WorkSession) => {
-    function show(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLButtonElement>) {
-      event.preventDefault()
-      const anchor = event.currentTarget
-      anchor.focus({ preventScroll: true })
-      const box = anchor.getBoundingClientRect()
-      const pointer = 'clientX' in event && (event.clientX || event.clientY)
-      setMenu({ row, point: { anchor, x: pointer ? event.clientX : box.left, y: pointer ? event.clientY : box.bottom } })
-    }
-    return {
-      'data-session-row': row.id,
-      onContextMenu: show,
-      onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
-        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) show(e)
-      },
-    }
-  }
-  return { bindings, openMenu, menu: menu && <ContextMenu label={t("More session actions")} point={menu.point} close={() => setMenu(undefined)}>
-    <SessionActions row={menu.row} sessions={sessions} />
-  </ContextMenu> }
 }
 
 export function SessionNavigation({ action, collapsed, fold, hidden, locate, clear }: {
