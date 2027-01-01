@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
 import { CeteMemoryService } from '../packages/core/src/memory/service.ts'
-import { requestKey } from '../packages/core/src/memory/feedback.ts'
-import { JudgmentCache, judgeObservations, selectForTurn } from '../packages/core/src/memory/judgment.ts'
+import { requestKey } from '../packages/core/src/memory/learning/feedback.ts'
+import { JudgmentCache, judgeObservations, selectForTurn } from '../packages/core/src/memory/recall/judgment.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
 const scope = { roomId:'theatre', botId:'editor', includeBotMemory:true, queryText:'orchestra' }

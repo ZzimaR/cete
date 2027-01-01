@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { CollabTaskRecord, ReviewEntry, TaskAcceptance, TaskQuestion } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import type { RecallEvidence } from '../memory/evidence.ts'
+import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import { prepareDelivery, resultHeading } from './acceptance.ts'
 import { rowToTask, TASK_PREVIEW, type ReviewSubmission, type TaskRow } from './records.ts'
 import type { CeteTaskInboxService } from './service.ts'

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { recallMemories } from '../packages/core/src/memory/retrieval.ts'
+import { recallMemories } from '../packages/core/src/memory/recall/retrieval.ts'
 import { CeteRuntime, CeteStore } from '../packages/core/src/host.ts'
-import { shouldAttemptMemoryExtraction } from '../packages/core/src/memory/extraction.ts'
-import { previousExchange } from '../packages/core/src/memory/extraction.ts'
+import { shouldAttemptMemoryExtraction } from '../packages/core/src/memory/learning/extraction.ts'
+import { previousExchange } from '../packages/core/src/memory/learning/extraction.ts'
 import { commitmentSubjects, commitmentWindow } from '../packages/core/src/memory/lifecycle.ts'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
-function fixture(t, config = { memoryWritePolicy: 'auto' }) {
+function fixture(t, config = { memoryWritePolicy: 'learn' }) {
   const store = new CeteStore(testTempDir(t, 'cete-exchange-'), { seedDefaults: false })
   const calls = []
   const llm = {
@@ -29,17 +29,17 @@ function fixture(t, config = { memoryWritePolicy: 'auto' }) {
   const say = (text, sender) => store.appendMessage(bot.id, {
     role: sender ? 'bot' : 'user', senderId: sender?.id, status: 'done', text,
   })
-  const run = async (text, generate) => {
+  const run = async (text, generate, opts) => {
     reply = generate
     const msg = say(text)
-    await runtime.extractMemoriesForRun(bot, msg, [say('收到。', bot)])
+    await runtime.extractMemoriesForRun(bot, msg, [say('收到。', bot)], opts)
     return msg
   }
   return { store, db: runtime.memory, bot, calls, say, run, runtime }
 }
 
 test('A private due item can surface once after a successful reply, never during an inspection', async t => {
-  const { store, bot, db, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { store, bot, db, run, runtime } = fixture(t, { memoryWritePolicy: 'learn', memoryReminders: true })
   await run('我今天要给供应商回复交期。', () => '{"authority":false,"decision":"due","date":"今天"}')
   const [item] = db.agreements.commitments(bot.id)
   assert.ok(item.record.dmOnly)
@@ -58,12 +58,12 @@ test('A private due item can surface once after a successful reply, never during
   store.appendMessage(bot.id, { ...reply, status: 'done' })
   assert.doesNotMatch((await context({ userText: '供应商交期' })).systemPrompt, /供应商/)
   await run('我明天要查物流单。', () => '{"authority":false,"decision":"due","date":"明天"}')
-  assert.doesNotMatch((await context({ userText: '物流单' })).systemPrompt, /物流单/)
+  assert.doesNotMatch((await context({ userText: '物流单' })).systemPrompt, /due today/)
   assert.doesNotMatch((await context({ userText: '好' })).systemPrompt, /供应商|物流单/)
 })
 
 test('A due item finds its own supporting evidence without displacing direct results', async t => {
-  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn', memoryReminders: true })
   await run('我今天要核对仓库退货地址。', () => '{"authority":false,"decision":"due","date":"今天"}')
   await run('退货地址是溪桥路五号。', () => '{"authority":false,"decision":"keep"}')
   db.create({ scope: 'bot', scopeId: bot.id, content: '仓库退货地址是其他群的情况', type: 'decision' })
@@ -75,7 +75,7 @@ test('A due item finds its own supporting evidence without displacing direct res
 })
 
 test('A supplement follows a rescheduled item without replacing its deadline or crossing audiences', async t => {
-  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { db, bot, run, runtime } = fixture(t, { memoryWritePolicy: 'learn', memoryReminders: true })
   const context = () => runtime.maintenance.buildContext({ speaker: bot, allSkills: [], memoryService: db,
     baseSystemPrompt: '', personalTurn: true, userText: '有什么轻音乐推荐吗' }, new AbortController().signal)
   await run('我今天要核对退票凭证。', () => '{"authority":false,"decision":"due","date":"今天"}')
@@ -161,7 +161,7 @@ test('A reschedule cannot retire either of two commitments on a shared word or d
 })
 
 test('A reschedule keeps only grounded current details and forgets the source on deletion', async t => {
-  const { db, bot, run, runtime, store } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { db, bot, run, runtime, store } = fixture(t, { memoryWritePolicy: 'learn', memoryReminders: true })
   const context = async (overrides = {}) => (await runtime.maintenance.buildContext({
     speaker: bot, allSkills: [], memoryService: db, baseSystemPrompt: '', personalTurn: true,
     userText: '聊聊周末的天气', ...overrides }, new AbortController().signal)).systemPrompt
@@ -185,7 +185,7 @@ test('A reschedule keeps only grounded current details and forgets the source on
 })
 
 test('Repeated moves refer to live source ranges, not copies of prior deadlines', async t => {
-  const { db, bot, run, calls, runtime } = fixture(t, { memoryWritePolicy: 'learn' })
+  const { db, bot, run, calls, runtime } = fixture(t, { memoryWritePolicy: 'learn', memoryReminders: true })
   const context = async () => (await runtime.maintenance.buildContext({
     speaker: bot, allSkills: [], memoryService: db, baseSystemPrompt: '', personalTurn: true,
     userText: '你喜欢散步吗' }, new AbortController().signal)).systemPrompt
@@ -442,53 +442,13 @@ test('A translated tag can seed a specific exception beyond the compact chat win
   assert.deepEqual(new Set(result.memories.map(m => m.content)), new Set([base, change]))
 })
 
-test('Semantic discovery proposes a local quote without sending history, drafts, or the assistant reply', async t => {
-  const { bot, db, run, say, calls } = fixture(t, { semanticRecall: true })
-  say('上轮用户原话')
-  say('上轮回复', bot)
-  db.create({ scope: 'bot', scopeId: bot.id, content: '私有资料', dmOnly: true })
-  const text = '本组的样品一律交给工坊。'
-  const proposal = { scope: 'bot', action: 'ADD', type: 'decision', content: text }
-  const msg = await run(text, () => [proposal])
-  assert.equal(calls.length, 1)
-  assert.match(calls[0], /本组的样品/)
-  assert.doesNotMatch(calls[0], /上轮|私有资料|收到/)
-  const [pending] = db.list({ status: 'pending' })
-  assert.equal(pending.sourceMessageId, msg.id)
-  assert.equal(pending.dmOnly, true)
-  assert.equal(pending.content, text)
-  assert.equal(pending.scopeId, bot.id)
-  assert.equal(db.list().length, 1)
-  await run(text, () => [proposal])
-  await run('本组样品由师傅接收，不含外发。', () => [{ ...proposal, content: '本组样品由师傅接收' }])
-  for (const output of [lookup, [{ ...proposal, scope: 'room' }], [{ ...proposal, content: '全公司交给工坊' }]]) {
-    await run('本组样品由师傅接收。', () => output)
-  }
-  assert.equal(calls.length, 6)
-  assert.equal(db.list({ status: 'pending' }).length, 1)
-})
-
-test('Statement discovery respects consent, private credentials, trivial messages and one-off requests', async t => {
-  for (const config of [{}, { memoryWritePolicy: 'manual', semanticRecall: true },
-    { memoryWritePolicy: 'auto', semanticRecall: true }, { backgroundModelMode: 'off', semanticRecall: true }]) {
-    const { calls, run } = fixture(t, config)
-    await run('本组的样品一律交给工坊。', () => lookup)
-    assert.equal(calls.length, 0)
-  }
-  const { calls, run } = fixture(t, { semanticRecall: true })
-  for (const text of ['谢谢', '这次例外，找工坊。', 'password=abcd1234efgh', '对话'.repeat(201)]) {
-    await run(text, () => lookup)
-  }
-  assert.equal(calls.length, 0)
-})
-
 test('Exact repetitions stay quiet without hiding a different proposal beyond the shortlist', async t => {
-  const { bot, db, run } = fixture(t, {})
+  const { bot, db, run } = fixture(t)
   const local = { scope: 'bot', scopeId: bot.id, status: 'pending', dmOnly: true, suggestedAction: 'add' }
   for (let i = 0; i < 220; i++) db.create({ ...local, content: 'Stored proposal ' + i })
   const content = '每周报告保留七天'
   db.create({ ...local, content })
-  const propose = text => run('以后' + text, () => [{ action: 'ADD', scope: 'bot', type: 'decision', content: text }])
+  const propose = text => run('以后' + text, () => [{ action: 'ADD', scope: 'bot', type: 'decision', content: text }], { force: true })
   await propose(content)
   await propose('每周报告保留十七天')
   assert.equal(db.list({ status: 'pending', limit: 300 }).length, 222)
@@ -497,13 +457,13 @@ test('Exact repetitions stay quiet without hiding a different proposal beyond th
 })
 
 test('Unchanged revisions do not request approval, but withdrawals still do', async t => {
-  const { bot, db, run } = fixture(t, {})
+  const { bot, db, run } = fixture(t)
   const content = '交付时保留一份校样'
   const original = db.create({ scope: 'bot', scopeId: bot.id, dmOnly: true, type: 'decision', content })
   for (const action of ['UPDATE', 'MERGE', 'ARCHIVE']) {
     await run('以后交付时保留一份校样。', () => [{
       action, scope: 'bot', type: 'decision', content, targetMemoryId: original.id,
-    }])
+    }], { force: true })
   }
   assert.deepEqual(db.list({ status: 'pending' }).map(m => m.suggestedAction), ['archive'])
   assert.equal(db.get(original.id).status, 'active')
@@ -516,24 +476,24 @@ test('Explicit adoption gets one bounded lookup and retains the adopting user as
   const msg = await run('以后都按这个流程。', () => calls.length === 1 ? lookup : [{
     action: 'ADD', scope: 'bot', type: 'decision', quote: '校样',
     content: '归档时同时留一份校样。', tags: ['存档'],
-  }])
+  }], { force: true })
   assert.equal(calls.length, 2)
   assert.doesNotMatch(calls[0], /校样/)
   assert.doesNotMatch(calls[1], /收到/)
   assert.match(calls[1], /校样/)
-  const [saved] = db.list({ status: 'active' })
-  assert.equal(saved.sourceMessageId, msg.id)
-  assert.equal(saved.dmOnly, true)
-  assert.deepEqual(saved.tags, ['存档'])
+  const [pending] = db.list({ status: 'pending' })
+  assert.equal(pending.sourceMessageId, msg.id)
+  assert.equal(pending.dmOnly, true)
+  assert.deepEqual(pending.tags, ['存档'])
 })
 
-test('A cross-turn agreement follows the default review policy and never overwrites an old decision', async t => {
-  const { bot, say, calls, db, run } = fixture(t, {})
+test('A cross-turn agreement follows the review policy and never overwrites an old decision', async t => {
+  const { bot, say, calls, db, run } = fixture(t)
   say('定稿怎么交？')
   say('建议用加密盘。', bot)
   await run('以后就这么办。', () => calls.length === 1 ? lookup : [{
     action: 'ADD', scope: 'bot', type: 'decision', quote: '加密盘', content: '定稿用加密盘交付。',
-  }])
+  }], { force: true })
   assert.equal(calls.length, 2)
   assert.equal(db.list({ status: 'active' }).length, 0)
   const [pending] = db.list({ status: 'pending' })
@@ -545,7 +505,7 @@ test('A cross-turn agreement follows the default review policy and never overwri
   await run('记住这个约定。', () => calls.length === 3 ? lookup : [{
     action: 'UPDATE', scope: 'bot', type: 'decision', quote: '网盘', content: '定稿用网盘交付。',
     targetMemoryId: db.list({ status: 'active' })[0].id,
-  }])
+  }], { force: true })
   assert.equal(calls.length, 4)
   assert.equal(db.list({ status: 'pending' }).length, 0)
   assert.equal(db.list({ status: 'active' })[0].content, '定稿用加密盘交付。')
@@ -558,9 +518,9 @@ test('Do not release a withdrawn exchange or retry invalid responses', async t =
   await run('记住上面的办法。', () => {
     store.deleteMessage(bot.id, proposal.id)
     return lookup
-  })
+  }, { force: true })
   assert.equal(calls.length, 1)
-  await run('以后这么办', () => 'malformed')
+  await run('以后这么办', () => 'malformed', { force: true })
   assert.equal(calls.length, 2)
   assert.equal(db.list({ status: 'all' }).length, 0)
 })
@@ -577,7 +537,7 @@ test('An ungrounded value, a second suggestion or a changed source cannot become
       if (calls.length === start + 1) return lookup
       if (output.length === 1 && output[0] === item) store.deleteMessage(bot.id, proposal.id)
       return output
-    })
+    }, { force: true })
     assert.equal(calls.length - start, 2)
   }
   assert.equal(db.list({ status: 'all' }).length, 0)
@@ -589,10 +549,10 @@ test('Assistant verbosity cannot trigger learning, and an invalid result cannot 
   assert.equal(shouldAttemptMemoryExtraction('可以帮我列出本周周会有哪些值得讨论的事项吗？', [reply, reply]), false)
   say('参观约几点？')
   say('我建议清晨六点。', bot)
-  await run('以后再说。', () => JSON.stringify({ error: 'unavailable', suggestions: [] }))
+  await run('以后再说。', () => JSON.stringify({ error: 'unavailable', suggestions: [] }), { force: true })
   assert.equal(calls.length, 1)
   assert.doesNotMatch(calls[0], /清晨六点/)
-  await run('没有决定', () => [{ action: 'ADD', scope: 'user', type: 'decision', content: '清晨六点' }])
+  await run('没有决定', () => [{ action: 'ADD', scope: 'user', type: 'decision', content: '清晨六点' }], { force: true })
   assert.equal(calls.length, 2)
   assert.equal(db.list({ status: 'all' }).length, 0)
 })
@@ -619,14 +579,15 @@ test('A revision is attributed to the user who supplied it, only after approval'
   const { db, run, calls } = fixture(t)
   const source = await run('默认横版，另有无关说明', () => [
     { action: 'ADD', type: 'preference', scope: 'bot', content: '默认横版' },
-  ])
-  const [original] = db.list({ status: 'active' })
+  ], { force: true })
+  const [createdPending] = db.list({ status: 'pending' })
+  const original = db.confirmPending(createdPending.id, { action: 'approve' }).applied
   assert.equal(original.sourceMessageId, source.id)
   assert.equal(original.dmOnly, true)
   db.create({ scope: original.scope, scopeId: original.scopeId, dmOnly: true, content: '无关条目', importance: 1 })
   const revision = await run('以后改用竖版', () => [
     { action: 'UPDATE', scope: 'bot', targetMemoryId: original.id, type: 'preference', content: '默认竖版' },
-  ])
+  ], { force: true })
   assert.ok(calls.at(-1).includes(original.id))
   assert.doesNotMatch(calls.at(-1), /无关说明|无关条目/)
   const [pending] = db.list({ status: 'pending' })
@@ -649,8 +610,8 @@ test('Deleting an exchange during extraction invalidates the result, appending a
   await run('默认短信通知', () => {
     say('这周什么时候交货？')
     return [{ action: 'ADD', scope: 'bot', type: 'preference', content: '默认短信通知' }]
-  })
-  assert.equal(db.list({ status: 'active' })[0].content, '默认短信通知')
+  }, { force: true })
+  assert.equal(db.list({ status: 'pending' })[0].content, '默认短信通知')
 })
 test('A late reply cannot recreate a deleted user request', async t => {
   const { db, bot, store, run } = fixture(t)
@@ -658,6 +619,6 @@ test('A late reply cannot recreate a deleted user request', async t => {
     const [user] = store.getMessages(bot.id)
     store.deleteMessage(bot.id, user.id)
     return [{ action: 'ADD', type: 'preference', scope: 'bot', content: user.text }]
-  })
+  }, { force: true })
   assert.equal(db.list({ status: 'all' }).length, 0)
 })

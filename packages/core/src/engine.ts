@@ -353,7 +353,7 @@ export class CeteRuntime {
     this.outbox.dispose()
     this.scheduler.dispose()
     this.tasks.dispose()
-    this.maintenance.atlas.clear()
+    this.maintenance.coda.clear()
     this.maintenance.localRecall?.dispose()
     this.memory.dispose()
     this.conversations.dispose()

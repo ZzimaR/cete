@@ -15,10 +15,12 @@ Execution and persistence for Cete. See [the contribution guide](../../CONTRIBUT
 
 | Part | Owner |
 | --- | --- |
-| `memory.coda` | [coda-index.ts](src/memory/coda-index.ts) stores references to local statements and checks their originals |
+| `memory.coda` | [coda/](src/memory/coda/index.ts) indexes local chat references, verifies originals, masks corrections, filters the live history window and handles calendar reminders |
 | `memory.scoped` | [scoped.ts](src/memory/scoped.ts) reads what one user, agent or room may see |
 | `memory.sources` | [sources.ts](src/memory/sources.ts) tracks where a memory came from |
-| `memory.agreements` | [agreements.ts](src/memory/agreements.ts) keeps commitments and decisions between agents |
+| `memory.agreements` | [learning/agreements.ts](src/memory/learning/agreements.ts) keeps commitments and decisions between agents |
+| `memory/recall/` | [recall/retrieval.ts](src/memory/recall/retrieval.ts) runs scoped BM25/FTS5, semantic selection and freshness judgment |
+| `memory/learning/` | [learning/extraction.ts](src/memory/learning/extraction.ts) handles model extraction, lessons, consolidation, organization and feedback |
 
 [CeteTaskInboxService](src/tasks/service.ts) creates and changes tasks. `tasks.runs` in [runs.ts](src/tasks/runs.ts) covers claims, leases, checkpoints and reviews. `tasks.inbox` in [inbox.ts](src/tasks/inbox.ts) covers messages to the user. Each folder keeps its tables and migrations in `schema.ts` and its row types in `records.ts`.
 

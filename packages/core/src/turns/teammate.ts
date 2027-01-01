@@ -160,7 +160,7 @@ export class TeammateRunner {
         memoryService: this.services.memory,
         roomContextHint: dmSystemHint,
       }, watchdog.controller.signal)
-      childCollab.atlasMode = built.trace.atlas ?? childCollab.atlasMode
+      childCollab.codaMode = built.trace.coda?.mode ?? childCollab.codaMode
       childCollab.excludedMemoryKeys = built.excludedMemoryKeys
       if (isAsyncTask) childCollab.decisionRefs = built.decisionRefs
       else childCollab.decisionRefs?.push(...built.decisionRefs)

@@ -76,7 +76,7 @@ async function run() {
     await wait('loaded')
     child.send({ kind: 'configure', keys: { [provider]: key.trim() }, settings: {
       provider, model, customProviders: flash ? [] : [{ name: 'Goal eval', baseUrl, model, id: provider }], dataDir,
-      reasoningEffort: 'off', maxToolSteps: 8, config: { memoryWritePolicy: 'suggest', backgroundModelMode: 'off' },
+      reasoningEffort: 'off', maxToolSteps: 8, config: { memoryWritePolicy: 'local', backgroundModelMode: 'off' },
     } })
     await wait('ready')
   }

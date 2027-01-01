@@ -4,7 +4,7 @@ import { MemoryUseHint } from '../memory/MemoryUseHint.tsx'
 import { getLocale, localize, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { withoutDmHeader } from '@cete/contracts/tools.ts'
-import type { ContextTrace, ToolStep } from '@cete/contracts/types.ts'
+import type { CodaReason, ContextTrace, ToolStep } from '@cete/contracts/types.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { WorkspaceLink } from '../../components/markdown/WorkspaceLink.tsx'
 import { linkedFile, BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
@@ -367,7 +367,7 @@ const TRACE_REASON_LABEL: Record<'always' | 'explicit' | 'matched' | 'invoked', 
   invoked: 'Invoked',
 })
 
-const SKIPPED_LABEL: Record<NonNullable<ContextTrace['atlasReason']>, string> = localize({
+const SKIPPED_LABEL: Record<CodaReason, string> = localize({
   sharing: 'This may be sent to someone else, so your memories were left out.',
   asked: 'As you asked, past memories were left out.',
   current_only: 'As you asked, chat history and memories were left out.',
@@ -386,11 +386,11 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
   onOpenSkillCenter?: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const quotes = trace.loadedMemories.filter(m => m.atlas)
-  const notes = trace.loadedMemories.filter(m => !m.atlas)
+  const quotes = trace.loadedMemories.filter(m => m.quote)
+  const notes = trace.loadedMemories.filter(m => !m.quote)
   const skills = trace.loadedSkills
   const gap = trace.memoryGap
-  const skipped = trace.atlas === 'unavailable' ? t("Memories couldn’t be checked, so none were used this time.") : trace.atlasReason && SKIPPED_LABEL[trace.atlasReason]
+  const skipped = trace.coda?.mode === 'unavailable' ? t("Memories couldn’t be checked, so none were used this time.") : trace.coda?.reason && SKIPPED_LABEL[trace.coda.reason]
   const notice = skipped && <span className="cete_hint cete_trace_skipped">{skipped}</span>
   const remembered = quotes.length > 0 || notes.length > 0
   if (!gap && !remembered && !skills.length) return notice || null
@@ -412,15 +412,15 @@ export function ContextTraceBar({ trace, onSource, conversationId, sessionId, me
         {trace.judgmentSource && <JudgmentNote source={trace.judgmentSource} />}
         {gap && <div className="cete_use_gap"><MemoryUseHint advice={gap} /></div>}
         {quotes.map(m => {
-          const [said] = m.atlas!.spans
+          const [said] = m.quote!.spans
           return <div className="cete_use_record" key={m.id}>
             <span>“{m.preview}”{m.truncated ? t("(Truncated to fit the budget)") : ''}</span>
             <span className="cete_use_from">
-              {m.atlas!.spans.some(s => s.use === 'schedule') && <span>{t("Due today")}</span>}
+              {m.quote!.spans.some(s => s.use === 'schedule') && <span>{t("Due today")}</span>}
               {said && <time title={new Date(said.at).toLocaleString(getLocale())}>
                 {new Date(said.at).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })}</time>}
               {said && onSource && <button type="button" className="cete_icon_btn" title={t("View original")} aria-label={t("View original")}
-                onClick={() => onSource(m.atlas!.messageId, said.at)}><Icon name="external" size={14} /></button>}
+                onClick={() => onSource(m.quote!.messageId, said.at)}><Icon name="external" size={14} /></button>}
               {m.judgmentRef && <ReportMisuse id={m.id} sessionId={sessionId} conversationId={conversationId} messageId={messageId} />}
             </span>
           </div>

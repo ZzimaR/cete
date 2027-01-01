@@ -132,7 +132,7 @@ for (const reviewed of [false, true]) for (const tool of ['cete_memory_search', 
 }
 
 test('Delegated semantic selection cannot send private records to a ranker', async t => {
-  const { selectSemanticMatches } = await import('../packages/core/src/memory/semantic.ts')
+  const { selectSemanticMatches } = await import('../packages/core/src/memory/recall/semantic.ts')
   const { runtime, reviewer, worker, save } = setup(t)
   for (const dmOnly of [true, false]) {
     save(dmOnly ? 'privateCodename' : 'sharedCodename', { scope: 'bot', scopeId: reviewer.id, dmOnly })
@@ -574,15 +574,16 @@ test('Extraction respects conversation boundaries and reviews similar ADDs even 
       yield { type: 'finish', reason: { kind: 'stop' } }
     },
   }
-  const runtime = new CeteRuntime({ get: key => key === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'auto' })
+  const runtime = new CeteRuntime({ get: key => key === 'llm' ? llm : undefined }, store, { memoryWritePolicy: 'learn' })
   trackDisposable(t, runtime)
   const bot = store.saveBot({ name: 'Editor', kind: 'bot', mode: 'chat', modelConfig: { source: 'dsh', provider: 'test', model: 'm' } })
   const room = store.saveBot({ name: 'Ops', kind: 'room', memberIds: [bot.id], useRoleMemory: true })
   const extract = target => runtime.extractMemoriesForRun(target,
     store.appendMessage(target.id, { role: 'user', status: 'done', text: '请记住以后每周周报的截止时间。' }),
-    [store.appendMessage(target.id, { role: 'bot', senderId: bot.id, status: 'done', text: '收到' })])
+    [store.appendMessage(target.id, { role: 'bot', senderId: bot.id, status: 'done', text: '收到' })], { force: true })
   assert.equal(await extract(bot), 1)
-  const [dm] = runtime.memory.list({ status: 'all' })
+  const [dmPending] = runtime.memory.list({ status: 'pending' })
+  const dm = runtime.memory.confirmPending(dmPending.id, { action: 'approve' }).applied
   assert.equal(dm.dmOnly, true)
   assert.equal(await extract(bot), 0)
   content = content.replace('三点', '四点')
@@ -604,6 +605,8 @@ test('Extraction respects conversation boundaries and reviews similar ADDs even 
   runtime.memory.confirmPending(stale.id, { action: 'dismiss' })
   assert.equal(await extract(room), 1)
   assert.doesNotMatch(requests.at(-1), /三点|四点/)
+  const [roomPending] = runtime.memory.list({ status: 'pending' })
+  runtime.memory.confirmPending(roomPending.id, { action: 'approve' })
   assert.deepEqual(runtime.memory.list({ status: 'active' }).map(m => m.scope).sort(), ['bot', 'room'])
 })
 
@@ -624,7 +627,7 @@ test('Similar additions can coexist and an ambiguous match never picks an arbitr
   assert.equal(memory.matchPendingOrActive('bot', worker.id, second), undefined)
 })
 
-for (const memoryWritePolicy of ['auto', 'suggest', 'manual']) {
+for (const memoryWritePolicy of ['learn', 'local', 'manual']) {
   test('Short option selection is scoped, grounded and respects ' + memoryWritePolicy, async t => {
     const store = new CeteStore(testTempDir(t, 'cete-choice-'), { seedDefaults: false })
     const requests = []
@@ -656,14 +659,14 @@ for (const memoryWritePolicy of ['auto', 'suggest', 'manual']) {
     assert.equal(await select('就用第三种吧'), 0)
     assert.equal(await select('就用第一种吧', options + ' sk-0123456789abcdefghijk'), 0)
     assert.equal(requests.length, 0)
-    const expected = memoryWritePolicy === 'manual' ? 0 : 1
+    const expected = memoryWritePolicy === 'learn' ? 1 : 0
     assert.equal(await select('@甲 就用第二种吧'), expected)
     assert.equal(requests.length, expected)
     if (expected) {
       assert.match(requests[0], /黑色.*蓝色/)
       assert.doesNotMatch(requests[0], /private-marker/)
       const saved = runtime.memory.list({ status: 'all' }).filter(m => m.content.includes('蓝色'))
-      assert.deepEqual(saved.map(m => [m.scope, m.scopeId, m.status]), [['room', room.id, memoryWritePolicy === 'auto' ? 'active' : 'pending']])
+      assert.deepEqual(saved.map(m => [m.scope, m.scopeId, m.status]), [['room', room.id, 'pending']])
     }
   })
 }

@@ -26,11 +26,11 @@ export function scopeFilter(options: MemoryAudience): { whereSql: string; params
   }
 
   // Keep the Value corpus out of even the native BM25 statistics.
-  const curated = options.atlasSession === undefined ? '' : `
+  const curated = options.codaSession === undefined ? '' : `
     AND (scope <> 'bot' OR dm_only=0 OR source_conversation_id IS NOT scope_id OR lesson_kind IS NOT NULL
       OR (coalesce(source_session_id,'')=? AND (source_message_id IS NULL OR pinned=1
         OR type NOT IN ('fact','decision') OR id NOT IN (SELECT memory_id FROM agreement_members))))`
-  if (options.atlasSession !== undefined) params.push(options.atlasSession)
+  if (options.codaSession !== undefined) params.push(options.codaSession)
   const session = options.privateSession === undefined ? '' : `
     AND (scope <> 'bot' OR dm_only=0 OR source_conversation_id IS NOT scope_id
       OR lesson_kind IS NOT NULL OR coalesce(source_session_id,'')=?)`

@@ -76,7 +76,7 @@ export interface MemoryAudience {
   /** For records already limited to one session, which never changes its project. */
   everyProject?: boolean
   privateSession?: string
-  atlasSession?: string
+  codaSession?: string
   omitCommitments?: boolean
   excludedIds?: readonly string[]
   /** Background edits may target only records owned by this conversation. */

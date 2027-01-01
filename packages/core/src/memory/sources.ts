@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { MemoryRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
+import { confidential } from './coda/decision.ts'
 import { rowToRecord, type MemoryRow } from './records.ts'
 import { scopeFilter } from './scoped.ts'
 import type { CeteMemoryService } from './service.ts'
@@ -24,7 +25,7 @@ export class MemorySources {
     this.service = service
   }
 
-  // Same audience as the frozen reader. When Atlas owns calendar decisions,
+  // Same audience as the frozen reader. When Coda owns calendar decisions,
   // active dated commitments also go through its privacy and timing checks.
   records(botId: string, nowMs: number, session: string, project?: { id?: string }): MemoryRecord[] {
     const { whereSql, params } = scopeFilter({ botId, nowMs, localOnly: true, includeBotMemory: true, everyProject: !project, projectId: project?.id })
@@ -69,7 +70,7 @@ export class MemorySources {
       JOIN memories m ON m.id=c.memory_id WHERE m.scope='bot' AND m.scope_id=?`).all(bot) as Array<{ id: string }>).map(r => r.id))
     for (const row of rows) {
       const state = states.get(row.source_message_id!) ?? { withheld: false }
-      if (row.status === 'archived' || held.has(row.id) ||
+      if (row.status === 'archived' || held.has(row.id) || confidential.test(row.content) ||
           row.expires_at_ms != null && row.expires_at_ms <= now && !dated.has(row.id)) state.withheld = true
       if (edited.has(row.id)) (state.edited ??= []).push(row.content)
       states.set(row.source_message_id!, state)

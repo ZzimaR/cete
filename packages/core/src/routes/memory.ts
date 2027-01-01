@@ -10,8 +10,8 @@ import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
-import { codaEnabled } from '../memory/coda.ts'
-import { correctedQuotes } from '../memory/atlas-reader.ts'
+import { codaEnabled } from '../memory/coda/request.ts'
+import { correctedQuotes } from '../memory/coda/reader.ts'
 import type { CeteStore } from '../store.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
@@ -63,12 +63,12 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
         : undefined
       const cfg = runtime.getConfig()
       const indexedSource = savedSources && sourceConversationId && codaEnabled() &&
-        cfg.memoryAtlas && cfg.memoryWritePolicy === 'local' && store.getBot(sourceConversationId)?.kind === 'bot' &&
+        cfg.memoryWritePolicy === 'local' && store.getBot(sourceConversationId)?.kind === 'bot' &&
         store.getSession(sourceConversationId, sourceSessionId).contextMode !== 'clean'
         ? runtime.memory.coda.latest(sourceConversationId, sourceSessionId ?? '', store.projectFor(sourceConversationId, sourceSessionId)?.id)
         : undefined
       const corrected = correctedQuotes(runtime.memory, memories)
-      const sessionScoped = codaEnabled() || runtime.getConfig().memoryAtlas
+      const sessionScoped = codaEnabled()
       return jsonResponse({
         ok: true,
         savedSources, indexedSource, sessionScoped,

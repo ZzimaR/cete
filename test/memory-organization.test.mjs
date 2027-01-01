@@ -169,8 +169,8 @@ test('Independent acceptance credits a specific loaded group at most once. Unrel
   assert.deepEqual(checks(), [])
 })
 
-test('Automatic scans respect manual and off policies, separate room and role, and guard a mid-flight opt-out', async t => {
-  for (const config of [{ memoryWritePolicy: 'manual' }, { backgroundModelMode: 'off' }, { memoryWritePolicy: 'suggest' }]) {
+test('Automatic scans respect manual, local and off policies, separate room and role, and guard a mid-flight opt-out', async t => {
+  for (const config of [{ memoryWritePolicy: 'manual' }, { memoryWritePolicy: 'local' }, { backgroundModelMode: 'off' }, { memoryWritePolicy: 'learn' }]) {
     const store = new CeteStore(testTempDir(t, 'cete-organize-policy-'), { seedDefaults: false })
     const rt = trackDisposable(t, new CeteRuntime({}, store, config))
     const bot = store.saveBot({ kind: 'bot', name: 'one' })
@@ -187,7 +187,7 @@ test('Automatic scans respect manual and off policies, separate room and role, a
       return respond(proposed)
     }
     await rt.extractMemoriesForRun(group, { text: 'Hello', seq: 1 }, [{ status: 'done', text: 'Hi', senderId: bot.id }])
-    if (config.memoryWritePolicy === 'suggest') {
+    if (config.memoryWritePolicy === 'learn') {
       assert.deepEqual(calls, [[...defaults].sort(), ['member one','member two']])
       assert.equal(rt.memory.organization.visible(rt.memory.list()).length, 1)
     } else assert.deepEqual(calls, [])

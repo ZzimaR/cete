@@ -7,15 +7,15 @@ import { canBelongToProject } from '@cete/contracts/projects.ts'
 import { CeteError } from '../errors.ts'
 import { fileRevision } from '../persistence.ts'
 import { isDamagedDatabase, setDatabaseAside } from '../storage/damaged.ts'
-import { CodaIndex, installCodaIndex } from './coda-index.ts'
-import { Agreements } from './agreements.ts'
-import { Consolidations, installConsolidations } from './consolidation.ts'
-import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './evidence.ts'
+import { CodaIndex, installCodaIndex } from './coda/index.ts'
+import { Agreements } from './learning/agreements.ts'
+import { Consolidations, installConsolidations } from './learning/consolidation.ts'
+import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './learning/evidence.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
-import { JudgmentFeedback, installFeedback } from './feedback.ts'
+import { JudgmentFeedback, installFeedback } from './learning/feedback.ts'
 import { DAY_MS, installHistory, retention } from './lifecycle.ts'
-import { installOrganization, MemoryOrganization } from './organization.ts'
-import { annotatePublications, installPublications, isPublished, linkPublication } from './publications.ts'
+import { installOrganization, MemoryOrganization } from './learning/organization.ts'
+import { annotatePublications, installPublications, isPublished, linkPublication } from './learning/publications.ts'
 import {
   escapeFts5Term, escapeLikePattern, indexRecord, MAX_MEMORY_CONTENT_CHARS,
   normalizeImportance, normalizeScope, normalizeStatus, normalizeTags, normalizeType, rowToRecord,
@@ -24,7 +24,7 @@ import {
 import { configureMemoryDatabase, installMemorySchema, upgradeMemorySchema } from './schema.ts'
 import { ScopedMemories, scopeFilter } from './scoped.ts'
 import { MemorySources } from './sources.ts'
-import { confirmSuggestion, matchSaved, pendingChangeIds } from './suggestions.ts'
+import { confirmSuggestion, matchSaved, pendingChangeIds } from './learning/suggestions.ts'
 
 /** Extra work that must succeed or fail together with one new record. */
 interface InsertSteps {
