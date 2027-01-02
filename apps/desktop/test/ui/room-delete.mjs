@@ -73,6 +73,7 @@ try {
   await shell.locator('[role=tab][data-section=activity]').waitFor()
   await addCouncil(page)
   await select(room.name)
+  assert.equal(await shell.locator('.cete_file_preview').isVisible(), false, 'A recreated team starts with a fresh panel')
   await button('侧面板').click()
   await openSection(page, '成果')
   await select('Moby')

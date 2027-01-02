@@ -314,7 +314,7 @@ Open Plugins in the sidebar to see what is installed, browse the marketplace, an
 
 Use the plus beside your agents or rooms to start from scratch. Templates remain available in the recruitment dialog.
 
-Use the panel button at the top right of a chat and choose what to open. Everything opens as a tab, **+** adds more, and each session keeps its own tabs.
+Use the panel button at the top right of a chat and choose what to open. Use **+** to add tabs. Each session remembers panel visibility, split size and the selected tab when you switch agents, rooms or sessions. After restart, open reports resume at the last paragraph you read and file previews return to Files. Start terminals and plugins manually.
 
 - **Documents and files** reopen long reports and text previews where you left off. The file list remembers expanded folders and scroll position. Flow remembers the selected step.
 - **Terminal** opens your own shell in the working folder of this session. Programs keep running while the panel is closed and end when you close the tab or quit Cete. After restarting, you can open a fresh shell in the original working folder without replaying commands. Agents can neither see nor use it.

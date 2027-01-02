@@ -12,15 +12,14 @@ import { panelEntry, panelKey } from './panelHistory.ts'
 import { TerminalPane } from './TerminalPane.tsx'
 import { SandboxAppFrame } from '../plugins/SandboxAppFrame.tsx'
 import { DeliveryText } from '../conversation/DeliveryText.tsx'
-import { OpenSandboxApp, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
+import { OpenSandboxApp, panelWidth, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
 
-const usualWidth = 48
 const WIDTH_KEY = 'cete.sidePanelWidth.v1'
 function readPanelWidth(): number {
   try {
     const raw = Number(localStorage.getItem(WIDTH_KEY))
-    return Number.isFinite(raw) && raw >= 32 && raw <= 68 ? raw : usualWidth
-  } catch { return usualWidth }
+    return Number.isFinite(raw) && raw >= panelWidth.min && raw <= panelWidth.max ? raw : panelWidth.initial
+  } catch { return panelWidth.initial }
 }
 /** Sections that keep running while another tab is showing. */
 const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'report' || tab.section === 'terminal' || tab.section === 'browser' || tab.section === 'app'
@@ -89,6 +88,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
       return path
     }
     if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("Plugin app")
+    if (tab.section === 'report') return tab.title || t("Final report")
     const alike = tabs.filter(other => other.section === tab.section)
     return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
   }
@@ -106,7 +106,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
   }
   const close = () => { panel.close(); giveBack(current?.file?.trigger) }
   const resize = (n: number) => {
-    const clamped = Math.max(32, Math.min(68, Math.round(n)))
+    const clamped = Math.max(panelWidth.min, Math.min(panelWidth.max, Math.round(n)))
     panel.setWidth(clamped)
     try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
   }
@@ -127,14 +127,14 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
         }}>
         <div className="cete_preview_grip" role="separator" tabIndex={0}
           aria-orientation="vertical" aria-label={t("Resize panel")}
-          aria-valuemin={32} aria-valuemax={68} aria-valuenow={width}
+          aria-valuemin={panelWidth.min} aria-valuemax={panelWidth.max} aria-valuenow={width}
           onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
             const bounds = host.current!.getBoundingClientRect()
             resize((bounds.right - e.clientX) * 100 / bounds.width)
           }}
-          onDoubleClick={() => resize(usualWidth)}
+          onDoubleClick={() => resize(panelWidth.initial)}
           onKeyDown={e => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
               e.preventDefault()
@@ -187,7 +187,8 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
               viewport={tab.terminal!} historyId={terminalKey} />
               : tab.section === 'browser' ? <BrowserPane historyId={panelKey('page', panel.owner)} url={tab.url} active={!!section && tab === current} onPage={page => panel.update(tab.id, page)} />
               : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
-              : tab.reportId ? <DeliveryText id={tab.reportId} conversationId={target} sessionId={sessionId} panel readingRef={tab === current ? reader : undefined} />
+              : tab.reportId ? <DeliveryText id={tab.reportId} conversationId={target} sessionId={sessionId} panel readingRef={tab === current ? reader : undefined}
+                  onTitle={tab.title ? undefined : title => panel.update(tab.id, { title })} />
               : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} readingRef={tab === current ? reader : undefined} />}
           </div>)}
         </div>

@@ -1,6 +1,14 @@
 export const panelStorageKey = 'cete.panelHistory.v1'
 const limit = 128 * 1024
-type Entry = { selected?: string; filter?: string; top?: number; expanded?: string[]; more?: string[] }
+export interface PanelLayout {
+  open: boolean
+  wide: boolean
+  listed: boolean
+  width?: number
+  tabs: string[]
+  active?: string
+}
+type Entry = { selected?: string; filter?: string; top?: number; expanded?: string[]; more?: string[]; layout?: PanelLayout }
 let entries: Map<string, Entry> | undefined
 
 /** Opaque lookup keys keep workspace and file names out of the saved view state. */
@@ -24,7 +32,13 @@ function load() {
       const [id, value] = row
       if (typeof id !== 'string' || !value || typeof value !== 'object') continue
       const ids = (list: unknown) => Array.isArray(list) ? list.filter(item => typeof item === 'string').slice(0, 64) : undefined
+      const layout = value.layout
       entries.set(id, {
+        layout: layout && Array.isArray(layout.tabs) ? {
+          tabs: ids(layout.tabs)!, active: typeof layout.active === 'string' ? layout.active : undefined,
+          open: layout.open === true, wide: layout.wide === true, listed: layout.listed === true,
+          width: Number.isInteger(layout.width) ? layout.width : undefined,
+        } : undefined,
         selected: typeof value.selected === 'string' ? value.selected : undefined,
         filter: typeof value.filter === 'string' ? value.filter : undefined,
         top: Number.isFinite(value.top) && value.top > 0 ? value.top : undefined,

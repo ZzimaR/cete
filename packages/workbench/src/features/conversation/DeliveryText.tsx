@@ -3,18 +3,20 @@ import { ceteApi } from '../../api/index.ts'
 import { SafeMarkdown, type WorkspaceLinks } from '../../components/markdown/markdown.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { t } from '../../i18n/index.ts'
+import { reportPreview } from './deliveries.ts'
 
 interface Props {
   id: string
   conversationId: string
   sessionId?: string
   panel?: boolean
+  onTitle?: (title: string) => void
   readingRef?: React.RefCallback<HTMLElement>
   workspace?: WorkspaceLinks
 }
 
 /** Fetch only when a reader opens the report. Keep one Markdown document across section boundaries. */
-export function DeliveryText({ id, conversationId, sessionId, panel, readingRef, workspace }: Props) {
+export function DeliveryText({ id, conversationId, sessionId, panel, readingRef, workspace, onTitle }: Props) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof ceteApi.report>> | 'error'>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -26,6 +28,9 @@ export function DeliveryText({ id, conversationId, sessionId, panel, readingRef,
     )
     return () => controller.abort()
   }, [id, conversationId, sessionId, attempt])
+  useEffect(() => {
+    if (onTitle && result && result !== 'error') onTitle(reportPreview(result.text).title || t("Final report"))
+  }, [onTitle, result])
   if (result === 'error') return <Notice tone="error" actions={
     <button type="button" className="cete_btn cete_btn_sm" onClick={() => setAttempt(n => n + 1)}>{t("Retry")}</button>
   }>{t("Report unavailable in this session.")}</Notice>

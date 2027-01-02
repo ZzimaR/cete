@@ -820,6 +820,10 @@ async function start() {
   const moved = () => { clearTimeout(settle); settle = setTimeout(remember, 400) }
   window.on('resize', moved)
   window.on('move', moved)
+  window.on('maximize', remember)
+  window.on('unmaximize', moved)
+  // Quitting from the tray or menu can bypass the normal close handler before the resize timer fires.
+  app.on('before-quit', remember)
   pending = commandFrom(process.argv)
   const quiet = !pending && (process.argv.includes(hiddenArgument) || (mac && app.getLoginItemSettings().wasOpenedAtLogin))
   window.once('ready-to-show', () => {

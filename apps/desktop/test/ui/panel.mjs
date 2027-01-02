@@ -1,6 +1,6 @@
 // The side panel: its list, tabs, a real terminal and real pages.
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +9,8 @@ import { openSettings } from './navigation.mjs'
 
 const shots = process.env.CETE_SHOTS
 const [language = 'zh-CN', colorScheme = 'light'] = (process.env.CETE_SHOT_LOOK ?? '').split(' ').filter(Boolean)
-const folder = mkdtempSync(join(tmpdir(), 'cete-ui-panel-'))
+// Nested workspace listings require a physical path, including on runners with a redirected temp folder.
+const folder = mkdtempSync(join(realpathSync.native(tmpdir()), 'cete-ui-panel-'))
 mkdirSync(join(folder, 'src'))
 writeFileSync(join(folder, 'README.md'), '# Orders\n\nA small service.\n' + '\nOrder details.\n'.repeat(100))
 writeFileSync(join(folder, 'src', 'index.ts'), 'export const answer = 42\n')
@@ -204,6 +205,7 @@ try {
     await shot('narrow-' + width)
   }
   while (await tabs.count()) { await selected.focus(); await page.keyboard.press('Delete') }
+  await panel.waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 1360, height: 850 })
   await page.reload()
   await toggle.click()

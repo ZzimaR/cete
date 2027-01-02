@@ -20,7 +20,14 @@ export function usePaneLayout(shell: RefObject<HTMLDivElement | null>, preview: 
   const narrow = size === 'phone' || (preview !== 'closed' && size !== 'desktop')
   /** The panel hides the conversation. */
   const covered = preview === 'wide' || (preview === 'split' && (size === 'phone' || size === 'single'))
-  const pinned = useState(true)
+  // Only the desktop navigation is a preference. A narrow overlay is temporary.
+  const pinned = useState(() => {
+    try { return localStorage.getItem('cete.sidebarPinned') !== 'false' } catch { return true }
+  })
+  const [shown] = pinned
+  useLayoutEffect(() => {
+    try { localStorage.setItem('cete.sidebarPinned', String(shown)) } catch { /* Keep the in-memory preference. */ }
+  }, [shown])
   const overlay = useState(false)
   const [, setOverlay] = overlay
   useLayoutEffect(() => { setOverlay(false) }, [narrow, setOverlay])
