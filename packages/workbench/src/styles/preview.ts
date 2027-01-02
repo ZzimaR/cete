@@ -112,6 +112,7 @@ export const previewStyles = `
 .cete_page_bar .cete_input { flex: 1; height: 30px; margin-inline: 6px; border-radius: 6px; }
 .cete_page { position: relative; flex: 1; display: flex; min-height: 0; }
 .cete_page > webview { flex: 1; background: white; }
+.cete_page .cete_empty strong { max-width: 100%; overflow-wrap: anywhere; }
 .cete_page_failed { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; background: var(--cete-canvas); overflow-wrap: anywhere; }
 .cete_preview_pane:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .cete_preview_pane[hidden] { display: none; }

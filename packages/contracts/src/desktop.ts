@@ -240,7 +240,12 @@ export type WindowCommand = 'new' | 'settings'
 export type UpdateCheck = { version: string; tag?: string; url?: string; failed?: boolean }
 /** Asked by the main process and shown as one of Cete's own dialogs. */
 export type DesktopQuestion = { id: number; kind: 'quit' } | { id: number; kind: 'link'; url: string }
+export interface StorageUsage {
+  bytes: Record<'history' | 'attachments' | 'workspaces' | 'pages' | 'backups' | 'other', number>
+  partial: boolean
+}
 export interface DesktopBridge {
+  storageUsage(): Promise<StorageUsage>
   version(): Promise<string>
   feedback(): Promise<void>
   checkRelease(): Promise<UpdateCheck>

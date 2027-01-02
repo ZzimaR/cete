@@ -288,7 +288,7 @@ export const conversationStyles = `
 }
 .cete_selection_quote:popover-open { display: inline-flex; animation: cete_in var(--cete-fast) ease-out; }
 .cete_selection_quote svg { color: var(--cete-fg-3); }
-.cete_selection_quote:hover { background: var(--cete-subtle); }
+.cete_selection_quote:hover { background-image: linear-gradient(var(--cete-hover), var(--cete-hover)); }
 .cete_selection_quote:focus-visible { outline: 2px solid var(--cete-accent-ring); }
 .cete_quote_card {
   display: inline-flex;

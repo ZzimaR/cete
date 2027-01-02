@@ -10,6 +10,7 @@ import { TaskText } from './TaskText.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { supportsTaskControls } from './taskFlow.ts'
 import { Icon } from '../../components/ui/icons.tsx'
+import { panelEntry, panelKey, rememberPanel } from '../workspace/panelHistory.ts'
 
 const groups = ['attention', 'active', 'ended'] as const
 type Group = typeof groups[number]
@@ -46,8 +47,14 @@ function CheckSummary({ task, expanded }: { task: CollabTaskRecord; expanded: bo
 }
 
 export function RoomTasks({ id, state, room = true, initialTask }: { room?: boolean; id: string; state: ConversationTasks; initialTask?: string }) {
-  const [filter, setFilter] = useState<Group>()
-  const [open, setOpen] = useState(initialTask)
+  const key = panelKey('tasks', id, state.sessionId)
+  const [filter, setFilter] = useState(() => groups.find(group => group === panelEntry(key).filter))
+  const [open, setOpen] = useState(() => initialTask ?? panelEntry(key).selected)
+  const choose = (filter?: Group, selected?: string) => {
+    setFilter(filter)
+    setOpen(selected)
+    rememberPanel(key, { filter, selected })
+  }
   const [error, setError] = useState('')
   const tasks = state.page?.tasks
 
@@ -68,7 +75,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
     {(error || state.error) && <Notice tone="error">{error || state.error}</Notice>}
     {!tasks && !state.error && <span role="status" className="cete_hint">{t("Loading tasks…")}</span>}
     {tasks?.length ? <>
-      <Tabs kind="choice" fill label={t("Task status")} value={current!} onChange={next => { setOpen(undefined); setFilter(next) }}
+      <Tabs kind="choice" fill label={t("Task status")} value={current!} onChange={next => choose(next)}
         items={groups.map(id => ({ id, label: labels[id], count: tasks.filter(task => taskGroup(task) === id).length, disabled: !available.includes(id) }))} />
       <div className="cete_room_list">
         {!rows.length && <span className="cete_hint">{t("No tasks here yet")}</span>}
@@ -76,7 +83,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
           const obj = displayTaskObjective(task)
           return <div className="cete_room_row" key={task.id}>
           <button type="button" className="cete_room_subject" aria-label={obj} title={obj} aria-expanded={open === task.id}
-            onClick={() => { setFilter(current); setOpen(open === task.id ? undefined : task.id) }}>
+            onClick={() => choose(current, open === task.id ? undefined : task.id)}>
             <span>{obj.split(/[\n，。；]/, 1)[0] || obj}</span><Icon name="chevronDown" size={14} />
           </button>
           <div className="cete_room_people">

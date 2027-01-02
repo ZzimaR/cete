@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget, type RecoveryNotice } from './recovery.ts'
 import { mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
+import { measureProfile } from '../storage/usage.ts'
 import { createReader } from './browser.ts'
 import { Questions } from './questions.ts'
 import { attachTray } from './tray.ts'
@@ -530,6 +531,7 @@ function registerSettings(backups: BackupManager) {
     pending = undefined
     return command
   })
+  ipcMain.handle('data:usage', event => { trusted(event); return measureProfile(app.getPath('userData')) })
   ipcMain.handle('data:open', async event => {
     trusted(event)
     const problem = await shell.openPath(join(app.getPath('userData'), 'data'))
@@ -818,6 +820,10 @@ async function start() {
   const moved = () => { clearTimeout(settle); settle = setTimeout(remember, 400) }
   window.on('resize', moved)
   window.on('move', moved)
+  window.on('maximize', remember)
+  window.on('unmaximize', moved)
+  // Quitting from the tray or menu can bypass the normal close handler before the resize timer fires.
+  app.on('before-quit', remember)
   pending = commandFrom(process.argv)
   const quiet = !pending && (process.argv.includes(hiddenArgument) || (mac && app.getLoginItemSettings().wasOpenedAtLogin))
   window.once('ready-to-show', () => {

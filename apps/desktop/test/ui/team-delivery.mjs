@@ -1,6 +1,7 @@
 // Reproduce workers finishing while the lead is speaking. Both views read real task and history databases.
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CeteStore } from '../../../../packages/core/src/store.ts'
 import { taskMessage, taskMessageId } from '../../../../packages/core/src/tasks/delivery.ts'
@@ -10,13 +11,15 @@ import { addCouncil, openApp } from './app.mjs'
 
 for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
   const zh = language === 'zh-CN'
-  const { page, connect, close } = await openApp({ language, colorScheme, reducedMotion: 'reduce' })
+  const profile = await mkdtemp(join(tmpdir(), 'cete-ui-reading-'))
+  const options = { language, colorScheme, reducedMotion: 'reduce', profile }
+  let { app, page, connect, close } = await openApp(options)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   const shot = async name => {
     if (!process.env.CETE_VISUAL_DIR) return
     await mkdir(process.env.CETE_VISUAL_DIR, { recursive: true })
-    await page.mouse.move(10, 100)
+    if (name !== 'quote') await page.mouse.move(10, 100)
     await page.screenshot({ path: join(process.env.CETE_VISUAL_DIR, name + '-' + language + '.png'), animations: 'disabled' })
   }
   try {
@@ -25,6 +28,10 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     const store = new CeteStore(dataDir, { seedDefaults: false })
     const room = store.requireBot('room-council')
     const [lead, analyst, reviewer] = room.memberIds.map(id => store.requireBot(id))
+    const secondRoom = store.saveBot({ kind: 'room', name: 'Other team', memberIds: [analyst.id, reviewer.id] })
+    for (const id of [lead.id, secondRoom.id]) store.appendMessage(id, { role: 'user', text: 'Check the notes', status: 'done' })
+    const other = store.createSession(room.id, { title: zh ? '对照实验' : 'Control experiment' })
+    store.appendMessage({ targetId: room.id, sessionId: other.id }, { role: 'user', text: other.title, status: 'done' })
     const target = { targetId: room.id, sessionId: store.createSession(room.id, { title: zh ? '记忆系统研究' : 'Memory systems' }).id }
     const question = zh ? '如何研究智能体的长期记忆？请给我一份研究指南。' : 'How should I study long-term agent memory? Please put together a research guide.'
     const request = store.appendMessage(target, { role: 'user', text: question, status: 'done' })
@@ -91,6 +98,18 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     assert.doesNotMatch(text, /Full result available|完整结果可在|Background task completed|后台任务已完成/)
     assert.ok(!text.includes(excerpt))
     await shot('conversation')
+    await thread.getByText(opening).evaluate(el => document.getSelection().selectAllChildren(el))
+    const quote = page.locator('.cete_selection_quote')
+    await quote.hover()
+    assert.equal(await quote.evaluate(el => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.fillStyle = getComputedStyle(el).backgroundColor
+      ctx.fillRect(0, 0, 1, 1)
+      return ctx.getImageData(0, 0, 1, 1).data[3]
+    }), 255, 'The hovered quote button must cover the reply beneath it')
+    await shot('quote')
+    await page.evaluate(() => document.getSelection().removeAllRanges())
+    await quote.waitFor({ state: 'hidden' })
     await group.locator(':scope > summary').click()
     await group.locator('.cete_contribution > summary').first().click()
     await group.getByText(excerpt, { exact: false }).waitFor()
@@ -102,8 +121,56 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     assert.equal(await panel.getByRole('tab', { name: title }).count(), 1)
     assert.ok((await panel.locator('footer a').getAttribute('href')).includes(last.id))
     await shot('report')
+    const grip = panel.locator('.cete_preview_grip')
+    await grip.press('ArrowLeft')
+    const width = await grip.getAttribute('aria-valuenow')
+    const reader = panel.locator('.cete_file_doc')
+    await reader.locator('h3').nth(16).evaluate(el => el.scrollIntoView())
+    const top = await reader.evaluate(el => el.scrollTop)
+    assert.ok(top > 1000)
     await doc.click()
     assert.equal(await panel.getByRole('tab').count(), 1)
+    await page.locator(`[data-session-row="${other.id}"]`).click()
+    await panel.waitFor({ state: 'hidden' })
+    await page.locator(`[data-session-row="${target.sessionId}"]`).click()
+    assert.equal(await reader.evaluate(el => el.scrollTop), top)
+    await shot('resumed')
+    // Switching targets must not close the destination's panel or borrow the previous one's tabs.
+    const visit = async id => {
+      const item = page.locator(`.cete_item[data-target="${id}"]`)
+      await item.click()
+      await page.locator(`.cete_item[data-target="${id}"][data-selected=true]`).waitFor()
+    }
+    const drawer = page.locator('.cete_file_preview')
+    await visit(lead.id)
+    await drawer.waitFor({ state: 'hidden' })
+    await page.locator('.cete_activity_toggle').click()
+    await drawer.locator('.cete_panel_list [data-section=files]').click()
+    await drawer.locator('.cete_preview_grip').press('ArrowRight')
+    const agentWidth = await drawer.locator('.cete_preview_grip').getAttribute('aria-valuenow')
+    assert.notEqual(agentWidth, width)
+    await visit(room.id)
+    assert.equal(await reader.evaluate(el => el.scrollTop), top, 'Returning from an agent restores the report')
+    await visit(secondRoom.id)
+    await drawer.waitFor({ state: 'hidden' })
+    await page.locator('.cete_activity_toggle').click()
+    await drawer.locator('.cete_panel_list [data-section=flow]').click()
+    await visit(lead.id)
+    await drawer.locator('[role=tab][aria-selected=true][data-section=files]').waitFor()
+    assert.equal(await drawer.locator('.cete_preview_grip').getAttribute('aria-valuenow'), agentWidth)
+    await page.locator('.cete_activity_toggle').click()
+    await visit(secondRoom.id)
+    await drawer.locator('[role=tab][aria-selected=true][data-section=flow]').waitFor()
+    await visit(lead.id)
+    await drawer.waitFor({ state: 'hidden' })
+    await visit(secondRoom.id)
+    await visit(room.id)
+    assert.equal(await reader.evaluate(el => el.scrollTop), top, 'Returning from another room restores the report')
+    assert.equal(await grip.getAttribute('aria-valuenow'), width)
+    await panel.getByRole('tab').press('Escape')
+    await panel.waitFor({ state: 'hidden' })
+    await doc.click()
+    assert.equal(await reader.evaluate(el => el.scrollTop), top, 'Closing a report keeps its place')
     await page.setViewportSize({ width: 420, height: 760 })
     await panel.locator('.cete_file_doc').waitFor()
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
@@ -116,6 +183,31 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await inline.click()
     await thread.getByText(end, { exact: true }).waitFor({ state: 'detached' })
     assert.ok(await thread.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    // Quit with a new reading position, then reopen at desktop width in the same profile.
+    await doc.click()
+    await reader.locator('h3').nth(34).evaluate(el => el.scrollIntoView())
+    assert.ok(!(await page.evaluate(() => localStorage.getItem('cete.panelHistory.v1'))).includes(title))
+    const bounds = await app.evaluate(({ BrowserWindow, screen }) => {
+      const win = BrowserWindow.getAllWindows()[0]
+      const area = screen.getPrimaryDisplay().workArea
+      win.setBounds({ x: area.x + 12, y: area.y + 14, width: Math.min(1050, area.width - 30), height: Math.min(680, area.height - 30) })
+      return win.getNormalBounds()
+    })
+    await close();
+    ({ app, page, close } = await openApp(options))
+    assert.deepEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getNormalBounds()), bounds)
+    page.on('pageerror', error => errors.push(error.message))
+    await page.locator('.cete_file_preview').getByRole('tab', { name: title }).waitFor()
+    assert.equal(await page.locator('.cete_preview_grip').getAttribute('aria-valuenow'), width)
+    const reopened = page.locator('.cete_file_preview .cete_file_doc')
+    const distance = await reopened.locator('h3').nth(34).evaluate(el =>
+      el.getBoundingClientRect().top - el.closest('.cete_file_doc').getBoundingClientRect().top)
+    assert.ok(Math.abs(distance) <= 1, 'Reopening after restart should show the same heading, offset: ' + distance)
+    await shot('restarted')
+    await reopened.evaluate(el => { el.scrollTop = 0 })
+    await page.locator('.cete_preview_tabs [role=tab]').press('Escape')
+    await page.locator('.cete_delivery_doc').click()
+    assert.equal(await reopened.evaluate(el => el.scrollTop), 0, 'Going back to the top clears the saved position')
     assert.deepEqual(errors, [])
   } catch (error) {
     await shot('failure')
@@ -123,5 +215,6 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     throw error
   } finally {
     await close()
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
   }
 }

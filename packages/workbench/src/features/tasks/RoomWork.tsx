@@ -112,7 +112,9 @@ function Heading({ title, refresh, error, steps }: { title: string; refresh: () 
   </>
 }
 
-export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { target?: string; setTarget: (id: string) => void }) {
+export function RoomFlow({ id, state, target, setTarget, onJump, onMissing }: Props & {
+  target?: string; setTarget: (id: string) => void; onMissing?: () => void
+}) {
   const [extra, setExtra] = useState<Task[]>([])
   const [error, setError] = useState('')
   const [revision, reload] = useState(0)
@@ -134,13 +136,14 @@ export function RoomFlow({ id, state, target, setTarget, onJump }: Props & { tar
     async function load() {
       setError('')
       const found = missing ? (await ceteApi.listTasks({ conversationId: id, sessionId: state.sessionId, taskId: requested })).tasks
-        .find(task => task.id === requested && task.conversationId === id) : undefined
+        .find(task => task.id === requested && task.conversationId === id && task.sessionId === state.sessionId && task.mode === 'async') : undefined
       if (stopped) return
+      if (missing && !found && onMissing) return onMissing()
       const chainId = found?.chainId ?? chain
       const tasks = chainId ? (await ceteApi.listTasks({ conversationId: id, sessionId: state.sessionId, chainId, limit: 200 })).tasks : []
       if (stopped) return
       if (missing && !found) setError(t("This task is no longer in this room."))
-      setExtra([...(found ? [found] : []), ...tasks].filter(task => task.conversationId === id && task.mode === 'async'))
+      setExtra([...(found ? [found] : []), ...tasks].filter(task => task.conversationId === id && task.sessionId === state.sessionId && task.mode === 'async'))
     }
     void load().catch(e => { if (!stopped) setError(String(e)) })
     return () => { stopped = true }

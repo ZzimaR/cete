@@ -1,22 +1,60 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { StorageUsage } from '@cete/contracts/desktop.ts'
 import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { fileSize } from '../../components/ui/fileSize.ts'
 import { displayError, t } from '../../i18n/index.ts'
 import { modelLabel } from '../models/modelLabels.ts'
+import { clearPanelEntries, panelStorageKey } from '../workspace/panelHistory.ts'
+import { clearReadingPositions, readingStorageKey } from '../workspace/readingPosition.ts'
 import { SettingGroup, SettingRow } from './rows.tsx'
+import { StorageChart } from './StorageChart.tsx'
+import { Icon } from '../../components/ui/icons.tsx'
 
-type CleanupTarget = 'history' | 'attachments' | 'workspaces'
+type CleanupTarget = 'history' | 'attachments' | 'workspaces' | 'panel'
 
-export function StorageOptions({ status, statusError, onChanged }: {
+function panelBytes() {
+  try {
+    return [panelStorageKey, readingStorageKey].reduce((sum, name) =>
+      sum + new TextEncoder().encode(localStorage.getItem(name) ?? '').length, 0)
+  } catch { return undefined }
+}
+
+function Usage({ revision, clear }: { revision: number; clear: () => void }) {
+  const [usage, setUsage] = useState<StorageUsage | null>()
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    let current = true
+    void window.ceteDesktop.storageUsage().then(result => { if (current) setUsage(result) }, () => { if (current) setUsage(null) })
+    return () => { current = false }
+  }, [revision, refresh])
+  const panel = panelBytes()
+  return <SettingGroup title={t("Storage usage")} note={usage?.partial
+    ? t("Some files could not be counted. Sizes shown are lower bounds.")
+    : t("File sizes in the Cete profile. External project folders are excluded.")}
+    action={<button type="button" className="cete_icon_btn" title={t("Refresh")} aria-label={t("Refresh")}
+      disabled={usage === undefined} onClick={() => setRefresh(n => n + 1)}><Icon name="refresh" size={15} /></button>}>
+    {usage ? <StorageChart {...usage} /> : <div className="cete_set_block" role="status">
+      {usage === null ? t("Could not calculate storage usage") : t("Counting files…")}
+    </div>}
+    <SettingRow label={t("Side panel history")} hint={t("Saved positions, pages and view choices. Included in other app data.")}>
+      <span className="cete_set_value">{fileSize(panel)}</span>
+      <button type="button" className="cete_btn cete_btn_sm" disabled={!panel} onClick={clear}>{t("Clear panel history")}</button>
+    </SettingRow>
+  </SettingGroup>
+}
+
+export function StorageOptions({ status, statusError, onChanged, children }: {
+  children: React.ReactNode
   status?: CeteStatusSnapshot; statusError: string; onChanged: () => void
 }) {
   const [cleanupConfirm, setCleanupConfirm] = useState<CleanupTarget | null>(null)
   const [folderError, setFolderError] = useState(false)
   const [cleaningUp, setCleaningUp] = useState(false)
   const [cleanupNotice, setCleanupNotice] = useState('')
+  const [revision, setRevision] = useState(0)
   const [workspaceUse, setWorkspaceUse] = useState<Awaited<ReturnType<typeof ceteApi.measureWorkspaces>> | 'unknown'>()
 
   const confirmCleanup = async () => {
@@ -24,6 +62,13 @@ export function StorageOptions({ status, statusError, onChanged }: {
     setCleaningUp(true)
     setCleanupNotice('')
     try {
+      if (cleanupConfirm === 'panel') {
+        clearPanelEntries()
+        clearReadingPositions()
+        setCleanupConfirm(null)
+        setRevision(n => n + 1)
+        return
+      }
       const res = await ceteApi.cleanupStorage({
         clearHistory: cleanupConfirm === 'history',
         clearAttachments: cleanupConfirm === 'attachments',
@@ -31,6 +76,7 @@ export function StorageOptions({ status, statusError, onChanged }: {
       })
       setCleanupConfirm(null)
       onChanged()
+      setRevision(n => n + 1)
       if (cleanupConfirm === 'history') setCleanupNotice(t("Conversation messages cleared: {count}", { count: res.historyCleared }))
       else if (cleanupConfirm === 'attachments') setCleanupNotice(t("Cached attachments cleared: {count}", { count: res.attachmentsCleared }))
       else setCleanupNotice(t("Managed folders cleared: {count}", { count: res.workspacesCleared }))
@@ -56,6 +102,11 @@ export function StorageOptions({ status, statusError, onChanged }: {
     })
 
   const CLEANUP_META: Record<CleanupTarget, { title: string; message: string; confirmLabel: string }> = {
+    panel: {
+      title: t("Clear panel history"),
+      message: t("Forget saved pages, reading positions and panel choices across sessions. Chats, files and website data will stay on this device."),
+      confirmLabel: t("Clear panel history"),
+    },
     history: {
       title: t("Clear all session history"),
       message: t("This clears the history of every agent and room. The agents themselves are kept. This cannot be undone."),
@@ -75,6 +126,8 @@ export function StorageOptions({ status, statusError, onChanged }: {
 
   const reading = statusError || t("Reading…")
   return <>
+    <Usage revision={revision} clear={() => setCleanupConfirm('panel')} />
+    {children}
     <SettingGroup title={t("Clean up")} note={t("Only Cete-managed directories are cleared. Custom external paths are left alone.")}>
       {cleanupNotice && <div className="cete_set_block"><Notice>{cleanupNotice}</Notice></div>}
       <SettingRow label={t("Session history")} hint={t("Clear the history of all agents and rooms")}>

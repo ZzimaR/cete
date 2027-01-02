@@ -1,17 +1,20 @@
 // The side panel: its list, tabs, a real terminal and real pages.
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addCouncil, openApp } from './app.mjs'
+import { openSettings } from './navigation.mjs'
 
 const shots = process.env.CETE_SHOTS
 const [language = 'zh-CN', colorScheme = 'light'] = (process.env.CETE_SHOT_LOOK ?? '').split(' ').filter(Boolean)
-const folder = mkdtempSync(join(tmpdir(), 'cete-ui-panel-'))
+// Nested workspace listings require a physical path, including on runners with a redirected temp folder.
+const folder = mkdtempSync(join(realpathSync.native(tmpdir()), 'cete-ui-panel-'))
 mkdirSync(join(folder, 'src'))
-writeFileSync(join(folder, 'README.md'), '# Orders\n\nA small service.\n')
+writeFileSync(join(folder, 'README.md'), '# Orders\n\nA small service.\n' + '\nOrder details.\n'.repeat(100))
 writeFileSync(join(folder, 'src', 'index.ts'), 'export const answer = 42\n')
+for (let i = 0; i < 55; i++) writeFileSync(join(folder, 'src', 'sample-' + i + '.ts'), '')
 
 const agents = []
 const server = createServer((request, response) => {
@@ -19,7 +22,7 @@ const server = createServer((request, response) => {
   if (request.url === '/away') return response.writeHead(302, { location: 'file:///C:/' }).end()
   response.setHeader('content-type', 'text/html; charset=utf-8')
   response.end(`<title>Orders ${request.url}</title><style>body{font:16px system-ui;padding:32px}</style>
-    <h1>Orders</h1><p><input id="note" placeholder="note"></p><a id="next" href="/next">Next</a> <a id="window" href="/window" target="_blank">New window</a>`)
+    <h1>Orders</h1><p><input id="note" placeholder="note"></p><a id="next" href="/next">Next</a> <a id="window" href="/window" target="_blank">New window</a><div style="height:4000px"></div>`)
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const origin = 'http://127.0.0.1:' + server.address().port
@@ -114,6 +117,15 @@ try {
   await panel.locator('.cete_page_bar button').first().click()
   await titled('Orders /')
   // Files and other programs stay out of reach, whether a page or the address bar asks.
+  await inPage('window.scrollTo(0,720)')
+  const star = panel.locator('.cete_page_bar [aria-pressed]')
+  await star.click()
+  await page.waitForFunction(() => localStorage.getItem('cete.panelHistory.v1')?.includes('"top":720'))
+  await address.fill(origin + '/?token=private-example')
+  await address.press('Enter')
+  await titled('Orders /?token=private-example')
+  assert.ok(await star.isDisabled())
+  assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('cete.panelHistory.v1')), /private-example|kept/)
   await inPage(`location.href = '/away'`).catch(() => {})
   await address.fill('file:///C:/Windows')
   await address.press('Enter')
@@ -137,12 +149,31 @@ try {
   // Files open as tabs of their own, and closing one goes back to the tab before it.
   await add(0)
   await shot('files')
-  await panel.locator('.cete_inspector_content:not([hidden])').getByRole('button', { name: /README\.md/ }).first().click()
+  const readme = panel.locator('.cete_inspector_content:not([hidden])').getByRole('button', { name: /README\.md/ }).first()
+  await readme.click()
   assert.match(await selected.textContent(), /README\.md/)
   assert.equal((await selected.getAttribute('title')).replaceAll('\\', '/'), join(folder, 'README.md').replaceAll('\\', '/'))
   await shot('tabs')
+  // A file that reloads in a hidden tab cannot restore its position until it is visible.
+  const reader = panel.locator('.cete_file_doc')
+  await reader.evaluate(el => { el.scrollTop = 750 })
+  await panel.locator('[role=tab][data-section=files]').click()
+  await toggle.click()
+  await toggle.click()
+  await reader.waitFor({ state: 'attached' })
+  await panel.locator('[role=tab][data-section=preview]').click()
+  assert.equal(await reader.evaluate(el => el.scrollTop), 750)
   await page.keyboard.press('Escape')
   assert.equal(await selected.getAttribute('data-section'), 'files')
+  const saved = await page.evaluate(() => localStorage.getItem('cete.readingPositions.v1'))
+  assert.match(saved, /750/)
+  assert.doesNotMatch(saved, /README|cete-ui-panel|Order details/)
+  await readme.click()
+  assert.equal(await reader.evaluate(el => el.scrollTop), 750)
+  await page.keyboard.press('Escape')
+  await panel.locator('.cete_tree_dir_btn[title=src]').click()
+  await panel.locator('[title="src/index.ts"]').first().waitFor()
+  await panel.locator('.cete_side_body').evaluate(el => { el.scrollTop = 440 })
 
   // Closing the panel ends nothing. The terminal still has its text, and typing at once loses nothing.
   await panel.locator('.cete_preview_bar > .cete_icon_btn').last().click()
@@ -174,6 +205,45 @@ try {
     await shot('narrow-' + width)
   }
   while (await tabs.count()) { await selected.focus(); await page.keyboard.press('Delete') }
+  await panel.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1360, height: 850 })
+  await page.reload()
+  await toggle.click()
+  await row('terminal').waitFor()
+  assert.match(await row('terminal').innerText(), /重新打开终端|Reopen terminal/)
+  assert.equal(await screen.count(), 0)
+  await row('files').click()
+  await panel.locator('[title="src/index.ts"]').first().waitFor()
+  assert.equal(await panel.locator('.cete_side_body').evaluate(el => el.scrollTop), 440)
+  await add(3)
+  const resume = panel.locator('.cete_page .cete_empty button')
+  await resume.waitFor()
+  assert.equal(await panel.locator('webview').count(), 0)
+  await shot('saved-page')
+  await resume.click()
+  await titled('Orders /')
+  await page.waitForFunction(async () => await document.querySelector('webview').executeJavaScript('window.scrollY') === 720)
+  assert.equal(await inPage('document.querySelector("#note").value'), '')
+  await openSettings(page)
+  await page.getByRole('tab', { name: /数据与备份|Data & backup/ }).click()
+  const usage = page.locator('.cete_set_group:has(.cete_storage_sizes)')
+  await usage.scrollIntoViewIfNeeded()
+  await shot('storage')
+  assert.equal(await usage.locator('dd').count(), 6)
+  await usage.locator('dt').first().hover()
+  assert.match(await usage.locator('.cete_storage_ring strong').innerText(), /%/)
+  await shot('storage-hover')
+  await page.mouse.move(0, 0)
+  for (const width of [900, 640, 420]) {
+    await page.setViewportSize({ width, height: 800 })
+    assert.ok(await usage.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await shot('storage-' + width)
+  }
+  await page.setViewportSize({ width: 1360, height: 850 })
+  const clear = /清除侧栏记录|Clear panel history/
+  await usage.getByRole('button', { name: clear }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: clear }).click()
+  assert.deepEqual(await page.evaluate(() => ['cete.readingPositions.v1', 'cete.panelHistory.v1'].map(k => localStorage.getItem(k))), [null, null])
   assert.deepEqual(errors, [])
   console.log('SIDE_PANEL_OK')
 } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { t } from '../../i18n/index.ts'
 import { OpenFile } from '../../components/markdown/WorkspaceLink.tsx'
 import { FileIcon } from '../../components/ui/FileIcon.tsx'
@@ -7,26 +7,27 @@ import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { BrowserPane } from './BrowserPane.tsx'
 import { ChangePreview } from './FileChanges.tsx'
 import { FilePreview } from './FilePreview.tsx'
+import { readingRef } from './readingPosition.ts'
+import { panelEntry, panelKey } from './panelHistory.ts'
 import { TerminalPane } from './TerminalPane.tsx'
 import { SandboxAppFrame } from '../plugins/SandboxAppFrame.tsx'
 import { DeliveryText } from '../conversation/DeliveryText.tsx'
-import { OpenSandboxApp, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
+import { OpenSandboxApp, panelWidth, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
 
-const usualWidth = 48
 const WIDTH_KEY = 'cete.sidePanelWidth.v1'
 function readPanelWidth(): number {
   try {
     const raw = Number(localStorage.getItem(WIDTH_KEY))
-    return Number.isFinite(raw) && raw >= 32 && raw <= 68 ? raw : usualWidth
-  } catch { return usualWidth }
+    return Number.isFinite(raw) && raw >= panelWidth.min && raw <= panelWidth.max ? raw : panelWidth.initial
+  } catch { return panelWidth.initial }
 }
 /** Sections that keep running while another tab is showing. */
 const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'report' || tab.section === 'terminal' || tab.section === 'browser' || tab.section === 'app'
 
 /** What the panel can show, before anything is open. */
-function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Record<Section, number>> }) {
+function SectionList({ panel, counts, reopen }: { panel: Inspector; counts: Partial<Record<Section, number>>; reopen: boolean }) {
   return <nav className="cete_panel_list" aria-label={t("Open")}>
-    {sectionInfo(panel.room).map(({ id, icon, label, hint }) => <button key={id} type="button" data-section={id} onClick={() => panel.select(id)}>
+    {sectionInfo(panel.room, reopen).map(({ id, icon, label, hint }) => <button key={id} type="button" data-section={id} onClick={() => panel.select(id)}>
       <Icon name={icon} size={17} /><span><strong>{label}</strong><small>{hint}</small></span>
       {!!counts[id] && <span className="cete_count">{counts[id]}</span>}<Icon name="chevronRight" size={14} />
     </button>)}
@@ -45,6 +46,15 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
   content: ReactNode
 }) {
   const { tabs, current, section, wide } = panel
+  const terminalKey = panelKey('terminal', panel.owner, target, root)
+  const reopen = !tabs.some(tab => tab.terminal) && panelEntry(terminalKey).selected === 'terminal'
+  const file = current?.file
+  const report = current?.reportId
+  const folder = file && !file.taskId ? file.root ?? root : undefined
+  const reader = useMemo(() => {
+    if (report) return readingRef([panel.owner, target, 'report', report])
+    if (file && !file.change) return readingRef([panel.owner, file.room, 'file', file.taskId, folder, file.file])
+  }, [panel.owner, target, report, file, folder])
   const [defaultWidth] = useState(readPanelWidth)
   const width = panel.width ?? defaultWidth
   const host = useRef<HTMLDivElement>(null)
@@ -78,6 +88,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
       return path
     }
     if (tab.section === 'app') return tab.title || tab.app?.title || tab.app?.tool || t("Plugin app")
+    if (tab.section === 'report') return tab.title || t("Final report")
     const alike = tabs.filter(other => other.section === tab.section)
     return tab.title || names.get(tab.section)!.label + (alike.length > 1 ? ' ' + (alike.indexOf(tab) + 1) : '')
   }
@@ -95,7 +106,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
   }
   const close = () => { panel.close(); giveBack(current?.file?.trigger) }
   const resize = (n: number) => {
-    const clamped = Math.max(32, Math.min(68, Math.round(n)))
+    const clamped = Math.max(panelWidth.min, Math.min(panelWidth.max, Math.round(n)))
     panel.setWidth(clamped)
     try { localStorage.setItem(WIDTH_KEY, String(clamped)) } catch {}
   }
@@ -116,14 +127,14 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
         }}>
         <div className="cete_preview_grip" role="separator" tabIndex={0}
           aria-orientation="vertical" aria-label={t("Resize panel")}
-          aria-valuemin={32} aria-valuemax={68} aria-valuenow={width}
+          aria-valuemin={panelWidth.min} aria-valuemax={panelWidth.max} aria-valuenow={width}
           onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
             const bounds = host.current!.getBoundingClientRect()
             resize((bounds.right - e.clientX) * 100 / bounds.width)
           }}
-          onDoubleClick={() => resize(usualWidth)}
+          onDoubleClick={() => resize(panelWidth.initial)}
           onKeyDown={e => {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
               e.preventDefault()
@@ -158,7 +169,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
               })}
             </div>
             <MenuButton label={t("Open more")} icon="plus" align="start">
-              {() => sectionInfo(panel.room).map(({ id: next, icon, label }) =>
+              {() => sectionInfo(panel.room, reopen).map(({ id: next, icon, label }) =>
                 <MenuItem key={next} icon={icon} onClick={() => panel.select(next, next === 'terminal' || next === 'browser')}>{label}</MenuItem>)}
             </MenuButton>
           </> : <strong className="cete_panel_title">{title}</strong>}
@@ -169,14 +180,16 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
             onClick={close}><Icon name="close" size={17} /></button>
         </header>
         <div className="cete_panel_body" id={id + 'pane'} {...(current ? { role: 'tabpanel', 'aria-labelledby': id + current.id } : {})}>
-          {section === 'list' && <SectionList panel={panel} counts={counts} />}
+          {section === 'list' && <SectionList panel={panel} counts={counts} reopen={reopen} />}
           <div className="cete_inspector_content" hidden={section === 'list' || (current && isPane(current))}>{prepare && (section === 'files' || section === 'review') ? prepare : content}</div>
           {tabs.filter(tab => tab.section === 'browser' || (section && isPane(tab))).map(tab => <div key={tab.id} className="cete_preview_pane" hidden={!section || tab !== current}>
-            {tab.section === 'terminal' ? prepare ?? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
-              : tab.section === 'browser' ? <BrowserPane url={tab.url} active={!!section && tab === current} onPage={page => panel.update(tab.id, page)} />
+            {tab.section === 'terminal' ? prepare ?? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current}
+              viewport={tab.terminal!} historyId={terminalKey} />
+              : tab.section === 'browser' ? <BrowserPane historyId={panelKey('page', panel.owner)} url={tab.url} active={!!section && tab === current} onPage={page => panel.update(tab.id, page)} />
               : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
-              : tab.reportId ? <DeliveryText id={tab.reportId} conversationId={target} sessionId={sessionId} panel />
-              : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}
+              : tab.reportId ? <DeliveryText id={tab.reportId} conversationId={target} sessionId={sessionId} panel readingRef={tab === current ? reader : undefined}
+                  onTitle={tab.title ? undefined : title => panel.update(tab.id, { title })} />
+              : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} readingRef={tab === current ? reader : undefined} />}
           </div>)}
         </div>
       </aside>}

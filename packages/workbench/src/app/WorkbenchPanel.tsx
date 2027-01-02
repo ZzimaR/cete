@@ -398,10 +398,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   }, [lightboxUrl, mainView, setMainView, closeSettings, panel.close])
 
   useEffect(() => {
-    setProjectDrawerOpen(false)
-  }, [selectedId])
-
-  useEffect(() => {
     if (taskFocus?.conversationId === selectedId && taskFocus.sessionId === sessionId)
       panel.select(selectedBot?.kind === 'room' ? 'flow' : 'tasks')
     else setTaskFocus(undefined)
@@ -1009,6 +1005,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
       {deleteTarget && <DeleteBotDialog target={deleteTarget} onCancel={() => setDeleteTarget(undefined)}
         onDeleted={() => {
+          const sessions = sessionState.catalog.get(deleteTarget.id) ?? []
+          panel.forget([legacySessionId(deleteTarget.id), ...sessions.map(row => row.id)], deleteTarget.kind === 'room')
           setDeleteTarget(undefined)
           if (editorMode.target?.id === deleteTarget.id) setEditorMode({ open: false })
           if (mainView === 'agent' && agent?.id === deleteTarget.id) setMainView('chat')

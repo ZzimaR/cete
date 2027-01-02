@@ -4,6 +4,7 @@ import type { SessionAccess } from '@cete/contracts/sessions/catalog.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import type { RoomView } from './useInspector.ts'
 import { displayError, displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
+import { panelEntry, panelKey, rememberPanel } from './panelHistory.ts'
 import React, { useEffect, useState } from 'react'
 import {
   type AgentPermissionPreset, type PublicBotRecord,
@@ -53,13 +54,18 @@ export function ProjectDrawer({
   setTab: (tab: RoomView) => void
 }) {
   const [memory, setMemory] = useState(room.channelMemory ?? '')
-  const [target, setTarget] = useState<string>()
+  const flowKey = panelKey('flow', room.id, taskState.sessionId)
+  const [restored, setRestored] = useState(() => panelEntry(flowKey).selected)
+  const [target, selectTarget] = useState<string>()
+  const setTarget = (selected: string) => {
+    selectTarget(selected)
+    setRestored(undefined)
+    rememberPanel(flowKey, { selected })
+  }
   useEffect(() => {
     if (focus?.conversationId === room.id) {
       setTarget(focus.taskId)
       setTab('flow')
-    } else {
-      setTarget(undefined)
     }
   }, [focus, room.id])
   const [saving, setSaving] = useState(false)
@@ -173,7 +179,8 @@ export function ProjectDrawer({
   return (
     <>
       {tab !== 'overview' && <div className="cete_proj_drawer_body cete_work" key={tab}>
-        {tab === 'flow' ? <RoomFlow key={room.id} id={room.id} state={taskState} target={target} setTarget={setTarget} onJump={onJump} />
+        {tab === 'flow' ? <RoomFlow key={room.id} id={room.id} state={taskState} target={target ?? restored} setTarget={setTarget} onJump={onJump}
+          onMissing={restored ? () => { setRestored(undefined); rememberPanel(flowKey) } : undefined} />
           : <RoomResults key={room.id} id={room.id} state={taskState} onJump={onJump} onFlow={task => { setTarget(task.id); setTab('flow') }} />}
       </div>}
       <div className="cete_proj_drawer_body" style={tab === 'overview' ? undefined : { display: 'none' }}>
