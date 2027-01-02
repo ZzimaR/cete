@@ -164,7 +164,7 @@ test('desktop rechecks registration identity, deny rules and role permissions at
   makeReadOnly = () => { agent.session.policy = 'read-only' }
   await agent.whenIdle()
   assert.deepEqual(toolResults(results), [
-    ['1', true, '未授权的工具。'], ['2', true, '未授权的工具。'], ['3', true, '未授权的工具。'], ['4', false, 'probe'],
+    ['1', true, 'This tool is not allowed.'], ['2', true, 'This tool is not allowed.'], ['3', true, 'This tool is not allowed.'], ['4', false, 'probe'],
   ])
   assert.equal(called, 1)
   assert.ok(!visible[1]?.some(name => name === 'write' || name === 'read' || name === 'git_diff'))
@@ -236,7 +236,7 @@ test('a tool timeout reaches in-flight work and waits for it to settle before ru
   assert.equal(nextInvoked, false)
   finish.resolve()
   await run
-  assert.deepEqual(toolResults(results), [['1', true, '工具执行超时。'], ['2', false, 'probe']])
+  assert.deepEqual(toolResults(results), [['1', true, 'Tool execution timed out.'], ['2', false, 'probe']])
 })
 
 test('a timed-out middleware cannot dispatch after it resumes', async t => {
@@ -248,7 +248,7 @@ test('a timed-out middleware cannot dispatch after it resumes', async t => {
     })
   } })
   await agent.whenIdle()
-  assert.deepEqual(toolResults(results), [['1', true, '工具执行超时。']])
+  assert.deepEqual(toolResults(results), [['1', true, 'Tool execution timed out.']])
 })
 
 test('cancelling a desktop turn fences a late write approval and stops subsequent tools', async t => {
@@ -283,7 +283,7 @@ test('a write approval cannot commit after a tool is denied', async t => {
   })
   await agent.whenIdle()
   assert.equal(existsSync(join(cwd, 'new.txt')), false)
-  assert.deepEqual(toolResults(results), [['1', true, '未授权的工具。']])
+  assert.deepEqual(toolResults(results), [['1', true, 'This tool is not allowed.']])
 })
 
 test('desktop roster approval uses the turn deadline and rechecks grants after consent', async t => {
@@ -327,7 +327,7 @@ test('extension tools are visible and executable only with a current writable ro
     const { agent, visible, results } = await turn(t, calls, { ...options, ...overrides })
     await agent.whenIdle()
     assert.equal(visible[0]?.includes(tool.name), allowed)
-    assert.deepEqual(toolResults(results), [['1', !allowed, allowed ? 'authorized' : '未授权的工具。']])
+    assert.deepEqual(toolResults(results), [['1', !allowed, allowed ? 'authorized' : 'This tool is not allowed.']])
   }
 })
 
@@ -348,15 +348,15 @@ test('extension authorization is rechecked after middleware resumes', async t =>
   await agent.whenIdle()
   assert.ok(visible[0]?.includes(tool.name))
   assert.ok(!visible[1]?.includes(tool.name))
-  assert.deepEqual(toolResults(results), [['1', true, '未授权的工具。']])
+  assert.deepEqual(toolResults(results), [['1', true, 'This tool is not allowed.']])
 })
 
 test('repeated IDs, missing IDs and oversized batches are rejected before dispatch', async t => {
   const tool = customTool('probe', async () => assert.fail('invalid batch executed'))
   const cases = [
-    { calls: [call('1', tool.name), call('1', tool.name)], error: /重复/ },
-    { calls: [call('1', tool.name), call('', tool.name)], error: /无效/ },
-    { calls: Array.from({ length: 65 }, (_, i) => call(String(i), tool.name)), error: /上限/ },
+    { calls: [call('1', tool.name), call('1', tool.name)], error: /duplicate tool call/ },
+    { calls: [call('1', tool.name), call('', tool.name)], error: /invalid tool call/ },
+    { calls: Array.from({ length: 65 }, (_, i) => call(String(i), tool.name)), error: /tool call limit/ },
   ]
   for (const entry of cases) {
     const { agent, visible } = await turn(t, entry.calls, { tools: [tool] })

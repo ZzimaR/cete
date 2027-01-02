@@ -356,6 +356,13 @@ export interface MessageQuote {
   senderName: string
   /** Truncated single-line preview of the quoted message. */
   preview: string
+  /** Where the preview contains a generated label. An empty list marks a literal excerpt. */
+  previewLabels?: QuotePreviewLabel[]
+}
+
+export interface QuotePreviewLabel {
+  offset: number
+  kind: 'code' | 'attachment'
 }
 
 export interface QuotedMessage {
@@ -747,6 +754,8 @@ export interface ScheduledRun {
   finishedAtMs?: number
   conversationRunId?: string
   detail?: string
+  /** The host template for new outcomes. Older records contain only detail. */
+  notice?: Notice
 }
 
 export type CollabTaskStatus = 'pending' | 'running' | 'waiting' | 'paused' | 'completed' | 'failed' | 'cancelled'
@@ -804,6 +813,8 @@ export interface ReviewEntry {
   atMs: number
   preview: string
   reason: string
+  /** A host check's explanation. Reviewer evidence is always plain content. */
+  reasonNotice?: Notice
   outcome: 'returned' | 'paused' | 'accepted'
 }
 
@@ -929,6 +940,8 @@ export interface InboxItemRecord {
   kind: InboxItemKind
   title: string
   body: string
+  /** A host-authored body, present when the body is available in full. */
+  bodyNotice?: Notice
   read: boolean
   createdAtMs: number
 }

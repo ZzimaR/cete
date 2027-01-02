@@ -1,6 +1,7 @@
 import { estimateTokens } from '@cete/contracts/token-estimate.ts'
 import { excerpt } from '../text.ts'
 import type { ProviderUsage } from '../turns/telemetry.ts'
+import { MODEL_NO_TEXT, MODEL_REQUEST_FAILED } from '../errors.ts'
 import type { Input, Message, ModelStream } from './model.ts'
 import { cancellable } from './stream.ts'
 
@@ -92,9 +93,9 @@ export async function compactMessages(messages: readonly Message[], options: Com
     if (chunk.type === 'retry') summary = ''
     if (chunk.type === 'text-delta') summary += chunk.text
     if (chunk.type === 'usage') usage = chunk.usage
-    if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? '模型请求失败。')
+    if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? MODEL_REQUEST_FAILED)
   }
-  if (!summary.trim()) throw Error('模型没有返回文本。')
+  if (!summary.trim()) throw Error(MODEL_NO_TEXT)
   const content = [...request.content.filter(block => !summarized(block)), { type: 'text' as const, text: marker + summary.trim() }]
   return { messages: [{ ...request, content }, ...recent], usage }
 }

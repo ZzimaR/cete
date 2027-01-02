@@ -6,7 +6,7 @@ import { formatRule } from '@cete/contracts/lesson-rules.ts'
 import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { MemoryEntity } from './LessonOrigin.tsx'
 import { RuleText } from './LessonRule.tsx'
@@ -93,7 +93,7 @@ function Composer({ records, bots, onChange, onClose }: Pick<ListProps, 'records
         onChange()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally { setBusy(false) }
   }
   return <section className="cete_cfg_card cete_consolidation">
@@ -137,7 +137,7 @@ export function ConsolidatedList({ records, groups, findings, bots, projects, on
       setError('')
       await ceteApi.consolidateMemory({ action: 'release', id })
       onChange()
-    } catch (err) { setError(err instanceof Error ? err.message : String(err)) }
+    } catch (err) { setError(displayError(err)) }
   }
   const suggestions = open.map(f => {
     const members = f.sources.map(s => byId.get(s.id)!)

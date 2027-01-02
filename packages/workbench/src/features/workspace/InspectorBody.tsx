@@ -9,7 +9,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { Empty } from '../../components/ui/ui.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { ToolSteps } from '../conversation/chatParts.tsx'
 import { WorkspaceFiles } from '../conversation/ConversationPanel.tsx'
 import type { Conversation } from '../conversation/useRunStream.ts'
@@ -52,7 +52,7 @@ function useInspection<T>(query: string, shouldPoll?: (data: T | undefined) => b
         latest = await fetchJson<T>(inspectorPath + '?' + query, { signal })
         if (!signal.aborted) setState({ query, data: latest })
       } catch (err) {
-        if (!signal.aborted) setState({ query, error: String(err) })
+        if (!signal.aborted) setState({ query, error: displayError(err) })
       }
       if (pollRef.current && !signal.aborted && !document.hidden && pollRef.current(latest)) {
         timer = window.setTimeout(load, 850)

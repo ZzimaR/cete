@@ -182,8 +182,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   const draft = { id: 'demo', command: process.execPath, args: [script], env: ['DEMO_KEY'] }
   const values = { DEMO_KEY: 'sample-value-123' }
 
-  assert.match((await registry.manage({ action: 'test', draft: { ...draft, command: 'cete-no-such-program' }, values })).error!, /没有找到这个程序/)
-  assert.match((await registry.manage({ action: 'test', draft })).error!, /每个环境变量/)
+  assert.match((await registry.manage({ action: 'test', draft: { ...draft, command: 'cete-no-such-program' }, values })).error!, /Program not found/)
+  assert.match((await registry.manage({ action: 'test', draft })).error!, /a value for every environment variable/)
   assert.match((await registry.manage({ action: 'test', draft: { ...draft, env: [] } })).detail!, /Set DEMO_KEY first/)
   const tested = await registry.manage({ action: 'test', draft, values })
   assert.equal(tested.error, undefined)
@@ -196,7 +196,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   assert.doesNotMatch(text, /unavailable|sample-value/)
 
   assert.equal((await registry.manage({ action: 'test', draft })).error, undefined)
-  assert.match((await registry.manage({ action: 'test', draft: { ...draft, args: [script, '--other'] } })).error!, /每个环境变量/)
+  assert.match((await registry.manage({ action: 'test', draft: { ...draft, args: [script, '--other'] } })).error!, /a value for every environment variable/)
   assert.equal(new ExtensionRegistry(dir, host).active()[0]?.secret.values?.DEMO_KEY, 'sample-value-123')
 
   const npx = locateProgram({ id: 'demo', command: 'npx', args: ['-y', 'demo'] })

@@ -1,9 +1,10 @@
+import { retainError } from '../../api/http.ts'
 import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { MemberProfile } from '../agents/MemberProfile.tsx'
 import { ReviewReceipt } from '../tasks/ReviewReceipt.tsx'
-import { displayBotName, displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
+import { displayError, displayBotName, displayRosterName, displayTaskMessage, t } from '../../i18n/index.ts'
 import { lastBlockedOperation, permissionAdvice } from '@cete/contracts/permissionIssues.ts'
 import type { StreamingDraft, Conversation } from './useRunStream.ts'
 import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
@@ -154,7 +155,7 @@ export function MessageList({
       await loadMessages(selectedBot.id)
       await refreshAll(selectedBot.id)
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     }
   }
 
@@ -185,7 +186,7 @@ export function MessageList({
       await loadMessages(selectedBot.id)
       await handleSend(userMsg.text, userMsg.explicitSkillIds, 'chat', undefined, origAttachmentIds, quotesOf(userMsg))
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     }
   }
 
@@ -226,7 +227,7 @@ export function MessageList({
       await loadMessages(selectedBot.id)
       await handleSend(nextText, nextSkills, 'chat', undefined, origAttachmentIds, origMsg ? quotesOf(origMsg) : [])
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     }
   }
 
@@ -247,24 +248,23 @@ export function MessageList({
     await runEditResend(editingMsg)
   }
 
-  const renderPermissionNotice = (sender: PublicBotRecord | null | undefined, steps: ToolStep[] = [], error?: string) => {
+  const renderPermissionNotice = (sender: PublicBotRecord | null | undefined, steps: ToolStep[] = []) => {
     const blocked = lastBlockedOperation(steps)
-    const issue = blocked?.issue
-    const target = blocked?.teammateId === undefined ? sender : botById.get(blocked.teammateId)
-    const presetFailed = error?.includes('智能体的执行权限')
-    if (!issue && !presetFailed) return null
+    if (!blocked) return null
+    const { issue, teammateId, tool } = blocked
+    const target = teammateId === undefined ? sender : botById.get(teammateId)
     return (
-      <Notice tone="warning" title={blocked ? t("{tool} was blocked", { tool: blocked.tool }) : t("Permissions could not be applied")} actions={<>
+      <Notice tone="warning" title={t("{tool} was blocked", { tool })} actions={<>
         {target?.kind === 'bot' && target.mode === 'agent' && target.modelConfig?.source !== 'custom' ? (
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => setEditorMode({ open: true, target, permissions: true })}>
-            {blocked?.teammateId ? t("Check permissions for {name}", { name: displayRosterName(target) }) : t("Check permissions")}
+            {teammateId ? t("Check permissions for {name}", { name: displayRosterName(target) }) : t("Check permissions")}
           </button>
         ) : null}
-        {selectedBot?.kind === 'room' && blocked?.teammateId === undefined && issue === 'sandbox' ? (
+        {selectedBot?.kind === 'room' && teammateId === undefined && issue === 'sandbox' ? (
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => setProjectDrawerOpen(true)}>{t("Room workspace")}</button>
         ) : null}
       </>}>
-        {issue ? t(permissionAdvice[issue]) : t("Choose the permission again under Files and access on the agent page.")}
+        {t(permissionAdvice[issue])}
       </Notice>
     )
   }
@@ -343,7 +343,7 @@ export function MessageList({
             : <span className="cete_review_passed" title={msg.reviewTaskId}>
               <Icon name="check" size={13} strokeWidth={2.4} />{t("Verification passed")}
             </span>)}
-          {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">{t("mode::Agent")}</span> : null}
           {msg.replyToBotName && delivery?.kind !== 'report' ? (
             <span className="cete_handoff_pill" title={t("Handed over by @{name}", { name: msg.replyToBotName })}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
@@ -356,7 +356,7 @@ export function MessageList({
         {!ordered && msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
         <div className="cete_turn_body">
           {msg.outdatedBasis && <span className="cete_chip" data-tone="warn" style={{ alignSelf: 'flex-start' }}>{t("Past reply · Shared decision expired, withdrawn or under review")}</span>}
-          {renderPermissionNotice(sender, msg.steps, msg.error)}
+          {renderPermissionNotice(sender, msg.steps)}
           {!body || ordered || crew ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
             : longDelivery
@@ -448,14 +448,14 @@ export function MessageList({
             copyLabel={longDelivery ? t("Copy full text") : receipt?.more ? t("Copy excerpt") : t("Copy")}
             disabled={sending || archived}
             onReply={archived ? undefined : () => {
-              const preview = buildQuotePreview(body || msg.text)
-              if (!preview) return
+              const quote = buildQuotePreview(body || msg.text)
+              if (!quote.preview) return
               quoteMessage({
                 messageId: msg.id,
                 role: 'bot',
                 senderId: msg.senderId ?? sender?.id,
-                senderName,
-                preview,
+                senderName: msg.senderName || sender.name || 'Bot',
+                ...quote,
               })
             }}
             onRegenerate={() => void handleRegenerateMessage(msg)}
@@ -482,7 +482,7 @@ export function MessageList({
         <div className="cete_turn_head">
           <BotAvatar preset={speaker ? speaker.avatarPreset : d.botAvatar} seed={d.botId} color={speaker?.avatarColor || d.botColor} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName, speaker)}</span>
-          {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
+          {d.mode === 'agent' ? <span className="cete_chip" data-tone="agent">{t("mode::Agent")}</span> : null}
           {d.replyToBotName ? (
             <span className="cete_handoff_pill">
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
@@ -558,13 +558,13 @@ export function MessageList({
         editingMsg={editingMsg} setEditingMsg={setEditingMsg} skills={skills}
         selectItem={selectItem} setLightboxUrl={setLightboxUrl} sending={sending || archived}
         onReply={archived || msg.dmFromBotName ? undefined : () => {
-          const preview = buildQuotePreview(msg.text, msg.attachments?.map(a => a.fileName))
-          if (!preview) return
+          const quote = buildQuotePreview(msg.text, msg.attachments?.map(a => a.fileName))
+          if (!quote.preview) return
           quoteMessage({
             messageId: msg.id,
             role: 'user',
-            senderName: t("Me"),
-            preview,
+            senderName: 'User',
+            ...quote,
           })
         }}
         onJumpToMessage={jumpToMessage}
@@ -586,7 +586,7 @@ export function MessageList({
           </button>
         </div>
       ) : null}
-      {historyError ? <Notice tone="error">{historyError}</Notice> : null}
+      {historyError ? <Notice tone="error">{displayError(historyError)}</Notice> : null}
       {rendered}
       {receipt && <div className="cete_coda_saved" role="status">{receipt}</div>}
       {!archived && <SelectionQuote onQuote={(messageId, preview) => {
@@ -594,8 +594,8 @@ export function MessageList({
         if (!msg) return
         const senderId = msg.senderId ?? selectedBot.id
         const sender = botById.get(senderId)
-        const senderName = displayBotName(senderId, msg.senderName || sender?.name || selectedBot.name, sender)
-        quoteMessage({ messageId, role: 'bot', senderId, senderName, preview })
+        const senderName = msg.senderName || sender?.name || selectedBot.name
+        quoteMessage({ messageId, role: 'bot', senderId, senderName, preview, previewLabels: [] })
       }} />}
       {profile?.kind === 'bot' && <MemberProfile bot={profile} inRoom={selectedBot.kind === 'room'}
         onClose={() => setProfileId('')}

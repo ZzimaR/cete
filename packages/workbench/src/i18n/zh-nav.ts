@@ -11,7 +11,6 @@ export const zhNav: Record<string, string> = {
   "{count}m": "{count} 分钟",
   "{count}h": "{count} 小时",
   "{count}d": "{count} 天",
-  "{count} days ago": "{count} 天前",
   "Crew Dock": "鱼才码头",
   "Search Crew Dock": "搜索鱼才码头",
   "role::Output": "交付",

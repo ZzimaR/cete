@@ -1,4 +1,5 @@
 import type { SkillDraftRequest, SkillImportPayload, SkillSavePayload } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
@@ -18,13 +19,13 @@ export function skillsRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.skillsDelete, { methods: ['POST'] }, async req => {
       const body = await readJson<{ id?: string }>(req)
-      if (!body?.id) throw new CeteError('Missing skill id.', 'CETE_INVALID_ARGS')
+      if (!body?.id) throw new CeteError(notice("Missing skill id."), 'CETE_INVALID_ARGS')
       const { deleted } = store.deleteSkill(body.id)
       return jsonResponse({ ok: true, deletedId: deleted.id })
     }),
     defineRoute(cetePaths.skillsDraft, { methods: ['POST'] }, async req => {
       const body = await readJson<SkillDraftRequest>(req, true)
-      if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!body?.botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
       const draft = await runtime.draftSkillFromConversation(body.botId, {
         sessionId: store.resolveSessionId(body.botId, body.sessionId),
         messageId: body.messageId,
@@ -37,14 +38,14 @@ export function skillsRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.skillsRollback, { methods: ['POST'] }, async req => {
       const body = await readJson<{ id?: string; version?: number }>(req)
       if (!body?.id || typeof body.version !== 'number') {
-        throw new CeteError('Missing skill id or target version.', 'CETE_INVALID_ARGS')
+        throw new CeteError(notice("Missing skill id or target version."), 'CETE_INVALID_ARGS')
       }
       const skill = store.rollbackSkill(body.id, body.version)
       return jsonResponse({ ok: true, skill })
     }),
     defineRoute(cetePaths.skillsImport, { methods: ['POST'] }, async req => {
       const body = await readJson<SkillImportPayload>(req)
-      if (!body?.markdown?.trim()) throw new CeteError('SKILL.md content is required.', 'CETE_INVALID_ARGS')
+      if (!body?.markdown?.trim()) throw new CeteError(notice("SKILL.md content is required."), 'CETE_INVALID_ARGS')
       const parsed = parseSkillMarkdown(body.markdown)
       const existing = store.getSkill(parsed.name)
       const skill = store.saveSkill({
@@ -56,7 +57,7 @@ export function skillsRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.skillsExport, { methods: ['GET'] }, async req => {
       const url = new URL(req.url, 'http://localhost')
       const id = url.searchParams.get('id') || ''
-      if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_INVALID_ARGS')
+      if (!id) throw new CeteError(notice("Query parameter \"id\" is required."), 'CETE_INVALID_ARGS')
       const skill = store.requireSkill(id)
       const markdown = exportSkillToMarkdown(skill)
       const safeName = skill.name.replace(/[/\\:*?"<>|\s]+/g, '-').slice(0, 60) || skill.id

@@ -4,6 +4,7 @@ import type {
   StarterPayload,
   TeamDraftRequest,
 } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { TeamDraft } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
@@ -42,14 +43,14 @@ export function botsRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.botsDelete, { methods: ['POST'] }, async req => {
       const body = await readJson<BotDeletePayload>(req)
-      if (!body?.id) throw new CeteError('Missing bot id.', 'CETE_INVALID_ARGS')
+      if (!body?.id) throw new CeteError(notice("Missing bot id."), 'CETE_INVALID_ARGS')
       const { deleted, workspaceRemoved, archivedMemories } = runtime.deleteBot(body.id, body.deleteWorkspace === true)
       return jsonResponse({ ok: true, deletedId: deleted.id, workspaceRemoved, archivedMemories })
     }),
     defineRoute(cetePaths.botTeamActivity, { methods: ['GET'] }, async req => {
       const url = new URL(req.url)
       const botId = url.searchParams.get('botId') || ''
-      if (!botId) throw new CeteError('Query parameter "botId" is required.', 'CETE_INVALID_ARGS')
+      if (!botId) throw new CeteError(notice("Query parameter \"botId\" is required."), 'CETE_INVALID_ARGS')
       const limitParam = url.searchParams.get('limit')
       const limit = limitParam ? Number(limitParam) : 50
       const { bot, items, total, hasMore } = store.getBotTeamActivity(botId, { limit })

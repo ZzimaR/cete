@@ -43,7 +43,7 @@ test('read numbers lines, pages long files and says what is left', async t => {
   assert.equal(await run('read', { file_path: 'long.txt', offset: 4499 }), '4499\trow 4499\n4500\trow 4500')
   assert.equal(await run('read', { file_path: 'long.txt', offset: 10, limit: 1 }),
     '10\trow 10\n[Lines 10-10 of 4500. Continue with offset=11.]')
-  await assert.rejects(run('read', { file_path: 'long.txt', offset: 4501 }), /4500 行/)
+  await assert.rejects(run('read', { file_path: 'long.txt', offset: 4501 }), /only 4500 lines/)
 
   assert.match(await run('read', { file_path: 'wide.txt' }), /^1\tx{2000} \[cut, 6000 characters\. Read this line alone with limit=1\]\n2\tshort$/)
   assert.match(await run('read', { file_path: 'wide.txt', limit: 1 }), /^1\tx{6000}\n/)
@@ -56,9 +56,9 @@ test('read numbers lines, pages long files and says what is left', async t => {
 
 test('read explains unsupported files', async t => {
   const { run } = project(t, { 'app/gbk.txt': Buffer.from([0xc4, 0xe3, 0xba, 0xc3]), 'app/data.bin': Buffer.from([1, 0, 2]), 'app/dir/a': '' })
-  await assert.rejects(run('read', { file_path: 'gbk.txt' }), /不是 UTF-8/)
-  await assert.rejects(run('read', { file_path: 'data.bin' }), /二进制/)
-  await assert.rejects(run('read', { file_path: 'dir' }), /不是文件/)
+  await assert.rejects(run('read', { file_path: 'gbk.txt' }), /not UTF-8 text/)
+  await assert.rejects(run('read', { file_path: 'data.bin' }), /Binary files/)
+  await assert.rejects(run('read', { file_path: 'dir' }), /not a file/)
 })
 
 test('edit and write keep the line endings and byte order mark of a Windows file', async t => {
@@ -75,9 +75,9 @@ test('edit and write keep the line endings and byte order mark of a Windows file
 test('edit says whether text is missing or repeated and can replace every match', async t => {
   const { run, text } = project(t, { 'app/a.ts': 'x\ny\nx\n' })
   const edit = (args: object) => run('edit', { file_path: 'a.ts', ...args })
-  await assert.rejects(edit({ old_string: 'x', new_string: 'z' }), /出现了 2 次/)
-  await assert.rejects(edit({ old_string: 'none', new_string: 'z' }), /没有找到/)
-  await assert.rejects(run('edit', { file_path: 'b.ts', old_string: 'x', new_string: 'z' }), /不存在/)
+  await assert.rejects(edit({ old_string: 'x', new_string: 'z' }), /appears 2 times/)
+  await assert.rejects(edit({ old_string: 'none', new_string: 'z' }), /original text was not found/)
+  await assert.rejects(run('edit', { file_path: 'b.ts', old_string: 'x', new_string: 'z' }), /file does not exist/)
   await edit({ old_string: 'x', new_string: 'z', replace_all: true })
   assert.equal(text('a.ts'), 'z\ny\nz\n')
 })
@@ -87,9 +87,9 @@ test('a redacted secret can never replace the real one', async t => {
   const { run, text } = project(t, { 'app/config.yml': config })
   const read = await run('read', { file_path: 'config.yml' })
   assert.match(read, /1\tapiKey: \[REDACTED_API_KEY\]\n2\tport: 80/)
-  await assert.rejects(run('write', { file_path: 'config.yml', content: 'apiKey: [REDACTED_API_KEY]\nport: 81\n' }), /打码/)
-  await assert.rejects(run('edit', { file_path: 'config.yml', old_string: 'apiKey: [REDACTED_API_KEY]', new_string: 'x' }), /打码/)
-  await assert.rejects(run('edit', { file_path: 'config.yml', old_string: 'port: 80', new_string: 'port: 80\nold: [REDACTED]' }), /打码/)
+  await assert.rejects(run('write', { file_path: 'config.yml', content: 'apiKey: [REDACTED_API_KEY]\nport: 81\n' }), /redacted secret/)
+  await assert.rejects(run('edit', { file_path: 'config.yml', old_string: 'apiKey: [REDACTED_API_KEY]', new_string: 'x' }), /redacted secret/)
+  await assert.rejects(run('edit', { file_path: 'config.yml', old_string: 'port: 80', new_string: 'port: 80\nold: [REDACTED]' }), /redacted secret/)
   assert.equal(text('config.yml'), config)
   await run('edit', { file_path: 'config.yml', old_string: 'port: 80', new_string: 'port: 81' })
   assert.equal(text('config.yml'), config.replace('80', '81'))
@@ -119,10 +119,10 @@ test('glob matches paths, follows .gitignore and hides protected files', async t
   assert.deepEqual(await glob('[a-c].ts*'), ['src/a.ts', 'src/deep/b.tsx'])
   assert.deepEqual(await glob('*'), ['.github/ci.yml', '.gitignore', 'src/[id].ts', 'src/a.ts', 'src/deep/b.tsx'])
   assert.deepEqual(await glob('*.md', docs), [join(docs, 'guide.md').replaceAll('\\', '/')])
-  await assert.rejects(glob('../*'), /相对路径/)
+  await assert.rejects(glob('../*'), /pattern must be relative/)
   await assert.rejects(glob('*', '../docs'))
-  await assert.rejects(glob('*', 'src/a.ts'), /目录/)
-  await assert.rejects(glob('{a'), /搜索条件无效/)
+  await assert.rejects(glob('*', 'src/a.ts'), /path must be a folder/)
+  await assert.rejects(glob('{a'), /Invalid search/)
 })
 
 test('grep searches the project with a regular expression', async t => {
@@ -135,9 +135,9 @@ test('grep searches the project with a regular expression', async t => {
   assert.match(await run('grep', { pattern: 'needle', path: 'node_modules/x' }), /x\/index\.ts/, 'an ignored folder can be named')
   assert.match(await run('grep', { pattern: 'needle', path: docs }), /guide\.md\n1: needle in docs/)
   assert.equal(await run('grep', { pattern: '--files' }), 'No matches found')
-  await assert.rejects(run('grep', { pattern: '(' }), /搜索条件无效/)
-  await assert.rejects(run('grep', { pattern: 'needle', path: '.git' }), /受保护/)
-  await assert.rejects(run('grep', { pattern: 'needle', include: 'src/*.ts' }), /文件名/)
+  await assert.rejects(run('grep', { pattern: '(' }), /Invalid search/)
+  await assert.rejects(run('grep', { pattern: 'needle', path: '.git' }), /Protected paths/)
+  await assert.rejects(run('grep', { pattern: 'needle', include: 'src/*.ts' }), /include matches file names only/)
   await assert.rejects(run('grep', { pattern: 'needle' }, AbortSignal.abort()), { name: 'AbortError' })
 })
 

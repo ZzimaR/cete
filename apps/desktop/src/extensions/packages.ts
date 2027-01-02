@@ -11,7 +11,7 @@ import {
 const limit = 256 * 1024
 export const officialMarketSource: MarketSource = {
   id: 'official',
-  name: 'Cete 官方市场',
+  name: 'Cete Official Market',
   url: 'https://raw.githubusercontent.com/ZzimaR/cete-plugins/main/market/index.json',
   builtin: true,
 }

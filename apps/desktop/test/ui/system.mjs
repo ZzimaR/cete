@@ -149,6 +149,31 @@ try {
   const menuBar = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map(item => item.label))
   assert.deepEqual(menuBar, mac ? ['Cete', '文件', '编辑', '窗口'] : undefined)
 
+  // Language changes update the native tray and macOS menu bar without a restart.
+  await choose('设置…')
+  await page.getByRole('tab', { name: '通用' }).click()
+  await page.getByRole('radio', { name: 'English', exact: true }).click()
+  await page.getByRole('tab', { name: 'General' }).waitFor()
+  await page.evaluate(() => window.ceteDesktop.getSettings())
+  assert.deepEqual(labels(await menuItems('tray')), ['Open Cete', 'New session', 'Settings…', 'Start at Sign-in', 'Quit Cete'])
+  assert.deepEqual(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map(item => item.label)),
+    mac ? ['Cete', 'File', 'Edit', 'Window'] : undefined)
+  if (process.platform === 'win32') {
+    const overview = app.windows().find(item => item.url().endsWith('/tray.html'))
+    await app.evaluate(({ screen }) => globalThis.tray.icon.emit('mouse-move', {}, screen.getCursorScreenPoint()))
+    await overview.getByRole('button', { name: 'Open Cete', exact: true }).waitFor()
+    await app.evaluate(({ BrowserWindow }) => {
+      const view = BrowserWindow.getAllWindows().find(item => item.webContents.getURL().endsWith('/tray.html')).webContents
+      view.send('tray:data', { language: 'en', theme: 'dark', palette: 'mist' },
+        { provider: 'Fixture', input: 1500, cached: 500, output: 250, active: 1, tasks: 2, unread: 3 })
+    })
+    await overview.getByText('Cache hit 25%').waitFor()
+    assert.equal(await overview.locator('#tokens').textContent(), '2,250')
+    assert.equal(await overview.locator('html').getAttribute('lang'), 'en')
+    if (process.env.CETE_SHOTS) await overview.locator('html').screenshot({ path: join(process.env.CETE_SHOTS, 'tray-en-dark.png') })
+    await overview.keyboard.press('Escape')
+  }
+
   // A size chosen by hand is there next time.
   await app.evaluate(() => globalThis.main.setSize(1000, 600))
   await page.waitForTimeout(600)

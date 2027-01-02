@@ -116,7 +116,7 @@ test('connection test lists distinct valid IDs without generating text or passin
   mock.mock.mockImplementation(async () => new Response('', { status: 405 }))
   assert.equal((await checkConnection('test-only', 'other', 'openai')).status, 'unsupported')
   mock.mock.mockImplementation(async () => new Response('', { status: 401 }))
-  await assert.rejects(checkConnection('test-only', 'other', 'openai'), { message: /无效/, cause: 'rejected' })
+  await assert.rejects(checkConnection('test-only', 'other', 'openai'), { message: /API key is invalid/, cause: 'rejected' })
 })
 
 test('provider boundary, broken streams and API errors fail closed', async t => {
@@ -124,10 +124,10 @@ test('provider boundary, broken streams and API errors fail closed', async t => 
   await assert.rejects(Array.fromAsync(llm.stream({ ...request, provider: 'other' })))
   await assert.rejects(Array.fromAsync(llm.stream({ ...request, model: 'unsupported' })))
   assert.equal(fetch.mock.callCount(), 0)
-  await assert.rejects(Array.fromAsync(llm.stream(request)), /中断/)
-  await assert.rejects(Array.fromAsync(parseStream(stream({ error: 'sensitive' }))), /流式错误/)
+  await assert.rejects(Array.fromAsync(llm.stream(request)), /network connection dropped/)
+  await assert.rejects(Array.fromAsync(parseStream(stream({ error: 'sensitive' }))), /returned a streaming error/)
   fetch.mock.mockImplementation(async () => new Response('sensitive', { status: 401 }))
-  await assert.rejects(Array.fromAsync(llm.stream(request)), /无效/)
+  await assert.rejects(Array.fromAsync(llm.stream(request)), /API key is invalid/)
 })
 
 function workspace(t: test.TestContext) {
@@ -149,14 +149,14 @@ test('file tools require per-write consent and reject path escapes, hardlinks an
   const path = join(root, file_path)
   const run = (name: string, args: object, signal = new AbortController().signal) =>
     tools.find(tool => tool.name === name)!.execute({ file_path, ...args }, { signal, name, agent: { id: 'a' }, arguments: {}, callId: 'b' })
-  await assert.rejects(run('write', { content: 'first' }), /批准/)
+  await assert.rejects(run('write', { content: 'first' }), /did not approve this change/)
   allow = true
   await run('write', { content: 'first' })
   await run('edit', { old_string: 'first', new_string: 'second' })
   assert.equal(readFileSync(path, 'utf8'), 'second')
   await assert.rejects(run('write', { content: 'cancelled' }, AbortSignal.abort()))
   before = () => writeFileSync(path, 'external')
-  await assert.rejects(run('write', { content: 'stale' }), /变动/)
+  await assert.rejects(run('write', { content: 'stale' }), /file changed/)
   assert.equal(readFileSync(path, 'utf8'), 'external')
   linkSync(path, join(root, 'hardlink'))
   assert.throws(() => checkedPath(root, 'hardlink'))
@@ -249,7 +249,7 @@ test('custom providers normalize URLs, support optional keys, and never override
   assert.equal(seenUrls.at(-1), 'http://localhost:11434/v1/chat/completions')
   assert.equal(seenAuth.at(-1), null)
   assert.equal(chunks.find(c => c.type === 'text-delta')?.text, 'hello from custom')
-  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: custom.id, model: 'not-cached' })), /未知的模型/)
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: custom.id, model: 'not-cached' })), /Unknown model/)
 })
 
 test('agents use models of several connected providers at once', async t => {
@@ -282,8 +282,8 @@ test('agents use models of several connected providers at once', async t => {
     { url: 'https://api.deepseek.com/chat/completions', auth: 'Bearer key-a', model },
     { url: 'https://api.moonshot.cn/v1/chat/completions', auth: 'Bearer key-b', model: 'kimi-unticked' },
   ])
-  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'openai', model: 'gpt-5.4' })), /OpenAI 的 API Key/)
-  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'custom:gone', model: 'x' })), /已被移除/)
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'openai', model: 'gpt-5.4' })), /Add an API key for OpenAI/)
+  await assert.rejects(Array.fromAsync(client.stream({ messages: [], provider: 'custom:gone', model: 'x' })), /provider was removed/)
   assert.equal(seen.length, 3)
 })
 
@@ -346,7 +346,7 @@ test('Anthropic requests keep signed thinking only while the conversation before
   assert.equal(bodies[3]!.tools[0].name, 'list')
 
   events.splice(1, events.length, { type: 'message_delta', delta: { stop_reason: 'refusal' } } as never)
-  await assert.rejects(Array.fromAsync(client.stream({ model: name, messages: [user] })), /拒绝/)
+  await assert.rejects(Array.fromAsync(client.stream({ model: name, messages: [user] })), /model refused/)
 })
 
 test('custom Anthropic endpoints accept addresses with and without a version', async t => {
@@ -403,7 +403,7 @@ test('official model image admission follows the model catalog', async t => {
   for (const offer of client.listModels()) {
     const reply = Array.fromAsync(client.stream({ model: offer.id, messages }))
     if (offer.inputModalities?.includes('image')) await reply
-    else await assert.rejects(reply, /图片消息请选择 DeepSeek Flash/)
+    else await assert.rejects(reply, /Choose DeepSeek Flash for messages with images/)
   }
   assert.equal(requests, 1)
 })

@@ -26,7 +26,7 @@ export function ReplyOrderLine({ text, members, chosen, onChoose }: {
   if (!key.includes(',')) return null
   const stages = planSpeakers(text, members, chosenOrder(text, members, chosen))
   if (!stages.length) return null
-  const names = (stage: PublicBotRecord[]) => new Intl.ListFormat(getLocale() === 'zh' ? 'zh-CN' : 'en', { type: 'conjunction' })
+  const names = (stage: PublicBotRecord[]) => new Intl.ListFormat(getLocale(), { type: 'conjunction' })
     .format(stage.map(member => displayBotName(member.id, member.name)))
   const together = stages.length === 1
   const only = together && stages[0]!.length === 1

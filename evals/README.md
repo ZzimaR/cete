@@ -1,5 +1,7 @@
 # Cete 真实模型评测
 
+[English](README.en.md)
+
 [Cete Coda 离线验证 / Offline checks](coda.md) 使用临时配置与固定回复，无需密钥或模型下载。
 
 在仓库根目录运行。评测优先使用环境变量 `DEEPSEEK_API_KEY`，也可在项目根目录的 `.env.local` 中设置同名变量。该文件由 Git 忽略，离线回放不读取密钥。请求发送到 DeepSeek 官方接口。默认模型为 deepseek-flash，每次运行最多同时执行三个独立场景。

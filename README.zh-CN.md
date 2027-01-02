@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/banner.svg" width="100%" alt="像素风的鲸鱼和海洋伙伴围绕着 Cete 的名字游动">
 
-### Cete 是一个以 Agent 为核心的开源桌面运行框架。
+### Cete 是一个用于多智能体协作的开源桌面应用。
 
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
@@ -12,7 +12,7 @@
 
 </div>
 
-为每个 Agent 选择模型、配置技能和权限，让它在长期协作中积累自己的记忆。你可以单独和它工作，也可以邀请多位 Agent 组成团队。Cete 为每位成员准备上下文，编排任务的分工、执行与验收。换个会话或开始新项目，你依然可以和熟悉的团队继续协作。
+为每个智能体选择模型、配置技能和权限，让它在长期协作中积累自己的记忆。你可以和一位智能体单独工作，也可以邀请多位智能体组成团队。Cete 为每位成员准备上下文，安排任务的分工、执行与验收。换个会话或开始新项目，你依然可以和熟悉的团队继续协作。
 
 ## Cete 如何让团队协作
 
@@ -67,9 +67,9 @@ Cete Coda（鲸语）在本机检索当前私聊里的中英文原话，无需�
 </picture>
 
 **需要你时，再来找你**<br>
-需要你答复的问题和审批请求会进入 **收件箱**。某位成员的回复中断后，可以单独恢复这一轮，前面已经完成的成员无需重来。
+需要你答复的问题和审批请求会显示在 **任务中心 → 通知**。某位成员的回复中断后，可以单独恢复这一轮，前面已经完成的成员无需重来。
 
-[任务与收件箱](docs/guide.md#6-回到收件箱处理阻塞)
+[任务通知](docs/guide.md#6-回到任务中心的通知处理阻塞)
 
 </td>
 </tr>
@@ -128,4 +128,4 @@ pnpm run desktop:dev
 
 可以先看[代码地图](CONTRIBUTING.md)，找到要改的模块。改完后在仓库根目录运行 `pnpm run verify` 检查。
 
-[反馈问题](https://github.com/ZzimaR/cete/issues) · [更新日志](CHANGELOG.md#简体中文) · [MIT 许可证](LICENSE)
+[反馈问题](https://github.com/ZzimaR/cete/issues) · [更新日志](CHANGELOG.md#简体中文) · [Apache-2.0 许可证](LICENSE)

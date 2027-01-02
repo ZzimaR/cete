@@ -5,9 +5,12 @@
 blank_issues_enabled: false
 
 contact_links:
-  - name: "📖 使用说明与功能概览 (README)"
+  - name: "User guide (English)"
     url: "https://github.com/ZzimaR/cete#readme"
-    about: "安装、私信与团队协作、项目交付、定时任务与数据备份说明，提问前可先查阅。"
-  - name: "🔐 安全问题（请勿公开提交）"
+    about: "Find installation instructions and guides to chats, projects, schedules and backups."
+  - name: "使用说明（简体中文）"
+    url: "https://github.com/ZzimaR/cete/blob/main/README.zh-CN.md"
+    about: "查阅安装、聊天、项目、定时任务与备份说明。"
+  - name: "Report a security issue privately / 私下报告安全问题"
     url: "https://github.com/ZzimaR/cete/security/advisories/new"
-    about: "密钥泄露、权限越界或安全漏洞请通过私密安全通告反馈，不要直接发公开 Issue。"
+    about: "Use a private advisory for leaked keys, permission issues or vulnerabilities. / 如发现密钥泄露、权限问题或安全漏洞，请通过私密安全通告反馈。"

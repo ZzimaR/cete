@@ -4,6 +4,7 @@ import { planRoomReply } from '@cete/contracts/speaker-plan.ts'
 import { forbidsShell } from '../turns/agent-tool-policy.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
+import { formatNotice, notice as makeNotice } from '@cete/contracts/notice.ts'
 import type { JudgmentRef } from '@cete/contracts/types.ts'
 import type { RecallEvidence } from '../memory/learning/evidence.ts'
 import { describeProgress, type TaskProgress } from './progress.ts'
@@ -171,7 +172,9 @@ export class TaskExecutor {
   }
 
   private pauseForVerification(task: CollabTaskRecord, live: ActiveAsyncTaskState, reason: string, guidance?: string, review?: ReviewEntry, refs?: RecallEvidence, repair?: string): boolean {
-    const note = (review?.interrupted ? '验收中断，已保留原稿：' : '验收未通过：') + reason
+    const body = review?.reasonNotice ? makeNotice('Review did not pass: {reason}', { reason: review.reasonNotice })
+      : (review?.interrupted ? '验收中断，已保留原稿：' : '验收未通过：') + reason
+    const note = typeof body === 'string' ? body : formatNotice(body)
     // On a host without the verifier, retain the previous runner's recovery context.
     const checkpoint = guidance === undefined ? undefined : [note, repair, this.snapshot(live)].filter(Boolean).join('\n')
     const state = task.acceptance
@@ -185,7 +188,7 @@ export class TaskExecutor {
     if (review && !review.interrupted && refs && this.learn) this.learnAfterCommit(task, guidance ?? '', { pause: review, refs })
     deliverTaskNotice(this.tasks, {
       taskId: task.id, conversationId: task.conversationId, fromBotId: task.ownerId,
-      fromBotName: task.ownerName, kind: 'note', title: review?.interrupted ? '验收中断，原稿已保留' : '后台任务已暂停，等待重新验收', body: note,
+      fromBotName: task.ownerName, kind: 'note', title: review?.interrupted ? '验收中断，原稿已保留' : '后台任务已暂停，等待重新验收', body,
     })
     return true
   }
@@ -378,7 +381,8 @@ export class TaskExecutor {
         const check = await audit.verify()
         live.assertWriteAllowed()
         proofs.push(...check.proofs)
-        if (check.reason) return { ok: false, reason: '系统核对未通过：' + check.reason, retryable: !check.blocked,
+        if (check.reason) return { ok: false, reason: formatNotice(makeNotice('System check did not pass: {reason}', { reason: check.reason })),
+          reasonNotice: check.reason, retryable: !check.blocked,
           failedCheck: check.failedCheck, diagnostic: check.diagnostic }
       }
       // Preserve the worker's presentation for publication, never include it in the reviewer's prompt.
@@ -799,6 +803,7 @@ export class TaskExecutor {
             ...(verdict.reviewed && { reviewerId: candidate.acceptance?.reviewer?.id }),
             ...(!verdict.ok && verdict.interrupted && { interrupted: true }),
             ...(!verdict.ok && verdict.failedCheck && { failedCheck: true }),
+            ...(!verdict.ok && verdict.reasonNotice && { reasonNotice: verdict.reasonNotice }),
             ...(!verdict.ok && verdict.missingEvidence && { missingEvidence: true }),
             ...(!verdict.ok && verdict.probe && { probe: verdict.probe }),
             ...(verdict.sharedRoomMemories && { sharedRoomMemories: verdict.sharedRoomMemories }),

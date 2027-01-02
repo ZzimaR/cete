@@ -1,3 +1,4 @@
+import { displayError } from '../../i18n/index.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BotTeamActivityItem, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -35,7 +36,7 @@ export function useTeamActivity(selectedId: string, selectedBot: PublicBotRecord
       const { items, total, hasMore } = await ceteApi.getBotTeamActivity(botId, 50)
       if (isCurrent()) setTeamActivity({ botId, items, total, hasMore })
     } catch (err) {
-      if (isCurrent()) setActivityError(err instanceof Error ? err.message : String(err))
+      if (isCurrent()) setActivityError(displayError(err))
     } finally {
       if (isCurrent()) setActivityLoading(false)
     }

@@ -202,7 +202,7 @@ export class AcpClient {
       this.handleMessage(message)
     })
     lines.on('close', () => {
-      this.failAll(Error(this.stderrTail.trim() ? 'ACP 进程已退出：' + this.stderrTail.trim().slice(-240) : 'ACP 进程意外退出。'))
+      this.failAll(Error(this.stderrTail.trim() ? 'ACP process exited: ' + this.stderrTail.trim().slice(-240) : 'ACP process exited unexpectedly.'))
     })
   }
 
@@ -234,7 +234,7 @@ export class AcpClient {
     }, child.stderr)
     client.metaKey = options.metaKey
     child.once('error', error => {
-      client.failAll(error instanceof Error ? error : Error('ACP 启动失败。'))
+      client.failAll(error instanceof Error ? error : Error('Failed to start ACP.'))
     })
     return client
   }
@@ -247,12 +247,12 @@ export class AcpClient {
   }
 
   private write(payload: unknown) {
-    if (this.closed) throw Error('ACP 连接已关闭。')
+    if (this.closed) throw Error('ACP connection closed.')
     this.input.write(JSON.stringify(payload) + '\n')
   }
 
   private request<T = Record<string, unknown>>(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-    if (this.closed) return Promise.reject(Error('ACP 连接已关闭。'))
+    if (this.closed) return Promise.reject(Error('ACP connection closed.'))
     if (signal?.aborted) return Promise.reject(signal.reason instanceof Error ? signal.reason : Error('Aborted'))
     const id = ++this.nextId
     return new Promise<T>((resolve, reject) => {
@@ -277,7 +277,7 @@ export class AcpClient {
       } catch (error) {
         signal?.removeEventListener('abort', onAbort)
         this.pending.delete(id)
-        reject(error instanceof Error ? error : Error('ACP 发送失败。'))
+        reject(error instanceof Error ? error : Error('Failed to send ACP request.'))
       }
     })
   }
@@ -298,7 +298,7 @@ export class AcpClient {
       this.pending.delete(id)
       const err = asRecord(message.error)
       if (err) {
-        entry.reject(Error(typeof err.message === 'string' ? err.message : 'ACP 请求失败。'))
+        entry.reject(Error(typeof err.message === 'string' ? err.message : 'ACP request failed.'))
       } else {
         entry.resolve(message.result)
       }
@@ -434,7 +434,7 @@ export class AcpClient {
     }
     const result = await this.request('session/new', params, signal)
     const sessionId = typeof result?.sessionId === 'string' ? result.sessionId : ''
-    if (!sessionId) throw Error('ACP 未返回有效的 sessionId。')
+    if (!sessionId) throw Error('ACP did not return a valid sessionId.')
     const modelsObj = asRecord(result?.models)
     const rawAvailable = Array.isArray(modelsObj?.availableModels) ? modelsObj.availableModels : []
     const models: { id: string; name: string }[] = []
@@ -493,7 +493,7 @@ export class AcpClient {
   close() {
     if (this.closed) return
     this.closed = true
-    for (const entry of this.pending.values()) entry.reject(Error('ACP 会话已关闭。'))
+    for (const entry of this.pending.values()) entry.reject(Error('ACP session closed.'))
     this.pending.clear()
     this.teardown()
   }

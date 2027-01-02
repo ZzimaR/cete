@@ -16,13 +16,15 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 | --- | --- |
 | Code, comments, commit messages | English |
 | Everything only the model reads: system prompts, tool names and descriptions, tool results, context labels | English |
-| Interface text and errors a person sees | English source keys (`t("...")`, optional `ctx::` prefix for homonyms) with Simplified Chinese in `packages/workbench/src/i18n/zh-*.ts` (checked by `test/i18n-coverage.test.ts`); runtime/backend/persisted Chinese messages stay compatible via `en-host.ts` and `en-contracts.ts` |
+| Interface text and errors a person sees | Complete English source keys with `t()` in the workbench or `tFor(language, ...)` in native desktop surfaces. Add Simplified Chinese in `packages/workbench/src/i18n/zh-*.ts`. Use named placeholders and a `ctx::` prefix only for homonyms. |
 | Rules that recognize what a user typed | Every language they support. Keep the Chinese patterns |
 | Built-in agents, team templates and starter messages | Chinese and English side by side in `packages/contracts/src`. The interface language picks one |
 | Changelog, guides, PR titles and summaries | Chinese and English with the same coverage |
 
 - **Agents reply in the language of the user's request.** The rule is `REPLY_LANGUAGE` and is already part of every turn, so do not restate it in other prompts. A prompt whose output is shown or stored, such as a summary, review plan or memory, says to write it in the language of the conversation or task.
 - **The interface follows the system language** until the user picks one in settings. Use `languageOf` to turn a system tag into a language.
+- Use the selected interface locale for dates, times and numbers. See [Localization](docs/localization.md) for terminology, catalogs and how to add a language. Extend `test/i18n-coverage.test.ts` when you add a translation entry point. Verify language switching and layout in the isolated desktop app.
+- Translate a host template at display time and keep its parameters opaque. Keep `en-host.ts` and `en-contracts.ts` compatible with historical host and built-in values. Store status and reasons in structured fields.
 - Display built-in agent/room names, descriptions and avatar letters through `displayRosterName`, `displayBotDescription`, `displayBotName` and `t()` instead of rendering raw stored fields. Keep raw names only where backend routing expects them (such as `@mention` insertion).
 - When a label or marker in a prompt changes, code that reads it back must still accept the old one, because it is saved in existing chats.
 

@@ -87,7 +87,7 @@ Every control has a hover, a visible keyboard focus and a disabled look. Lists a
 
 ## Words
 
-- Use English keys with `t()` and put Simplified Chinese in `src/i18n/zh-*.ts`. Check both languages in light and dark modes. English is often twice as long.
+- Use the [localization guide](../../docs/localization.md) for source strings and terminology. Check both languages in light and dark modes, including narrow windows. English is often longer.
 - Say what the person can do or see. Keep names of tools, files and internal states out of it.
 - Use the same word for the same thing on every page.
 

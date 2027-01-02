@@ -90,7 +90,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
           {open !== task.id && task.status === 'paused' && !task.needsDecision && task.pauseReason && task.pauseReason !== 'verification' &&
             <div className="cete_hint">{taskStatus(task)}</div>}
           {(open !== task.id || !task.acceptance?.reviews?.length) && task.status === 'paused' && task.pauseReason === 'verification' &&
-            <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")} /></div>}
+            <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)) || t("Check the verification feedback in Inbox and fix the issues before resuming.")} /></div>}
           {open === task.id && <>
             {task.question && <TaskQuestion task={task} key={task.question.id} refresh={state.refresh} reply={state.reply(task.question.id)} />}
             <details className="cete_room_result">

@@ -488,7 +488,7 @@ export class Preferences {
         const normalized = resolve(folder)
         const real = realpathSync.native(normalized)
         const samePath = process.platform === 'win32' ? real.toLowerCase() === normalized.toLowerCase() : real === normalized
-        if (!statSync(real).isDirectory() || !samePath) throw Error('请选择有效的物理目录。')
+        if (!statSync(real).isDirectory() || !samePath) throw Error('Choose a real folder.')
         next.defaultWorkspace = real
       } else {
         next.defaultWorkspace = ''

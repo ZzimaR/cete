@@ -47,8 +47,10 @@ export function collectLicenses(metafiles, ripgrep, copied = []) {
   ].sort((a, b) => a.name.localeCompare(b.name))
   const missing = items.filter(item => !item.text)
   if (missing.length) throw Error('No license text for ' + missing.map(item => item.name).join(', '))
-  return ['Cete includes the software below, under these licenses.\n'
-    + 'Electron and Chromium list theirs in LICENSE and LICENSES.chromium.html, next to the application.',
+  const projectLicense = read(join(import.meta.dirname, '../../LICENSE'))
+  const projectNotice = read(join(import.meta.dirname, '../../NOTICE'))
+  return [`${projectNotice}\n\n${projectLicense}`,
+  'Electron and Chromium list their licenses in LICENSE and LICENSES.chromium.html, next to the application.',
   ...items.map(item => [[item.name, item.version].filter(Boolean).join(' '), item.source, '', item.text].filter(line => line !== undefined).join('\n')),
   ].join(rule) + '\n'
 }

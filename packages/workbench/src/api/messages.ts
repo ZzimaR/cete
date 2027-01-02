@@ -1,8 +1,7 @@
 import type { OutboxPayload, SendPayload } from '@cete/contracts/requests.ts'
 import { cetePaths } from '@cete/contracts/route.ts'
 import type { CeteStreamEvent, DeliverySnapshot, PublicAttachment } from '@cete/contracts/types.ts'
-import { t } from '../i18n/index.ts'
-import { fetchJson } from './http.ts'
+import { apiError, fetchJson } from './http.ts'
 
 export const messagesApi = {
   async cancelRun(runId: string): Promise<void> {
@@ -48,16 +47,9 @@ export const messagesApi = {
 
     if (!res.ok) {
       const txt = await res.text().catch(() => '')
-      let parsedError = ''
-      if (txt) {
-        try {
-          const parsed = JSON.parse(txt) as { error?: string }
-          if (typeof parsed?.error === 'string') parsedError = parsed.error
-        } catch {
-          // Non-JSON error body; fall through to raw text / HTTP status
-        }
-      }
-      throw new Error((parsedError && t(parsedError)) || txt || `HTTP ${res.status}`)
+      let parsed: unknown
+      try { parsed = JSON.parse(txt) } catch { parsed = { error: txt || undefined } }
+      throw apiError(res.status, parsed)
     }
 
     if (!res.body) return

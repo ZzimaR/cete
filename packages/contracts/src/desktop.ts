@@ -193,7 +193,13 @@ export interface BackupStatus {
   previous?: string
 }
 
-export type DesktopAppearance = { language: Language; theme: 'light' | 'dark' | 'system'; palette: string }
+export type DesktopAppearance = {
+  language: Language
+  /** Null follows the system. Omission preserves the stored startup choice. */
+  languageOverride?: Language | null
+  theme: 'light' | 'dark' | 'system'
+  palette: string
+}
 
 export interface TerminalOpen { id: string; target: string; session?: string; cols: number; rows: number }
 /** `text` is what a terminal showed before its panel was closed, `code` is set once it has ended. */

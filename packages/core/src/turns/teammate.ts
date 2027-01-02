@@ -1,11 +1,12 @@
 import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
-import { CeteError } from '../errors.ts'
+import { CeteError, MODEL_NO_TEXT } from '../errors.ts'
 import { ASSIGNMENT_GUIDANCE, DELIVERY_GUIDANCE } from '@cete/contracts/roles.ts'
 import type { UsageLedger } from '../usage.ts'
 import { estimateTokens } from '../context/budget.ts'
 import type { ToolCatalog } from './tool-catalog.ts'
 import { currentDateHint } from '../context/date.ts'
+import { rolePrompt } from '../context/role-prompt.ts'
 import { type Context, safeGetService } from '../services.ts'
 import type { LlmRuntime } from './protocol.ts'
 import type { BotRecord } from '@cete/contracts/types.ts'
@@ -165,7 +166,7 @@ export class TeammateRunner {
         speaker: targetBot,
         room: collabContext.room,
         conversationId: collabContext.conversationId, sessionId: collabContext.sessionId,
-        baseSystemPrompt: targetBot.systemPrompt,
+        baseSystemPrompt: rolePrompt(targetBot),
         userText: dmText,
         privateConsultation: !isAsyncTask,
         clarification: askUser ? 'tool' : 'readonly',
@@ -252,7 +253,7 @@ export class TeammateRunner {
       // A provider can finish normally after ignoring a stall abort.
       watchdog.controller.signal.throwIfAborted()
       if (!output.text.trim() && !turnOptions?.liveState?.reviewing) {
-        throw new CeteError('模型没有返回文本。', 'CETE_RUN_FAILED')
+        throw new CeteError(MODEL_NO_TEXT, 'CETE_RUN_FAILED')
       }
       if (output.invokedSkillIds && output.invokedSkillIds.length > 0) {
         built.trace.invokedSkillIds = [...output.invokedSkillIds]

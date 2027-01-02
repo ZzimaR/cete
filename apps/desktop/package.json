@@ -1,6 +1,7 @@
 {
   "name": "cete-desktop",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.1.0-beta.1",
   "description": "Cete multi-agent desktop workbench",
   "type": "module",

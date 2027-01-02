@@ -89,7 +89,7 @@ test('an explorer cannot change files and no subagent gets more than the agent t
     tools[who] ??= asTool(input)
     if (who === 'look' && input.messages.length === 1) return { calls: [['write', { file_path: 'x.txt', content: 'x' }]] }
     if (who === 'do' && input.messages.length === 1) return { calls: [['subagent', { description: 'deeper', prompt: 'deeper' }]] }
-    return { text: input.messages.map(words).some(text => /未授权/.test(text)) ? 'refused' : 'done' }
+    return { text: input.messages.some(message => message.role === 'tool' && message.isError) ? 'refused' : 'done' }
   }, { deny: ['edit'] })
   f.agent.steer({ role: 'user', content: [{ type: 'text', text: 'go' }] })
   await f.agent.whenIdle()

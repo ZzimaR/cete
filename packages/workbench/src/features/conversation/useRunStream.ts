@@ -1,3 +1,4 @@
+import { ApiError, retainError } from '../../api/http.ts'
 import { t } from '../../i18n/index.ts'
 import { failureText } from '../attention/failure.ts'
 import type { Chime } from '../attention/chime.ts'
@@ -66,7 +67,7 @@ export function useRunStream(
   const [relayQueue, , , setRelayQueueForId] = useConversationState<RelayQueueState | null>(sessionKey, null)
   const [drafts, , , setDraftsForId] = useConversationState(sessionKey, NO_DRAFTS)
   const [quotes, setQuotes, , setQuotesForId] = useConversationState(sessionKey, NO_QUOTES)
-  const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState(sessionKey, '')
+  const [bannerError, setBannerError, , setBannerErrorForId] = useConversationState<Error | string>(sessionKey, '')
   const { messages, setMessages, compaction, setCompaction, historyReady, historyError, hasEarlier, earlierUsage, loadingEarlier, scrollAnchor,
     loadMessages, resetHistory, setHistoryRefresh } = useConversationHistory(sessionKey, scrollRef, setAtBottom, visible && !sending, targetId, sessionId, Boolean(sendDraft))
   const { moveDraft, composerText, setComposerText, draftTexts, setTextForId, attachmentsById, pendingAtts, setPendingAtts, uploading, uploadFiles, uploadTargets }
@@ -87,7 +88,7 @@ export function useRunStream(
         await ceteApi.cancelRun(key)
       } catch (error) {
         reset()
-        setBannerError(String(error))
+        setBannerError(retainError(error))
       }
     }
   }
@@ -231,7 +232,7 @@ export function useRunStream(
         request.controller.signal,
       )
     } catch (err) {
-      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, failureText(err instanceof Error ? err.message : String(err)))
+      if (!request.controller.signal.aborted && !watchId) setBannerErrorForId(sessionKey, err instanceof ApiError && err.notice ? err : failureText(err))
     } finally {
       activeRequests.current.delete(sessionKey)
       setStopIdForId(sessionKey, '')
@@ -306,7 +307,7 @@ export function useRunStream(
         setBannerError('')
         await sendDraft(outgoing)
       } catch (error) {
-        setBannerError(error instanceof Error ? error.message : String(error))
+        setBannerError(retainError(error))
         return false
       }
     } else if (!await submit(outgoing, interrupt ? { interrupt: true } : undefined)) return false

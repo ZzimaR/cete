@@ -5,6 +5,7 @@ import type {
   SessionChangePayload,
 } from '@cete/contracts/requests.ts'
 import type { ProjectPayload } from '@cete/contracts/projects.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
@@ -20,7 +21,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
   const store = runtime.getStore()
   const assertOutsideData = (path: string) => {
     if (path && !outsideData(store, normalizeAndValidateCwd(path) ?? '')) {
-      throw new CeteError('禁止访问 Cete 个人数据目录。', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice("Cete's own data folder cannot be used."), 'CETE_INVALID_ARGS')
     }
   }
   return [
@@ -29,7 +30,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'GET') return jsonResponse({ projects: store.listProjects(target) })
       const body = await readJson<ProjectPayload>(req)
       if (body?.action === 'open' || body?.action === 'move') {
-        if (typeof body.cwd !== 'string') throw new CeteError('Invalid directory.', 'CETE_INVALID_ARGS')
+        if (typeof body.cwd !== 'string') throw new CeteError(notice("Invalid directory."), 'CETE_INVALID_ARGS')
         assertOutsideData(body.cwd)
         if (body.action === 'open') store.openProject(body.cwd, body.targetId)
         else store.moveProject(body.id, body.cwd)
@@ -39,10 +40,10 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
         if (body.notes === undefined) return jsonResponse(store.projectNotes(body.id, body.targetId))
         if (typeof body.notes !== 'string' || body.notes.length > 2400 ||
             typeof body.expected !== 'string' || containsSecretPattern(body.notes)) {
-          throw new CeteError('项目约定过长或含有疑似密钥。', 'CETE_INVALID_ARGS')
+          throw new CeteError(notice("The project notes are too long or seem to contain a key."), 'CETE_INVALID_ARGS')
         }
         return jsonResponse(store.projectNotes(body.id, body.targetId, { notes: body.notes, expected: body.expected }))
-      } else throw new CeteError('Invalid project action.', 'CETE_INVALID_ARGS')
+      } else throw new CeteError(notice("Invalid project action."), 'CETE_INVALID_ARGS')
       return jsonResponse({ projects: store.listProjects(body.action === 'open' || body.action === 'hide' ? body.targetId ?? target : target) })
     }),
     defineRoute(cetePaths.sessions, { methods: ['GET', 'POST'] }, async req => {
@@ -52,11 +53,11 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
           return jsonResponse({ ok: true, sessions: store.listAllSessions() })
         }
         const target = url.searchParams.get('botId')
-        if (!target) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+        if (!target) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
         return jsonResponse({ ok: true, sessions: store.listSessions(target) })
       }
       const body = await readJson<SessionChangePayload>(req, true)
-      if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!body?.botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
       const { botId, action, sessionId } = body
       if (action === 'create' || action === 'configure') {
         // The store rejects anything that is not a list of paths.
@@ -68,19 +69,19 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
           }
         }
         if (body.permission !== undefined && !isAgentPermissionPreset(body.permission)) {
-          throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
+          throw new CeteError(notice("The selected permission is not available."), 'CETE_INVALID_ARGS')
         }
         if (body.memberPermissions !== undefined) {
           if (!body.memberPermissions || typeof body.memberPermissions !== 'object' || Array.isArray(body.memberPermissions) ||
             Object.entries(body.memberPermissions).some(([id, preset]) => !id || !isAgentPermissionPreset(preset))) {
-            throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
+            throw new CeteError(notice("The selected permission is not available."), 'CETE_INVALID_ARGS')
           }
         }
       }
       if (action === 'create' && sessionId === undefined) {
         return jsonResponse({ ok: true, session: store.createSession(botId, body) })
       }
-      if (!sessionId) throw new CeteError('Missing session id.', 'CETE_INVALID_ARGS')
+      if (!sessionId) throw new CeteError(notice("Missing session id."), 'CETE_INVALID_ARGS')
       if (action === 'configure') {
         return jsonResponse({ session: store.configureSession(botId, sessionId, body) })
       }
@@ -90,7 +91,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (action === 'archive') {
         const resolvedSid = store.resolveSessionId(botId, sessionId)
         runtime.outbox.assertIdle(botId, { sessionId: resolvedSid })
-        if (runtime.tasks.countActiveTasks(botId, sessionId)) throw new CeteError('Unfinished tasks in session.', 'CETE_RUN_ACTIVE')
+        if (runtime.tasks.countActiveTasks(botId, sessionId)) throw new CeteError(notice("Unfinished tasks in session."), 'CETE_RUN_ACTIVE')
         return jsonResponse({ ok: true, session: store.archiveSession(botId, sessionId) })
       }
       if (action === 'effort' && typeof body.reasoningEffort === 'string') {
@@ -107,7 +108,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       }
       if (action === 'rename') return jsonResponse({ ok: true, session: store.renameSession(botId, sessionId, body.title) })
       if (action === 'restore') return jsonResponse({ ok: true, session: store.restoreSession(botId, sessionId) })
-      throw new CeteError('Invalid session action.', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice("Invalid session action."), 'CETE_INVALID_ARGS')
     }),
     defineRoute(cetePaths.historySearch, { methods: ['GET'], sessionQuery: ['GET'] }, async req => {
       const params = new URL(req.url).searchParams
@@ -118,7 +119,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.messages, { methods: ['GET'], sessionQuery: ['GET'] }, async req => {
       const url = new URL(req.url)
       const botId = url.searchParams.get('botId') || ''
-      if (!botId) throw new CeteError('Query parameter "botId" is required.', 'CETE_INVALID_ARGS')
+      if (!botId) throw new CeteError(notice("Query parameter \"botId\" is required."), 'CETE_INVALID_ARGS')
       const bot = store.requireBot(botId)
       const sessionId = store.resolveSessionId(botId, url.searchParams.get('sessionId') ?? undefined)
       const ref = historyTarget(bot.id, sessionId)
@@ -142,12 +143,12 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.compact, { methods: ['POST'] }, async req => {
       const body = await readJson<CompactPayload>(req, true)
-      if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!body?.botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
       const target = store.requireBot(body.botId)
       const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
       const activeRunId = runtime.getActiveRunIdForTarget(target.id, sessionId, true)
       if (activeRunId) {
-        throw new CeteError(`Cannot compact while a run is active for "${target.name}" (${activeRunId}).`, 'CETE_RUN_ACTIVE')
+        throw new CeteError(notice('Cannot summarize while a run is active for "{name}" ({id}).', { name: target.name, id: activeRunId }), 'CETE_RUN_ACTIVE')
       }
       const release = store.claimSession(historyTarget(target.id, sessionId))
       try {
@@ -159,7 +160,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.messagesClear, { methods: ['POST'] }, async req => {
       const body = await readJson<ConversationPayload>(req, true)
-      if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!body?.botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
       const target = store.requireBot(body.botId)
       const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
       runtime.outbox.assertIdle(target.id, { sessionId })
@@ -170,13 +171,13 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.messagesDelete, { methods: ['POST'] }, async req => {
       const body = await readJson<MessageDeletePayload>(req, true)
       if (!body?.botId || !body?.messageId) {
-        throw new CeteError('Missing botId or messageId.', 'CETE_INVALID_ARGS')
+        throw new CeteError(notice("Missing botId or messageId."), 'CETE_INVALID_ARGS')
       }
       const target = store.requireBot(body.botId)
       const activeRunId = runtime.getActiveRunIdForTarget(target.id)
       if (activeRunId) {
         throw new CeteError(
-          `Cannot delete messages while a run is active for "${target.name}" (${activeRunId}).`,
+          notice('Cannot delete messages while a run is active for "{name}" ({id}).', { name: target.name, id: activeRunId }),
           'CETE_RUN_ACTIVE',
         )
       }

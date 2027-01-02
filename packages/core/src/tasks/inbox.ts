@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { formatNotice } from '@cete/contracts/notice.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { InboxItemKind, InboxItemRecord } from '@cete/contracts/types.ts'
 import { INBOX_PREVIEW, rowToInbox, type InboxRow, type ListInboxFilter, type PushInboxInput } from './records.ts'
@@ -20,13 +21,14 @@ export class TaskInbox {
     const id = `inb-${randomUUID().slice(0, 10)}`
     const recipientId = (input.recipientId || 'user').trim()
     const title = String(input.title || '任务更新').trim().slice(0, 200)
-    const body = String(input.body ?? '')
+    const bodyNotice = typeof input.body === 'object' ? input.body : undefined
+    const body = bodyNotice ? formatNotice(bodyNotice) : String(input.body ?? '')
     db.prepare(`
       INSERT INTO inbox_items (
         id, recipient_id, from_bot_id, from_bot_name,
         conversation_id, session_id, conversation_name, task_id,
-        kind, title, body, read, created_at_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+        kind, title, body, body_notice_json, read, created_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
     `).run(
       id,
       recipientId,
@@ -39,6 +41,7 @@ export class TaskInbox {
       input.kind,
       title,
       body,
+      bodyNotice ? JSON.stringify(bodyNotice) : null,
       now,
     )
     const row = db.prepare('SELECT * FROM inbox_items WHERE id = ?').get(id) as unknown as InboxRow

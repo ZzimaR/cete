@@ -57,9 +57,9 @@ test('permanent errors, spent accounts and cancellation send one request', async
     await assert.rejects(run())
   }
   answer = () => new Response('{"error":{"code":"insufficient_quota"}}', { status: 429 })
-  await assert.rejects(run(), /余额不足/)
+  await assert.rejects(run(), /insufficient balance/)
   answer = () => reply('{"choices":[{"delta":{},"finish_reason":"content_filter"}]}')
-  await assert.rejects(run(), /内容审核/)
+  await assert.rejects(run(), /content filter blocked/)
   assert.equal(calls, 6)
   answer = () => new Response('', { status: 502 })
   const controller = new AbortController()

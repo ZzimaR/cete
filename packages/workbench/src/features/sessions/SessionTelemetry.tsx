@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { summarizeUsage } from '@cete/contracts/sessions/telemetry.ts'
 import { countTokens } from '@cete/contracts/token-count.ts'
 import { t } from '../../i18n/index.ts'
+import { compactNumber, formatNumber, formatTokenCount } from '../../i18n/format.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import type { Conversation } from '../conversation/useRunStream.ts'
 
@@ -11,10 +12,9 @@ type Props = Pick<Conversation, 'messages' | 'earlierUsage' | 'compaction' | 'co
   compacting: boolean
   onUsage: () => void
 }
-const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
-const number = (n: number) => numberFormat.format(n)
-const percentage = (value: number) => value > 0 && value < .001 ? '<0.1%' : number(value * 100) + '%'
-const compact = (value: number) => value >= 1e6 ? number(value / 1e6) + 'M' : value >= 1e3 ? number(value / 1e3) + 'k' : number(value)
+const percentage = (value: number) => value > 0 && value < .001
+  ? '<' + formatNumber(.001, { style: 'percent', maximumFractionDigits: 1 })
+  : formatNumber(value, { style: 'percent', maximumFractionDigits: 1 })
 
 function ContextRing({ fraction }: { fraction?: number }) {
   return <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
@@ -53,7 +53,7 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
   const total = totals.inputReported || totals.outputReported ? totals.input + totals.output : undefined
   const verdict = fraction === undefined ? t("Last model input")
     : fraction >= .8 ? t("Almost full") : fraction >= .5 ? t("Filling up") : t("Plenty of room")
-  const measured = context !== undefined ? (input === undefined ? '≈ ' : '') + (fraction === undefined ? compact(context) : percentage(fraction)) : ''
+  const measured = context !== undefined ? (input === undefined ? '≈ ' : '') + (fraction === undefined ? compactNumber(context) : percentage(fraction)) : ''
   const timer = useRef<number | undefined>(undefined)
   const cancel = () => window.clearTimeout(timer.current)
   useEffect(() => cancel, [])
@@ -106,25 +106,25 @@ export function SessionTelemetry({ messages, earlierUsage, compaction, composerT
             <span>{fraction === undefined ? measured : t("{percent} used", { percent: percentage(fraction) })}</span>
           </header>
           {windowSize && <p>{t("Last measured input · {used} / {window} tokens", {
-            used: (input === undefined ? '≈ ' : '') + number(context), window: number(windowSize),
+            used: (input === undefined ? '≈ ' : '') + formatNumber(context), window: formatNumber(windowSize),
           })}</p>}
           {windowSize && <div className="cete_meter_bar" aria-hidden="true">{(parts.length ? parts : [['', context] as const]).map(([label, value], i) =>
             value > 0 && <i key={label} data-band={i} style={{ width: Math.min(100, 100 * value / windowSize) + '%' }} />)}</div>}
           {(parts.length > 0 || windowSize) && <ul>
-            {parts.map(([label, value], i) => <li key={label}><i data-band={i} />{label}<b>≈ {compact(value)}</b></li>)}
-            {windowSize && <li><i />{t("Free")}<b>{compact(Math.max(0, windowSize - context))}</b></li>}
+            {parts.map(([label, value], i) => <li key={label}><i data-band={i} />{label}<b>≈ {compactNumber(value)}</b></li>)}
+            {windowSize && <li><i />{t("Free")}<b>{compactNumber(Math.max(0, windowSize - context))}</b></li>}
           </ul>}
         </>}
-        {compaction && <p>{t("{count} earlier messages are now a summary.", { count: number(compaction.summarizedCount) })}</p>}
+        {compaction && <p>{t("{count} earlier messages are now a summary.", { count: formatNumber(compaction.summarizedCount) })}</p>}
         {(onCompact || compacting) && <button type="button" className="cete_btn" disabled={compacting} title={t("Turns older messages into a summary. Recent ones stay as they are.")}
           onClick={() => { close(); onCompact?.() }}>{compacting ? t("Summarizing…") : t("Summarize earlier messages")}</button>}
         {total !== undefined && <footer>
-          <span>{totals.unreported ? t("{count} tokens reported", { count: compact(total) }) :
-            t("{count} tokens in this session", { count: compact(total) })}</span>
+          <span>{totals.unreported ? t("{usage} reported", { usage: formatTokenCount(total, true) }) :
+            t("{usage} in this session", { usage: formatTokenCount(total, true) })}</span>
           <button type="button" className="cete_text_action" onClick={() => { close(); onUsage() }}>{t("Usage")}<Icon name="chevronRight" size={12} /></button>
         </footer>}
       </div>}
     </div>
-    {draft > 0 && <span className="cete_meter_draft">{t("Draft ≈ {count} tokens", { count: compact(draft) })}</span>}
+    {draft > 0 && <span className="cete_meter_draft">{t("Draft ≈ {usage}", { usage: formatTokenCount(draft, true) })}</span>}
   </div>
 }

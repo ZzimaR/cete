@@ -117,7 +117,7 @@ export function shellTools({ shell, ripgrep, commands, scope, permits, approve, 
   const approved = new Map<string, { request: string; view?: Awaited<ReturnType<typeof inspect>> }>()
   const folder = (args: Record<string, unknown>, write = true) => {
     const { path } = scope.resolveFile(args.workdir ?? '.', write)
-    if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) throw Error('工作目录不存在。')
+    if (!lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) throw Error('The working folder does not exist.')
     return path
   }
   const request = (args: Record<string, unknown>) => JSON.stringify([folder(args, false), args.command])
@@ -133,7 +133,7 @@ export function shellTools({ shell, ripgrep, commands, scope, permits, approve, 
     const command = String(args.command)
     const consent = approved.get(exec.callId)
     approved.delete(exec.callId)
-    if (consent?.request !== request(args)) throw Error('命令在批准后发生了变化。')
+    if (consent?.request !== request(args)) throw Error('The command changed after approval.')
     if (consent.view) {
       const { text, exitCode } = await consent.view()
       return { value: { kind: 'foreground', cwd: folder(args, false), exitCode },
@@ -194,7 +194,7 @@ export function shellTools({ shell, ripgrep, commands, scope, permits, approve, 
   run.output = { render: (_args, result) => [{ text: (result as { text: string }).text }] }
   run.authorize = async (args, exec: Execution) => {
     const command = String(args.command)
-    if (!command.trim()) throw Error('命令不能为空。')
+    if (!command.trim()) throw Error('The command cannot be empty.')
     const wanted = request(args)
     const view = await inspect(command, shell.name, { scope, permits, cwd: folder(args, false), signal: exec.signal, ripgrep })
     if (view) {
@@ -207,13 +207,13 @@ export function shellTools({ shell, ripgrep, commands, scope, permits, approve, 
     if (!await approve({
       hostSessionId: exec.agent.id, callId: exec.callId, tool: shell.name, kind: 'tool', path: cwd, detail,
       truncated: detail !== command, canRemember: kind !== undefined, rememberFor: kind,
-    }, exec.signal)) throw Error('用户未批准运行这条命令。')
+    }, exec.signal)) throw Error('The user did not approve running this command.')
     approved.set(exec.callId, { request: wanted })
   }
 
   return [run, tool('command_output', 'Read what a command of this conversation has printed so far, or stop it. You are told when a command ends, so do not call this in a loop.', ['id'], async args => {
     const found = commands.find(args.id, work.owner)
-    if (!found) throw Error('没有找到这条命令。它可能已经结束很久，或属于别的会话。')
+    if (!found) throw Error('This command was not found. It may have ended earlier or belong to another session.')
     if (args.stop === true) await found.stop()
     if (args.offset === undefined) return commandReport(found)
     const text = redactSecrets(found.text)

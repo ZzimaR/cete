@@ -1,3 +1,4 @@
+import { retainError } from '../api/http.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CeteStatusSnapshot, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../api/index.ts'
@@ -8,7 +9,7 @@ export function useWorkbenchCatalog() {
   const [skills, setSkills] = useState<SkillRecord[]>([])
   const [loaded, setLoaded] = useState(false)
   const [selectedId, setSelectedId] = useState('')
-  const [globalError, setGlobalError] = useState('')
+  const [globalError, setGlobalError] = useState<Error | string>('')
   const statusRefreshSeq = useRef(0)
   const refreshAllSeq = useRef(0)
 
@@ -24,7 +25,7 @@ export function useWorkbenchCatalog() {
       // The agents must stay reachable when only the overview fails.
       const [snapshot, list, skillList] = await Promise.all([
         ceteApi.getStatus().catch((err: unknown) => {
-          if (seq === refreshAllSeq.current) setGlobalError(err instanceof Error ? err.message : String(err))
+          if (seq === refreshAllSeq.current) setGlobalError(retainError(err))
           return null
         }),
         ceteApi.listBots(),
@@ -47,7 +48,7 @@ export function useWorkbenchCatalog() {
       })
     } catch (err) {
       if (seq !== refreshAllSeq.current) return
-      setGlobalError(err instanceof Error ? err.message : String(err))
+      setGlobalError(retainError(err))
     } finally {
       if (seq === refreshAllSeq.current) setLoaded(true)
     }

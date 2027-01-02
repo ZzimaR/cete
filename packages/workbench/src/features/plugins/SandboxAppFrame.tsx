@@ -63,7 +63,7 @@ export function SandboxAppFrame({
 
   const loadHtml = useCallback(async () => {
     if (!window.ceteDesktop?.extensions) {
-      setError(t("Sandboxed plugin apps are unavailable in this environment."))
+      setError("Sandboxed plugin apps are unavailable in this environment.")
       setLoading(false)
       return
     }
@@ -72,13 +72,13 @@ export function SandboxAppFrame({
     try {
       const res = await window.ceteDesktop.extensions({ action: 'read-app', serverId, uri })
       if (res.error || !res.appContent?.html) {
-        setError(res.error ? t(res.error) : t("Could not load the plugin app view."))
+        setError(res.error || "Could not load the plugin app view.")
         setRawHtml('')
       } else {
         setRawHtml(res.appContent.html)
       }
     } catch {
-      setError(t("Could not load the plugin app view."))
+      setError("Could not load the plugin app view.")
       setRawHtml('')
     } finally {
       setLoading(false)
@@ -240,7 +240,7 @@ export function SandboxAppFrame({
     </Notice>}
     {!collapsed && <div className="cete_sandbox_body">
       {loading && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("Loading plugin app…")}</div>}
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Notice tone="error">{t(error)}</Notice>}
       {!loading && !error && srcDoc && <iframe
         ref={iframeRef}
         className="cete_sandbox_frame"

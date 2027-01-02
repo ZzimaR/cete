@@ -114,7 +114,7 @@ export async function* acpModelStream(
   },
 ): AsyncGenerator<Chunk> {
   const launch = await harness.resolve()
-  if (!launch) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
+  if (!launch) throw Error('This plugin model engine is disabled or unavailable. Check Plugins settings.')
   const client = AcpClient.spawn(launch.command, launch.args, {
     cwd: launch.cwd ?? tmpdir(),
     env: launch.env,
@@ -165,7 +165,7 @@ export async function* acpModelStream(
       push({ type: 'finish', reason: { kind: result.stopReason === 'max_tokens' ? 'max-tokens' : 'stop' } })
       finishQueue()
     } catch (error) {
-      finishQueue(error instanceof Error ? error : Error('ACP 模型请求失败。'))
+      finishQueue(error instanceof Error ? error : Error('ACP model request failed.'))
     } finally {
       client.close()
     }
@@ -217,7 +217,7 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
   async function run() {
     signal.throwIfAborted()
     const launch = await harness.resolve()
-    if (!launch) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
+    if (!launch) throw Error('This plugin model engine is disabled or unavailable. Check Plugins settings.')
     const client = AcpClient.spawn(launch.command, launch.args, {
       cwd,
       env: launch.env,
@@ -310,7 +310,7 @@ export function createAcpTurnRunner(options: AcpTurnOptions) {
         if (text) content.push({ type: 'text', text })
         emit('assistant/message', { message: { role: 'assistant', content }, usage })
         signal.throwIfAborted()
-        if (!text && !pending.length) throw Error('模型没有返回文本。')
+        if (!text && !pending.length) throw Error('Empty response from the model.')
       }
       finished = true
     } finally {

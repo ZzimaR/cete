@@ -1,6 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { audienceText } from './MemoryStart.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayError, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useState } from 'react'
 import type { MemoryScope, MemoryType, PublicBotRecord } from '@cete/contracts/types.ts'
 import { canBelongToProject } from '@cete/contracts/projects.ts'
@@ -84,10 +84,10 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sessionS
         pinned,
         ...(!sharing && { sourceMessageId, sourceSessionId, sourceConversationId: conversation.id }),
       })
-      onSaved(target ? displayBotName(target.id, target.name) : t("Global preferences"))
+      onSaved(target ? displayRosterName(target) : t("Global preferences"))
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -108,7 +108,7 @@ export function SaveMemoryModal({ initialContent, conversation, folder, sessionS
                 options={[
                   ...bots.map(b => ({
                     value: b.id,
-                    label: b.kind === 'room' ? t("Room · {name}", { name: b.name }) : t("Agent · {name}", { name: displayBotName(b.id, b.name) }),
+                    label: b.kind === 'room' ? t("Room · {name}", { name: displayRosterName(b) }) : t("Agent · {name}", { name: displayRosterName(b) }),
                     leading: avatarFor(b, 20),
                   })),
                   { value: '', label: t("Global preferences (all agents)") },

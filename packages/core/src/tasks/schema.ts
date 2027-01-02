@@ -70,6 +70,7 @@ export function installTaskSchema(db: DatabaseSync) {
       kind TEXT NOT NULL,
       title TEXT NOT NULL,
       body TEXT NOT NULL,
+      body_notice_json TEXT,
       read INTEGER NOT NULL DEFAULT 0,
       created_at_ms INTEGER NOT NULL
     );
@@ -83,8 +84,12 @@ export function installTaskSchema(db: DatabaseSync) {
     const cols = new Set(
       (db.prepare('PRAGMA table_info(collab_tasks)').all() as Array<{ name: string }>).map(c => c.name),
     )
-    if (!db.prepare('PRAGMA table_info(inbox_items)').all().some(col => col.name === 'session_id')) {
+    const inboxCols = new Set(db.prepare('PRAGMA table_info(inbox_items)').all().map(col => col.name))
+    if (!inboxCols.has('session_id')) {
       db.exec('ALTER TABLE inbox_items ADD COLUMN session_id TEXT')
+    }
+    if (!inboxCols.has('body_notice_json')) {
+      db.exec('ALTER TABLE inbox_items ADD COLUMN body_notice_json TEXT')
     }
     const migrations: Array<[string, string]> = [
       ['task_kind', "ALTER TABLE collab_tasks ADD COLUMN task_kind TEXT NOT NULL DEFAULT 'work'"],

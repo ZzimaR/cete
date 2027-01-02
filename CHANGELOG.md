@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- Cete 改用 Apache 2.0 许可证，可在「设置 → 关于 → 开源许可」查看全文和版权声明。
+
+- 切换界面语言会同步更新托盘、菜单和主要页面。用量、文件大小和时间显示跟随界面语言。新的定时任务结果、验收说明和引用预览在展示时本地化，保留原始对话及用户填写的内容。
+
 - 群聊按开始发言的位置显示负责人的回复，成员提前交稿也不会把它挤到后面。交回负责人的中间结果默认收起，可逐条查看。负责人直接向你汇总，长报告可点开侧栏、在聊天中展开或复制全文。
 
 - 通过任务面板或 `@成员 /status`、`/pause`、`/resume`、`/cancel`、`/steer` 操作群聊任务。普通聊天不再按控制短语执行。进度查询只显示本会话的公开任务。独立验收期间切换项目目录会暂停交付。
@@ -180,6 +184,10 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Cete now uses the Apache License, Version 2.0. The full license and copyright notice are available under **Settings → About → Open source licenses**.
+
+- Switching languages updates the tray, menus and workbench. Usage, file sizes and times follow the interface language. New schedule results, review messages and quote labels are localized when displayed, preserving original conversations and user-entered text.
 
 - Room replies keep their place when teammates finish before the speaker. Submissions to the lead start folded and open individually. The lead addresses you directly. Open a long report in the side panel, expand it in chat or copy the full text.
 
@@ -549,7 +557,7 @@ This release is for the **DSH plugin**. The standalone Cete app is planned for W
 #### 兼容性、升级与限制
 
 - 支持 DSH Web 和 Desktop，兼容范围为 `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`。源码构建需要 Node.js 22+ 和 pnpm。
-- 从 v0.1.5 升级时，先让正在写文件的任务结束，再在 DSH 插件页更新 Cete 并按提示重启。无需手动迁移数据。源码用户可按[本地安装说明](docs/guide.md#安装)构建并安装。
+- 从 v0.1.5 升级时，先让正在写文件的任务结束，再在 DSH 插件页更新 Cete 并按提示重启。无需手动迁移数据。源码用户可按[当时的本地安装说明](https://github.com/ZzimaR/cete/blob/v0.2.0/docs/guide.md#安装)构建并安装。
 - 复核与返工会增加模型用量。检查范围以方案为准，模型可能误判。Chat 和自定义模型只能复核收到的内容。工作区文件不会随回复归档，暂停或返工也不会撤销已发生的写入。
 
 ### English
@@ -575,5 +583,5 @@ You can now assign work and review to two different members in a channel. After 
 #### Compatibility, upgrade and limits
 
 - Supports DSH Web and Desktop with `>=0.2.2-rc.5 <0.3.0 || >=0.3.0-rc.2 <0.4.0`. Source builds require Node.js 22+ and pnpm.
-- To upgrade from v0.1.5, let active file writes finish, update Cete in DSH Plugins and restart if prompted. No manual data migration is required. For source builds, follow the [local installation instructions](docs/guide.en.md#install).
+- To upgrade from v0.1.5, let active file writes finish, update Cete in DSH Plugins and restart if prompted. No manual data migration is required. For source builds, follow the [installation instructions for that release](https://github.com/ZzimaR/cete/blob/v0.2.0/docs/guide.en.md#install).
 - Reviews and revisions require additional model calls. Coverage is limited to the review plan and models can make mistakes. Chat and custom models can only review supplied content. The reply archive excludes workspace files. Pausing or requesting revisions does not undo writes.

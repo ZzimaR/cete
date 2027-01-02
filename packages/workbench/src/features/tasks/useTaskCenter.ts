@@ -1,3 +1,4 @@
+import { displayError } from '../../i18n/index.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, InboxItemRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -58,7 +59,7 @@ export function useTaskCenter(statusFilter: TaskFilter) {
       setActiveCount(taskRes.activeCount)
       setSyncError('')
     } catch (err) {
-      if (request === generation.current) setSyncError(err instanceof Error ? err.message : String(err))
+      if (request === generation.current) setSyncError(displayError(err))
     } finally {
       if (request === generation.current) setLoading(false)
     }
@@ -99,7 +100,7 @@ export function useTaskCenter(statusFilter: TaskFilter) {
       await action()
       await loadAll(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setBusy(false)
     }

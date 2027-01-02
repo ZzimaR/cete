@@ -10,7 +10,7 @@ function toolArguments(raw: string, schema: LocalTool['parameters']): Record<str
     validateToolArguments(schema, args)
     return args
   } catch {
-    throw Error('无效的工具参数。')
+    throw Error("The tool's arguments are invalid.")
   }
 }
 
@@ -28,7 +28,7 @@ export async function executeTool(
   const deadline = tool.timeoutMs === undefined ? undefined : new AbortController()
   const signal = deadline ? AbortSignal.any([parent, deadline.signal]) : parent
   const timer = deadline && setTimeout(() => {
-    deadline.abort(new DOMException('工具执行超时。', 'TimeoutError'))
+    deadline.abort(new DOMException('Tool execution timed out.', 'TimeoutError'))
   }, tool.timeoutMs)
   const exec = Object.freeze({
     name: call.name, callId: call.id, arguments: args, signal, agent: Object.freeze({ id: sessionId }),

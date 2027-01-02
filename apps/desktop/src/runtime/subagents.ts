@@ -104,23 +104,23 @@ export function subagentTool({ limit = () => DEFAULT_SUBAGENTS, changes, open, h
     'This returns at once. The report arrives as a message, so go on with other work, or end your reply to wait for it. Check a report before you rely on it, and tell the user the result, because they do not see the report.',
   ].join(' '), ['description', 'prompt'], async (args, exec) => {
     const text = String(args.prompt).trim()
-    if (!text) throw Error('请写明子任务的内容。')
+    if (!text) throw Error('Describe what the subtask should do.')
     if (args.id !== undefined) {
       const child = children.get(String(args.id))
-      if (!child) throw Error('没有找到这个子任务。它只在派出它的这次回复里有效。')
+      if (!child) throw Error('This subtask was not found. It is only valid during the reply that started it.')
       if (child.pending) {
         child.pending.push(text)
         return `Updated queued task ${String(args.id)}.`
       }
       if (child.active) {
         if (child.active.steer(words(text))) return `Sent to ${String(args.id)}, which is still working.`
-        throw Error('这个子任务正在收尾，请等它的结果再继续。')
+        throw Error('This subtask is wrapping up. Wait for its result before continuing.')
       }
       launch(String(args.id), child, exec.callId, text)
       return `${String(args.id)} continues with your message. Its report arrives when it is done.`
     }
     const kind = args.kind ?? 'general'
-    if (kind !== 'explore' && kind !== 'general') throw Error('子任务类型只能是 explore 或 general。')
+    if (kind !== 'explore' && kind !== 'general') throw Error('Subtask type must be explore or general.')
     const id = 'sub-' + randomUUID().slice(0, 6)
     const child: Child = { kind, description: String(args.description).trim().slice(0, 120), history: [] }
     children.set(id, child)

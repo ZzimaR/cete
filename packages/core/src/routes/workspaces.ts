@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import type { StorageCleanupPayload, WorkspaceChangePayload } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { CeteRuntime } from '../engine.ts'
@@ -20,9 +21,9 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const id = params.get('change') ?? ''
       if (!write) return jsonResponse(inspectChange(store, target, sid, message, id))
       const body = await readJson<WorkspaceChangePayload>(req)
-      if (body?.confirm !== id || !['undo', 'redo'].includes(body.action)) throw new CeteError('Confirm a file version.', 'CETE_INVALID_ARGS')
+      if (body?.confirm !== id || !['undo', 'redo'].includes(body.action)) throw new CeteError(notice("Confirm a file version."), 'CETE_INVALID_ARGS')
       runtime.outbox.assertIdle(target, { sessionId: sid })
-      if (runtime.tasks.countActiveTasks(target, sid)) throw new CeteError('请等待任务结束后再操作。', 'CETE_RUN_ACTIVE')
+      if (runtime.tasks.countActiveTasks(target, sid)) throw new CeteError(notice("Wait for the task to finish first."), 'CETE_RUN_ACTIVE')
       const release = store.claimSession(historyTarget(target, sid))
       try { return jsonResponse(inspectChange(store, target, sid, message, id, body.action)) }
       finally { release() }
@@ -39,13 +40,13 @@ export function workspacesRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.workspaceFiles, { methods: ['GET'], sessionQuery: ['GET'] }, async req => {
       const url = new URL(req.url, 'http://localhost')
       const botId = url.searchParams.get('botId')?.trim()
-      if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
       return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined, url.searchParams.get('subpath') ?? undefined, url.searchParams.get('root') ?? undefined) })
     }),
     defineRoute(cetePaths.storageCleanup, { methods: ['GET', 'POST'] }, async req => {
       if (req.method === 'GET') return jsonResponse({ ok: true, workspaces: store.measureWorkspaces() })
       if (runtime.getActiveRunsCount() > 0) {
-        throw new CeteError('Cannot clean up storage while a conversation run is active.', 'CETE_RUN_ACTIVE')
+        throw new CeteError(notice("Cannot clean up storage while a conversation run is active."), 'CETE_RUN_ACTIVE')
       }
       const body = await readJson<StorageCleanupPayload>(req)
       runtime.outbox.assertIdle()

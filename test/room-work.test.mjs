@@ -213,7 +213,9 @@ test('Room outbox preserves manual items through planning, invalid vote, rework 
   })
   writeFileSync(join(store.ensureManagedWorkspaceDir('room', room.id), 'source.txt'), 'base')
   const item = { id: 'items', dispatchMode: 'review', text: '@Analyst @Editor compare\n验收项：rows\nReview item: dates', attachmentIds: [], fileNames: [] }
-  assert.throws(() => runtime.outbox.submit(room.id, { ...item, id: 'bad', text: item.text + '\n验收项：rows' }), /验收项/)
+  assert.throws(() => runtime.outbox.submit(room.id, { ...item, id: 'bad', text: item.text + '\n验收项：rows' }), {
+    code: 'CETE_INVALID_ARGS', message: /^Review items must be unique/,
+  })
   runtime.outbox.submit(room.id, item)
   await until(() => runtime.tasks.listTasks()[0]?.status === 'completed')
   const task = runtime.tasks.listTasks()[0]

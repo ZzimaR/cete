@@ -2,6 +2,7 @@ import type {
   CollabTaskRecord, CollabTaskStatus, CollabTaskTerminationReason, InboxItemKind, InboxItemRecord, MessageRecord,
 } from '@cete/contracts/types.ts'
 import type { RecallEvidence } from '../memory/learning/evidence.ts'
+import type { Notice } from '@cete/contracts/notice.ts'
 
 // Only list projections and read windows are bounded. SQLite holds the original text.
 export const PREVIEW = 800
@@ -68,7 +69,7 @@ export interface PushInboxInput {
   taskId?: string
   kind: InboxItemKind
   title: string
-  body: string
+  body: string | Notice
 }
 
 export interface ListInboxFilter {
@@ -141,6 +142,7 @@ export interface InboxRow {
   kind: string
   title: string
   body: string
+  body_notice_json: string | null
   read: number
   created_at_ms: number
 }
@@ -163,6 +165,7 @@ export const TASK_PREVIEW = taskPreview(PREVIEW)
 
 export const INBOX_PREVIEW = `id, recipient_id, from_bot_id, from_bot_name, conversation_id, session_id, conversation_name, task_id, kind,
   title, read, created_at_ms,
+  CASE WHEN length(body) <= ${PREVIEW} THEN body_notice_json END AS body_notice_json,
   substr(body, 1, ${PREVIEW}) AS body, substr(body, ${PREVIEW + 1}, 1) != '' AS body_more`
 
 export function parseStringArray(raw: string | null | undefined): string[] | undefined {
@@ -243,6 +246,7 @@ export function rowToInbox(row: InboxRow): InboxItemRecord {
     kind: row.kind as InboxItemKind,
     title: row.title,
     body: row.body,
+    ...(row.body_notice_json ? { bodyNotice: JSON.parse(row.body_notice_json) } : {}),
     read: row.read === 1,
     createdAtMs: row.created_at_ms,
   }

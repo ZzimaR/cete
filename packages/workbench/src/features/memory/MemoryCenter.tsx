@@ -122,7 +122,7 @@ export function MemoryCenter({ closeGuard, onOpenConversation, onOpenSource, con
           : res.memories)
         setCounts({ ...res.counts, expired: res.counts.expired ?? 0 })
       } catch (err) {
-        if (current) setError(err instanceof Error ? err.message : String(err))
+        if (current) setError(displayError(err))
       } finally {
         if (current) setHasLoaded(true)
       }

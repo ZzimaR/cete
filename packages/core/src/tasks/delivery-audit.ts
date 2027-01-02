@@ -2,41 +2,61 @@ import { createHash } from 'node:crypto'
 import { constants, realpathSync } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative } from 'node:path'
+import { notice, type Notice } from '@cete/contracts/notice.ts'
 import type { CollabTaskRecord, DeliveryChecks, TaskAcceptance } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import { roomCriteria } from './acceptance.ts'
+import { validateRoomCriteria } from './acceptance.ts'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 
 // Parse only the user's message. Attachment text and model submissions cannot add checks.
 export function parseChecks(text: string): DeliveryChecks | undefined {
-  const files = new Set<string>()
+  const files: string[] = []
   let command: string | undefined
   let projectCommand: string | undefined
   for (const line of text.split(/\r?\n/)) {
     const match = /^(交付文件|验收命令|工程验收|Deliverable file|Check command|Project check)\s*[:：]\s*(.*)$/i.exec(line.trim())
     if (!match) continue
-    const value = match[2]!.trim()
-    if (!value || value.length > 256 || containsSecretPattern(value)) {
-      throw new CeteError('验收项不能为空、含密钥或超过 256 个字符。', 'CETE_INVALID_ARGS')
-    }
+    const value = match[2]!
     if (/工程|project/i.test(match[1]!)) {
-      if (projectCommand) throw new CeteError('每次交付只能指定一条工程验收命令。', 'CETE_INVALID_ARGS')
+      if (projectCommand !== undefined) throw new CeteError(notice('Specify only one regression check per delivery.'), 'CETE_INVALID_ARGS')
       projectCommand = value
     } else if (/命令|command/i.test(match[1]!)) {
-      if (command) throw new CeteError('每次交付只能指定一条验收命令。', 'CETE_INVALID_ARGS')
+      if (command !== undefined) throw new CeteError(notice('Specify only one local check per delivery.'), 'CETE_INVALID_ARGS')
       command = value
     } else {
-      const parts = value.split(/[\\/]/)
-      if (isAbsolute(value) || parts.some(p => !p || p === '.' || p === '..' || /[:\x00-\x1f]|[. ]$/.test(p)
-        || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(p))) {
-        throw new CeteError('请使用群聊主工作区内的相对文件路径。', 'CETE_INVALID_ARGS')
-      }
-      files.add(parts.join('/'))
-      if (files.size > 64) throw new CeteError('最多核对 64 个交付文件。', 'CETE_INVALID_ARGS')
+      files.push(value)
     }
   }
-  if (projectCommand && !files.size) throw new CeteError('工程验收需要指定交付文件，才能核对测试版本。', 'CETE_INVALID_ARGS')
-  return files.size || command ? { files: [...files], command, projectCommand } : undefined
+  return deliveryChecks(files, command, projectCommand)
+}
+
+function checkValue(raw: string): string {
+  const value = raw.trim()
+  if (!value || value.length > 256 || containsSecretPattern(value)) {
+    throw new CeteError(notice('Checks must be nonempty, free of secrets and at most 256 characters.'), 'CETE_INVALID_ARGS')
+  }
+  return value
+}
+
+function fileCheck(raw: string): string {
+  const value = checkValue(raw)
+  const parts = value.split(/[\\/]/)
+  if (isAbsolute(value) || parts.some(p => !p || p === '.' || p === '..' || /[:\x00-\x1f]|[. ]$/.test(p)
+    || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(p))) {
+    throw new CeteError(notice("Use a path relative to the group's main workspace."), 'CETE_INVALID_ARGS')
+  }
+  return parts.join('/')
+}
+
+function deliveryChecks(paths: string[], local?: string, regression?: string): DeliveryChecks | undefined {
+  const files = [...new Set(paths.map(fileCheck))]
+  const command = local === undefined ? undefined : checkValue(local)
+  const projectCommand = regression === undefined ? undefined : checkValue(regression)
+  if (files.length > 64) throw new CeteError(notice('You can check up to 64 deliverable files.'), 'CETE_INVALID_ARGS')
+  if (projectCommand && !files.length) {
+    throw new CeteError(notice('List the deliverable files so the regression check can verify the submitted version.'), 'CETE_INVALID_ARGS')
+  }
+  return files.length || command ? { files, command, projectCommand } : undefined
 }
 
 export const reviewPlanPrompt = [
@@ -59,9 +79,7 @@ export function parseReviewPlan(reply: string, fixed = false): Pick<TaskAcceptan
       if (!Array.isArray(criteria) || !criteria.length ||
           criteria.some(item => typeof item !== 'string' || /[\r\n\u2028\u2029]/.test(item))) return
       // Use the room's checklist limits. Never truncate a proposed requirement.
-      const parsed = roomCriteria(criteria.map(item => '验收项：' + item).join('\n'))
-      if (parsed.length !== criteria.length) return
-      items = { itemized: true, criteria: parsed }
+      items = { itemized: true, criteria: validateRoomCriteria(criteria) }
     }
     if (scope === 'content') return !files?.length && !command && !projectCommand ? { plan, ...items } : undefined
     if (scope !== 'project' && scope !== 'limited') return
@@ -69,13 +87,10 @@ export function parseReviewPlan(reply: string, fixed = false): Pick<TaskAcceptan
       files.some(file => typeof file !== 'string' || /[\r\n]/.test(file))) return
     if (scope === 'project' && !projectCommand) return
     if (scope === 'limited' && (projectCommand || command)) return
-    const lines = files.map(file => '交付文件：' + file)
-    for (const [label, value] of [['验收命令', command], ['工程验收', projectCommand]]) {
-      if (value == null) continue
-      if (typeof value !== 'string' || !/^[\w./-][\w ./:@=,+-]*$/.test(value)) return
-      lines.push(label + '：' + value)
+    for (const value of [command, projectCommand]) {
+      if (value != null && (typeof value !== 'string' || !/^[\w./-][\w ./:@=,+-]*$/.test(value))) return
     }
-    return { plan, checks: parseChecks(lines.join('\n')), ...items }
+    return { plan, checks: deliveryChecks(files, command ?? undefined, projectCommand ?? undefined), ...items }
   } catch { return undefined }
 }
 
@@ -97,7 +112,7 @@ export async function reviewedFilesMatch(root: string, stages: CollabTaskRecord[
     for (const file of review.checks.files) {
       if (latest.has(file)) continue
       try {
-        if (parseChecks('Deliverable file: ' + file)?.files[0] !== file ||
+        if (fileCheck(file) !== file ||
           !last.proofs.includes(await fingerprint(root, file, budget, signal))) return false
       } catch {
         signal.throwIfAborted()
@@ -150,7 +165,9 @@ export function requireCommandSupport(checks: DeliveryChecks | undefined, native
   }
 }
 
-type Attempt = { blocked?: string; exitCode?: number; snapshot?: string; diagnostic?: string }
+type Attempt = { blocked?: Notice; exitCode?: number; snapshot?: string; diagnostic?: string }
+
+const noCheckResult = notice('No result was recorded for the check in the main workspace. Make sure it is safe to rerun before resuming.')
 
 export class DeliveryAudit {
   readonly root: string
@@ -177,7 +194,7 @@ export class DeliveryAudit {
     const previous = this.attempts.get(command)
     if (command === this.checks.projectCommand && previous && previous.exitCode !== 0) return
     // Replacing the entry detaches a superseded run that ends later.
-    const attempt: Attempt = { blocked: '未取得主工作区内验收命令的执行结果。请确认命令可以安全重跑后恢复。' }
+    const attempt: Attempt = { blocked: noCheckResult }
     this.attempts.delete(command)
     this.attempts.set(command, attempt)
     const snapshot = await this.snapshot()
@@ -195,14 +212,14 @@ export class DeliveryAudit {
       } catch { return } // A missing working directory cannot certify a command.
       if (output?.isError || value.stopped) return
       if (value.kind === 'background') {
-        attempt.blocked = '验收命令已转到后台，未能核实原任务的退出码。请先核对后台结果，避免重复运行。'
+        attempt.blocked = notice('The check moved to the background, so its exit code could not be verified. Check the background result before rerunning it.')
         return
       }
       if (value.kind !== 'foreground' || input.run_in_background || !Number.isInteger(value.exitCode)) return
       // Output may explain a failed run, but it can never certify success.
       if (value.exitCode && [value.stdout, value.stderr].some(stream =>
         typeof stream?.text === 'string' && /\bspawn(?:Sync)?(?: [^\r\n]{1,256})? (?:EPERM|EACCES)\b/.test(stream.text))) {
-        attempt.blocked = '验收命令无法启动子进程。请检查执行权限后恢复，或用兼容当前环境的命令重新派发。'
+        attempt.blocked = notice('The check could not start a process. Check execution permissions before resuming, or delegate again with a command that works here.')
         return
       }
       if (value.exitCode) {
@@ -227,11 +244,11 @@ export class DeliveryAudit {
       try { proofs.push(await fingerprint(this.root, file, budget, this.signal)) }
       catch (error) {
         this.signal?.throwIfAborted()
-        if (error instanceof SizeLimit) return { proofs, reason: '交付文件合计超过 64 MiB，请分批核对。' }
+        if (error instanceof SizeLimit) return { proofs, reason: notice('Deliverables exceed 64 MiB in total. Check them in smaller batches.') }
         const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
         return { proofs, reason: missing
-          ? '未找到 ' + file + '，请在群聊主工作区生成后再提交。'
-          : '无法核对 ' + file + '，请确认文件可读、非空且无链接。' }
+          ? notice("Could not find {file}. Create it in the group's main workspace before submitting again.", { file })
+          : notice('Could not verify {file}. Make sure it is readable, nonempty and a regular file.', { file }) }
       }
     }
     return { proofs }
@@ -254,15 +271,14 @@ export class DeliveryAudit {
     // Record invocation order, even if parallel jobs settle in reverse.
     for (const command of new Set([...this.attempts.keys(), ...this.commands])) {
       const attempt = this.attempts.get(command)
-      const label = command === this.checks.projectCommand ? '工程验收' : '验收命令'
-      if (attempt?.exitCode == null) return { proofs, blocked: true, reason: '未取得主工作区内' + label + '的执行结果。请确认命令可以安全重跑后恢复。' }
+      if (attempt?.exitCode == null) return { proofs, blocked: true, reason: noCheckResult }
       proofs.push(command + ' · exit ' + attempt.exitCode)
       if (attempt.exitCode !== 0) {
-        if (attempt.snapshot !== snapshot) return { proofs, blocked: true, reason: '测试失败后交付文件发生变化，请核对当前版本再恢复。' }
-        return { proofs, reason: label + '退出码为 ' + attempt.exitCode + '。', failedCheck: true,
+        if (attempt.snapshot !== snapshot) return { proofs, blocked: true, reason: notice('Files changed after the check failed. Verify the current version before resuming.') }
+        return { proofs, reason: notice('Check failed with exit code {code}.', { code: attempt.exitCode }), failedCheck: true,
           diagnostic: attempt.diagnostic }
       }
-      if (attempt.snapshot !== snapshot) return { proofs, reason: '命令通过后交付文件发生变化，请对当前版本重新验收。' }
+      if (attempt.snapshot !== snapshot) return { proofs, reason: notice('Files changed after the check passed. Check the current version again.') }
     }
     return { proofs }
   }

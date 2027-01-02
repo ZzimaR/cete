@@ -1,7 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
 import { TaskText } from './TaskText.tsx'
-import { displayBotDescription, displayRosterName, displayTaskObjective, t } from '../../i18n/index.ts'
+import { displayError, displayBotDescription, displayRosterName, displayTaskObjective, t } from '../../i18n/index.ts'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { ApprovalDecision, CollabTaskRecord, FailedConversation, InboxItemRecord, PendingApproval, PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -115,7 +115,7 @@ export function TasksInboxPanel({
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error))
+      setError(displayError(error))
     }
   }
 
@@ -139,7 +139,7 @@ export function TasksInboxPanel({
       if (statusFilter === 'all') await loadAll(true)
       else setStatusFilter('all')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setCreating(false)
     }
@@ -316,7 +316,7 @@ export function TasksInboxPanel({
                       <div className="cete_task_obj">{task.inspectOnly && <strong>{t("Read-only review")} · </strong>}<MentionText text={displayTaskObjective(task)} />{task.objectiveMore && task.kind !== 'decision' && '…'}</div>
                       {task.status === 'paused' && task.pauseReason && task.needsDecision !== 'retry' && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
-                          ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")
+                          ? reviewSummary(task.acceptance?.reviews?.at(-1)) || t("Check the verification feedback in Inbox and fix the issues before resuming.")
                           : task.pauseReason === 'file_conflict'
                           ? t("Check the latest file version and preserve others’ changes before resuming.")
                           : t("Check the workspace and completed actions before resuming to avoid repeating work.")}</span>}

@@ -1,3 +1,4 @@
+import { notice } from '@cete/contracts/notice.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { normalizeAndValidateCwd, type CeteStore } from '@cete/core/host'
 import type { Commands } from './commands.ts'
@@ -20,6 +21,7 @@ export async function inspect(url: URL, store: CeteStore, commands: Commands, pr
     if (sessionWorkspace(store.requireBot(target), store.getSession(target, id)).cwd !== project.cwd) throw Error('Project changed')
     return Response.json(result)
   } catch {
-    return Response.json({ error: '无法比较，请确认工作目录是已有提交的 Git 仓库，且文件未被忽略或保护。' }, { status: 400 })
+    const error = 'Cannot compare. Check that the workspace has a Git commit and the file is neither ignored nor protected.'
+    return Response.json({ error, notice: notice(error) }, { status: 400 })
   }
 }

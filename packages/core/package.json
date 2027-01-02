@@ -1,6 +1,7 @@
 {
   "name": "@cete/core",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./avatars.ts": "./src/avatars.ts",

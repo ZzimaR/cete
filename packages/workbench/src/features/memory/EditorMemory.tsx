@@ -5,7 +5,7 @@ import { LifetimeBadge } from './MemoryLifetime.tsx'
 import { useEffect, useId, useState } from 'react'
 import type { MemoryRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { lessonLabel } from './LessonOrigin.tsx'
 import { TYPE_LABELS } from './labels.ts'
 import { MemorySuggestionList } from './MemorySuggestion.tsx'
@@ -41,7 +41,7 @@ export function EditorMemory({ kind, targetId, bots, enabled, setEnabled, note, 
     ]).then(([pending, active]) => {
       if (current) setRecords([...pending.memories, ...active.memories].filter(m =>
         m.scope === kind && m.scopeId === targetId && (m.expiresAtMs == null || m.expiresAtMs > Date.now())))
-    }).catch(err => { if (current) setError(String(err)) })
+    }).catch(err => { if (current) setError(displayError(err)) })
     return () => { current = false }
   }, [kind, targetId, revision])
 

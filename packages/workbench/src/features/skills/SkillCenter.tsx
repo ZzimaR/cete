@@ -1,6 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { getLocale, localize, t } from '../../i18n/index.ts'
+import { displayError, getLocale, localize, t } from '../../i18n/index.ts'
 import React, { useMemo, useState } from 'react'
 import type { PublicBotRecord, SkillRecord, SkillSource } from '@cete/contracts/types.ts'
 import { SKILL_TEMPLATES, type SkillTemplate } from './templates.ts'
@@ -102,7 +102,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       })
       await onChanged()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -122,7 +122,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       setValidationText('')
       await onChanged()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -137,7 +137,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       await onChanged()
     } catch (err) {
       setRemoveTarget(null)
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -154,7 +154,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       setImportText('')
       await onChanged()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -174,7 +174,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       a.remove()
       URL.revokeObjectURL(url)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     }
   }
 
@@ -185,7 +185,7 @@ export function SkillCenter({ skills, bots, onChanged }: SkillCenterProps) {
       await ceteApi.rollbackSkill(skill.id, targetVersion)
       await onChanged()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }

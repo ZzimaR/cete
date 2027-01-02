@@ -1,5 +1,7 @@
 import type { ToolSchema } from './index.ts'
 
+const TOOL_NOT_ALLOWED = 'This tool is not allowed.'
+
 export interface LocalToolExecution {
   name: string
   callId: string
@@ -53,9 +55,9 @@ export function createToolRegistry(allowed: (name: string, denied: ReadonlySet<s
       tools: visible.map(([, entry]) => entry.tool),
       resolve(name: string) {
         const entry = offered.has(name) ? entries.get(name) : undefined
-        if (!entry) throw Error('未授权的工具。')
+        if (!entry) throw Error(TOOL_NOT_ALLOWED)
         const assertAuthorized = () => {
-          if (!isAllowed(name, entry)) throw Error('未授权的工具。')
+          if (!isAllowed(name, entry)) throw Error(TOOL_NOT_ALLOWED)
         }
         return { tool: entry.tool, assertAuthorized }
       },

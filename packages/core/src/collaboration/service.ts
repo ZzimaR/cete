@@ -235,7 +235,7 @@ export class CollaborationService implements CollaborationTurnTools {
     if (targetBot.id === senderBot.id) {
       throw new CeteError('Cannot hand off to yourself.', 'CETE_INVALID_ARGS')
     }
-    const reason = rawReasonInput.trim() || '请接手继续回复'
+    const reason = rawReasonInput.trim() || 'Please continue the reply.'
     collabContext.handoffTargets = collabContext.handoffTargets ?? []
     if (!collabContext.handoffTargets.some(b => b.id === targetBot.id)) {
       collabContext.handoffTargets.push(targetBot)

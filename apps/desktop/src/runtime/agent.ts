@@ -27,12 +27,12 @@ export function desktopTool(tool: Tool, approve: Approve): Tool | undefined {
   return { ...tool, timeoutMs: undefined,
     async execute(args, exec) {
       if (!['create', 'update'].includes(String(args.action)) || args.cwd !== undefined || args.extraCwds !== undefined ||
-          args.workspaceWriteCwds !== undefined || args.model || args.provider) throw Error('请在角色编辑器中执行此操作。')
+          args.workspaceWriteCwds !== undefined || args.model || args.provider) throw Error('Do this in the agent editor.')
       const detail = redactSecrets(JSON.stringify(args, null, 2))
-      if (detail.length > 2400) throw Error('请在角色编辑器中确认较长的配置。')
+      if (detail.length > 2400) throw Error('Confirm longer settings in the agent editor.')
       if (!await approve({
         hostSessionId: exec.agent.id, callId: exec.callId, tool: 'cete_bot_manage', kind: 'roster', detail,
-      }, exec.signal)) throw Error('用户未批准本次操作。')
+      }, exec.signal)) throw Error('The user did not approve this action.')
       exec.signal.throwIfAborted()
       exec.assertAuthorized?.()
       return tool.execute(args, exec)
@@ -122,7 +122,7 @@ export function localAgents(llm: ModelStream, approve: Approve, limit: () => num
     const authorize: Approve = async (request, signal) => {
       signal.throwIfAborted()
       const requested = grants
-      if (requested?.current && !requested.current()) throw Error('工作区权限已变动，请重新发起操作。')
+      if (requested?.current && !requested.current()) throw Error('The workspace permissions changed. Start the action again.')
       const action = desktopApproval(request.kind === 'web' ? webPolicy() : session.policy, request)
       if (action !== 'ask') return action === 'allow'
       const allowed = await approve(request, signal)

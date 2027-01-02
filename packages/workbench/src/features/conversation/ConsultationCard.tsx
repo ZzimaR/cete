@@ -1,4 +1,4 @@
-import { displayBotName, displayRosterName, t } from '../../i18n/index.ts'
+import { displayError, displayBotName, displayRosterName, t } from '../../i18n/index.ts'
 import { stepActionLabel } from './toolActivity.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -66,7 +66,7 @@ export function ConsultationCard({ task, origin, requester, onSelect }: {
       setEditing(false)
       setNotice(t("Added to this collaboration. It will run after the current turn."))
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+      setNotice(displayError(error))
     } finally {
       setPending(false)
     }

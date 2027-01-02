@@ -5,7 +5,7 @@ import { MenuItem } from '../../components/ui/Menu.tsx'
 import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { sessionTitle, type WorkSession, type WorkSessions } from './useWorkSessions.ts'
 import { manuallyUnread, toggleUnread } from './useReadReceipts.ts'
 import { transcript } from './transcript.ts'
@@ -90,7 +90,7 @@ export function SessionOperation({ sessions, open, error }: {
       if (kind === 'export' && !await exportSession(row, format, reasoning, tools)) return
       close()
     } catch (err) {
-      const text = kind === 'export' ? t("Export failed. Check file permissions and try again.") : String(err)
+      const text = kind === 'export' ? t("Export failed. Check file permissions and try again.") : displayError(err)
       if (immediate) { error(text); close() }
       else setProblem(text)
     } finally { setBusy(false) }

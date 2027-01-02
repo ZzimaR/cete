@@ -1,4 +1,5 @@
 import type { InboxPayload, TaskActionPayload } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { StudioInput } from '@cete/contracts/studios.ts'
@@ -19,7 +20,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       const params = new URL(req.url).searchParams
       const field = params.get('field')
       if (field !== 'body' && field !== 'objective' && field !== 'result') {
-        throw new CeteError('Invalid content field.', 'CETE_INVALID_ARGS')
+        throw new CeteError(notice("Invalid content field."), 'CETE_INVALID_ARGS')
       }
       const scope = field === 'body' ? 'user' : params.get('conversationId') ?? ''
       const download = params.get('download') === '1'
@@ -46,7 +47,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         if (params.get('results') === '1') {
           const room = store.getBot(params.get('conversationId') ?? '')
           if (!room || room.kind !== 'room' || room.id !== params.get('conversationId')) {
-            throw new CeteError('未找到群聊。', 'CETE_NOT_FOUND')
+            throw new CeteError(notice("The group chat was not found."), 'CETE_NOT_FOUND')
           }
           const tasks = runtime.tasks.listTasks({ conversationId: room.id, sessionId, results: true, preview: true,
             beforeResult: params.get('before') ?? undefined, limit: 31 })
@@ -56,13 +57,13 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
           const task = runtime.tasks.getTask(reviewId, true)
           if (!task?.acceptance?.reviewer || task.sessionId !== sessionId || task.status !== 'completed' ||
             task.conversationId !== params.get('conversationId')) {
-            throw new CeteError('未找到验收记录。', 'CETE_NOT_FOUND')
+            throw new CeteError(notice("The review record was not found."), 'CETE_NOT_FOUND')
           }
           const file = params.get('file')
           if (file !== null) {
             const room = store.getBot(task.conversationId)
             const owner = store.getBot(task.ownerId)
-            if (!room || room.kind !== 'room' || !owner) throw new CeteError('未找到工作区。', 'CETE_NOT_FOUND')
+            if (!room || room.kind !== 'room' || !owner) throw new CeteError(notice("The workspace was not found."), 'CETE_NOT_FOUND')
             const { cwd } = resolveWorkingDirectory(store, owner, room, store.getSession(room.id, sessionId))
             const text = await previewDelivery(cwd, task.acceptance, file)
             const response = jsonResponse({ text: text ?? null })
@@ -81,10 +82,10 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         if (version !== null) {
           const task = runtime.tasks.getTask(version, true)
           if (!task || task.sessionId !== sessionId || task.conversationId !== params.get('conversationId') || task.status !== 'completed') {
-            throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
+            throw new CeteError(notice("The accepted version was not found."), 'CETE_NOT_FOUND')
           }
           const artifacts = runtime.tasks.runs.artifacts(task.id)
-          if (!artifacts) throw new CeteError('未找到已验收版本。', 'CETE_NOT_FOUND')
+          if (!artifacts) throw new CeteError(notice("The accepted version was not found."), 'CETE_NOT_FOUND')
           return jsonResponse({ ok: true, taskId: task.id, manifest: task.acceptance?.manifest, artifacts })
         }
         const rawStatus = params.get('status') ?? undefined
@@ -109,7 +110,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (body.sessionId !== undefined && body.action !== 'create') {
         const task = body.taskId && runtime.tasks.getTask(body.taskId, true)
         if (!task || task.sessionId !== store.resolveSessionId(task.conversationId, body.sessionId)) {
-          throw new CeteError('Task not found in session.', 'CETE_NOT_FOUND')
+          throw new CeteError(notice("Task not found in session."), 'CETE_NOT_FOUND')
         }
       }
       if (body.action === 'create') {
@@ -141,7 +142,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       }
       if (body.action === 'retry-review' && body.taskId) {
         if (!Number.isSafeInteger(body.reviewAtMs) || !(body.reviewAtMs! > 0)) {
-          throw new CeteError('任务已变化，请刷新后再操作。', 'CETE_INVALID_ARGS')
+          throw new CeteError(notice("The task has changed. Refresh and try again."), 'CETE_INVALID_ARGS')
         }
         return jsonResponse({ ok: true, task: runtime.setTaskPaused(body.taskId, false, body.reviewAtMs) })
       }
@@ -156,7 +157,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         const deleted = runtime.tasks.deleteTask(body.taskId)
         return jsonResponse({ ok: true, deleted })
       }
-      throw new CeteError('Invalid task action.', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice("Invalid task action."), 'CETE_INVALID_ARGS')
     }),
     defineRoute(cetePaths.inbox, { methods: ['GET', 'POST'] }, async req => {
       if (req.method === 'GET') {
@@ -184,7 +185,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         runtime.tasks.inbox.remove(body.id)
         return jsonResponse({ ok: true, unreadCount: runtime.tasks.inbox.unreadCount('user') })
       }
-      throw new CeteError('Invalid inbox action.', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice("Invalid inbox action."), 'CETE_INVALID_ARGS')
     }),
     defineRoute(cetePaths.studios, { methods: ['GET', 'POST'], sessionQuery: ['GET'] }, async req => {
       if (req.method === 'GET') {
@@ -200,7 +201,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       const body = await readJson<(StudioInput & { action: 'start' }) |
         { action: 'search'; provider: 'deepseek' | 'crossref'; query: string }>(req, true)
       if (body?.action === 'search') return jsonResponse({ sources: await runtime.searchStudio(body.provider, body.query, req.signal) })
-      if (body?.action !== 'start') throw new CeteError('未知的工作室操作。', 'CETE_INVALID_ARGS')
+      if (body?.action !== 'start') throw new CeteError(notice("Unknown studio action."), 'CETE_INVALID_ARGS')
       return jsonResponse({ run: await startStudio(runtime, body, req.signal) })
     }),
     defineRoute(cetePaths.studioRuns, { methods: ['GET', 'POST'], sessionQuery: ['GET'] }, async req => {
@@ -211,7 +212,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         return jsonResponse(id === null ? { runs: runtime.studioRuns.list(scope) } : { run: runtime.studioRuns.get({ ...scope, id }) })
       }
       const body = await readJson<Parameters<typeof runtime.studioRuns.control>[0]>(req, true)
-      if (!body?.action) throw new CeteError('请指定目标操作。', 'CETE_INVALID_ARGS')
+      if (!body?.action) throw new CeteError(notice("Specify a studio action."), 'CETE_INVALID_ARGS')
       return jsonResponse({ run: runtime.studioRuns.control(body) })
     }),
   ]

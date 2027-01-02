@@ -26,6 +26,8 @@ import { connectedPlans } from '@cete/contracts/plan-limits.ts'
 import { Preferences, encryptKey } from './settings.ts'
 import { checkConnection } from '../runtime/providers.ts'
 import type { Command, Failure, Reply, TrayAppearance } from '../transport.ts'
+import { botNameFor, tFor } from '@cete/workbench/i18n'
+import { notice } from '@cete/contracts/notice.ts'
 import { defaultTheme, isThemeName, themes } from '@cete/workbench/themes'
 import { inspectorPath } from '@cete/contracts/desktop.ts'
 import type { DesktopAppearance, SettingsPatch, TerminalOpen, TestConnectionInput, WindowCommand } from '@cete/contracts/desktop.ts'
@@ -96,7 +98,7 @@ const post = (message: Command) => worker?.postMessage(message)
 const configure = () => post({ kind: 'configure', settings: preferences.publicSettings(), keys: preferences.credentials(),
   language: appearance.language })
 /** Native surfaces follow the workbench language. */
-const text = (zh: string, en: string) => appearance.language === 'en' ? en : zh
+const t = (key: string, params?: Record<string, string | number>) => tFor(appearance.language, key, params)
 function notify(title: string, body?: string) {
   if (!Notification.isSupported()) return
   const notification = new Notification({ title, body, icon })
@@ -132,14 +134,17 @@ function closeWindow() {
   window.hide()
   if (mac || memory.value.trayExplained) return
   memory.save({ trayExplained: true })
-  notify(text('Cete 仍在运行', 'Cete is still running'), text('点托盘图标回到窗口，右键可以退出。', 'Click the tray icon to return. Right-click it to quit.'))
+  notify(t("Cete is still running"), t("Click the tray icon to return. Right-click it to quit."))
 }
 
 function fail(id: number) {
   const stream = streams.get(id)
   if (!stream) return
   if (stream.controller) stream.controller.error(new Error('Cete runtime unavailable'))
-  else stream.resolve(Response.json({ error: text('工作进程不可用，请重新打开应用。', 'Cete stopped working. Reopen the app.') }, { status: 503 }))
+  else {
+    const error = 'Cete stopped working. Reopen the app.'
+    stream.resolve(Response.json({ error, notice: notice(error) }, { status: 503 }))
+  }
   streams.delete(id)
 }
 
@@ -158,11 +163,11 @@ const questions = new Questions(question => window!.webContents.send('question:a
   const { response } = await dialog.showMessageBox(window, {
     type: 'question', cancelId: 0, defaultId: 0, noLink: true,
     ...(question.kind === 'quit' ? {
-      message: text('仍有任务正在运行，退出会中断它们。', 'Agents are still working. Quitting will interrupt them.'),
-      buttons: [text('继续运行', 'Keep running'), text('退出 Cete', 'Quit Cete')],
+      message: t("Agents are still working. Quitting will interrupt them."),
+      buttons: [t("Keep running"), t("Quit Cete")],
     } : {
-      message: text('在浏览器中打开这个链接？', 'Open this link in your browser?'), detail: question.url,
-      buttons: [text('取消', 'Cancel'), text('打开', 'Open')],
+      message: t("Open this link in your browser?"), detail: question.url,
+      buttons: [t("Cancel"), t("Open")],
     }),
   })
   return response === 1
@@ -237,7 +242,7 @@ function receive(message: Reply) {
     return
   }
   if (message.kind === 'extensions-invalid') {
-    notify('Cete', text('extensions.json 配置无效，已停用扩展。', 'Invalid extensions.json. Extensions disabled.'))
+    notify('Cete', t("Invalid extensions.json. Extensions disabled."))
     return
   }
   if (message.kind === 'browse-cancel') return reader?.cancel(message.id)
@@ -256,11 +261,11 @@ function receive(message: Reply) {
   if (message.kind === 'ready' || message.kind === 'startup-failure') return
   if (message.kind === 'snapshot-failed') {
     recordFailure(app.getPath('userData'), 'backup')
-    notify('Cete', text('自动备份失败，请检查数据和可用空间。', 'Automatic backup failed. Check data and free space.'))
+    notify('Cete', t("Automatic backup failed. Check data and free space."))
     return
   }
   if (message.kind === 'notify') {
-    if (preferences.publicSettings().notifications && !window?.isFocused()) notify('Cete', text('本轮回复已结束', 'The reply is ready'))
+    if (preferences.publicSettings().notifications && !window?.isFocused()) notify('Cete', t("The reply is ready"))
     return
   }
   if (message.kind === 'attention') {
@@ -271,7 +276,8 @@ function receive(message: Reply) {
     window.once('focus', () => window?.flashFrame(false))
     if (!preferences.publicSettings().notifications) return
     const file = message.path?.split(/[\\/]/).pop()
-    notify(text(`${message.name} 在等你批准`, `${message.name} needs your approval`), file)
+    const { botId: id, name, canManageBots } = message
+    notify(t("{name} needs your approval", { name: botNameFor(appearance.language, id, name, { id, canManageBots }) }), file)
     return
   }
   const id = message.id
@@ -377,7 +383,7 @@ function setTrayIcon(waiting: boolean) {
 }
 
 function refreshTrayMenu() {
-  panels?.setMenu(Menu.buildFromTemplate(trayMenu(text, preferences.publicSettings().startAtLogin, {
+  panels?.setMenu(Menu.buildFromTemplate(trayMenu(t, preferences.publicSettings().startAtLogin, {
     open: show, run, login: startAtLogin => { saveSettings({ startAtLogin }) },
   })))
 }
@@ -385,8 +391,8 @@ function refreshTrayMenu() {
 /** Menus outside the window. Test profiles leave the taskbar of the computer alone. */
 function refreshSystemMenus() {
   refreshTrayMenu()
-  setMenuBar(text, run)
-  if (!developmentProfile) setLaunchTasks(text, run)
+  setMenuBar(t, run)
+  if (!developmentProfile) setLaunchTasks(t, run)
 }
 
 function saveSettings(patch: SettingsPatch) {
@@ -427,6 +433,9 @@ function registerSettings(backups: BackupManager) {
     const switched = language !== appearance.language
     appearance = { language, theme, palette: isThemeName(value.palette) ? value.palette : defaultTheme }
     if (switched) configure()
+    const { languageOverride } = value
+    if ((languageOverride === null || languageOverride === 'zh' || languageOverride === 'en') &&
+        (languageOverride ?? undefined) !== (memory.value.languageOverride ?? undefined)) memory.save({ languageOverride })
     nativeTheme.themeSource = theme
     syncWindowChrome()
     if (switched) refreshSystemMenus()
@@ -624,16 +633,18 @@ async function recover(action: string) {
       const backups = new BackupManager(profile)
       const preview = backups.preview('restore', selected.filePaths[0])
       showRecovery({
-        title: text('恢复这份备份？', 'Restore this backup?'), confirm: text('恢复并重启', 'Restore and restart'),
-        text: text('当前资料会被替换，原目录将保留。', 'Current data will be replaced. The previous folder will be kept.') + ' ' + text(`${preview.sessions} 个会话，${preview.messages} 条消息。不会重放后台任务。智能体将设为只读，模型和工作目录恢复默认，附件不会恢复。`,
-          `${preview.sessions} sessions, ${preview.messages} messages. No task replay. Agents will be read-only with the default model and folder. Attachments are not restored.`),
+        title: t("Restore this backup?"), confirm: t("Restore and restart"),
+        text: t("Current data will be replaced. The previous folder will be kept. Sessions: {sessions}. Messages: {messages}. Background tasks will not run again. Agents will be read-only and use the default model and workspace. Attachments will not be restored.", {
+          sessions: preview.sessions.toLocaleString(appearance.language),
+          messages: preview.messages.toLocaleString(appearance.language),
+        }),
       })
       confirmed = () => backups.queue(preview.token)
       return
     } else if (action === 'settings') {
       showRecovery({
-        title: text('重置设置？', 'Reset settings?'), confirm: text('重置并重启', 'Reset and restart'),
-        text: text('模型连接和偏好设置会恢复默认，原设置文件将保留。', 'Model connections and preferences return to their defaults. The old settings file will be kept.'),
+        title: t("Reset settings?"), confirm: t("Reset and restart"),
+        text: t("Model connections and preferences return to their defaults. The old settings file will be kept."),
       })
       confirmed = () => renameSync(join(profile, 'settings.json'), join(profile, 'settings-' + Date.now() + '.bak'))
       return
@@ -644,7 +655,7 @@ async function recover(action: string) {
     app.quit()
   } catch {
     recordFailure(profile, 'restore')
-    showRecovery({ text: text('操作未完成，请检查文件和权限。', 'Operation failed. Check the file and permissions.') })
+    showRecovery({ text: t("Operation failed. Check the file and permissions.") })
   } finally { recovering = false }
 }
 
@@ -673,7 +684,7 @@ function showFailure(kind: Failure) {
 
 function showRecovery(notice?: RecoveryNotice) {
   confirmed = undefined
-  failureURL = 'data:text/html;charset=utf-8,' + encodeURIComponent(recoveryPage(failureKind, appearance.language === 'en', notice))
+  failureURL = 'data:text/html;charset=utf-8,' + encodeURIComponent(recoveryPage(failureKind, appearance.language, notice))
   void window?.loadURL(failureURL)
 }
 
@@ -725,8 +736,10 @@ function launchWorker() {
 }
 
 async function start() {
-  // The window reports a chosen language once it loads. Until then follow the computer.
-  appearance.language = languageOf(app.getLocale())
+  // Read the explicit choice before starting the workbench. Recovery may be the only page that opens.
+  memory = new WindowMemory(app.getPath('userData'))
+  const { languageOverride } = memory.value
+  appearance.language = languageOverride === 'en' || languageOverride === 'zh' ? languageOverride : languageOf(app.getLocale())
   channel = new PlanChannel(app.getPath('userData'), readFileSync(join(__dirname, 'publisher.pem'), 'utf8'))
   try { preferences = new Preferences(app.getPath('userData'), environmentKey, id => !!channel.get(id)) }
   catch { showFailure('settings'); return }
@@ -753,7 +766,6 @@ async function start() {
   const settings = preferences.publicSettings()
   if (settings.startAtLogin && !unseen) openAtLogin(true, false)
   claimShortcut(!!developmentProfile)
-  memory = new WindowMemory(app.getPath('userData'))
   const main = screen.getPrimaryDisplay()
   const { maximized, ...bounds } = placeWindow(memory.value,
     [main, ...screen.getAllDisplays().filter(display => display.id !== main.id)].map(display => display.workArea))
@@ -777,7 +789,7 @@ async function start() {
       // Pages in the side panel. guardPages decides what may be shown there.
       webviewTag: true },
   })
-  guardPages(window, text)
+  guardPages(window, t)
   window.webContents.on('will-frame-navigate', event => {
     if (event.initiator?.url.startsWith('cete://views/') ||
         event.url.startsWith('cete://views/') && (event.isMainFrame || event.initiator !== window?.webContents.mainFrame)) {
@@ -795,7 +807,7 @@ async function start() {
   })
   window.webContents.on('render-process-gone', () => questions.lost())
   window.webContents.on('context-menu', (_event, params) => {
-    const items = window ? textMenu(window.webContents, params, text) : []
+    const items = window ? textMenu(window.webContents, params, t) : []
     if (items.length) Menu.buildFromTemplate(items).popup({ window })
   })
   const remember = () => {

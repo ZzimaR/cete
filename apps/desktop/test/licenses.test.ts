@@ -13,6 +13,8 @@ const ripgrep = join(dirname(rgPath), '..')
 test('every bundled package brings its license text', () => {
   const react = createRequire(import.meta.url).resolve('react').replaceAll('\\', '/')
   const text = collectLicenses([{ inputs: { [react]: {}, 'src/main/main.ts': {} } }], ripgrep) as string
+  assert.match(text, /^Cete\nCopyright \(c\) 2026 ZzimaR\n/)
+  assert.match(text, /Apache License\s+Version 2\.0/)
   for (const name of ['react 19', 'ripgrep', 'material-icon-theme', 'Lucide', 'Langium']) assert.ok(text.includes('\n' + name), name)
   assert.match(text, /Copyright \(c\) Meta Platforms/)
   assert.doesNotMatch(text, /\r/)

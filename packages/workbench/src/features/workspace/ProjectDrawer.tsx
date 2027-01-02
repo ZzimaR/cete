@@ -3,7 +3,7 @@ import { desktopPolicies } from '@cete/contracts/desktop.ts'
 import type { SessionAccess } from '@cete/contracts/sessions/catalog.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
 import type { RoomView } from './useInspector.ts'
-import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
+import { displayError, displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
 import {
   type AgentPermissionPreset, type PublicBotRecord,
@@ -141,7 +141,7 @@ export function ProjectDrawer({
       setSaveNotice(t("Saved. Every member of this room can see it."))
       setTimeout(() => setSaveNotice(''), 2500)
     } catch (err) {
-      setSaveNotice(err instanceof Error ? err.message : String(err))
+      setSaveNotice(displayError(err))
     } finally {
       setSaving(false)
     }
@@ -163,7 +163,7 @@ export function ProjectDrawer({
       onSaved(updated)
       setFolders(null)
     } catch (err) {
-      setCwdError(err instanceof Error ? err.message : String(err))
+      setCwdError(displayError(err))
     } finally {
       setSavingCwd(false)
     }

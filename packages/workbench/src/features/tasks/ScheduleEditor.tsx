@@ -1,8 +1,8 @@
+import { retainError } from '../../api/http.ts'
 import { Notice } from '../../components/ui/Notice.tsx'
-import { displayRosterName, displayScheduleDetail, t } from '../../i18n/index.ts'
+import { displayError, displayRosterName, displayScheduleDetail, displayTaskMessage, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ceteApi } from '../../api/index.ts'
-import { errorMessage } from '../../api/http.ts'
 import type { PublicBotRecord, ScheduledTask, SkillRecord } from '@cete/contracts/types.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
@@ -53,14 +53,14 @@ function ScheduleForm({ bots, skills, only, initial, pending, error, save, close
     setDraft({ ...draft, skillIds: prev.includes(sid) ? prev.filter(x => x !== sid) : [...prev, sid] })
   }
   const [sessions, setSessions] = useState<SessionListItem[]>()
-  const [readError, setReadError] = useState('')
+  const [readError, setReadError] = useState<Error | string>('')
   useEffect(() => {
     let live = true
     setSessions(undefined)
     setReadError('')
     if (draft.botId) void ceteApi.listSessions(draft.botId).then(rows => {
       if (live) setSessions(rows.filter(row => row.archivedAtMs === undefined))
-    }).catch(error => { if (live) setReadError(errorMessage(error)) })
+    }).catch(error => { if (live) setReadError(retainError(error)) })
     return () => { live = false }
   }, [draft.botId])
   const destination = draft.sessionId ?? legacySessionId(draft.botId)
@@ -98,7 +98,7 @@ function ScheduleForm({ bots, skills, only, initial, pending, error, save, close
               options={sessionChoices.map(row => ({ value: row.id, label: row.title || t("Original session") }))} />
           </label>
         </div>
-        {readError && <Notice tone="error">{readError}</Notice>}
+        {readError && <Notice tone="error">{displayError(readError)}</Notice>}
         <label className="cete_field">{t("Task details")}<textarea className="cete_textarea" required maxLength={8000} value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} /></label>
         <div className="cete_field_grid">
           <label className="cete_field">{t("Repeat")}
@@ -140,7 +140,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps &
   const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
   const [draft, setDraft] = useState<ScheduleDraft>()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<Error | string>('')
   const [removeTarget, setRemoveTarget] = useState<ScheduledTask | null>(null)
   const reqSeqRef = useRef(0)
   const mutating = useRef(false)
@@ -155,7 +155,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps &
       if (seq === reqSeqRef.current) setState(next)
       return true
     } catch (err) {
-      if (seq === reqSeqRef.current) setError(errorMessage(err))
+      if (seq === reqSeqRef.current) setError(retainError(err))
       return false
     } finally {
       mutating.current = false
@@ -170,7 +170,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps &
       const seq = ++reqSeqRef.current
       void ceteApi.schedules()
         .then(value => { if (live && seq === reqSeqRef.current) setState(value) })
-        .catch(error => { if (live && seq === reqSeqRef.current) setError(errorMessage(error)) })
+        .catch(error => { if (live && seq === reqSeqRef.current) setError(retainError(error)) })
     }
     refresh()
     const timer = window.setInterval(() => { if (!document.hidden) refresh() }, 6000)
@@ -216,9 +216,9 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps &
         onClick={() => edit({ name: '', botId: only ?? '', prompt: '', intervalMinutes: 60, enabled: true })}>
         <Icon name="plus" size={14} />{t("New schedule")}
       </button>
-      {draft && <ScheduleForm bots={bots} skills={skills} only={only} initial={draft} pending={pending} error={error}
+      {draft && <ScheduleForm bots={bots} skills={skills} only={only} initial={draft} pending={pending} error={displayError(error)}
         close={() => edit()} save={async task => { if (await run({ action: 'save', task })) edit() }} />}
-      {!draft && error && <Notice tone="error">{error}</Notice>}
+      {!draft && error && <Notice tone="error">{displayError(error)}</Notice>}
       {!tasks.length && <p className="cete_hint">{t("No schedules yet.")}</p>}
       {list}
       {removeTarget ? (
@@ -241,7 +241,7 @@ export function ScheduleEditor({ bots, skills, onSelect, only }: ScheduleProps &
         <div className="cete_cfg_card" key={entry.id}>
           <strong>{entry.taskName} · {{ running: t("Running"), completed: t("Completed"), partial: t("Partial"), failed: t("Failed"), interrupted: t("Interrupted") }[entry.status]}</strong>
           <span className="cete_hint">{formatTime(entry.startedAtMs)}</span>
-          {entry.detail ? <span>{displayScheduleDetail(entry.detail)}</span> : null}
+          {entry.notice || entry.detail ? <span>{entry.notice ? displayTaskMessage('', entry.notice) : displayScheduleDetail(entry.detail ?? '')}</span> : null}
           {entry.conversationRunId && bots.some(bot => bot.id === entry.botId) ? <button className="cete_btn" onClick={() => onSelect(entry.botId, entry.sessionId)}>{t("View session")}</button> : null}
         </div>
       ))}

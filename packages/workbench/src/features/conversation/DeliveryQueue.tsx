@@ -1,17 +1,19 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayQuotePreview, displayQuoteSender, getLocale, t } from '../../i18n/index.ts'
 import { useEffect, useState } from 'react'
 import { quotesOf } from '@cete/contracts/quote.ts'
 import { Icon } from '../../components/ui/icons.tsx'
+import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import type { Conversation } from './useRunStream.ts'
 
 interface Props {
+  bots: ReadonlyMap<string, PublicBotRecord>
   conversation: Pick<Conversation,
     'sending' | 'queuedMessages' | 'removeQueuedMessage' | 'updateQueuedMessage' | 'sendQueuedNow' | 'interruptQueuedNow' | 'resumeQueue'>
 }
 
 export function DeliveryQueue({
-  conversation,
+  bots, conversation,
 }: Props) {
   const { sending, queuedMessages, removeQueuedMessage, updateQueuedMessage, sendQueuedNow, interruptQueuedNow, resumeQueue } = conversation
   const held = queuedMessages.filter(item => item.held)
@@ -30,6 +32,10 @@ export function DeliveryQueue({
       </Notice>}
       {queuedMessages.map((item) => {
         const isEditing = editingQueue?.id === item.id
+        const quotes = quotesOf(item).map(quote => ({ preview: displayQuotePreview(quote),
+          name: displayQuoteSender(quote, quote.senderId ? bots.get(quote.senderId) : undefined),
+        }))
+        const senders = new Intl.ListFormat(getLocale(), { type: 'unit' }).format([...new Set(quotes.map(quote => quote.name))])
         const saveEdit = async () => {
           if (!editingQueue) return
           const trimmed = editingQueue.text.trim()
@@ -62,9 +68,9 @@ export function DeliveryQueue({
                 }}
               />
             ) : (
-              <span className="cete_queue_text" title={[...quotesOf(item).map(quote => `${quote.senderName}: ${quote.preview}`), item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
+              <span className="cete_queue_text" title={[...quotes.map(quote => t("{name}: {preview}", quote)), item.text, ...item.fileNames].filter(Boolean).join(' · ')}>
                 {item.error ? `${t(item.error)} · ` : ''}
-                {item.replyTo ? <span className="cete_queue_quote">↩ {[...new Set(quotesOf(item).map(quote => quote.senderName))].join(t(", "))} · </span> : null}
+                {item.replyTo ? <span className="cete_queue_quote">↩ {senders} · </span> : null}
                 {item.text}{item.fileNames.length ? ` [${item.fileNames.join(', ')}]` : ''}
               </span>
             )}

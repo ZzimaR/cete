@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { displayTaskObjective, t } from '../../i18n/index.ts'
+import { displayError, displayTaskObjective, t } from '../../i18n/index.ts'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 
 export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
@@ -26,7 +26,7 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
       const result = await ceteApi.answerTask(task.id, task.conversationId, question.id, message.trim(), quiet, task.sessionId)
       if (quiet && !result?.saved) setError(t("Answer submitted. The memory changed, so the preference was not saved."))
     } catch (err) {
-      setError(t(err instanceof Error ? err.message : String(err)))
+      setError(displayError(err))
     } finally {
       setBusy(false)
       refresh()

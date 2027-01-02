@@ -32,6 +32,8 @@ jobs:
   interface:
     runs-on: windows-latest
     timeout-minutes: 20
+    env:
+      CETE_VISUAL_DIR: apps/desktop/out/i18n-screenshots
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,7 +47,14 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: New-Item -ItemType Directory -Force -Path $env:CETE_VISUAL_DIR
       - run: pnpm run desktop:test:ui
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: desktop-i18n-screenshots
+          path: ${{ env.CETE_VISUAL_DIR }}/*.png
+          if-no-files-found: ignore
 
   # The tray, menus and terminal differ on each system, so the packaged app is started there too.
   systems:

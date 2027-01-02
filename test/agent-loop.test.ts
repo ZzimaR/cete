@@ -145,7 +145,7 @@ test('a reply cut off at the output limit fails instead of counting as finished'
     maxToolSteps: () => 5, systemPrompt: () => '', middleware: () => [], frame() {}, emit: type => events.push(type),
   })
   turn.steer(request('write it'))
-  await assert.rejects(turn.whenIdle(), /输出上限/)
+  await assert.rejects(turn.whenIdle(), /The model reached its output limit/)
   assert.equal(events.includes('assistant/message'), false)
 })
 

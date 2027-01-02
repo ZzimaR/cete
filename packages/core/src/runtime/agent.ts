@@ -1,6 +1,7 @@
 import type { createToolRegistry } from '../tools/registry.ts'
 import type { Block, Call, Chunk, Input, Message, ModelStream } from './model.ts'
 import { executeTool, type ToolMiddleware } from './tool-execution.ts'
+import { MODEL_NO_TEXT, MODEL_REQUEST_FAILED } from '../errors.ts'
 
 import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
 import { inspectTools } from '../turns/plan.ts'
@@ -9,6 +10,7 @@ import { isContextOverflow } from './model.ts'
 import { cancellable, untilAborted } from './stream.ts'
 
 const MAX_CALLS_PER_STEP = 64
+const TOOL_CALL_LIMIT = 'The tool call limit was reached.'
 const MAX_RESULT_LENGTH = 60_000
 /** A model that keeps repeating one call learns nothing new from it. */
 const MAX_REPEATS = 3
@@ -158,7 +160,7 @@ export function createTurnRunner(options: TurnOptions) {
           await untilAborted(work, signal)
         }
         if (!pending.length || !offered) {
-          if (!text) throw Error(offered ? '模型没有返回文本。' : '已达到工具调用上限。')
+          if (!text) throw Error(offered ? MODEL_NO_TEXT : TOOL_CALL_LIMIT)
           finished = true
           return
         }
@@ -201,14 +203,14 @@ export function createTurnRunner(options: TurnOptions) {
       if (chunk.type === 'text-delta') text += chunk.text
       if (chunk.type === 'reasoning-delta') thinking += chunk.text
       if (chunk.type === 'usage') usage = chunk.usage
-      if (chunk.type === 'finish' && chunk.reason.kind === 'max-tokens') throw Error('模型达到输出上限。')
-      if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? '模型请求失败。')
+      if (chunk.type === 'finish' && chunk.reason.kind === 'max-tokens') throw Error('The model reached its output limit.')
+      if (chunk.type === 'finish' && chunk.reason.kind === 'error') throw Error(chunk.reason.failure?.message ?? MODEL_REQUEST_FAILED)
       if (chunk.type !== 'block-end' || chunk.block.type !== 'tool-call') continue
       const call = chunk.block
       if (typeof call.id !== 'string' || !call.id.trim() || typeof call.name !== 'string' || !call.name.trim() ||
-          typeof call.arguments !== 'string') throw Error('模型返回了无效的工具调用。')
-      if (callIds.has(call.id)) throw Error('模型返回了重复的工具调用。')
-      if (!offered || calls.length >= MAX_CALLS_PER_STEP) throw Error('已达到工具调用上限。')
+          typeof call.arguments !== 'string') throw Error('The model returned an invalid tool call.')
+      if (callIds.has(call.id)) throw Error('The model returned a duplicate tool call.')
+      if (!offered || calls.length >= MAX_CALLS_PER_STEP) throw Error(TOOL_CALL_LIMIT)
       callIds.add(call.id)
       calls.push(call)
     }

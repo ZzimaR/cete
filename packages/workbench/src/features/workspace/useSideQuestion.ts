@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { useConversationState } from '../conversation/conversation.ts'
 import { advanceReply, type ReplyProgress } from '../conversation/streamingDraft.ts'
 import type { WorkSession } from '../sessions/useWorkSessions.ts'
@@ -70,7 +70,7 @@ export function useSideQuestion(key: string, refresh: (id: string) => Promise<vo
       }, signal)
     } catch (err) {
       if (!signal.aborted) {
-        update(() => ({ problem: err instanceof Error ? err.message : String(err) }))
+        update(() => ({ problem: displayError(err) }))
         if (!run.runId) setThreadFor(key, prev => ({ ...prev, text: prev.text || question }))
       }
     } finally {

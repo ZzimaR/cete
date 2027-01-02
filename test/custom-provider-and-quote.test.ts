@@ -10,8 +10,12 @@ import { countTokens } from '../packages/contracts/src/token-count.ts'
 import type { MessageRecord } from '../packages/contracts/src/types.ts'
 
 test('quote helpers sanitize, preview, and format safely', () => {
-  assert.equal(buildQuotePreview('Hello\n```ts\nconst x = 1\n```\nworld'), 'Hello [代码片段] world')
-  assert.equal(buildQuotePreview('', ['report.pdf', 'chart.png']), '[附件] report.pdf, chart.png')
+  assert.deepEqual(buildQuotePreview('Hello\n```ts\nconst x = 1\n```\nworld'), {
+    preview: 'Hello [Code snippet] world', previewLabels: [{ kind: 'code', offset: 6 }],
+  })
+  assert.deepEqual(buildQuotePreview('', ['report.pdf', 'chart.png']), {
+    preview: '[Attachment] report.pdf, chart.png', previewLabels: [{ kind: 'attachment', offset: 0 }],
+  })
 
   const clean = sanitizeMessageQuote({
     messageId: 'msg-123',
@@ -27,7 +31,7 @@ test('quote helpers sanitize, preview, and format safely', () => {
     senderName: 'Moby',
     preview: '第一行 第二行',
   })
-  assert.equal(formatQuotedContext({ replyTo: clean }), '[引用 Moby 的消息]: "第一行 第二行"')
+  assert.equal(formatQuotedContext({ replyTo: clean }), '[Quoted message from Moby]: "第一行 第二行"')
   assert.equal(sanitizeMessageQuote({ messageId: '', role: 'bot', senderName: 'Moby', preview: 'x' }), undefined)
   assert.equal(sanitizeMessageQuote({ messageId: 'm1', role: 'system', senderName: 'Moby', preview: 'x' }), undefined)
 })
@@ -100,7 +104,7 @@ test('quoted messages persist cleanly and inject quoted context into LLM convers
 
   // LLM turn receives the quoted context right above the user text.
   const lastPrompt = capturedPrompts.at(-1) ?? ''
-  assert.match(lastPrompt, /\[引用 Moby 的消息\]: "收到引用，已按要求调整。"/)
+  assert.match(lastPrompt, /\[Quoted message from Moby\]: "收到引用，已按要求调整。"/)
   assert.match(lastPrompt, /把这里改成两步走/)
 
   // Also verify buildConversationEntries directly.
@@ -110,7 +114,7 @@ test('quoted messages persist cleanly and inject quoted context into LLM convers
     currentUserMessageId: second.userMessage.id,
   })
   assert.equal(entries.length, 1)
-  assert.equal(entries[0]!.content, '[引用 Moby 的消息]: "收到引用，已按要求调整。"\n\n把这里改成两步走')
+  assert.equal(entries[0]!.content, '[Quoted message from Moby]: "收到引用，已按要求调整。"\n\n把这里改成两步走')
 })
 
 test('One message can quote several passages without repeats, up to a limit', () => {
@@ -120,7 +124,7 @@ test('One message can quote several passages without repeats, up to a limit', ()
     moreQuotes: [passage('Second'), passage('First'), { messageId: 'm2' }, passage('First', 'm3')],
   })
   assert.deepEqual(quotesOf(checked).map(quote => [quote.messageId, quote.preview]), [['m1', 'First'], ['m1', 'Second'], ['m3', 'First']])
-  assert.equal(formatQuotedContext(checked), '[引用 Moby 的消息]: "First"\n[引用 Moby 的消息]: "Second"\n[引用 Moby 的消息]: "First"')
+  assert.equal(formatQuotedContext(checked), '[Quoted message from Moby]: "First"\n[Quoted message from Moby]: "Second"\n[Quoted message from Moby]: "First"')
   assert.deepEqual(sanitizeQuotes({ replyTo: passage('Only') }), { replyTo: passage('Only') })
   assert.deepEqual(sanitizeQuotes({ moreQuotes: 'x' }), {})
   const many = Array.from({ length: 9 }, (_, i) => passage('P' + i))

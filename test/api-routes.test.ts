@@ -45,6 +45,10 @@ test('Shared bot and skill requests reach registered routes and preserve the cre
     method: 'POST', body: JSON.stringify({ name: 'Wrong target', instructions: 'test', sessionId: 's1' }),
   })
   assert.equal(unscoped.status, 400)
+  assert.deepEqual(await unscoped.json(), {
+    ok: false, code: 'CETE_INVALID_ARGS', error: 'This endpoint does not support a session selector.',
+    notice: { key: 'This endpoint does not support a session selector.' },
+  })
   assert.equal((await ceteApi.listSkills()).length, 1)
 })
 

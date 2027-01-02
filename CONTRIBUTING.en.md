@@ -108,13 +108,13 @@ pnpm run desktop:test:ui
 node apps/desktop/test/ui/run.mjs wizard memory
 ```
 
-The [live model evaluations](evals/README.md) make paid API calls and are not part of `pnpm run verify`.
+The [live model evaluations](evals/README.en.md) make paid API calls and are not part of `pnpm run verify`.
 
 ## Topic documents
 
 | Topic | Document |
 | --- | --- |
-| How sessions are stored and locked | [Session storage](docs/session-storage.md) (English) |
+| How sessions are stored and locked | [Session storage](docs/session-storage.md) |
 | Cete Coda retrieval, permissions and rollback | [Implementation](docs/coda.md) · [Offline checks](evals/coda.md) |
 | Team templates, guided research and data reports, internal API | [Studio](docs/studios.en.md) |
 | Check task results with your own program | [Host integration](docs/delivery.en.md#host-integration) |
@@ -123,6 +123,6 @@ The [live model evaluations](evals/README.md) make paid API calls and are not pa
 
 Run `pnpm run verify` for boundaries, type checks, the build and tests, then `pnpm run desktop:test:ui` when the interface changed. Run `pnpm run test:long` after changes to recovery, heartbeats or expiry. [AGENTS.md](AGENTS.md#checks) lists the checks for each area, and the [Desktop guide](apps/desktop/README.md) covers the packaged tests.
 
-Write workbench interface copy using English source keys (`t("...")`, with an optional `ctx::` prefix for homonyms), add Simplified Chinese translations in `packages/workbench/src/i18n/zh-*.ts`, and keep `test/i18n-coverage.test.ts` passing. Runtime, backend and persisted Chinese messages remain compatible through `en-host.ts` and `en-contracts.ts`. Write prompts, tool descriptions and tool results in English. [AGENTS.md](AGENTS.md#standards) lists the full standards.
+For interface copy, host notices, terminology and language coverage, follow the [localization guide](docs/localization.md#english) and [repository standards](AGENTS.md#standards). Include both languages when you change documentation. For interface changes, switch the language without restarting and check normal and narrow windows in both light and dark modes.
 
 Use a short title like `feat(sessions): export chats / 导出会话`. Start with a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) type (`feat`, `fix`, `refactor`, `test`, `docs`, `ci` or `chore`) and a focused scope. Summarize behavior, compatibility and verification in English then Chinese. List skipped checks and include screenshots for UI changes. You can omit design inspiration lists. Keep required credits and license notices. Keep credentials, personal profiles and generated test workspaces out of commits.

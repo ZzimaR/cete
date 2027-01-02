@@ -56,7 +56,7 @@ export function repository(root: string, signal: AbortSignal, { cwd = root, conf
   const dir = join(root, '.git')
   const metadata = lstatSync(dir, { throwIfNoEntry: false })
   if (!git || !metadata?.isDirectory() || metadata.isSymbolicLink()) {
-    throw Error('请在安装 Git 后，将本地仓库根目录添加为工作目录。')
+    throw Error('Install Git, then add the root of a local repository as a folder.')
   }
   return (...args: string[]) => execute(git, [
     '--no-pager', '--no-replace-objects', '--no-optional-locks',
@@ -71,7 +71,7 @@ export function repository(root: string, signal: AbortSignal, { cwd = root, conf
 
 /** The settings that decide how files compare, and whether the repository names programs of its own. Reading them runs nothing. */
 export async function gitSettings(root: string, signal: AbortSignal) {
-  if (!git) throw Error('没有找到 Git。')
+  if (!git) throw Error('Git was not found.')
   const { stdout } = await execute(git, [
     '--git-dir=' + join(root, '.git'), 'config', '--includes', '--show-scope', '-z', '--get-regexp', '^(core|filter|gpg|pretty)\\.',
   ], {
@@ -95,10 +95,10 @@ export async function headText(root: string, path: string, signal: AbortSignal) 
   const name = relative(root, path).split(sep).join('/')
   const visible = await run('check-ignore', '--quiet', '--no-index', '--', name)
     .then(() => false, error => error.code === 1)
-  if (!visible) throw Error('无法安全比较此文件，可能被 Git 忽略或仓库不可用。')
+  if (!visible) throw Error('This file cannot be compared safely. It may be ignored by Git, or the repository is unavailable.')
   const { stdout } = await run('cat-file', 'blob', 'HEAD:' + name).catch(() => {
-    throw Error('无法读取 HEAD 中的文件，请确认文件已提交且不超过 1 MB。')
+    throw Error('The file could not be read from HEAD. Make sure it is committed and no larger than 1 MB.')
   })
-  if (stdout.includes(0)) throw Error('无法比较二进制文件。')
+  if (stdout.includes(0)) throw Error('Binary files cannot be compared.')
   return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout)
 }

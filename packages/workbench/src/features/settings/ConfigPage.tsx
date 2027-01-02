@@ -1,4 +1,5 @@
-import { t, useLocaleRefresh } from '../../i18n/index.ts'
+import { retainError } from '../../api/http.ts'
+import { displayError, t, useLocaleRefresh } from '../../i18n/index.ts'
 import React, { useEffect, useRef, useState } from 'react'
 import { themeNames, themes } from '../../themes/index.ts'
 import { localProviders, providers } from '@cete/contracts/providers.ts'
@@ -212,7 +213,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
   const [query, setQuery] = useState('')
   const [jumpTarget, setJumpTarget] = useState<string>('')
   const [status, setStatus] = useState<CeteStatusSnapshot>()
-  const [statusError, setStatusError] = useState('')
+  const [statusError, setStatusError] = useState<Error | string>('')
   const desktop = useDesktopSettings()
   const [saved, setSaved] = useState<boolean | 'saving'>()
   const fade = useRef<number | undefined>(undefined)
@@ -228,7 +229,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
       setStatus(await ceteApi.getStatus())
       setStatusError('')
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : String(err))
+      setStatusError(retainError(err))
     }
   }
   useEffect(() => {
@@ -286,7 +287,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
     return () => window.cancelAnimationFrame(frame)
   }, [tab, jumpTarget])
 
-  const context: SettingsContext = { desktop, form, status, statusError, onStorageChanged: () => void loadStatus(), workbench }
+  const context: SettingsContext = { desktop, form, status, statusError: displayError(statusError), onStorageChanged: () => void loadStatus(), workbench }
   const needle = query.trim().toLowerCase()
   const filtered = !needle ? settingsSectionOrder : settingsSectionOrder.filter(key => {
     const { label, keywords } = settingsSections[key]
@@ -312,7 +313,7 @@ export function ConfigPage({ section = 'general', form, onBack, workbench }: Con
           </div>
           <label className="cete_set_search">
             <Icon name="search" size={16} />
-            <input type="search" value={query} aria-label={t("Search settings")} placeholder={t("Search settings")}
+            <input type="search" value={query} aria-label={t("Search settings")} placeholder={t("Search")}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
                 if (event.nativeEvent.isComposing) return

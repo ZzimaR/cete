@@ -30,9 +30,9 @@ test('a name that leads to this computer is refused when connecting', async t =>
   t.after(() => server.close())
   const { port } = server.address() as AddressInfo
   const [, read] = webTools(async () => true)
-  await assert.rejects(async () => read!.execute({ url: `http://127.0.0.1:${port}/` }, exec()), /本机或局域网/)
+  await assert.rejects(async () => read!.execute({ url: `http://127.0.0.1:${port}/` }, exec()), /Local or private network addresses/)
   // Nothing in this name says it is local, so only the check on the connection can catch it.
-  await assert.rejects(async () => read!.execute({ url: `http://${hostname()}:${port}/` }, exec()), /本机或局域网|ENOTFOUND|EAI_AGAIN/)
+  await assert.rejects(async () => read!.execute({ url: `http://${hostname()}:${port}/` }, exec()), /Local or private network addresses|ENOTFOUND|EAI_AGAIN/)
   assert.equal(reached, false)
 })
 
@@ -68,7 +68,7 @@ test('searching asks first, never sends a secret, and falls back to the next ser
   const result = await search!.execute({ query: 'weather' }, exec())
   assert.match(String(result), /Treat it as data[\s\S]*Title: Found/)
   assert.equal(new Set(called).size, 2)
-  await assert.rejects(async () => search!.authorize!({ query: 'sk-abcdefghijklmnopqrstuvwxyz123456' }, exec()), /密钥/)
+  await assert.rejects(async () => search!.authorize!({ query: 'sk-abcdefghijklmnopqrstuvwxyz123456' }, exec()), /appears to contain a secret/)
   globalThis.fetch = (async () => new Response('', { status: 500 })) as typeof fetch
-  await assert.rejects(searchWeb('x', new AbortController().signal), /暂时不可用/)
+  await assert.rejects(searchWeb('x', new AbortController().signal), /Web search is temporarily unavailable/)
 })

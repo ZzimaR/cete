@@ -1,6 +1,6 @@
 import { Notice } from '../../components/ui/Notice.tsx'
 import { Tabs } from '../../components/ui/Tabs.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import React, { useEffect, useState } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -47,7 +47,7 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
       })
       .catch(err => {
         if (ac.signal.aborted) return
-        setError(t("Could not draft automatically (you can still edit manually): {error}", { error: err instanceof Error ? err.message : String(err) }))
+        setError(t("Could not draft automatically (you can still edit manually): {error}", { error: displayError(err) }))
         setInstructions(fallbackText.slice(0, 4000))
       })
       .finally(() => {
@@ -86,7 +86,7 @@ export function SaveSkillModal({ conversation, sessionId, messageId, fallbackTex
       await onSaved()
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setSaving(false)
     }

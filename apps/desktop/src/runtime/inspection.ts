@@ -107,7 +107,7 @@ export async function inspect(command: string, shell: ShellName, { scope, permit
   const pipelines = parseCommand(command, shell)
   if (!pipelines) return
   const allow = (tool: string) => {
-    if (!permits(tool)) throw Error('未授权的工具。')
+    if (!permits(tool)) throw Error('This tool is not allowed.')
   }
 
   const source = async (stage: string[], rest: string[][]): Promise<Source | undefined> => {
@@ -125,7 +125,7 @@ export async function inspect(command: string, shell: ShellName, { scope, permit
         const output = await run().catch(error => {
           if (git.command === 'grep' && error.code === 1 && !error.stderr?.length) return { stdout: Buffer.alloc(0) }
           if (git.command === 'grep' || error.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
-            throw Error(error.stderr?.toString().trim() || 'Git 没有完成。请缩小范围后再试。')
+            throw Error(error.stderr?.toString().trim() || 'Git did not finish. Try a smaller scope.')
           }
           return { stdout: error.stdout as Buffer }
         })

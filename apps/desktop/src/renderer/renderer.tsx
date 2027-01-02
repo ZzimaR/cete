@@ -1,12 +1,14 @@
 import { planFor } from '@cete/contracts/plans.ts'
 import { registerPlan } from '@cete/contracts/providers.ts'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   WorkbenchPanel,
   type ConfigPageForm,
   useWorkbenchPreferences,
   getLocale,
+  getLanguageChoice,
+  subscribeLocale,
   installLocaleBridge,
   t,
   useLocaleRefresh,
@@ -16,7 +18,14 @@ import { isCustomProviderId } from '@cete/contracts/providers.ts'
 import { resolveBuiltInTheme } from '@cete/workbench/themes'
 
 const host = window.ceteDesktop
-installLocaleBridge({ getLocale: () => navigator.language, subscribe: () => () => {} })
+installLocaleBridge({
+  getLocale: () => navigator.language,
+  subscribe: refresh => {
+    window.addEventListener('languagechange', refresh)
+    return () => window.removeEventListener('languagechange', refresh)
+  },
+})
+document.documentElement.lang = getLocale()
 document.documentElement.dataset.ceteDesktop = 'true'
 if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
   document.documentElement.dataset.ceteMac = 'true'
@@ -25,6 +34,7 @@ if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
 function App({ initial }: { initial: DesktopSettings }) {
   useLocaleRefresh()
   const language = getLocale()
+  const choice = useSyncExternalStore(subscribeLocale, getLanguageChoice, getLanguageChoice)
   const { theme, palette } = useWorkbenchPreferences()
   useEffect(() => {
     const syncColorScheme = () => {
@@ -38,12 +48,12 @@ function App({ initial }: { initial: DesktopSettings }) {
       if (meta) meta.content = resolved
     }
     syncColorScheme()
-    void host.setAppearance({ language, theme, palette: resolveBuiltInTheme(palette) })
+    void host.setAppearance({ language, languageOverride: choice === 'system' ? null : choice, theme, palette: resolveBuiltInTheme(palette) })
     if (theme !== 'system') return
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     media.addEventListener('change', syncColorScheme)
     return () => media.removeEventListener('change', syncColorScheme)
-  }, [language, theme, palette])
+  }, [language, choice, theme, palette])
   const [settings, update] = useState(initial)
   useEffect(() => host.onSettings(value => {
     for (const item of value.planCatalog ?? []) {

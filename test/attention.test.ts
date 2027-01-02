@@ -105,7 +105,7 @@ test('Failures map to one plain cause and a refusal is not a failure', () => {
   const causes = {
     'HTTP 401 Unauthorized': 'key', 'Authentication Fails': 'key', 'DeepSeek API 402: Insufficient Balance': 'balance', 'HTTP 429 Too Many Requests': 'limit',
     terminated: 'connection', 'fetch failed': 'connection', 'read ECONNRESET': 'connection', 'HTTP 503 Service Unavailable': 'service',
-    '模型没有返回文本。': 'empty', '请求超时，请重试。': 'timeout', 'Something else': 'other',
+    '模型没有返回文本。': 'empty', 'The model returned no text.': 'empty', '请求超时，请重试。': 'timeout', 'Something else': 'other',
   }
   for (const [error, cause] of Object.entries(causes)) assert.equal(failureCause(error), cause, error)
   const step = (status: ToolStep['status'], declined?: boolean) =>
