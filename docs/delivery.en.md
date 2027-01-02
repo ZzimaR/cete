@@ -30,6 +30,14 @@ Recovery decisions apply only to the specific attempt that raised them. Cete doe
 
 When the room has requested a final report and Cete exits between task completion and scheduling the report, reopening Cete can resume scheduling without rerunning finished tasks. Before publishing, Cete compares declared, independently reviewed files with the approved versions. A mismatch pauses the report. Check the latest files and request another review. Files outside that list and the quality of the result still need your attention.
 
+### Read the team’s answer
+
+The lead’s opening message stays in place as results arrive. Expand the line showing who submitted work, then select a member to see their contribution. Failures, requests for input and warnings about a changed decision stay visible. Independent replies you requested directly stay separate.
+
+The lead gives you the conclusion in the conversation. Select a long report to read the original in the side panel, or choose **Expand in chat**. **Copy full text** copies the complete report. The panel also lets you download it. A branch keeps the excerpt if it has no access to the original task.
+
+![Folded submissions, conclusion and open report](screenshots/en/team-report.png)
+
 ## Review delivery
 
 Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to restore an unedited draft. After approval, click a filename for a read-only preview of UTF-8 text up to 256 KiB or PNG, JPEG, GIF and WebP images up to 4 MiB. Only files matching the reviewed fingerprint are shown. Suspected credentials are masked. Press Esc to close.

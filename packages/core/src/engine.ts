@@ -91,7 +91,7 @@ export class CeteRuntime {
     this.executor = new TaskExecutor(
       this.tasks, store, () => this.getConfig(),
       (sender, owner, prompt, context, config, live, timeoutSec) => this.teammate.run(
-        sender, owner, prompt, context, config, live.controller.signal, [sender.id, owner.id],
+        sender, owner, prompt, context, config, live.controller.signal, context.teamReport ? [owner.id] : [sender.id, owner.id],
         { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
       ),
       (task, owner, output, post) => this.background.advance(task, owner, output, post),

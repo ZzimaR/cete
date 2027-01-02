@@ -1,4 +1,5 @@
 import { historyTarget, legacySessionId } from '@cete/contracts/sessions/catalog.ts'
+import { formatNotice } from '@cete/contracts/notice.ts'
 import { CodaReader, personalSource, refusesHistory } from '../memory/coda/reader.ts'
 import { restrictHistory, withdrawing } from '../memory/coda/decision.ts'
 import { SelectionCache } from '../memory/recall/selection-cache.ts'
@@ -76,7 +77,13 @@ export class ConversationMaintenance {
   private readonly learning = new Map<string, Promise<number>>()
   private readonly extractingCounts = new Map<string, number>()
   forPrompt(room: string, messages: MessageRecord[]) {
-    return this.memory.markSharedReplies(room, messages).map(m => m.outdatedBasis ? withoutSharedResult(m) : m)
+    return this.memory.markSharedReplies(room, messages).map(m => {
+      if (m.outdatedBasis) return withoutSharedResult(m)
+      // Navigation hints are for the reader, not instructions to the next speaker.
+      if (!m.taskReceipt || !m.notice?.params?.more) return m
+      const text = formatNotice({ ...m.notice, params: { ...m.notice.params, more: '\n\n[Excerpt. The task holds the full result.]' } })
+      return { ...m, text }
+    })
   }
 
 

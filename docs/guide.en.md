@@ -136,6 +136,8 @@ You can also write `@Orca fix the duplicate invites, then @Lumi verify the chang
 
 Ask two members for independent checks and a third for a decision. For example, send `@Dev and @QA check the rollout scope and retry behavior, then @Lead recommend whether to expand access.` Check the order above the composer before sending.
 
+When the lead delegates work, expand the submissions line to read individual results. Select the lead’s report to [read it in the side panel](delivery.en.md#read-the-teams-answer) or choose **Expand in chat**.
+
 ### 4. Check which memories reached a reply
 
 Open the sources line below a reply to inspect a saved travel budget preference. Open **More → Memory** to check its scope. This English example uses standard recall.

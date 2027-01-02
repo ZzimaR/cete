@@ -25,6 +25,23 @@ export function summaryRequests<T extends { id: string; ownerId: string; notifyB
   })
 }
 
+// Scheduling and publication must agree on whether another report is due.
+// A handoff back to the requester has already answered that branch.
+export function pendingReports(stages: CollabTaskRecord[]) {
+  return summaryRequests(stages).filter(({ id, group }) => {
+    const returned = new Set<string>()
+    for (const task of stages) {
+      if (task.notifyBotId !== id || task.ownerId !== id || task.status !== 'completed') continue
+      let parent = task.parentTaskId
+      while (parent && !returned.has(parent)) {
+        returned.add(parent)
+        parent = group.find(t => t.id === parent)?.parentTaskId
+      }
+    }
+    return !group.every(task => returned.has(task.id))
+  })
+}
+
 // Log identifiers and error classes only. Task bodies and provider errors may contain secrets.
 export function reportTaskError(operation: string, error: unknown, taskId?: string): void {
   console.warn('[cete:tasks]', operation, taskId ?? '', error instanceof Error ? error.name : 'unknown')

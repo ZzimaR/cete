@@ -840,7 +840,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 )}
               </div>
             ) : (
-              <MessageList onTrackCrew={trackCrew} onBranch={setHandoff} workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
+              <MessageList onTrackCrew={trackCrew} onOpenReport={panel.openReport} onBranch={setHandoff} workspace={workspace} key={sessions.key} archived={archived} clean={sessions.active?.contextMode === 'clean'} planning={sessions.active?.planMode === true} onStartPlan={() => void startPlan()} onMention={insertMention} expandedReplies={expandedReplies} compactionExpanded={compactionExpanded}
                 waitingCalls={waitingCalls} waitingHere={waitingHere} onConfigure={() => openSettings('models')}
                 setProjectDrawerOpen={setProjectDrawerOpen}
                 setCompactionExpanded={setCompactionExpanded} selectedId={selectedId} bots={bots}

@@ -368,6 +368,13 @@ export interface QuotedMessage {
 export interface MessageRecord extends QuotedMessage {
   notice?: Notice
   taskReceipt?: boolean
+  /** Public result reference. The task owns the full text, the notice holds a snapshot. */
+  delivery?: {
+    taskId: string
+    kind: 'contribution' | 'answer' | 'report'
+    groupId?: string
+    length: number
+  }
   changes?: FileChange[]
   /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
@@ -393,6 +400,8 @@ export interface MessageRecord extends QuotedMessage {
   mentionedBotNames?: string[]
   /** Handoff depth in a room, starting at 1. */
   round?: number
+  /** Where a room speaker started, before any overlapping task receipts arrived. */
+  replyStart?: { afterSeq: number; atMs: number }
   /** Set when several members answered at the same time. */
   together?: ReplyGroup
   /** Original prompt, history boundary and same-run replies after that boundary. */
@@ -633,6 +642,7 @@ export type CeteStreamEvent = { targetId?: string; sessionId?: string; eventSeq?
       mode: BotMode
       modelUsed: string
       replyToBotName?: string
+      replyStart?: MessageRecord['replyStart']
       together?: ReplyGroup
       turnIndex?: number
       maxTurns?: number

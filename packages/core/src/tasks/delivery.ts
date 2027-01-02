@@ -8,7 +8,7 @@ import type { MessageInput } from '../sessions/history.ts'
 import type { CeteStore } from '../store.ts'
 import { clipMarkdown } from '../text.ts'
 import type { TeammateResult } from './executor.ts'
-import { reportTaskError } from './lifecycle.ts'
+import { MAX_TASKS_PER_CHAIN, pendingReports, reportTaskError } from './lifecycle.ts'
 import type { CeteTaskInboxService } from './service.ts'
 
 export function installTaskDeliverySchema(db: DatabaseSync) {
@@ -37,7 +37,7 @@ export function reviewReceipt(task: CollabTaskRecord) {
 
 export const PUBLIC_DELIVERY_LIMIT = 4000
 
-/** Only this much of a result is visible in the conversation. */
+/** Bound the history snapshot. The reader can open the original task separately. */
 export function publicDeliveryText(text: string) {
   return text.length > PUBLIC_DELIVERY_LIMIT ? clipMarkdown(text, 1200) : text
 }
@@ -54,8 +54,27 @@ export function deliveryReceiptText(task: CollabTaskRecord, text: string) {
   return formatNotice(deliveryNotice(task, text))
 }
 
+// Evaluate both at turn start and at commit. A lead can discover missing work
+// and delegate it, in which case this turn becomes another contribution.
+export function deliveryKind(task: CollabTaskRecord, tasks?: CeteTaskInboxService): NonNullable<MessageInput['delivery']>['kind'] {
+  if (task.kind !== 'decision') return task.notifyBotId && task.notifyBotId !== task.ownerId ? 'contribution' : 'answer'
+  if (task.decisionFor || task.postResultToConversation === false) return 'contribution'
+  if (tasks && task.chainId) {
+    const stages = tasks.listTasks({ mode: 'async', preview: true, limit: MAX_TASKS_PER_CHAIN,
+      chainId: task.chainId, conversationId: task.conversationId, sessionId: task.sessionId })
+    // An outer report may be pending now, or already on disk when reading an older receipt.
+    if (pendingReports(stages).length || stages.some(stage => stage.kind === 'decision' && !stage.decisionFor &&
+        stage.dependsOnTaskIds?.includes(task.id))) return 'contribution'
+  }
+  return 'report'
+}
+
+export function taskDelivery(task: CollabTaskRecord, text: string, tasks?: CeteTaskInboxService): NonNullable<MessageInput['delivery']> {
+  return { taskId: task.id, kind: deliveryKind(task, tasks), groupId: task.chainId, length: Array.from(text).length }
+}
+
 export function taskMessage(task: CollabTaskRecord, owner: BotRecord, startedAtMs: number, result: TeammateResult | string,
-  requester?: BotRecord, sharedDecisionRefs?: MessageInput['sharedDecisionRefs']): MessageInput {
+  requester?: BotRecord, sharedDecisionRefs?: MessageInput['sharedDecisionRefs'], tasks?: CeteTaskInboxService): MessageInput {
   const sender = {
     role: 'bot' as const, taskReceipt: true as const, senderId: owner.id, senderName: owner.name, senderColor: owner.avatarColor,
     ...(owner.avatarPreset && { senderAvatar: owner.avatarPreset }), modeUsed: owner.mode,
@@ -74,11 +93,12 @@ export function taskMessage(task: CollabTaskRecord, owner: BotRecord, startedAtM
   const reviewer = task.acceptance?.reviewer
   const trace = result.contextTrace
   const message = deliveryNotice(task, result.text)
+  const delivery = taskDelivery(task, result.text, tasks)
   return {
-    ...sender, status: 'done', sharedDecisionRefs,
+    ...sender, status: 'done', sharedDecisionRefs, delivery,
     ...(reviewer && { reviewTaskId: task.id, reviewerBotId: reviewer.id }),
     ...(reviewer && task.acceptance?.plan?.scope === 'limited' && { reviewLimited: true }),
-    ...(requester && requester.id !== owner.id && { replyToBotId: requester.id, replyToBotName: requester.name }),
+    ...(delivery.kind !== 'report' && requester && requester.id !== owner.id && { replyToBotId: requester.id, replyToBotName: requester.name }),
     mentionedBotNames: result.handoffTargets?.map(b => b.name),
     notice: message, text: formatNotice(message),
     changes: result.changes, reasoning: result.reasoning, steps: result.steps,

@@ -118,6 +118,14 @@ test('A room lead can schedule research, reviewed implementation, rework and one
   assert.match(turns.find(turn => turn.model === 'Build').prompt, /Baseline 18/)
   const summary = turns.at(-1)
   assert.equal(summary.model, 'Lead')
+  assert.match(summary.system, /Answer the user directly/)
+  assert.doesNotMatch(summary.system, /working on an assignment from/)
+  assert.match(summary.prompt, /Team delivery to the user/)
+  assert.doesNotMatch(summary.prompt, /Background task from teammate/)
+  const receipts = store.readAllMessages(room.id).filter(m => m.taskReceipt)
+  assert.deepEqual(receipts.map(m => m.delivery.kind), ['contribution', 'contribution', 'report'])
+  assert.ok(receipts.every(m => m.delivery.groupId === result.runId && m.delivery.taskId === m.notice.params.id))
+  assert.equal(receipts.at(-1).replyToBotId, undefined, 'the team reports to the user, not the last worker')
   assert.ok(summary.tools.some(tool => tool.name === 'cete_task_status'), 'the lead can still inspect unreviewed research')
   assert.ok(summary.prompt.includes(original))
   assert.match(summary.prompt, /Open demo.html/)
@@ -647,6 +655,7 @@ test('A completed handoff back to the requester counts as its report', async t =
   assert.equal(stages.length, 2)
   assert.ok(stages.every(task => task.status === 'completed'))
   assert.match(stages.find(task => task.ownerId === lead.id).objective, /Report the findings/)
+  assert.notEqual(store.readAllMessages(room.id).at(-1).delivery.kind, 'contribution')
 })
 
 test('Model searches and arbitrary page offsets cannot expose a credential split across pages', t => {

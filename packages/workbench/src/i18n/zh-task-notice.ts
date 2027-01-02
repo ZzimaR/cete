@@ -1,4 +1,5 @@
 export const zhTaskNotice: Record<string, string> = {
+  "Report unavailable in this session.": "当前会话无法打开这份报告。",
   "No matching active task. Check the Tasks panel.": "没有匹配的进行中任务，请在任务中心查看。",
   "Specify a task, for example `{command}`. No tasks were changed.\n{choices}": "请指定一项任务，例如 `{command}`。未更改任何任务。\n{choices}",
   "**[Task cancelled · {id}]** Tasks waiting on it have stopped.": "**[任务已取消 · {id}]** 依赖它的待执行任务已停止。",

@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 群聊按开始发言的位置显示负责人的回复，成员提前交稿也不会把它挤到后面。交回负责人的中间结果默认收起，可逐条查看。负责人直接向你汇总，长报告可点开侧栏、在聊天中展开或复制全文。
+
 - 通过任务面板或 `@成员 /status`、`/pause`、`/resume`、`/cancel`、`/steer` 操作群聊任务。普通聊天不再按控制短语执行。进度查询只显示本会话的公开任务。独立验收期间切换项目目录会暂停交付。
 
 - 负责人可以邀请多位成员独立提案，在其他工作进行时处理分歧。正式验收区分实际缺陷和证据不足。补证后可复核原稿，交付前会检查版本。重启后继续处理未送达的结果。同群同项目可以查回已公开、已验收的交付记录，也可以撤回引用。
@@ -178,6 +180,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- Room replies keep their place when teammates finish before the speaker. Submissions to the lead start folded and open individually. The lead addresses you directly. Open a long report in the side panel, expand it in chat or copy the full text.
 
 - Use the task panel or address a member with `/status`, `/pause`, `/resume`, `/cancel` or `/steer`. Ordinary chat no longer acts as a task command. Progress requests show only public work in the current session. Switching project folders during independent review pauses delivery.
 

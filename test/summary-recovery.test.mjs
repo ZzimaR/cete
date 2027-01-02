@@ -172,6 +172,10 @@ test('A full delivery chain reserves one report per requester across restart', a
   assert.equal(calls.length, 2)
   assert.equal(records.filter(t => t.ownerId === lead.id).length, 1)
   assert.equal(records.filter(t => t.ownerId === inner.id).length, 1)
+  assert.doesNotMatch(calls[0].system, /Answer the user directly/)
+  assert.match(calls[1].system, /Answer the user directly/)
+  assert.deepEqual(store.readAllMessages(room.id).map(m => [m.senderId, m.delivery.kind]),
+    [[inner.id, 'contribution'], [lead.id, 'report']])
   assert.throws(() => job(), /上限/)
 })
 

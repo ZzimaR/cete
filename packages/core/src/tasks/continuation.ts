@@ -2,7 +2,7 @@ import { formatNotice, notice } from '@cete/contracts/notice.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { BotRecord, CollabTaskRecord } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
-import { buildDeliveryStageSummary, cascadeFailDependents, MAX_TASKS_PER_CHAIN, reportTaskError, summaryRequests } from './lifecycle.ts'
+import { buildDeliveryStageSummary, cascadeFailDependents, MAX_TASKS_PER_CHAIN, pendingReports, reportTaskError } from './lifecycle.ts'
 import { nextDecision } from './decisions.ts'
 import { MAX_ASYNC_HOPS } from './executor.ts'
 import type { CeteTaskInboxService } from './service.ts'
@@ -170,18 +170,8 @@ function notifyRequesters(chain: SummaryHost, settledTask: CollabTaskRecord): Co
   // A handoff keeps the original requester. Its extra hops must not move that
   // requester ahead of a nested one, or trigger a second reply on a handoff back.
   const firstHop = (group: CollabTaskRecord[]) => Math.min(...group.map(task => task.hopCount ?? 0))
-  for (const { id, group, wakeKey } of summaryRequests(stages).sort((a, b) => firstHop(b.group) - firstHop(a.group))) {
+  for (const { id, group, wakeKey } of pendingReports(stages).sort((a, b) => firstHop(b.group) - firstHop(a.group))) {
     const nextHop = Math.max(...group.map(task => task.hopCount ?? 0)) + 1
-    const returned = new Set<string>()
-    for (const task of stages) {
-      if (task.notifyBotId !== id || task.ownerId !== id || task.status !== 'completed') continue
-      let parent = task.parentTaskId
-      while (parent && !returned.has(parent)) {
-        returned.add(parent)
-        parent = group.find(t => t.id === parent)?.parentTaskId
-      }
-    }
-    if (group.every(task => returned.has(task.id))) continue
     const notifyBot = chain.store.getBot(id)
     if (!notifyBot || notifyBot.kind !== 'bot' || notifyBot.id !== id) continue
     const source = group.find(task => task.id === settledTask.id) ?? group[0]!
@@ -229,7 +219,7 @@ function summaryAssignment(stages: CollabTaskRecord[], source: CollabTaskRecord,
       ? 'The user cancelled some work. Report only completed results and remaining gaps. Do not delegate or hand off further work.'
       : depthLimit
       ? '[Delegation limit] Report results and gaps only. No further work may be assigned.'
-      : 'Check the evidence against the original request. Use cete_delegate_async only for missing checks or necessary rework. Reviewers report issues without editing files. Return fixes to the author. Deliver as requested once the evidence is complete.',
+      : 'Check the evidence against the original request. Use cete_delegate_async only for missing checks or necessary rework. If you assign more work, report progress and wait for the results before delivering.',
   ].join('\n\n')
   return { objective: wakeObjective, inspectOnly: partialReview, parentTaskId: partialReview ? undefined : source.id }
 }

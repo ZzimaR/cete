@@ -31,3 +31,24 @@ export function inAddressedOrder<T extends Pick<MessageRecord, 'together'>>(mess
   }
   return ordered
 }
+
+type ConversationItem = Partial<Pick<MessageRecord, 'seq' | 'taskReceipt' | 'replyStart' | 'together'>>
+
+/** Keep each draft and its saved reply ahead of receipts delivered while it was
+ * speaking. Never cross a conversation turn or change the persisted cursor. */
+export function inConversationOrder<T extends ConversationItem>(messages: readonly T[]): T[] {
+  const timeline: T[] = []
+  for (const item of messages) {
+    let at = timeline.length
+    if (item.replyStart) {
+      while (at > 0) {
+        const prior = timeline[at - 1]!
+        if (!prior.taskReceipt || prior.seq === undefined || prior.seq <= item.replyStart.afterSeq) break
+        at--
+      }
+    }
+    if (at === timeline.length) timeline.push(item)
+    else timeline.splice(at, 0, item)
+  }
+  return inAddressedOrder(timeline)
+}

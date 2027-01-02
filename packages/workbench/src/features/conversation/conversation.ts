@@ -91,7 +91,9 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
         if (latest) cursors.current.set(sessionKey, { id: latest.id, prefix: res.prefix })
       }
       if (!res.reset && beforeSeq !== undefined && sessionKeyRef.current === sessionKey) {
-        const element = scrollRef.current?.querySelector('[data-cete-message]')
+        // A folded member's anchor has no height and can move into an earlier group.
+        const element = scrollRef.current?.querySelector('.cete_thread > [data-cete-message]')
+          ?? scrollRef.current?.querySelector('.cete_contributions > summary')
         if (element) {
           scrollAnchor.current = { id: sessionKey, element, top: element.getBoundingClientRect().top }
           setAtBottom(false)

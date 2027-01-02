@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { legacySessionId } from '@cete/contracts/sessions/catalog.ts'
 import type { InboxItemRecord } from '@cete/contracts/types.ts'
 import type { Conversation } from '../conversation/useRunStream.ts'
+import { revealContribution } from '../conversation/deliveries.ts'
 
 type Jump = Pick<InboxItemRecord, 'id' | 'taskId' | 'kind' | 'conversationId' | 'sessionId' | 'fromBotId' | 'createdAtMs'> & { fromResults?: boolean; messageId?: string }
 
@@ -47,6 +48,7 @@ export function useTaskJump(
       const node = scrollRef.current?.querySelector<HTMLElement>(`[data-cete-message="${CSS.escape(match.id)}"]`)
       if (!node) return
       setAtBottom(false)
+      revealContribution(node)
       node.tabIndex = -1
       node.focus({ preventScroll: true })
       node.scrollIntoView({ block: 'center' })

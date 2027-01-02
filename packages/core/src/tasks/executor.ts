@@ -17,7 +17,7 @@ import { CeteError, errorMessage, isAbortError } from '../errors.ts'
 import type { CeteStore } from '../store.ts'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import { clip, excerpt } from '../text.ts'
-import { retryTaskDeliveries, reviewReceipt, taskMessage } from './delivery.ts'
+import { deliveryKind, retryTaskDeliveries, reviewReceipt, taskMessage } from './delivery.ts'
 import { deliverTaskNotice, reportTaskError } from './lifecycle.ts'
 import { canRequestDecision } from './decisions.ts'
 import { validReworkLimit, ROOM_REVIEW, REVIEW_EXECUTION, upstreamContext, reworkPrompt, parseRoomVerdict, acceptanceContext, renderChatDelivery, usesChatEnvelope, resultHeading, prepareDelivery, type Verdict } from './acceptance.ts'
@@ -65,6 +65,8 @@ function taskMemoryQueries(task: CollabTaskRecord, guidance: string): string[] {
 
 export interface CollaborationContext {
   requestMessageId?: string
+  /** The team is reporting to the user, not the member whose completion woke it. */
+  teamReport?: boolean
   noShell?: boolean
   directAssignment?: boolean
   decisionRefs?: RecallEvidence['decisionRefs']
@@ -260,7 +262,7 @@ export class TaskExecutor {
     // Only direct user assignments already contain the request in their objective.
     if (!history) {
       const scope = decision
-        ? 'Resolve the current decision against the full request. Reuse valid evidence and distinguish results, limitations and gaps.'
+        ? 'Use the full request to resolve open issues. Reuse valid evidence and distinguish results, limitations and gaps.'
         : 'Apply only requirements relevant to your part. Respect explicit assignments and permissions. For open questions, frame the problem independently. Treat suggested approaches as hypotheses and report counterexamples or conflicts promptly with evidence.'
       const reference = '\n[Original room request. Respect subsequent user corrections. ' + scope + ']\n'
         + JSON.stringify(excerpt(redactSecrets(request.text), 4000))
@@ -626,6 +628,7 @@ export class TaskExecutor {
         noShell,
         chainId: task.chainId,
         requestMessageId: task.requestMessageId,
+        teamReport: deliveryKind(task, this.tasks) === 'report',
         reviewOnly: task.inspectOnly,
         publishChanges: postResultToConversation,
         privateConsultation: task.verifierId === ROOM_REVIEW,
@@ -729,7 +732,7 @@ export class TaskExecutor {
       let dmOut: TeammateResult = submission ?? await run(prompt)
       if (inherited.length) dmOut.decisionRefs = [...inherited, ...dmOut.decisionRefs ?? []]
       const message = postResultToConversation ? (result: CollabTaskRecord) =>
-        taskMessage(result, owner, startedAtMs, dmOut, requesterBot, this.publicationRefs?.(dmOut.decisionRefs)) : undefined
+        taskMessage(result, owner, startedAtMs, dmOut, requesterBot, this.publicationRefs?.(dmOut.decisionRefs), this.tasks) : undefined
       let completed: CollabTaskRecord | undefined
       let steerRounds = 0
       while (!this.disposed && !controller.signal.aborted) {

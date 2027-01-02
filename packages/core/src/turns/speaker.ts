@@ -233,6 +233,7 @@ export async function executeSpeakerTurn(
   const partialSteps: ToolStep[] = []
   let partialChanges: TurnOutput['changes']
   let publicTask: CollabTaskRecord | undefined
+  let replyStart: MessageRecord['replyStart']
   let replyCommitted = false
   let modelUsedForErr = ''
   const speakerTimeoutSec = speaker.timeoutSec ?? turnTimeoutSec
@@ -261,6 +262,7 @@ export async function executeSpeakerTurn(
     ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
     ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
     ...(target.kind === 'room' ? { round: item.round } : {}),
+    ...(replyStart && { replyStart }),
     ...(item.together ? { together: item.together } : {}),
     thinkingMs: updateThinking(thinking, false).thinkingMs,
     durationMs: Date.now() - turnStartedAt,
@@ -292,6 +294,10 @@ export async function executeSpeakerTurn(
     const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
     modelUsedForErr = modelLabel
 
+    if (target.kind === 'room') {
+      const [tail] = services.store.getMessages(historyTarget(target.id, collabContext.sessionId), { limit: 1 })
+      replyStart = { afterSeq: tail?.seq ?? run.userMessage.seq, atMs: Date.now() }
+    }
     emit({
       type: 'bot-start',
       runId,
@@ -301,6 +307,7 @@ export async function executeSpeakerTurn(
       ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
       mode: speaker.mode,
       modelUsed: modelLabel,
+      ...(replyStart && { replyStart }),
       ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
       ...(item.together ? { together: item.together } : {}),
       ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),

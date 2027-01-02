@@ -12,6 +12,12 @@ function taskTextUrl(target: TaskTextTarget, mode: number | 'download') {
 }
 
 export const tasksApi = {
+  report(id: string, conversationId: string, sessionId: string | undefined, signal: AbortSignal) {
+    const params = new URLSearchParams({ report: id, conversationId })
+    if (sessionId) params.set('sessionId', sessionId)
+    return fetchJson<{ text: string; outdated: boolean }>(cetePaths.tasks + '?' + params, { signal })
+  },
+
   taskText(query: (TaskTextTarget & { offset: number }) | URLSearchParams, signal: AbortSignal) {
     const url = query instanceof URLSearchParams ? `${cetePaths.taskText}?${query}` : taskTextUrl(query, query.offset)
     return fetchJson<TaskTextPage>(url, { signal })

@@ -1,4 +1,5 @@
 import { zhTaskNotice } from './zh-task-notice.ts'
+import { zhDelivery } from './zh-delivery.ts'
 import { zhSessionList } from './zh-session-list.ts'
 import { zhSidebar } from './zh-sidebar.ts'
 import { zhCrew } from './zh-crew.ts'
@@ -14,6 +15,7 @@ import { zhStarters } from './zh-starters.ts'
 
 export const zh: Record<string, string> = {
   ...zhTaskNotice,
+  ...zhDelivery,
   ...zhSessionList,
   ...zhSidebar,
   ...zhCrew,

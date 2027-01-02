@@ -26,6 +26,29 @@ async function waitFor(runtime, match) {
   assert.fail(JSON.stringify(runtime.tasks.listTasks().map(({ id, status, error, needsDecision }) => ({ id, status, error, needsDecision }))))
 }
 
+test('Further checks keep the lead turn in the team until the actual delivery', async t => {
+  let reports = 0
+  const full = '📑'.repeat(4300) + ' Last finding'
+  const { runtime, input, store, room } = lab(t, async ({ registered, prompt }) => {
+    if (!prompt.includes('[Team delivery to the user]')) return 'Evidence gathered.'
+    if (reports++) return full
+    await registered.get('cete_delegate_async').execute({ bot: 'Writer', objective: 'Collect the second measurement.',
+      inspectOnly: false, firstLineChoices: [] })
+    return 'Waiting for the second measurement.'
+  })
+  runtime.dispatchAsyncTask({ ...input, objective: 'Collect the first measurement.' })
+  await waitFor(runtime, rows => rows.length >= 4 && rows.every(r => r.status === 'completed'))
+  const receipts = store.readAllMessages(room.id)
+  assert.deepEqual(receipts.map(m => m.delivery.kind), ['contribution', 'contribution', 'contribution', 'report'])
+  const report = receipts.at(-1)
+  assert.equal(report.delivery.length, Array.from(full).length)
+  assert.equal(runtime.tasks.getTask(report.delivery.taskId).result, full)
+  assert.ok(report.notice.params.more)
+  const [history] = runtime.maintenance.forPrompt(room.id, [report])
+  assert.match(history.text, /Excerpt/)
+  assert.doesNotMatch(history.text, /Tasks or Inbox|Last finding/)
+})
+
 test('A lead can resume the same task without losing its dependencies, checks or publication guard', async t => {
   let writes = 0, reviews = 0, decisions = 0, downstream = 0
   let restricted = false

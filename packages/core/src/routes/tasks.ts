@@ -9,6 +9,7 @@ import { CeteError } from '../errors.ts'
 import { startStudio, studioArchive } from '../studios/service.ts'
 import { studios } from '../studios/templates.ts'
 import { previewDelivery } from '../tasks/file-preview.ts'
+import { readReport } from '../tasks/reports.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
@@ -34,6 +35,13 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'GET') {
         const params = new URL(req.url).searchParams
         const sessionId = store.resolveSessionId(params.get('conversationId') ?? '', params.get('sessionId') ?? undefined)
+        const report = params.get('report')
+        if (report !== null) {
+          const scope = { conversationId: params.get('conversationId') ?? '', sessionId }
+          const response = jsonResponse(readReport(runtime.tasks, store, scope, report))
+          response.headers.set('Cache-Control', 'no-store')
+          return response
+        }
         const reviewId = params.get('reviewTask')
         if (params.get('results') === '1') {
           const room = store.getBot(params.get('conversationId') ?? '')
