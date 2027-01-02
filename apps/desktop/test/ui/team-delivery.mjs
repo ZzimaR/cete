@@ -57,7 +57,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
       ...(!zh && { replyStart: { afterSeq: request.seq, atMs: started } }),
       steps: [one, two].map(task => ({ callId: task.id, name: 'cete_delegate_async', startedAtMs: started,
         endedAtMs: task.createdAtMs, status: 'done', argsPreview: '{}' })) })
-    const title = zh ? '智能体长期记忆研究指南' : 'A guide to long-term agent memory'
+    const title = zh ? '智能体长期记忆研究指南与评测方法' : 'A guide to long-term agent memory and evaluation'
     const intro = zh ? '建议先研究记忆更新。当用户更正偏好后，智能体能否采用新信息，同时保留其他仍然有效的偏好？'
       : 'Start with memory updates. When a user corrects a preference, can the agent apply it without losing other valid preferences?'
     const end = zh ? '附录 · 可复现实验清单' : 'Appendix · Reproducibility checklist'
@@ -118,7 +118,12 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     const panel = page.locator('.cete_file_preview[data-view="report"]')
     await panel.getByText(end, { exact: true }).waitFor({ state: 'attached' })
     assert.equal(reads, 1)
-    assert.equal(await panel.getByRole('tab', { name: title }).count(), 1)
+    const tab = panel.getByRole('tab', { name: title })
+    assert.equal(await tab.count(), 1)
+    assert.ok(await tab.locator('bdi').evaluate(label => label.scrollWidth > label.clientWidth))
+    const right = await tab.evaluate(button => button.getBoundingClientRect().right)
+    const left = await panel.locator('.cete_preview_bar button[aria-haspopup]').evaluate(button => button.getBoundingClientRect().left)
+    assert.ok(left >= right && left - right <= 5, 'The add button should sit beside the truncated report tab')
     assert.ok((await panel.locator('footer a').getAttribute('href')).includes(last.id))
     await shot('report')
     const grip = panel.locator('.cete_preview_grip')

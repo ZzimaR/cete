@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 右侧面板的长标题显示省略号时，「＋」按钮仍紧跟最后一个标签。
+
 - 切换智能体、群聊或会话后，右侧面板保持原来的开关、宽度和选中标签。重启后可直接回到打开的报告、文件列表和流程视图。退出时会保存最近调整的窗口大小和位置。
 
 - 侧栏会记住展开的文件夹、文件列表位置、流程节点和任务选择。点星号可为当前会话保存一个网页和阅读位置，再次打开时由你决定是否加载。终端可在原工作目录重新启动，不会重放命令。「设置 → 数据与备份」新增本机存储占用明细，可单独清除侧栏记录。
@@ -190,6 +192,8 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- The add button stays next to the last tab in the side panel even when a long title is truncated.
 
 - Switching agents, rooms or sessions keeps each panel's visibility, width and selected tab. Open reports, file lists and Flow views return after restart. Quitting saves the latest window size and position.
 
