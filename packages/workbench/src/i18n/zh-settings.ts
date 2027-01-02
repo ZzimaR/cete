@@ -1,8 +1,8 @@
 export const zhSettings: Record<string, string> = {
   "Searchable in this chat": "可在本会话中回忆",
   "Saved to memory": "已保存到记忆",
-  "Recall statements in this chat": "在当前私聊中自动回忆",
-  "Cete Coda recalls what you said in direct chats locally without a background model. Say “Remember…” to save a note (rooms ask for confirmation).": "鲸语会在本机查找私聊中你说过的话，无需后台模型。说「记住……」可另存记忆（群聊会先请你确认）。",
+  "Recall on this device": "在本机自动回忆",
+  "Coda recalls your words within a direct chat. In a room it can also find public, reviewed deliveries for the same project. No background model is needed.": "鲸语可以回忆当前私聊里你说过的话，也能在群里查找同一项目已公开、已验收的交付，无需后台模型。",
   "Learn from conversations with a model": "用模型从对话中学习",
   "Saves clear agreements word for word, extracts corrections and room choices for your approval, and checks for conflicts. Adds model usage.": "按原话记下明确约定，提炼纠正和群聊方案选择供你确认，并检查冲突。会增加模型用量。",
   "Direct chats already quote you via Coda. This adds model usage in rooms and background tasks.": "私聊已由鲸语引用原话，此选项会在群聊和后台任务中额外使用模型额度。",

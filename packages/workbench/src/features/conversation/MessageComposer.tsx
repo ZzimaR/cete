@@ -3,10 +3,10 @@ import { folderLabel, folderReference, sessionWorkspace } from '@cete/contracts/
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
-import { displayBotDescription, displayQuotePreview, displayRosterName, localize, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayQuotePreview, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
-import { LaunchCrew } from './LaunchCrew.tsx'
+import { crewOptions, LaunchCrew } from './LaunchCrew.tsx'
 import { ProjectPicker } from '../workspace/ProjectPicker.tsx'
 import { AgentModelPicker } from '../models/AgentModelPicker.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
@@ -22,12 +22,6 @@ import { avatarFor } from '../../components/avatars/avatars.tsx'
 import type { Conversation } from './useRunStream.ts'
 import { continueList, DraftEditor, formatShortcut } from './DraftEditor.tsx'
 import { onMac } from '../../components/ui/shortcuts.ts'
-
-const DISPATCH_OPTIONS = localize([
-  { mode: 'parallel', icon: 'layers', label: 'Parallel', hint: '@ several members to start at once' },
-  { mode: 'sequence', icon: 'arrowRight', label: 'Sequence', hint: '@ members in order, and hand off after each success' },
-  { mode: 'review', icon: 'check', label: 'Review delivery', hint: 'Mention the assignee first, then the reviewer' },
-] as const)
 
 export interface Arrangement {
   mode: DispatchMode
@@ -200,11 +194,18 @@ export function MessageComposer({
   }
   const suggestion = selectedBot.kind === 'room' && dispatchMode === 'chat' && composerText.trimStart().startsWith('@')
     ? suggestReview(composerText, roomMembers) : undefined
-  const dispatchOption = DISPATCH_OPTIONS.find(option => option.mode === dispatchMode)
-  const arrangements = selectedBot?.kind === 'room' && <div role="group" aria-label={t("This message")}>
+  const dispatchOption = dispatchMode === 'review' ? { icon: 'check' as const, label: t("Review delivery") }
+    : crewOptions.find(option => option.id === dispatchMode)
+  const arrangements = selectedBot.kind === 'room' && roomMembers.length > 0 && <div role="group" aria-label={t("This message")}>
     <span className="cete_menu_title">{t("This message only")}</span>
-    {DISPATCH_OPTIONS.map(option => <MenuItem key={option.mode} icon={option.icon} checked={dispatchMode === option.mode} hint={option.hint}
-      onClick={() => { setArrangement({ mode: option.mode }); textareaRef.current?.focus() }}>{option.label}</MenuItem>)}
+    <MenuItem icon="users" disabled={uploading || dispatchMode === 'review'}
+      hint={roomMembers.length > 1 ? t("Run the same task in parallel or in order") : t("Run in the background")}
+      onClick={() => setCrew(true)}>{t("Choose members")}</MenuItem>
+    {roomMembers.length > 1 && <MenuItem icon="check" hint={t("Mention the assignee first, then the reviewer")}
+      onClick={() => {
+        if (dispatchMode !== 'review') setArrangement({ mode: 'review' })
+        textareaRef.current?.focus()
+      }}>{t("Review delivery")}</MenuItem>}
   </div>
   const insertShortcut = (shortcut: string) => {
     setComposerText(text => text.trimEnd() ? text.trimEnd() + ' ' + shortcut : shortcut)
@@ -557,7 +558,7 @@ export function MessageComposer({
           ? selectedBot.kind === 'room' ? t("Start with @ to assign in parallel, or queue a message…")
             : interruptDefault ? t("Type a message to interrupt the current reply…") : t("Queue a message for after this run…")
           : selectedBot.kind === 'room' && dispatchMode === 'chat'
-          ? t("Describe your goal or @ a member…")
+          ? t("Describe your goal. The team can split the work, or you can @ a member…")
           : selectedName.length > 14
           ? t("Send a message…")
           : selectedBot.kind === 'room'
@@ -629,12 +630,6 @@ export function MessageComposer({
           status={modelStatus} onSaved={onBotSaved} onMore={onEditModel}
           onProviders={onConfigure} />}
         <div className="cete_composer_right">
-          {selectedBot.kind === 'room' && roomMembers.length >= 2 && dispatchMode !== 'review' && (
-            <button type="button" className="cete_btn cete_btn_subtle cete_crew_open" aria-haspopup="dialog" disabled={uploading}
-              title={t("Launch crew")} aria-label={t("Launch crew")} onClick={() => setCrew(true)}>
-              <Icon name="users" size={15} /><span>{t("Launch crew")}</span>
-            </button>
-          )}
           {sending && direct && dispatchMode === 'chat' && !selectedSkillIds.length && (
             <button type="button" className="cete_btn" disabled={uploading}
               title={t("Assign to mentioned members in the background without interrupting the current reply")}

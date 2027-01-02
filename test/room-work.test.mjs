@@ -8,8 +8,9 @@ import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 import { parseRoomVerdict, roomCriteria } from '../packages/core/src/tasks/acceptance.ts'
 import { parseReviewPlan } from '../packages/core/src/tasks/delivery-audit.ts'
-import { taskFlows, layoutFlow, sameObjective, sharedSubject, subject } from '../packages/workbench/src/features/tasks/taskFlow.ts'
-import { installLocaleBridge } from '../packages/workbench/src/i18n/index.ts'
+import { taskFlows, layoutFlow, sameObjective, sharedSubject, subject, supportsTaskControls } from '../packages/workbench/src/features/tasks/taskFlow.ts'
+import { displayTaskObjective, installLocaleBridge } from '../packages/workbench/src/i18n/index.ts'
+import { issueText } from '../packages/workbench/src/features/attention/taskIssue.ts'
 
 test('Shared flow headings omit only a complete list of assignees', () => {
   const tasks = [{ ownerName: 'A' }, { ownerName: 'B' }]
@@ -20,21 +21,57 @@ test('Shared flow headings omit only a complete list of assignees', () => {
   assert.equal(title('Keep this text'), 'Keep this text')
 })
 
-test('Flow titles localize goal phases and keep ordinary objectives intact', () => {
-  const task = { id: 'task-1', chainId: 'goal-1', objective: '[Goal WORK]\nUser objective: Check totals\nStep 2/5: Add rows' }
+test('Only standalone background tasks offer individual controls, regardless of the selected report', () => {
+  for (const studioPhase of ['work', 'review']) {
+    assert.equal(supportsTaskControls({ mode: 'async', kind: 'studio', studioPhase, chainId: 'another-report' }), false)
+  }
+  for (const kind of ['work', 'decision', undefined]) {
+    assert.equal(supportsTaskControls({ mode: 'async', kind, chainId: 'studio-looking-id' }), true)
+  }
+  for (const mode of ['sync', 'public']) assert.equal(supportsTaskControls({ mode }), false)
+})
+
+test('Flow titles use typed studio phases and keep ordinary objectives intact', () => {
+  const task = { id: 'task-1', chainId: 'opaque', kind: 'studio', studioPhase: 'work', objective: '[Studio WORK]\nUser objective: Check totals\nStep 2/5: Add rows' }
   assert.equal(subject(task), '执行任务 · 第 2/5 步')
   assert.equal(subject(task, true), subject(task))
   assert.equal(sameObjective(task, { ...task, id: 'task-2' }), true)
   assert.equal(sameObjective(task, { ...task, objectiveMore: true }), false)
   assert.equal(sameObjective(task, { ...task, objective: task.objective + ' and verify' }), false)
-  assert.equal(subject({ ...task, objective: '[Goal REVIEW]\nTruncated sources' }), '复核')
-  assert.equal(subject({ ...task, chainId: 'other' }), '[Goal WORK]')
-  assert.equal(subject({ ...task, chainId: 'other' }, true), task.objective)
+  assert.equal(subject({ ...task, studioPhase: 'review', objective: 'Truncated sources' }), '复核')
+  assert.equal(subject({ ...task, kind: 'work', chainId: 'goal-1' }), '[Studio WORK]')
   const off = installLocaleBridge({ getLocale: () => 'en', subscribe: () => () => {} })
   try {
-    assert.equal(subject({ ...task, objective: '[Goal PLAN]\nPlan the work' }), 'Planning')
-    assert.equal(subject({ ...task, objective: task.objective.replace('WORK', 'REVIEW') }), 'Review · Step 2/5')
+    assert.equal(subject({ ...task, studioPhase: 'review' }), 'Review · Step 2/5')
   } finally { off() }
+})
+
+test('Decision tasks and paused work have distinct localized titles and statuses', () => {
+  const decision = { kind: 'decision', objective: '[Interim team decision] Private routing instructions', objectiveMore: true }
+  const cases = [
+    ['choice', '待定问题', 'Open question', '等待决定', 'Awaiting a decision'],
+    ['retry', '决定是否重试', 'Decide whether to retry', '等待确认是否重试', 'Waiting for a retry decision'],
+    ['evidence', '安排补充证据', 'Request more evidence', '待补充证据', 'More evidence needed'],
+    ['revision', '决定是否再次返工', 'Decide on another revision', '等待确认是否再次返工', 'Awaiting approval for another revision'],
+  ]
+  for (const locale of ['zh', 'en']) {
+    const off = installLocaleBridge({ getLocale: () => locale, subscribe: () => () => {} })
+    try {
+      const en = locale === 'en'
+      assert.equal(subject(decision), en ? 'Final summary' : '最终汇总')
+      assert.equal(subject({ ...decision, kind: 'work' }), decision.objective)
+      const issue = { reason: 'review_interrupted' }
+      assert.equal(issueText(issue), en ? 'Review interrupted · Draft saved' : '验收中断，已保留原稿')
+      for (const [reason, zhTitle, enTitle, zhStatus, enStatus] of cases) {
+        const task = { ...decision, decisionFor: { reason, taskId: 'task-1', attempt: 1 } }
+        assert.equal(subject(task), en ? enTitle : zhTitle)
+        assert.equal(subject(task, true), subject(task))
+        assert.equal(displayTaskObjective(task), subject(task))
+        assert.equal(issueText({ ...issue, needsDecision: reason }), en ? enStatus : zhStatus)
+        assert.equal(issueText({ reason: 'missing', needsDecision: reason }), issueText({ reason: 'missing' }))
+      }
+    } finally { off() }
+  }
 })
 
 function setup(t, run = () => assert.fail('unexpected turn')) {
@@ -105,6 +142,11 @@ test('Required checks reject missing, duplicate, mismatched, unsafe and contradi
   assert.equal(parseReviewPlan(proposal, true).criteria, undefined)
   assert.deepEqual(parseReviewPlan(proposal).criteria, ['row A'])
   assert.equal(parseReviewPlan(JSON.stringify({ scope: 'content', summary: 'Inspect', criteria: ['A\nB'] })), undefined)
+  const plan = criteria => parseReviewPlan(JSON.stringify({ scope: 'limited', summary: 'Inspect', files: ['a'], criteria }))
+  const rows = Array.from({ length: 12 }, (_, i) => 'Check ' + i)
+  assert.deepEqual(plan(rows).criteria, rows)
+  assert.equal(plan([...rows, 'overflow']), undefined)
+  for (const invalid of [['A\u2028B'], [' '], ['A', 'A'], ['A'.repeat(257)]]) assert.equal(plan(invalid), undefined)
 })
 
 test('Checklist items cannot replace the overall decision and evidence', () => {
@@ -162,7 +204,7 @@ test('Room outbox preserves manual items through planning, invalid vote, rework 
       turns.push('review')
       assert.match(prompt, /"criteria":\[\{"id":1,"text":"rows"\},\{"id":2,"text":"dates"\}/)
       if (++votes === 1) return vote([a])
-      if (votes === 2) return vote([a, { ...b, status: 'unverified', evidence: 'Need a timestamp' }], 'return')
+      if (votes === 2) return vote([a, { ...b, status: 'fail', evidence: 'Need a timestamp' }], 'return')
       return vote([b, a])
     }
     if (votes) assert.match(prompt, /Need a timestamp/)
@@ -179,7 +221,7 @@ test('Room outbox preserves manual items through planning, invalid vote, rework 
   assert.equal(task.acceptance.reworks.length, 1)
   const receipt = await (await read({ conversationId: room.id, reviewTask: task.id })).json()
   const [first, last] = receipt.task.acceptance.reviews
-  assert.equal(first.findings[1].status, 'unverified')
+  assert.equal(first.findings[1].status, 'fail')
   assert.deepEqual(last.findings, [a, b])
   assert.equal((await read({ conversationId: 'other', reviewTask: task.id })).status, 404)
   const page = await (await read({ conversationId: room.id, results: '1' })).json()

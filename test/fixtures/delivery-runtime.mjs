@@ -12,6 +12,7 @@ export function createDeliveryHost(api, directory, execute) {
       async create(options) {
         const listeners = new Map()
         const registered = new Map()
+        const denied = new Set()
         const cwd = options.meta.cwd
         let system = ''
         const ctx = {
@@ -22,7 +23,10 @@ export function createDeliveryHost(api, directory, execute) {
             return () => listeners.delete(event)
           },
           get(name) {
-            if (name === 'tools') return { register(def) { registered.set(def.name, def); return () => registered.delete(def.name) } }
+            if (name === 'tools') return {
+              register(def) { registered.set(def.name, def); return () => registered.delete(def.name) },
+              restrict({ deny }) { for (const name of deny) denied.add(name) },
+            }
             if (name === 'systemPrompt') return {
               section(def) { system = def.text; return () => {} },
             }
@@ -54,7 +58,7 @@ export function createDeliveryHost(api, directory, execute) {
             }
             const finish = kind => listeners.get('agent/assistant-stream')({ frame: { type: 'chunk', chunk: { type: 'finish', reason: { kind } } } })
             const requestApproval = (details, next) => listeners.get('approval/request')(details, next)
-            const result = await execute({ cwd, system, prompt, signal, progress, tool, finish, emit, registered, requestApproval })
+            const result = await execute({ cwd, system, prompt, signal, progress, tool, finish, emit, registered, denied, requestApproval })
             emit('assistant/message', { message: { content: [{ type: 'text', text: result }] } })
           },
         }

@@ -17,7 +17,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['zh-CN', 'dark'], ['
     })
     await openSettings(shell)
     await shell.getByRole('tab', { name: english ? 'Memory' : '记忆', exact: true }).click()
-    const local = shell.getByText(english ? 'Recall statements in this chat' : '在当前私聊中自动回忆', { exact: true })
+    const local = shell.getByText(english ? 'Recall on this device' : '在本机自动回忆', { exact: true })
     await local.waitFor()
     const section = shell.getByRole('region', { name: english ? 'How to remember what you say' : '怎么记住你说的话', exact: true })
     await section.waitFor()

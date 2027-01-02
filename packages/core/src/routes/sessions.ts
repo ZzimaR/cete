@@ -13,6 +13,7 @@ import type { CeteRuntime } from '../engine.ts'
 import { CeteError } from '../errors.ts'
 import { outsideData } from '../execution/changes.ts'
 import { normalizeAndValidateCwd, toPublicBot } from '../store.ts'
+import { restoreDeliveryLinks } from '../tasks/reports.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
@@ -129,6 +130,7 @@ export function sessionsRoutes(runtime: CeteRuntime): FetchRoute[] {
       // Older messages may predate a change of memory policy. Keep the trace
       // but do not offer a feedback action the host would reject.
       const history = runtime.memory.markSharedReplies(bot.id, page.messages)
+      restoreDeliveryLinks(runtime.tasks, { conversationId: bot.id, sessionId }, history)
       const messages = runtime.canLearnJudgments() ? history : history.map(message => {
         const trace = message.contextTrace
         if (!trace?.loadedMemories.some(m => m.judgmentRef)) return message

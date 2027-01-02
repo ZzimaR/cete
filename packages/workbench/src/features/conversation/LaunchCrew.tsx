@@ -9,7 +9,11 @@ import { Tabs } from '../../components/ui/Tabs.tsx'
 import { useDiscardGuard } from '../../components/ui/useDiscardGuard.tsx'
 import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 
-export type CrewMode = 'parallel' | 'sequence'
+export const crewOptions = [
+  { id: 'parallel', icon: 'layers', get label() { return t("Parallel") } },
+  { id: 'sequence', icon: 'arrowRight', get label() { return t("Sequence") } },
+] as const
+type CrewMode = typeof crewOptions[number]['id']
 
 interface Props {
   members: PublicBotRecord[]
@@ -29,14 +33,14 @@ function initialCrew(draft: string, members: PublicBotRecord[]) {
     goal = draft.trimStart()
     for (const member of mentions) goal = afterName(goal.slice(member.name.length + 1))
   }
-  const selected = direct ? mentions : !mentions.length && members.length <= 4 ? members : []
+  const selected = direct ? mentions : !mentions.length && members.length === 1 ? members : []
   return { goal, ids: selected.map(member => member.id) }
 }
 
 export function LaunchCrew({ members, draft, initialMode, queued, onClose, onApply }: Props) {
   const [initial] = useState(() => initialCrew(draft, members))
   const [goal, setGoal] = useState(initial.goal)
-  const [mode, setMode] = useState(initialMode)
+  const [mode, setMode] = useState(members.length > 1 ? initialMode : 'parallel')
   const [ids, setIds] = useState(initial.ids)
   const { leave, prompt } = useDiscardGuard(goal !== initial.goal)
   const close = () => leave(onClose)
@@ -61,21 +65,20 @@ export function LaunchCrew({ members, draft, initialMode, queued, onClose, onApp
     setIds(next)
   }
 
-  return <Dialog className="cete_crew_launch" label={t("Launch crew")} onClose={close}>
-    <DialogHead title={t("Launch crew")} onClose={close} />
+  return <Dialog className="cete_crew_launch" label={t("Choose members")} onClose={close}>
+    <DialogHead title={t("Choose members")} onClose={close} />
     <div className="cete_modal_body">
       <label className="cete_field">
         <span className="cete_label">{t("Shared task")}</span>
         <textarea className="cete_textarea" data-autofocus rows={3} value={goal} onChange={e => setGoal(e.target.value)}
           placeholder={t("What should the team work on?")} />
       </label>
-      <div className="cete_field">
-        <Tabs<CrewMode> label={t("How the team works")} kind="choice" fill value={mode} onChange={setMode}
-          items={[{ id: 'parallel', icon: 'layers', label: t("Parallel") }, { id: 'sequence', icon: 'arrowRight', label: t("Sequence") }]} />
+      {members.length > 1 && <div className="cete_field">
+        <Tabs<CrewMode> label={t("How the team works")} kind="choice" fill value={mode} onChange={setMode} items={crewOptions} />
         <span className="cete_crew_hint" role="status">{sequence
           ? t("Choose at least two members. Each starts when the previous one succeeds.")
-          : t("Everyone selected starts together and posts their result here.")}</span>
-      </div>
+          : t("Each member gets the same task and replies separately. Everyone starts at once.")}</span>
+      </div>}
       <div role="group" aria-label={t("Members")}>
         <div className="cete_crew_heading">
           <span className="cete_label">{sequence ? t("Run order") : t("Members")}<span>{chosen.length} / {members.length}</span></span>

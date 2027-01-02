@@ -39,7 +39,7 @@ pnpm run desktop:release
 还没有密钥也可以先写消息。发送时会弹出同样的输入框，连接成功后草稿自动发出。模型调用可能产生费用。
 
 - **可以同时连接多家。** DeepSeek、Anthropic、Moonshot AI、阿里云百炼（北京）、智谱 AI、MiniMax、硅基流动、OpenAI、Google Gemini、Groq、OpenRouter，以及本机的 Ollama、LM Studio 和自定义接口。
-- **默认模型。** 没有单独选择模型的智能体和后台任务使用默认模型。更换默认模型后，它们的对话内容会发给新的服务商。
+- **默认模型。** 群聊里的回复和后台任务优先使用本群为该成员选择的模型，其次是成员自己的模型。未单独指定时才使用默认模型。更换默认模型后，使用它的会话内容会发给新的服务商。
 - **自定义接口** 需兼容流式 Chat Completions 或 Anthropic Messages。Agent 模式还需要支持工具调用。
 - **密钥怎么保存。** 各服务商的密钥互相隔离。系统支持加密时加密保存，不支持时只在本次运行中保留。没有已保存的 DeepSeek 密钥时，会读取环境变量 `DEEPSEEK_API_KEY`，其他服务商不读环境变量。
 
@@ -49,7 +49,8 @@ pnpm run desktop:release
 - **分支和交接** 前先看顶部标题，确认当前会话。交接只把选定的文字带入新草稿，需要你手动发送。
 - **草稿** 保存在桌面配置中。含有疑似密钥、本地路径、附件或文字过长时不保存。请勿把应用当作密码管理器。
 - **界面语言** 默认跟随系统，可以在「设置 → 外观」里固定为简体中文或 English。
-- **鱼才码头** 可以离线预览智能体与团队模板。
+- **群聊分工。** 直接发目标和交付要求，成员可按需分工。要把同一份任务交给指定成员，点 **＋ 消息工具 → 指定成员**。在 **侧面板 → 流程** 查看进度，在 **成果** 查看交付和验收记录。详见[分工与验收](../../docs/guide.md#分工与验收)。
+- **鱼才码头** 可以离线预览智能体与团队模板。科研和数据分析工作室可直接建群。需要逐阶段复核和 ZIP 交付时，在模板预览中选 **单独创建分阶段报告…**，确认材料可以发给模型后再启动。[工作室说明](../../docs/studios.md)
 - **用量。** 悬停输入框下方的状态栏可查看上下文和会话用量。悬停托盘图标可查看当日用量（按 UTC）和任务概览。
 
 ## 托盘、任务栏和窗口
@@ -202,7 +203,7 @@ pnpm run desktop:release
 You can write a message before you have a key. Sending opens the same form, and the draft goes out once connected. Requests may incur charges.
 
 - **Connect several providers at once.** DeepSeek, Anthropic, Moonshot AI, Alibaba Cloud (Beijing), Zhipu AI, MiniMax, SiliconFlow, OpenAI, Google Gemini, Groq, OpenRouter, a local Ollama or LM Studio, or a custom endpoint.
-- **Default model.** Agents without their own choice and background tasks use the default model. Changing it sends their context to the new provider.
+- **Default model.** Room replies and background tasks use the room’s model for that member, then the member’s own selection, then the default. Changing the default sends the context of sessions using it to the new provider.
 - **Custom endpoints** need streaming Chat Completions or Anthropic Messages. Agent mode also needs tool calling.
 - **How keys are kept.** Each provider has its own key. Keys are encrypted when the system supports it and otherwise kept only for the current run. Without a stored DeepSeek key, Cete reads the `DEEPSEEK_API_KEY` environment variable. Other providers do not use environment variables.
 
@@ -212,7 +213,8 @@ You can write a message before you have a key. Sending opens the same form, and 
 - **Before branching or handing off,** check the title at the top. A handoff copies only the selected text into a new draft, which you send yourself.
 - **Drafts** are kept in the desktop profile. Drafts with suspected secrets, local paths, attachments or excessive length are not saved. Do not use the app as a password manager.
 - **Interface language** follows the system. You can fix it to 简体中文 or English in **Settings → Appearance**.
-- **Crew Dock** previews agents and team templates offline.
+- **Room assignments.** Send the goal and delivery requirements directly so members can split up the work. To give specific members the same task, use **+ Message tools → Choose members**. Open **Side panel → Flow** for progress and **Results** for deliveries and reviews. See [Assignment and review](../../docs/guide.en.md#assignment-and-review).
+- **Crew Dock** previews agents and team templates offline. Research Studio and Data Analysis Studio let you create a room directly. For stage reviews and a ZIP archive, select **Set up a separate guided report…** in the template preview. Check that you can share the materials with the model before starting. [Studio guide](../../docs/studios.en.md)
 - **Usage.** Hover over the status line below the message box for context and session usage. Hover over the tray icon for the day's usage (UTC) and task counts.
 
 ### Tray, taskbar and window

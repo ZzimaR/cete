@@ -70,10 +70,13 @@ try {
         await page.waitForTimeout(30)
       }
     }
+    // Electron may report visibility before Playwright has attached to the page.
+    const peek = app.windows().find(item => item.url().endsWith('/tray.html')) ?? app.waitForEvent('window')
     await signal('mouse-move')
     await until('/tray.html', true)
     // Each connected plan gets a line, and the overview grows to fit them.
-    const overview = app.windows().find(item => item.url().endsWith('/tray.html'))
+    const overview = await peek
+    await overview.waitForURL('**/tray.html')
     const height = () => overview.evaluate(() => [innerHeight, Math.ceil(document.documentElement.getBoundingClientRect().height)])
     assert.equal(new Set(await height()).size, 1)
     assert.equal(await overview.locator('#plans > div').count(), 0)

@@ -36,7 +36,7 @@ export function TaskQuestion({ task, refresh, reply, showMeta = true }: {
     {showMeta && <div className="cete_question_meta">
       <MemberChip id={task.ownerId} name={task.ownerName} />
       <strong>{t("Awaiting your answer")}</strong>
-      <span title={displayTaskObjective(task.objective)}>{displayTaskObjective(task.objective).split('\n')[0]}</span>
+      <span title={displayTaskObjective(task)}>{displayTaskObjective(task).split('\n')[0]}</span>
     </div>}
     <div className="cete_question_text"><MentionText text={question.question} /></div>
     {!!question.options.length && <div className="cete_question_options">

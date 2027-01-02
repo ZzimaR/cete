@@ -1,0 +1,127 @@
+// Reproduce workers finishing while the lead is speaking. Both views read real task and history databases.
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { CeteStore } from '../../../../packages/core/src/store.ts'
+import { taskMessage, taskMessageId } from '../../../../packages/core/src/tasks/delivery.ts'
+import { summaryRequests } from '../../../../packages/core/src/tasks/lifecycle.ts'
+import { CeteTaskInboxService } from '../../../../packages/core/src/tasks/service.ts'
+import { addCouncil, openApp } from './app.mjs'
+
+for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
+  const zh = language === 'zh-CN'
+  const { page, connect, close } = await openApp({ language, colorScheme, reducedMotion: 'reduce' })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const shot = async name => {
+    if (!process.env.CETE_VISUAL_DIR) return
+    await mkdir(process.env.CETE_VISUAL_DIR, { recursive: true })
+    await page.mouse.move(10, 100)
+    await page.screenshot({ path: join(process.env.CETE_VISUAL_DIR, name + '-' + language + '.png'), animations: 'disabled' })
+  }
+  try {
+    const { dataDir } = await connect()
+    await addCouncil(page)
+    const store = new CeteStore(dataDir, { seedDefaults: false })
+    const room = store.requireBot('room-council')
+    const [lead, analyst, reviewer] = room.memberIds.map(id => store.requireBot(id))
+    const target = { targetId: room.id, sessionId: store.createSession(room.id, { title: zh ? '记忆系统研究' : 'Memory systems' }).id }
+    const question = zh ? '如何研究智能体的长期记忆？请给我一份研究指南。' : 'How should I study long-term agent memory? Please put together a research guide.'
+    const request = store.appendMessage(target, { role: 'user', text: question, status: 'done' })
+    const tasks = new CeteTaskInboxService(dataDir)
+    const started = Date.now()
+    const finish = (owner, text, extra = {}) => {
+      const created = tasks.createTask({ conversationId: room.id, sessionId: target.sessionId, chainId: request.id,
+        requestMessageId: request.id, objective: question, requesterId: lead.id, requesterName: lead.name,
+        ownerId: owner.id, ownerName: owner.name, ...extra })
+      const task = tasks.markCompleted(created.id, text)
+      const message = taskMessage(task, owner, started, { text }, lead, undefined, tasks)
+      // Exercise the same screen with an existing conversation and with newly persisted metadata.
+      if (zh) delete message.delivery
+      store.appendMessage(target, { ...message, id: taskMessageId(task) })
+      return task
+    }
+    const excerpt = zh ? '区分临时指令和长期偏好。' : 'Distinguish temporary instructions from lasting preferences.'
+    const one = finish(reviewer, excerpt, { notifyBotId: lead.id })
+    const two = finish(analyst, zh ? '比较各组的更新准确率。' : 'Compare update accuracy across groups.', { notifyBotId: lead.id })
+    const opening = zh ? '我会和两位同事分别核对选题和实验方案，再整理成一份研究指南。'
+      : 'I’ll check the research question and experiment design with two teammates, then prepare your guide.'
+    store.appendMessage(target, { role: 'bot', status: 'done', senderId: lead.id, senderName: lead.name, text: opening,
+      ...(!zh && { replyStart: { afterSeq: request.seq, atMs: started } }),
+      steps: [one, two].map(task => ({ callId: task.id, name: 'cete_delegate_async', startedAtMs: started,
+        endedAtMs: task.createdAtMs, status: 'done', argsPreview: '{}' })) })
+    const title = zh ? '智能体长期记忆研究指南' : 'A guide to long-term agent memory'
+    const intro = zh ? '建议先研究记忆更新。当用户更正偏好后，智能体能否采用新信息，同时保留其他仍然有效的偏好？'
+      : 'Start with memory updates. When a user corrects a preference, can the agent apply it without losing other valid preferences?'
+    const end = zh ? '附录 · 可复现实验清单' : 'Appendix · Reproducibility checklist'
+    const topics = zh ? ['明确研究问题', '建立对照组', '设计评测指标'] : ['Research question', 'Baselines', 'Evaluation']
+    const notes = zh ? ['把记忆拆成写入、检索和使用三个环节，逐一记录失败发生在哪一步。',
+      '用相同的会话、问题和上下文预算比较不同方案。每组单独记录输入长度与延时。',
+      '同时报告更新准确率和旧偏好误删率。加入只在当前任务有效的指令，检查是否出现过度更新。']
+      : ['Separate writing, retrieval and use. Identify the stage where each error occurs.',
+        'Compare methods on the same conversations, questions and context budget. Log input length and latency.',
+        'Track update accuracy and unrelated deletions. Include instructions that apply only to a single task.']
+    const examples = zh
+      ? ['单次例外|今天请用英文，平时仍用中文。|下一次恢复中文', '长期变更|以后请用英文回复。|后续会话沿用英文', '限定范围|项目周报需要英文。|其他对话保留原偏好']
+      : ['Exception|Use English today only.|Revert tomorrow', 'Update|Use English from now on.|Keep the change', 'Scope|Write weekly reports in English.|Keep other preferences']
+    const table = [zh ? '情形|用户指令|期望结果' : 'Case|Request|Expected', '---|---|---', ...examples].join('\n')
+    const report = ['# ' + title, intro, ...topics.flatMap((topic, i) => ['## ' + topic, notes[i]]), table,
+      ...Array.from({ length: 100 }, (_, i) => '### ' + (zh ? '样本 ' : 'Case ') + (i + 1) + '\n\n' + [notes[i % 3], examples[i % 3].split('|')[1]].join('\n\n')),
+      '## ' + end].join('\n\n')
+    assert.ok(report.length > 6000)
+    const last = finish(lead, report, { kind: 'decision', wakeKey: summaryRequests([one, two])[0].wakeKey,
+      requesterId: reviewer.id, requesterName: reviewer.name, dependsOnTaskIds: [one.id, two.id] })
+    tasks.dispose()
+    await page.evaluate(([id, key]) => {
+      localStorage.setItem('cete.lastTarget', id)
+      localStorage.setItem('cete.work.last.v1', JSON.stringify([[id, key]]))
+    }, [room.id, target.sessionId])
+    let reads = 0
+    await page.route('**/api/cete/tasks?report=*', route => { reads++; return route.continue() })
+    await page.reload()
+    const thread = page.locator('.cete_thread')
+    const group = thread.locator('.cete_contributions')
+    const doc = thread.locator('.cete_delivery_doc')
+    await doc.getByText(title, { exact: true }).waitFor()
+    await thread.getByText(intro).waitFor()
+    assert.equal(reads, 0)
+    const text = await thread.innerText()
+    assert.ok(text.includes(opening) && text.indexOf(opening) < text.indexOf(await group.innerText()))
+    assert.ok(text.indexOf(await group.innerText()) < text.indexOf(intro))
+    assert.doesNotMatch(text, /Full result available|完整结果可在|Background task completed|后台任务已完成/)
+    assert.ok(!text.includes(excerpt))
+    await shot('conversation')
+    await group.locator(':scope > summary').click()
+    await group.locator('.cete_contribution > summary').first().click()
+    await group.getByText(excerpt, { exact: false }).waitFor()
+    await group.locator(':scope > summary').click()
+    await doc.click()
+    const panel = page.locator('.cete_file_preview[data-view="report"]')
+    await panel.getByText(end, { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(reads, 1)
+    assert.equal(await panel.getByRole('tab', { name: title }).count(), 1)
+    assert.ok((await panel.locator('footer a').getAttribute('href')).includes(last.id))
+    await shot('report')
+    await doc.click()
+    assert.equal(await panel.getByRole('tab').count(), 1)
+    await page.setViewportSize({ width: 420, height: 760 })
+    await panel.locator('.cete_file_doc').waitFor()
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await shot('narrow')
+    await panel.getByRole('tab').press('Escape')
+    await panel.waitFor({ state: 'hidden' })
+    const inline = thread.locator('.cete_delivery_inline')
+    await inline.click()
+    await thread.getByText(end, { exact: true }).waitFor({ state: 'attached' })
+    await inline.click()
+    await thread.getByText(end, { exact: true }).waitFor({ state: 'detached' })
+    assert.ok(await thread.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    assert.deepEqual(errors, [])
+  } catch (error) {
+    await shot('failure')
+    console.error(errors, (await page.locator('.cete_shell').innerText()).slice(-1300))
+    throw error
+  } finally {
+    await close()
+  }
+}

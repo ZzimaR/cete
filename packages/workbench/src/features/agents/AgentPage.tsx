@@ -157,7 +157,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
       id: row.id, at: row.lastAtMs ?? row.createdAtMs, title: titleFor(row), note: row.lastPreview ? displayTaskMessage(row.lastPreview) : undefined, icon: 'chat' as const, open: () => openSession(row),
     })),
     ...tasks.map(task => ({
-      id: task.id, at: task.updatedAtMs, title: displayTaskObjective(task.objective), icon: 'layers' as const,
+      id: task.id, at: task.updatedAtMs, title: displayTaskObjective(task), icon: 'layers' as const,
       note: [taskNote(task), task.conversationName].filter(Boolean).join(' · '),
       tone: task.status === 'failed' ? 'error' as const : task.status === 'running' ? 'busy' as const : undefined,
       open: () => openConversation(task.conversationId, task.sessionId),
@@ -182,7 +182,7 @@ export function AgentOverview({ bot, bots, live, approvals, failures, decide, se
         <ApprovalCard item={item} bot={bot} here={false} decide={decide} onOpen={() => openConversation(item.targetId, item.sessionId)} />
       </div>)}
       {failures.map(item => problem('failed' + item.sessionId, t("Last reply failed"), t("View"), () => openConversation(item.targetId, item.legacy ? undefined : item.sessionId)))}
-      {paused.map(task => problem(task.id, t("Task paused: {name}", { name: displayTaskObjective(task.objective) }), t("View"), () => openConversation(task.conversationId, task.sessionId)))}
+      {paused.map(task => problem(task.id, t("Task paused: {name}", { name: displayTaskObjective(task) }), t("View"), () => openConversation(task.conversationId, task.sessionId)))}
       {pending ? problem('memory', t("Memories waiting for you: {count}", { count: pending }), t("View"), () => setTab('memory')) : null}
       {next && <button type="button" className="cete_agent_row" onClick={() => setTab('schedule')}>
         <Icon name="clock" size={16} /><span><strong>{t("Next run: {name}", { name: next.name })}</strong></span>

@@ -11,7 +11,7 @@ import { TaskQuestion } from './TaskQuestion.tsx'
 import { TaskText } from './TaskText.tsx'
 import { canResumeRepair, resumeLabel, TaskTimeline, taskStatus } from './TaskProgress.tsx'
 import { FlowGraph } from './FlowGraph.tsx'
-import { layoutFlow, sameObjective, sharedSubject, subject, taskFlows } from './taskFlow.ts'
+import { layoutFlow, sameObjective, sharedSubject, subject, supportsTaskControls, taskFlows } from './taskFlow.ts'
 import { focusTask, isActiveTask } from './useTaskCenter.ts'
 
 interface Props {
@@ -54,6 +54,7 @@ function Inspect({ task, state, tasks, onJump, onFlow, objectiveShown }: Omit<Pr
   const [error, setError] = useState('')
   const busy = state.pending.has(task.id)
   const active = isActiveTask(task) && !task.question
+  const controls = active && supportsTaskControls(task)
   async function change(action: 'toggle' | 'steer') {
     setError('')
     try {
@@ -75,11 +76,11 @@ function Inspect({ task, state, tasks, onJump, onFlow, objectiveShown }: Omit<Pr
         download={task.id + '.txt'}><Icon name="arrowDown" size={13} />{t("Download text")}</a>}
       {task.status === 'completed' && task.postResultToConversation !== false &&
         <button type="button" className="cete_btn cete_btn_sm" onClick={() => onJump(task)}><Icon name="cornerDownRight" size={13} />{t("Show in room")}</button>}
-      {active && !(steer && task.status === 'paused') && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
+      {controls && !(steer && task.status === 'paused') && (task.status === 'running' || task.status === 'paused' || task.reviewPhase) &&
         <button type="button" className={canResumeRepair(task) || (task.status === 'paused' && task.reviewPhase === 'review') ? "cete_btn cete_btn_sm cete_btn_primary" : "cete_btn cete_btn_sm"} disabled={busy} onClick={() => void change('toggle')}>
           {task.status === 'paused' ? resumeLabel(task) : t("Pause")}
         </button>}
-      {active && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>
+      {controls && !steer && <button type="button" className="cete_btn cete_btn_sm" onClick={() => setSteer(true)}>
         <Icon name="edit" size={13} />{t("Add guidance")}</button>}
     </div>
     {steer && <GuidanceForm recipient={task} draft={draft} setDraft={setDraft} active={active} busy={busy}

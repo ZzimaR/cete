@@ -6,7 +6,7 @@ import { DeliveryAudit } from '../packages/core/src/tasks/delivery-audit.ts'
 import { taskLessonInput } from '../packages/core/src/memory/learning/lessons.ts'
 import { consolidationEvidence } from '../packages/core/src/memory/learning/evidence.ts'
 import { parseRoomVerdict } from '../packages/core/src/tasks/acceptance.ts'
-import { taskCommandReply } from '../packages/core/src/tasks/commands.ts'
+import { formatNotice } from '../packages/contracts/src/notice.ts'
 
 test('Reopened reviews require all specified command receipts on the submitted files', async t => {
   const audit = new DeliveryAudit(testTempDir(t, 'cete-receipts-'), { files: [], command: 'unit', projectCommand: 'integration' })
@@ -194,7 +194,7 @@ test('Room review sends only one task and only publishes the revised delivery', 
   assert.equal(request.text, message.text)
   const messages = store.getMessages(room.id).map(m => m.text).join('\n')
   assert.doesNotMatch(messages, /first draft/)
-  assert.match(messages, /@Editor 已只读验收/)
+  assert.match(messages, /@Editor completed a read-only review/)
   assert.equal(runtime.tasks.inbox.list().filter(i => i.kind === 'task_completed').length, 1)
   const { createCeteFetchRoutes } = await import('../packages/core/src/host.ts')
   const route = createCeteFetchRoutes(runtime).find(r => r.path === '/api/cete/tasks')
@@ -324,6 +324,41 @@ for (const change of ['member', 'workspace']) test('Restoring the original ' + c
   assert.equal(votes, 2)
 })
 
+for (const kind of ['default', 'named']) test('A session workspace change during review preserves the sealed draft, ' + kind, async t => {
+  const { writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const first = testTempDir(t, 'cete-first-')
+  const other = testTempDir(t, 'cete-other-')
+  const access = cwd => ({ workspace: { cwd, extraCwds: [], writeCwds: [cwd] } })
+  let workers = 0, votes = 0
+  const { runtime, store, room, input } = setup(t, ({ prompt, cwd }) => {
+    assert.equal(cwd, first)
+    if (prompt.includes('[Independent read-only review]')) {
+      if (++votes === 1) store.configureSession(room.id, sessionId, access(other))
+      return accepted
+    }
+    workers++
+    writeFileSync(join(cwd, 'memo.txt'), 'original')
+    return 'original'
+  })
+  const sessionId = kind === 'default' ? store.getSession(room.id).id : store.createSession(room.id, { title: 'Review' }).id
+  store.configureSession(room.id, sessionId, access(first))
+  const { id } = runtime.dispatchAsyncTask({ ...input, sessionId, reviewText: 'Deliverable file: memo.txt' })
+  const task = () => runtime.tasks.getTask(id)
+  await until(() => ['paused', 'completed', 'failed'].includes(task().status))
+  assert.equal(task().acceptance.workspace, first)
+  assert.equal(votes, 1)
+  assert.equal(task().status, 'paused')
+  assert.equal(task().acceptance.reviews.at(-1).interrupted, true)
+  assert.equal(store.getMessages({ targetId: room.id, sessionId }).length, 0)
+  store.configureSession(room.id, sessionId, access(first))
+  runtime.setTaskPaused(id, false, task().reviewQueuedAtMs)
+  await until(() => task().status === 'completed')
+  assert.equal(task().result, 'original')
+  assert.equal(workers, 1)
+  assert.equal(votes, 2)
+})
+
 test('A direct progress request and resume command respect the review stage', async t => {
   let workers = 0, votes = 0
   const { runtime, room, input, worker } = setup(t, ({ prompt }) => {
@@ -333,9 +368,13 @@ test('A direct progress request and resume command respect the review stage', as
   })
   const { id } = runtime.dispatchAsyncTask(input)
   await until(() => runtime.tasks.getTask(id).status === 'paused')
-  const command = text => taskCommandReply(runtime, room.id, worker, '@Writer ' + id + ' ' + text, text)
-  assert.match(command('status'), /原稿已保留/)
-  assert.match(command('继续'), /原稿交回验收队列/)
+  const command = async action => {
+    const { replies: [reply] } = await runtime.ask({ botIdOrName: room.id, text: `@${worker.name} /${action} ${id}` })
+    assert.equal(reply.text, formatNotice(reply.notice))
+    return reply.text
+  }
+  assert.match(await command('status'), /original submission is saved/)
+  assert.match(await command('resume'), /original submission is back in the review queue/)
   await until(() => runtime.tasks.getTask(id).status === 'completed')
   assert.equal(workers, 1)
   assert.equal(votes, 2)

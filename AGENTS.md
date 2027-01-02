@@ -28,6 +28,8 @@ Cete is a desktop app where people work with several AI agents, one to one or in
 
 ### Code
 
+- **Keep collaboration decisions separate from execution.** The lead chooses contributors and resolves disagreements. The runtime enforces permissions, task ownership, evidence, leases and publication. Keep room work and studio stages on the shared executor. Use explicit controls for task mutations. Never infer cancellation, approval or acceptance from conversational phrases or rendered messages.
+- **Treat task notices as data.** Use `notice()` for new room receipts and translate only the host's template. Keep user and model text opaque. Read task identity, review status and decision reasons from fields. Cover privacy, recovery and delivery across sessions when changing those fields.
 - **One rule, one place.** Before adding a constant, parser, prompt or control, look for the existing one and extend it. When you replace something, remove the old version in the same change.
 - **Split by responsibility, not by length.** Keep things that change together in one file. Move code out when it does a different job, and never only to make a file shorter.
 - **Respect package boundaries.** Import other packages through their explicit exports. Features do not import from `app/`, and shared components do not import from features. Electron imports stay in `apps/desktop`.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { addCouncil, openApp } from './app.mjs'
 import { CeteStore } from '../../../../packages/core/src/store.ts'
+import { taskMessage } from '../../../../packages/core/src/tasks/delivery.ts'
 
 const { page, connect, close } = await openApp({ language: 'en-US', reducedMotion: 'reduce' })
 try {
@@ -16,7 +17,7 @@ try {
     ] },
   ] })
   const error = 'ChatGPT 请求未完成，请检查模型和方案权限。'
-  store.appendMessage(bot, { ...author, status: 'error', error, text: '**[后台任务执行失败 · task-123]**\n\n' + error })
+  store.appendMessage(bot, taskMessage({ id: 'task-123', terminationReason: 'error' }, store.requireBot(bot), Date.now(), error))
   await page.evaluate(id => localStorage.setItem('cete.lastTarget', id), bot)
   await page.reload()
   const plan = page.locator('.cete_todo')
@@ -25,6 +26,7 @@ try {
   await plan.locator('summary').click()
   await plan.getByText('Compare results').waitFor()
   const failure = page.locator('[data-cete-message]').last()
+  await failure.getByText('Background task failed', { exact: true }).waitFor()
   await failure.locator('.cete_ending_text').filter({ hasText: 'Retry first' }).waitFor()
   assert.ok(!(await failure.innerText()).includes(error))
   const reply = page.locator('[data-cete-message]').filter({ hasText: 'Both reports agree.' })

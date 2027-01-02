@@ -39,11 +39,11 @@ test('chat and agent share consultation and task eligibility', () => {
     context.noShell = false
     assert.equal(access().delegate, true)
 
-    context.freshEvidence = true
     context.privateConsultation = true
     assert.equal(access().consult, true)
     assert.equal(access().delegate, false)
     assert.equal(access().browseTaskStatus, false)
+    context.freshEvidence = true
 
     context.dmBudget.remaining = 0
     context.taskReadIds = ['task-1']

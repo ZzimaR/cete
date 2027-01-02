@@ -10,7 +10,7 @@ import { MemorySuggestionList } from '../memory/MemorySuggestion.tsx'
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ToolStep, MemoryRecord, MessageQuote, MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { addQuote, buildQuotePreview, MAX_QUOTES, quotesOf } from '@cete/contracts/quote.ts'
-import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
+import { inConversationOrder } from '@cete/contracts/sessions/reply-group.ts'
 import { isReplyStage } from '@cete/contracts/sessions/reply-stages.ts'
 import { ceteApi } from '../../api/index.ts'
 import { BotAvatar, type AvatarState } from '../../components/avatars/avatars.tsx'
@@ -34,9 +34,12 @@ import { formatTime } from '../../components/ui/time.ts'
 import type { EditorMode } from '../agents/BotEditorModal.tsx'
 import { UserMessage, type MessageEdit } from './UserMessage.tsx'
 import { groupSuggestions } from './groupSuggestions.ts'
+import { deliveryOf, groupDeliveries, revealContribution } from './deliveries.ts'
+import { ContributionGroup, DeliveryDocument } from './ConversationDelivery.tsx'
 
 interface Props {
   onTrackCrew: (ids: string[]) => void
+  onOpenReport: (taskId: string, title: string) => void
   onBranch: (id: string) => void
   archived: boolean
   clean: boolean
@@ -79,7 +82,7 @@ interface Props {
 }
 
 export function MessageList({
-  onTrackCrew,
+  onTrackCrew, onOpenReport,
   onBranch, archived, clean, planning, onStartPlan, expandedReplies, compactionExpanded, setProjectDrawerOpen, setCompactionExpanded, selectedId,
   bots, selectedBot, skills, botById, selectItem, setEditorMode, onResolved, refreshAll,
   teammateLink, savedSources, indexedSource, pendingSuggestions, setSaveSkillTarget, setSaveMemoryTarget, setLightboxUrl,
@@ -135,6 +138,7 @@ export function MessageList({
       : messageId.replace(/"/g, '\\"')
     const el = document.querySelector<HTMLElement>(`[data-cete-message="${escaped}"]`)
     if (!el) return
+    revealContribution(el)
     el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     el.classList.remove('cete_turn_flash')
     void el.offsetWidth
@@ -265,7 +269,7 @@ export function MessageList({
     )
   }
 
-  const renderBotMessage = (msg: MessageRecord) => {
+  const renderBotMessage = (msg: MessageRecord, contribution = false) => {
     const sender = (msg.senderId && botById.get(msg.senderId)) || selectedBot
     // A new avatar also shows on earlier replies. Agents that are gone keep the one they had.
     const known = msg.senderId ? botById.get(msg.senderId) : sender
@@ -281,16 +285,13 @@ export function MessageList({
       size={30}
       state={failed && !stopped ? 'failed' : 'idle'}
     />
-    // Keep the persisted marker intact for task jumps, search and copying.
-    const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
-    const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
-      ? /^(@[^\r\n]+) 已只读验收 · (\d+) 次返工\n\n/.exec(msg.text.slice(marker.length)) : null
-    const taskHeader = !review && /^\*\*\[(后台任务已完成|后台任务执行失败|后台任务超时终止) · (task-[\w-]+)\]\*\*\r?\n+/.exec(msg.text)
-    const rawBody = review ? msg.text.slice(marker.length + review[0].length)
-      : taskHeader ? msg.text.slice(taskHeader[0].length)
-      : msg.text || ''
+    const receipt = msg.taskReceipt ? msg.notice?.params : undefined
+    const delivery = deliveryOf(msg)
+    const longDelivery = receipt?.more ? delivery : undefined
+    const review = msg.reviewTaskId && !failed && typeof receipt?.review === 'object' ? receipt.review.params : undefined
+    const rawBody = typeof receipt?.body === 'string' ? receipt.body : msg.text || ''
     const duplicateFailure = failed && !stopped && msg.error && rawBody.trim() === msg.error.trim()
-    const body = duplicateFailure ? '' : displayTaskMessage(rawBody)
+    const body = duplicateFailure ? '' : receipt ? rawBody : displayTaskMessage(rawBody, msg.notice)
     const crew = !failed && selectedBot.kind === 'room' && msg.crew?.taskIds.length ? msg.crew : undefined
     const model = [
       msg.modelUsed?.split('/').pop(),
@@ -304,7 +305,7 @@ export function MessageList({
       {model && <span>{model}</span>}
       {tokens && <span>{tokens}</span>}
     </span> : null
-    const opened = watchedStages(msg)
+    const opened = msg.taskReceipt ? undefined : watchedStages(msg)
     const ordered = !msg.plan && body === msg.text && Array.isArray(msg.replyStages) && msg.replyStages.length > 1 &&
       msg.replyStages.every(isReplyStage)
     const expand = expandedReplies || (failed && !stopped)
@@ -316,8 +317,9 @@ export function MessageList({
         senderId={msg.senderId ?? (sender?.kind === 'bot' ? sender.id : undefined)} senderName={msg.senderName} />
     ) : null
     return (
-      <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot">
-        {crew ? <div className="cete_crew_receipt">
+      <div key={selectedId + ":" + msg.id} data-cete-message={contribution ? undefined : msg.id}
+        className={contribution ? 'cete_contribution_body' : 'cete_turn'} data-role={contribution ? undefined : 'bot'}>
+        {contribution ? null : crew ? <div className="cete_crew_receipt">
           <Icon name={crew.mode === 'parallel' ? 'layers' : 'relay'} size={15} />
           {crew.taskIds.length === 1 ? <strong>{t("Assigned to {name}", { name: senderName })}</strong> : <>
             <strong>{crew.mode === 'parallel' ? t("Parallel") : t("Sequence")}</strong>
@@ -333,20 +335,22 @@ export function MessageList({
             {portrait}
           </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
-          {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
+          {!review && !delivery && typeof receipt?.id === 'string' && <span className="cete_chip" title={receipt.id}>
+            {timedOut ? t("Background task timed out") : failed ? t("Background task failed") : t("Background task completed")}
+          </span>}
           {review && !msg.outdatedBasis && (msg.reviewLimited
             ? <span className="cete_chip" title={msg.reviewTaskId}>{t("Regression tests not run")}</span>
             : <span className="cete_review_passed" title={msg.reviewTaskId}>
               <Icon name="check" size={13} strokeWidth={2.4} />{t("Verification passed")}
             </span>)}
           {msg.modeUsed === 'agent' ? <span className="cete_chip" data-tone="agent">Agent</span> : null}
-          {msg.replyToBotName ? (
+          {msg.replyToBotName && delivery?.kind !== 'report' ? (
             <span className="cete_handoff_pill" title={t("Handed over by @{name}", { name: msg.replyToBotName })}>
               <Icon name="cornerDownRight" size={11} strokeWidth={2} />
               <span>{t("Hand off")} {teammateLink(msg.replyToBotName, msg.replyToBotId)}</span>
             </span>
           ) : null}
-          <span className="cete_turn_time">{formatTime(msg.timestampMs)}</span>
+          <span className="cete_turn_time">{formatTime(msg.replyStart?.atMs ?? msg.timestampMs)}</span>
         </div>}
         {processDetails}
         {!ordered && msg.steps && <TodoList steps={msg.steps} latest={msg.id === lastMessage && !sending} />}
@@ -355,7 +359,11 @@ export function MessageList({
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {!body || ordered || crew ? null : msg.plan
             ? <PlanCard workspace={workspace} text={body} onStart={msg.id === openPlan ? onStartPlan : undefined} />
+            : longDelivery
+            ? <DeliveryDocument delivery={longDelivery} text={body} workspace={workspace} onOpenReport={onOpenReport}
+                conversationId={selectedId} sessionId={conversation.sessionId} />
             : <SafeMarkdown workspace={workspace} text={body} />}
+          {!!receipt?.more && !delivery && <span className="cete_hint">{t("Only an excerpt is available in this chat.")}</span>}
           {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}
           {msg.steps?.flatMap(step => {
             if (step.status !== 'done') return []
@@ -387,7 +395,8 @@ export function MessageList({
             />]
           })}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
-            reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
+            reviewer={typeof review?.reviewer === 'string' ? '@' + review.reviewer : undefined}
+            reviewerId={msg.reviewerBotId} revisions={review && String(review.count)} />}
           {failed ? (
             <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
               text={stopped ? (msg.abortedReason === 'user' ? t("You stopped this reply.") : t("This reply was stopped."))
@@ -433,7 +442,10 @@ export function MessageList({
           <MessageActions
             messageId={msg.id}
             onBranch={branchAction(msg.id)}
-            text={msg.text}
+            text={longDelivery
+              ? async signal => (await ceteApi.report(longDelivery.taskId, selectedId, conversation.sessionId, signal)).text
+              : receipt ? rawBody : msg.text}
+            copyLabel={longDelivery ? t("Copy full text") : receipt?.more ? t("Copy excerpt") : t("Copy")}
             disabled={sending || archived}
             onReply={archived ? undefined : () => {
               const preview = buildQuotePreview(body || msg.text)
@@ -448,7 +460,7 @@ export function MessageList({
             }}
             onRegenerate={() => void handleRegenerateMessage(msg)}
             onSaveMemory={clean || (failed && !stopped) || !body ? undefined : () => setSaveMemoryTarget({ messageId: msg.id, text: body })}
-            onSaveSkill={(failed && !stopped) || !body ? undefined : () => setSaveSkillTarget({ messageId: msg.id, text: msg.text })}
+            onSaveSkill={(failed && !stopped) || !body ? undefined : () => setSaveSkillTarget({ messageId: msg.id, text: receipt ? rawBody : msg.text })}
             onDelete={() => void handleDeleteMessage(msg.id)}
           />
         </div>
@@ -524,15 +536,22 @@ export function MessageList({
   const rendered: React.ReactNode[] = []
   const live = run?.targetId === selectedBot.id ? drafts : []
   // Finished and live replies of one group share the order the user addressed them in.
-  for (const item of inAddressedOrder<MessageRecord | StreamingDraft>([...messages, ...live])) {
+  const ordered = inConversationOrder<MessageRecord | StreamingDraft>([...messages, ...live])
+  const rows = selectedBot.kind === 'room' ? groupDeliveries(ordered, compaction?.upToSeq, byMessage) : ordered
+  for (const item of rows) {
     if ('startedAt' in item) {
       rendered.push(renderDraft(item))
       continue
     }
-    const msg = item
+    const msg = Array.isArray(item) ? item[0]! : item
     if (compaction && msg.seq > compaction.upToSeq && !inserted) {
       rendered.push(dividerBar)
       inserted = true
+    }
+    if (Array.isArray(item)) {
+      rendered.push(<ContributionGroup key={selectedId + ':' + msg.id} messages={item} botById={botById}
+        render={member => renderBotMessage(member, true)} />)
+      continue
     }
     rendered.push(msg.role === 'user' ? (
       <UserMessage onBranch={branchAction(msg.id)} key={selectedId + ':' + msg.id} msg={msg} botById={botById}

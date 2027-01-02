@@ -1,18 +1,22 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
-import { t } from '../../i18n/index.ts'
+import { displayTaskObjective, t } from '../../i18n/index.ts'
+
+/** A studio's controls belong to its report, even while a different report is selected. */
+export function supportsTaskControls(task: Pick<Task, 'mode' | 'kind'>) {
+  return task.mode === 'async' && task.kind !== 'studio'
+}
 
 /** A truncated preview cannot establish that two assignments share the same goal. */
 export function sameObjective(a: Task, b: Task) {
   return !a.objectiveMore && !b.objectiveMore && a.objective === b.objective
 }
 
-export function subject(task: Pick<Task, 'id' | 'objective' | 'chainId'>, tooltip = false) {
-  const text = task.objective.trim()
-  const phase = task.chainId?.startsWith('goal-') && /^\[Goal (PLAN|WORK|REVIEW)\](?:\r?\n|$)/.exec(text)
-  if (!phase) return tooltip ? task.objective : text.split('\n')[0] || task.id
-  if (phase[1] === 'PLAN') return t('Planning')
-  const label = phase[1] === 'WORK' ? t('Task work') : t('Review')
-  // Large source excerpts may push the step line beyond the task preview.
+export function subject(task: Pick<Task, 'id' | 'objective' | 'kind' | 'studioPhase' | 'decisionFor'>, tooltip = false) {
+  const text = displayTaskObjective(task)
+  const phase = task.kind === 'studio' && task.studioPhase
+  if (!phase) return tooltip ? text : text.trim().split('\n')[0] || task.id
+  const label = phase === 'work' ? t('Task work') : t('Review')
+  // Older task previews may end before the step line.
   const step = /^Step (\d+\/\d+): /m.exec(text)
   return step ? label + ' · ' + t('Step {count}', { count: step[1]! }) : label
 }

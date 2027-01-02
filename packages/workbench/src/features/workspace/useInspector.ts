@@ -15,14 +15,15 @@ export interface SandboxAppSpec {
 export const OpenSandboxApp = createContext<((spec: SandboxAppSpec) => void) | undefined>(undefined)
 
 export type RoomView = 'overview' | 'flow' | 'results'
-/** `preview` shows one file. `app` hosts a sandboxed MCP App tab. Everything else is offered in the list of a panel without tabs. */
-export type Section = RoomView | 'activity' | 'files' | 'review' | 'commands' | 'tasks' | 'question' | 'terminal' | 'browser' | 'preview' | 'app'
+type ListedSection = RoomView | 'activity' | 'files' | 'review' | 'commands' | 'tasks' | 'question' | 'terminal' | 'browser'
+export type Section = ListedSection | 'preview' | 'app' | 'report'
 export type Inspector = ReturnType<typeof useInspector>
 
 export interface PanelTab {
   id: string
   section: Section
   file?: Selection
+  reportId?: string
   app?: SandboxAppSpec
   /** The page a browser tab shows, so it can be opened again. */
   url?: string
@@ -44,7 +45,7 @@ const roomViews: readonly Section[] = ['overview', 'flow', 'results']
 export const isRoomView = (section?: Section | 'list'): section is RoomView => roomViews.includes(section as Section)
 
 type IconName = React.ComponentProps<typeof Icon>['name']
-export function sectionInfo(room: boolean): { id: Exclude<Section, 'preview' | 'app'>; icon: IconName; label: string; hint: string }[] {
+export function sectionInfo(room: boolean): { id: ListedSection; icon: IconName; label: string; hint: string }[] {
   return [
     ...(room ? [
       { id: 'overview' as const, icon: 'grid' as const, label: t("Overview"), hint: t("Shared notes, workspace and members") },
@@ -95,7 +96,7 @@ export function useInspector(key: string, room: boolean, visible: boolean) {
       setWidth: (width: number) => setState(previous => ({ ...previous, width })),
       activate: (id: string) => setState(previous => ({ ...previous, recent: [...previous.recent.filter(item => item !== id), id] })),
       /** Opens a section, or shows it when it is open already. Another terminal or page is asked for with `more`. */
-      select: (next: Exclude<Section, 'preview' | 'app'>, more = false) => setState(previous => {
+      select: (next: ListedSection, more = false) => setState(previous => {
         if (!sectionInfo(room).some(item => item.id === next)) return previous
         const open = previous.tabs.findLast(tab => tab.section === next)
         return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next })
@@ -104,6 +105,8 @@ export function useInspector(key: string, room: boolean, visible: boolean) {
         const open = previous.tabs.find(tab => tab.file && sameFile(tab.file, file))
         return show(previous, { id: open?.id ?? 'preview-' + crypto.randomUUID(), section: 'preview', file })
       }),
+      openReport: (reportId: string, title: string) => setState(previous =>
+        show(previous, { id: 'report-' + reportId, section: 'report', reportId, title })),
       openApp: (app: SandboxAppSpec) => setState(previous => {
         const open = previous.tabs.find(tab => tab.app && tab.app.serverId === app.serverId && tab.app.uri === app.uri)
         return show(previous, { id: open?.id ?? 'app-' + crypto.randomUUID(), section: 'app', app, title: app.title || app.tool })

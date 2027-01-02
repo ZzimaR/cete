@@ -4,7 +4,7 @@ import { DOMParser } from '@xmldom/xmldom'
 import type { StudioTable } from '@cete/contracts/studios.ts'
 import type { Language } from '@cete/contracts/language.ts'
 import { CeteError } from '../errors.ts'
-import { goalText, requireGoal } from '../tasks/goal-plan.ts'
+import { studioText, requireStudio } from './report.ts'
 import { decodeFile } from './sources.ts'
 
 export function csv(rows: (string | number)[][]) {
@@ -28,7 +28,7 @@ function workbook(bytes: Buffer) {
     file.ondata = (error, chunk, final) => {
       if (error) throw error
       size += chunk.length
-      requireGoal(size < 4000000, '表格解压后过大。')
+      requireStudio(size < 4000000, '表格解压后过大。')
       chunks.push(chunk)
       if (final) files.set(file.name, Buffer.concat(chunks).toString())
     }
@@ -38,7 +38,7 @@ function workbook(bytes: Buffer) {
   for (let i = 0; i < bytes.length; i += 4096) unzip.push(bytes.subarray(i, i + 4096), i + 4096 >= bytes.length)
   function xml(name: string) {
     const value = files.get(name)
-    requireGoal(value && !/<!DOCTYPE|<!ENTITY/i.test(value), '缺少工作表或 XML 含有不支持的声明。')
+    requireStudio(value && !/<!DOCTYPE|<!ENTITY/i.test(value), '缺少工作表或 XML 含有不支持的声明。')
     return new DOMParser().parseFromString(value, 'application/xml')
   }
   const strings = files.has('xl/sharedStrings.xml')
@@ -47,9 +47,9 @@ function workbook(bytes: Buffer) {
     const values: string[] = []
     for (const cell of Array.from(row.getElementsByTagName('c'))) {
       const ref = /^([A-Z]{1,2})\d+$/.exec(cell.getAttribute('r') ?? '')
-      requireGoal(ref && !cell.getElementsByTagName('f').length, '请先将公式转为值，保留标准单元格地址。')
+      requireStudio(ref && !cell.getElementsByTagName('f').length, '请先将公式转为值，保留标准单元格地址。')
       const index = [...ref[1]!].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1
-      requireGoal(index < 128, '表格最多支持 128 列。')
+      requireStudio(index < 128, '表格最多支持 128 列。')
       const value = cell.textContent?.trim() ?? ''
       values[index] = cell.getAttribute('t') === 's' ? strings[Number(value)] ?? '' : value
     }
@@ -81,22 +81,22 @@ function chart(rows: [string, number][], title: string) {
 }
 
 export function analyze(table: StudioTable, language: Language) {
-  requireGoal(table && Boolean(table.csv) !== Boolean(table.xlsxBase64), '请提供 CSV 或 XLSX 其中一种。')
-  const labels = [goalText(table.label, 60), goalText(table.value, 60)]
-  if (table.compare) labels.push(goalText(table.compare, 60))
-  requireGoal(new Set(labels).size === labels.length, '分析列不能重复。')
+  requireStudio(table && Boolean(table.csv) !== Boolean(table.xlsxBase64), '请提供 CSV 或 XLSX 其中一种。')
+  const labels = [studioText(table.label, 60), studioText(table.value, 60)]
+  if (table.compare) labels.push(studioText(table.compare, 60))
+  requireStudio(new Set(labels).size === labels.length, '分析列不能重复。')
   let rows: string[][]
   try {
     rows = table.xlsxBase64 ? workbook(decodeFile(table.xlsxBase64)) :
-      parse(goalText(table.csv, 1000000), { bom: true, skip_empty_lines: true, trim: true, to: 10002 }) as string[][]
+      parse(studioText(table.csv, 1000000), { bom: true, skip_empty_lines: true, trim: true, to: 10002 }) as string[][]
   } catch (error) {
     if (error instanceof CeteError) throw error
     throw new CeteError('表格解析失败，请检查行列和编码。', 'CETE_INVALID_ARGS')
   }
   const header = rows.shift()
-  requireGoal(header && header.length <= 128 && rows.length && rows.length <= 10000, '请提供含表头、1 至 10000 行数据的表格。')
+  requireStudio(header && header.length <= 128 && rows.length && rows.length <= 10000, '请提供含表头、1 至 10000 行数据的表格。')
   const indexes = labels.map(s => {
-    requireGoal(header.filter(v => v === s).length === 1, '找不到唯一列 ' + s)
+    requireStudio(header.filter(v => v === s).length === 1, '找不到唯一列 ' + s)
     return header.indexOf(s)
   })
   const values: [string, number, number?, number?][] = []
@@ -106,10 +106,10 @@ export function analyze(table: StudioTable, language: Language) {
     if (!label || cells.some(s => !s || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s) || Math.abs(Number(s)) > 1e100)) continue
     const a = Number(cells[0])
     const b = Number(cells[1])
-    values.push(table.compare ? [goalText(label, 160), a, b, round(b - a)] : [goalText(label, 160), a])
+    values.push(table.compare ? [studioText(label, 160), a, b, round(b - a)] : [studioText(label, 160), a])
   }
-  requireGoal(values.length, '没有可分析的完整数值行。')
-  const description = table.description ? goalText(table.description, 500) : ''
+  requireStudio(values.length, '没有可分析的完整数值行。')
+  const description = table.description ? studioText(table.description, 500) : ''
   const metric = table.compare ? labels[2] + ' − ' + labels[1] : labels[1]!
   const columns = table.compare ? [...labels, metric] : labels
   const summary = JSON.stringify({ description, inputRows: rows.length, omitted: rows.length - values.length,

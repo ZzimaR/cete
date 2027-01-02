@@ -47,12 +47,21 @@ async function exercise(language, parallel = false) {
     const goal = zh ? '整理十月和十一月的复购率，核对数据，再写一份摘要。'
       : 'Compare October and November repeat purchases, check the data, then write a summary.'
     await input.fill(goal)
-    const open = page.getByRole('button', { name: zh ? '组队协作' : 'Launch crew' })
     const crew = page.locator('.cete_crew_launch')
-    await open.click()
+    async function openCrew() {
+      await page.getByRole('button', { name: zh ? '消息工具' : 'Message tools' }).click()
+      await page.getByText(zh ? '指定成员' : 'Choose members', { exact: true }).click()
+      await crew.waitFor()
+    }
+    await openCrew()
     const task = crew.getByRole('textbox')
     assert.equal(await task.inputValue(), goal)
     const start = crew.getByRole('button', { name: zh ? '开始协作' : 'Start work' })
+    assert.equal(await crew.getByRole('checkbox', { checked: true }).count(), 0)
+    assert.equal(await crew.getByRole('radio', { checked: true }).getAttribute('tabindex'), '0')
+    assert.ok(await start.isDisabled())
+    assert.match(await crew.getByRole('status').innerText(), zh ? /同一份任务/ : /same task/)
+    await crew.getByRole('button', { name: zh ? '全选' : 'Select everyone', exact: true }).click()
     if (!parallel) {
       await crew.getByRole('radio', { name: zh ? '依次接力' : 'Sequence' }).click()
       await crew.getByRole('button', { name: zh ? '将 Orca 前移' : 'Move Orca earlier' }).click()
@@ -63,8 +72,9 @@ async function exercise(language, parallel = false) {
       await crew.getByRole('checkbox', { name: 'Lumi' }).click()
       await crew.getByRole('button', { name: zh ? '放入草稿' : 'Use in draft' }).click()
       assert.equal(await input.inputValue(), '@Orca @Moby @Lumi ' + goal)
-      await open.click()
+      await openCrew()
       assert.equal(await task.inputValue(), goal)
+      assert.equal(await crew.getByRole('checkbox', { checked: true }).count(), 3)
       assert.equal(await crew.getByRole('radio', { checked: true }).getAttribute('data-tab'), 'sequence')
     } else {
       await task.fill('')

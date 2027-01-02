@@ -8,7 +8,7 @@ import type { Context } from '../services.ts'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, ToolStep } from '@cete/contracts/types.ts'
 import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '@cete/contracts/butler.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
-import { forbidsPublicHandoff, isPersonalLookup } from '../collaboration/router.ts'
+import { forbidsPublicHandoff, isPersonalLookup, refreshRoomMember, rosterForPrompt } from '../collaboration/router.ts'
 import { handoffTurns, selectHandoffTargets, type QueuedTurn } from '../collaboration/room-queue.ts'
 import { collaborationToolAccess } from '../collaboration/turn-tools.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
@@ -78,8 +78,9 @@ async function runModel(
   item: QueuedTurn, turnsExecuted: number,
   route: ResolvedRoute, signal: AbortSignal, callbacks: TurnStreamCallbacks,
 ) {
-  const { target, maxTurns, hostToolNames, options,
+  const { maxTurns, hostToolNames, options,
     userMessage, originalTaskContent, cfg } = run
+  const target = collabContext.room ?? run.target
   const speaker = item.bot
   const turnsRemaining = maxTurns - turnsExecuted + 1
   // Teammates who answer at the same time are busy, so asking one would wait for a reply that is still running.
@@ -94,18 +95,23 @@ async function runModel(
   collabContext.assignments = new Map()
   const stack = options.dmCallStack ? [...options.dmCallStack] : [speaker.id]
   if (!stack.includes(speaker.id)) stack.push(speaker.id)
-  const canUseDmTool = !separateReplies && !personalLookup && route.source === 'dsh'
-    && collaborationToolAccess(speaker.mode, speaker, collabContext, stack).consult
+  const nativeTools = route.source === 'dsh' && services.ctx.supportsCeteTools?.(route.provider) !== false
+  const { roster, planning } = rosterForPrompt(services, cfg, collabContext.peers, collabContext.room, collabContext.sessionId, { noShell: collabContext.noShell })
+  if (planning || !nativeTools) collabContext.allowHandoff = false
+  const access = !planning && !separateReplies && !personalLookup && nativeTools
+    ? collaborationToolAccess(speaker.mode, speaker, collabContext, stack) : undefined
+  const canUseDmTool = !!access?.consult
   const roomHint = target.kind === 'room'
     ? buildRoomContextHint(
         speaker,
         target,
-        collabContext.peers,
+        roster,
         hostToolNames,
         canUseDmTool,
-        collabContext.allowHandoff && route.source === 'dsh',
+        collabContext.allowHandoff,
+        !!access?.delegate && !item.replyTo && !options.scheduled && !options.dmFrom,
       )
-    : buildDmRosterHint(speaker, collabContext.peers, hostToolNames, canUseDmTool)
+    : buildDmRosterHint(speaker, roster, hostToolNames, canUseDmTool)
   const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
     ? BUTLER_SYSTEM_PROMPT[services.store.language()]
     : speaker.systemPrompt
@@ -118,6 +124,7 @@ async function runModel(
     baseSystemPrompt: `${basePrompt}${creationGuidance}`,
     userText: originalTaskContent || userMessage.text,
     beforeSeq: userMessage.seq,
+    privateConsultation: Boolean(options.dmFrom || userMessage.dmFromBotId || userMessage.dmFromBotName),
     personalTurn: target.kind === 'bot' && !options.scheduled && !options.dmFrom && !userMessage.dmFromBotId,
     explicitSkillIds: userMessage.explicitSkillIds ?? options.explicitSkillIds,
     allSkills: services.store.listSkills(),
@@ -213,7 +220,7 @@ export async function executeSpeakerTurn(
   // Turns can overlap, so each one keeps its own handoffs, evidence and task. The consultation budget stays shared.
   const collabContext = { ...run.collabContext }
   const earlierReplies = [...replies]
-  const speaker = item.bot
+  let speaker = item.bot
   const slotScope = `${target.id}::${collabContext.sessionId ?? '__legacy__'}`
   const releaseAgent = await services.scheduler.acquire(speaker, signal, () => {
     emit({ type: 'agent-waiting', runId, botId: speaker.id, botName: speaker.name })
@@ -226,6 +233,7 @@ export async function executeSpeakerTurn(
   const partialSteps: ToolStep[] = []
   let partialChanges: TurnOutput['changes']
   let publicTask: CollabTaskRecord | undefined
+  let replyStart: MessageRecord['replyStart']
   let replyCommitted = false
   let modelUsedForErr = ''
   const speakerTimeoutSec = speaker.timeoutSec ?? turnTimeoutSec
@@ -254,6 +262,7 @@ export async function executeSpeakerTurn(
     ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
     ...(item.replyTo ? { replyToBotId: item.replyTo.id, replyToBotName: item.replyTo.name } : {}),
     ...(target.kind === 'room' ? { round: item.round } : {}),
+    ...(replyStart && { replyStart }),
     ...(item.together ? { together: item.together } : {}),
     thinkingMs: updateThinking(thinking, false).thinkingMs,
     durationMs: Date.now() - turnStartedAt,
@@ -261,6 +270,10 @@ export async function executeSpeakerTurn(
   })
 
   try {
+    if (collabContext.room) {
+      speaker = refreshRoomMember(services.store, collabContext, speaker, item.replyTo && { senderId: item.replyTo.id, tool: 'cete_handoff' })
+      item = { ...item, bot: speaker }
+    }
     collabContext.parentTaskId = undefined
     if (item.objective && item.replyTo) {
       publicTask = services.tasks.createTask({
@@ -281,6 +294,10 @@ export async function executeSpeakerTurn(
     const modelLabel = route.source === 'custom' ? `custom/${route.model}` : `${route.provider}/${route.model}`
     modelUsedForErr = modelLabel
 
+    if (target.kind === 'room') {
+      const [tail] = services.store.getMessages(historyTarget(target.id, collabContext.sessionId), { limit: 1 })
+      replyStart = { afterSeq: tail?.seq ?? run.userMessage.seq, atMs: Date.now() }
+    }
     emit({
       type: 'bot-start',
       runId,
@@ -290,6 +307,7 @@ export async function executeSpeakerTurn(
       ...(speaker.avatarPreset ? { botAvatar: speaker.avatarPreset } : {}),
       mode: speaker.mode,
       modelUsed: modelLabel,
+      ...(replyStart && { replyStart }),
       ...(item.replyTo ? { replyToBotName: item.replyTo.name } : {}),
       ...(item.together ? { together: item.together } : {}),
       ...(target.kind === 'room' ? { turnIndex: turnsExecuted, maxTurns } : {}),

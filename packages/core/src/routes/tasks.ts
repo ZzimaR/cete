@@ -1,4 +1,3 @@
-import type { GoalInput } from '@cete/contracts/goals.ts'
 import type { InboxPayload, TaskActionPayload } from '@cete/contracts/requests.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
@@ -10,6 +9,7 @@ import { CeteError } from '../errors.ts'
 import { startStudio, studioArchive } from '../studios/service.ts'
 import { studios } from '../studios/templates.ts'
 import { previewDelivery } from '../tasks/file-preview.ts'
+import { readReport } from '../tasks/reports.ts'
 import { defineRoute, jsonResponse, readJson } from './http.ts'
 
 export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
@@ -35,6 +35,13 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'GET') {
         const params = new URL(req.url).searchParams
         const sessionId = store.resolveSessionId(params.get('conversationId') ?? '', params.get('sessionId') ?? undefined)
+        const report = params.get('report')
+        if (report !== null) {
+          const scope = { conversationId: params.get('conversationId') ?? '', sessionId }
+          const response = jsonResponse(readReport(runtime.tasks, store, scope, report))
+          response.headers.set('Cache-Control', 'no-store')
+          return response
+        }
         const reviewId = params.get('reviewTask')
         if (params.get('results') === '1') {
           const room = store.getBot(params.get('conversationId') ?? '')
@@ -183,7 +190,7 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'GET') {
         const p = new URL(req.url).searchParams
         if (!p.has('id')) return jsonResponse({ studios })
-        const delivery = runtime.goals.delivery({ id: p.get('id')!, conversationId: p.get('conversationId') ?? '',
+        const delivery = runtime.studioRuns.delivery({ id: p.get('id')!, conversationId: p.get('conversationId') ?? '',
           sessionId: p.get('sessionId') ?? undefined })
         return new Response(new Uint8Array(studioArchive(delivery)), { headers: {
           'Content-Type': 'application/zip', 'Cache-Control': 'no-store',
@@ -194,18 +201,18 @@ export function tasksRoutes(runtime: CeteRuntime): FetchRoute[] {
         { action: 'search'; provider: 'deepseek' | 'crossref'; query: string }>(req, true)
       if (body?.action === 'search') return jsonResponse({ sources: await runtime.searchStudio(body.provider, body.query, req.signal) })
       if (body?.action !== 'start') throw new CeteError('未知的工作室操作。', 'CETE_INVALID_ARGS')
-      return jsonResponse({ goal: await startStudio(runtime, body, req.signal) })
+      return jsonResponse({ run: await startStudio(runtime, body, req.signal) })
     }),
-    defineRoute(cetePaths.goals, { methods: ['GET', 'POST'], sessionQuery: ['GET'] }, async req => {
+    defineRoute(cetePaths.studioRuns, { methods: ['GET', 'POST'], sessionQuery: ['GET'] }, async req => {
       if (req.method === 'GET') {
         const params = new URL(req.url).searchParams
         const scope = { conversationId: params.get('conversationId') ?? '', sessionId: params.get('sessionId') ?? undefined }
         const id = params.get('id')
-        return jsonResponse(id === null ? { goals: runtime.goals.list(scope) } : { goal: runtime.goals.get({ ...scope, id }) })
+        return jsonResponse(id === null ? { runs: runtime.studioRuns.list(scope) } : { run: runtime.studioRuns.get({ ...scope, id }) })
       }
-      const body = await readJson<(GoalInput & { action: 'create' }) | Parameters<typeof runtime.goals.control>[0]>(req, true)
+      const body = await readJson<Parameters<typeof runtime.studioRuns.control>[0]>(req, true)
       if (!body?.action) throw new CeteError('请指定目标操作。', 'CETE_INVALID_ARGS')
-      return jsonResponse({ goal: body.action === 'create' ? runtime.goals.create(body) : runtime.goals.control(body) })
+      return jsonResponse({ run: runtime.studioRuns.control(body) })
     }),
   ]
 }

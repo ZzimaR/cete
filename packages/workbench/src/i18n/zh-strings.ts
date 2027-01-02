@@ -1,3 +1,5 @@
+import { zhTaskNotice } from './zh-task-notice.ts'
+import { zhDelivery } from './zh-delivery.ts'
 import { zhSessionList } from './zh-session-list.ts'
 import { zhSidebar } from './zh-sidebar.ts'
 import { zhCrew } from './zh-crew.ts'
@@ -12,6 +14,8 @@ import { zhAgent } from './zh-agent.ts'
 import { zhStarters } from './zh-starters.ts'
 
 export const zh: Record<string, string> = {
+  ...zhTaskNotice,
+  ...zhDelivery,
   ...zhSessionList,
   ...zhSidebar,
   ...zhCrew,
@@ -716,6 +720,15 @@ export const zh: Record<string, string> = {
   "{count} awaiting answers": "{count} 待答复",
   "{name} needs your answer": "{name} 等待你的答复",
   "Waiting for review planning": "等待制定验收方案",
+  "Decide whether to retry": "决定是否重试",
+  "Request more evidence": "安排补充证据",
+  "Decide on another revision": "决定是否再次返工",
+  "Open question": "待定问题",
+  "Final summary": "最终汇总",
+  "Waiting for a retry decision": "等待确认是否重试",
+  "More evidence needed": "待补充证据",
+  "Awaiting approval for another revision": "等待确认是否再次返工",
+  "Awaiting a decision": "等待决定",
   "Submitted, awaiting review": "已交稿，等待验收",
   "This question was answered or the task changed. Refresh to check.": "问题已处理或任务已变化，请刷新后查看。",
   "Check for missing text, excessive length or possible secrets before submitting.": "问题或答复为空、过长或含疑似密钥，请检查后再提交。",
@@ -799,7 +812,7 @@ export const zh: Record<string, string> = {
   "Dependent tasks are waiting. Send {command} to resume in the current workspace.": "下游继续等待。发送 {command} 可从现有工作区继续。",
   "completed a read-only review · Revisions: {count}": "已只读验收 · {count} 次返工",
   "executes, {reviewer} reviews read-only, up to {count} revisions. Task": "执行，{reviewer} 只读验收，最多返工 {count} 次。任务",
-  "Message everyone or click a member to mention them.": "直接发给大家，或点头像邀请成员发言。",
+  "Tell the team your goal or click a member to mention them.": "向团队说明目标，或点头像邀请成员发言。",
   "Examples": "协作示例",
   "Discuss together": "一起讨论",
   "Explore different perspectives": "听听不同看法",
@@ -1135,7 +1148,6 @@ export const zh: Record<string, string> = {
   "(Empty)": "(空)",
   "(Truncated to fit the budget)": "（已按预算截断）",
   "(Instructions were too long and truncated to fit the budget)": "（指令超长，已按预算截断）",
-  "@ several members to start at once": "@ 多位成员，同时开工",
   "<0.1 s": "<0.1 秒",
   "0 s": "0 秒",
   "1 · Reference": "1 · 参考",
@@ -1333,7 +1345,6 @@ export const zh: Record<string, string> = {
   "Only Cete-managed directories are cleared. Custom external paths are left alone.": "仅清理 Cete 托管目录，不会影响外部自定义路径",
   "In progress": "进行中",
   "Decision": "决策",
-  "@ members in order, and hand off after each success": "开头依次 @ 成员，前一位成功后交接",
   "Available": "可用",
   "Create a skill in Skills, or add a template in one click.": "可在工作台「技能」中心创建技能或一键添加模板。",
   "Controls how deeply the model reasons. Higher effort is usually more accurate and slower.": "控制模型的推理思考深度；更高程度通常更准确但耗时更长。",
@@ -1372,10 +1383,15 @@ export const zh: Record<string, string> = {
   "Built-in": "内置模板",
   "Queued messages": "排队待发消息",
   "Dispatch a background task": "派发后台任务",
+  "Only background tasks can be cancelled independently.": "只有后台任务可以单独取消。",
+  "Guidance message cannot be empty.": "补充要求不能为空。",
+  "Task not found in session.": "当前会话中找不到该任务。",
+  "Invalid task action.": "无效的任务操作。",
+  "Invalid inbox action.": "无效的收件箱操作。",
   "New task": "新建任务",
   "What should this agent do?": "希望这位智能体完成什么？",
   "No tasks match this filter.": "没有符合筛选条件的任务。",
-  "Launch a crew in a room or create a task here for one agent.": "在群聊里点「组队协作」，或在这里新建任务交给一位智能体。",
+  "Send a goal to a room or create a task here for one agent.": "在群聊里说出目标，或在这里新建任务交给一位智能体。",
   "Dispatching…": "派发中…",
   "Preference": "偏好",
   "Enable schedule": "启用定时执行",
@@ -1601,7 +1617,7 @@ export const zh: Record<string, string> = {
   "Preparing…": "准备中…",
   "Letter": "字母",
   "Letter badge": "字母徽章",
-  "Describe your goal or @ a member…": "直接说目标，自动选人。也可 @ 指定成员…",
+  "Describe your goal. The team can split the work, or you can @ a member…": "说说你的目标，团队按需分工。也可 @ 指定成员…",
   "Recent runs": "最近运行",
   "Scope": "作用域",
   "Humpback whale": "座头鲸",

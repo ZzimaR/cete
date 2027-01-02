@@ -22,6 +22,7 @@ export interface StreamingDraft extends ReplyProgress {
   mode: 'chat' | 'agent'
   modelUsed: string
   replyToBotName?: string
+  replyStart?: MessageRecord['replyStart']
   together?: ReplyGroup
 }
 
@@ -165,7 +166,8 @@ export function useRunStream(
               reasoning: '',
               text: '',
               steps: [],
-              startedAt: Date.now(),
+              replyStart: ev.replyStart,
+              startedAt: ev.replyStart?.atMs ?? Date.now(),
             }])
             updateSpeaker(ev.botId, { phase: 'thinking', label: ev.replyToBotName ? t("Replying to @{name}…", { name: ev.replyToBotName }) : t("Thinking") })
           } else if (ev.type === 'reasoning-delta') {

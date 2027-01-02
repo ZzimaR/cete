@@ -1,4 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { installCoordinationSchema } from './coordination-schema.ts'
+import { installTaskDeliverySchema } from './delivery.ts'
 
 /** Create the task and inbox tables, then add the columns that older files lack. */
 export function installTaskSchema(db: DatabaseSync) {
@@ -85,6 +87,13 @@ export function installTaskSchema(db: DatabaseSync) {
       db.exec('ALTER TABLE inbox_items ADD COLUMN session_id TEXT')
     }
     const migrations: Array<[string, string]> = [
+      ['task_kind', "ALTER TABLE collab_tasks ADD COLUMN task_kind TEXT NOT NULL DEFAULT 'work'"],
+      ['studio_phase', 'ALTER TABLE collab_tasks ADD COLUMN studio_phase TEXT'],
+      ['attempt', 'ALTER TABLE collab_tasks ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0'],
+      ['no_shell', 'ALTER TABLE collab_tasks ADD COLUMN no_shell INTEGER NOT NULL DEFAULT 0'],
+      ['needs_decision', 'ALTER TABLE collab_tasks ADD COLUMN needs_decision TEXT'],
+      ['decision_question', 'ALTER TABLE collab_tasks ADD COLUMN decision_question TEXT'],
+      ['decision_for_json', 'ALTER TABLE collab_tasks ADD COLUMN decision_for_json TEXT'],
       ['session_id', 'ALTER TABLE collab_tasks ADD COLUMN session_id TEXT'],
       ['request_message_id', 'ALTER TABLE collab_tasks ADD COLUMN request_message_id TEXT'],
       ['acceptance_json', 'ALTER TABLE collab_tasks ADD COLUMN acceptance_json TEXT'],
@@ -114,24 +123,8 @@ export function installTaskSchema(db: DatabaseSync) {
       if (!cols.has(col)) db.exec(sql)
     }
     db.exec('CREATE INDEX IF NOT EXISTS idx_collab_tasks_chain ON collab_tasks(chain_id, created_at_ms ASC)')
-    // Deleting a cancelled stage must not restore write access to a later review.
-    // Keep only the chain identity until its last record is removed.
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS cancelled_task_chains (
-        conversation_id TEXT NOT NULL, chain_id TEXT NOT NULL,
-        PRIMARY KEY (conversation_id, chain_id)
-      );
-      CREATE TRIGGER IF NOT EXISTS remember_deleted_cancellation AFTER DELETE ON collab_tasks
-      WHEN OLD.chain_id IS NOT NULL
-      BEGIN
-        INSERT OR IGNORE INTO cancelled_task_chains
-          SELECT OLD.conversation_id, OLD.chain_id WHERE OLD.status = 'cancelled';
-        DELETE FROM cancelled_task_chains
-          WHERE conversation_id = OLD.conversation_id AND chain_id = OLD.chain_id
-          AND NOT EXISTS (SELECT 1 FROM collab_tasks
-            WHERE conversation_id = OLD.conversation_id AND chain_id = OLD.chain_id);
-      END;
-    `)
+    installCoordinationSchema(db, !cols.has('task_kind'))
+    installTaskDeliverySchema(db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

@@ -66,7 +66,7 @@ function historyTranscript(
 // A permanent summary cannot re-check a withdrawn conclusion. Keep its place in
 // the transcript without turning the assistant's answer into a new source.
 export function withoutSharedResult(m: MessageRecord): MessageRecord {
-  if (!m.sharedDecisionRefs?.length || m.role !== 'bot') return m
+  if ((!m.sharedDecisionRefs?.length && !m.reviewTaskId) || m.role !== 'bot') return m
   const { id, seq, role, senderName, senderId, timestampMs, status } = m
   return { id, seq, role, senderName, senderId, timestampMs, status, text: '(This past reply relied on a shared conclusion. Go by the material available now.)' }
 }

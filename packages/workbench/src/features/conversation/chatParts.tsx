@@ -454,6 +454,7 @@ export function BranchButton({ disabled, onClick }: { disabled?: boolean; onClic
 export function MessageActions({
   onBranch,
   text,
+  copyLabel,
   disabled,
   onReply,
   onRegenerate,
@@ -462,7 +463,8 @@ export function MessageActions({
   onDelete,
 }: {
   messageId: string
-  text: string
+  text: string | ((signal: AbortSignal) => Promise<string>)
+  copyLabel: string
   disabled?: boolean
   onBranch?: () => void
   onReply?: () => void
@@ -471,23 +473,25 @@ export function MessageActions({
   onSaveSkill?: () => void
   onDelete?: () => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean>()
+  const pending = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => pending.current?.abort(), [])
+  const copy = async () => {
+    pending.current?.abort()
+    const request = pending.current = new AbortController()
+    try {
+      const value = typeof text === 'string' ? text : await text(request.signal)
+      if (!request.signal.aborted) setCopied(await copyText(value))
+    } catch {
+      if (!request.signal.aborted) setCopied(false)
+    }
+    setTimeout(() => { if (!request.signal.aborted) setCopied(undefined) }, 1400)
+  }
+  const label = copied === undefined ? copyLabel : copied ? t("Copied") : t("Copy failed")
   return (
     <div className="cete_msg_actions">
-      <button
-        type="button"
-        className="cete_icon_btn"
-        title={t("Copy")}
-        aria-label={t("Copy")}
-        onClick={() => {
-          void copyText(text).then((ok) => {
-            if (!ok) return
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1400)
-          })
-        }}
-      >
-        <Icon name={copied ? 'check' : 'copy'} size={15} />
+      <button type="button" className="cete_icon_btn" title={label} aria-label={label} onClick={copy}>
+        <Icon name={copied === undefined ? 'copy' : copied ? 'check' : 'x'} size={15} />
       </button>
       {onReply ? (
         <button type="button" className="cete_icon_btn" title={t("Reply / Quote")} aria-label={t("Reply / Quote")} onClick={onReply}>

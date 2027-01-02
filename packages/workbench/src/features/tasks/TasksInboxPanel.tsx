@@ -11,6 +11,7 @@ import { avatarFor } from '../../components/avatars/avatars.tsx'
 import { relativeTime } from '../../components/ui/time.ts'
 import { BotInlineChip, MemberChip, MemberLabel, MentionText } from '../../components/markdown/markdown.tsx'
 import { GuidanceForm } from './BackgroundTasks.tsx'
+import { supportsTaskControls } from './taskFlow.ts'
 import { resumeLabel, TaskTimeline, taskStatus, stepSummary, taskGroup, reviewSummary } from './TaskProgress.tsx'
 import { isActiveTask, useTaskCenter, type TaskFilter } from './useTaskCenter.ts'
 import { InboxCard } from './InboxCard.tsx'
@@ -61,7 +62,7 @@ export function TasksInboxPanel({
   const restore = useRef(view.current.scroll)
   const taskMap = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
   const active = recipient && taskMap.get(recipient.id)
-  const canSteer = !!active && !active.question && !['completed', 'cancelled', 'failed'].includes(active.status)
+  const canSteer = !!active && supportsTaskControls(active) && isActiveTask(active) && !active.question
 
   useEffect(() => {
     view.current = { tab, filter: statusFilter, expanded, scroll: list.current?.scrollTop ?? 0 }
@@ -275,7 +276,7 @@ export function TasksInboxPanel({
             {!filtered.length && (loading ? <Empty fill>{t("Loading tasks…")}</Empty> : statusFilter !== 'all'
               ? <Empty fill lead={<Icon name="plan" size={24} />}>{t("No tasks match this filter.")}</Empty>
               : <Empty fill lead={<Icon name="plan" size={24} />} title={t("No tasks yet.")}>
-                  {t("Launch a crew in a room or create a task here for one agent.")}
+                  {t("Send a goal to a room or create a task here for one agent.")}
                 </Empty>)}
             {groups.map(group => {
               const rows = filtered.filter(task => taskGroup(task) === group.id)
@@ -287,7 +288,7 @@ export function TasksInboxPanel({
                   const origin = botById.get(task.conversationId)
                   const open = expanded === task.id
                   const finished = taskGroup(task) === 'ended' || task.status === 'failed'
-                  const controls = task.mode === 'async' && !finished
+                  const controls = supportsTaskControls(task) && !finished
                   const dependencies = task.dependsOnTaskIds?.flatMap(id => {
                     const dep = taskMap.get(id)
                     return dep && dep.status !== 'completed' ? [dep] : []
@@ -312,8 +313,8 @@ export function TasksInboxPanel({
                           aria-label={t("Delete record")} disabled={busy} onClick={() => void change(() => ceteApi.deleteAsyncTask(task.id, task.sessionId))}>
                           <Icon name="trash" size={14} /></button>}
                       </header>
-                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("Read-only review")} · </strong>}<MentionText text={displayTaskObjective(task.objective)} />{task.objectiveMore && '…'}</div>
-                      {task.status === 'paused' && task.pauseReason && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
+                      <div className="cete_task_obj">{task.inspectOnly && <strong>{t("Read-only review")} · </strong>}<MentionText text={displayTaskObjective(task)} />{task.objectiveMore && task.kind !== 'decision' && '…'}</div>
+                      {task.status === 'paused' && task.pauseReason && task.needsDecision !== 'retry' && !(open && task.pauseReason === 'verification' && task.acceptance?.reviews?.length) &&
                         <span className="cete_task_note">{task.pauseReason === 'verification'
                           ? reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")
                           : task.pauseReason === 'file_conflict'

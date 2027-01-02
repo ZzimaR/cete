@@ -26,7 +26,7 @@ import type { AcceptancePolicy } from './tasks/acceptance.ts'
 import { BackgroundTasks } from './tasks/background.ts'
 import type { DispatchTaskInput } from './tasks/continuation.ts'
 import { TaskExecutor, type TaskVerifier, TASK_LEASE_HEARTBEAT_MS } from './tasks/executor.ts'
-import { GoalService } from './tasks/goals.ts'
+import { StudioRuns } from './studios/runs.ts'
 import { reportTaskError } from './tasks/lifecycle.ts'
 import { CeteTaskInboxService } from './tasks/service.ts'
 import { AgentTurnRunner } from './turns/agent.ts'
@@ -57,7 +57,7 @@ export class CeteRuntime {
   readonly memory: CeteMemoryService
   readonly outbox: MessageOutbox
   readonly tasks: CeteTaskInboxService
-  readonly goals: GoalService
+  readonly studioRuns: StudioRuns
   readonly approvals = new ApprovalDesk()
 
   private readonly ctx: Context
@@ -91,7 +91,7 @@ export class CeteRuntime {
     this.executor = new TaskExecutor(
       this.tasks, store, () => this.getConfig(),
       (sender, owner, prompt, context, config, live, timeoutSec) => this.teammate.run(
-        sender, owner, prompt, context, config, live.controller.signal, [sender.id, owner.id],
+        sender, owner, prompt, context, config, live.controller.signal, context.teamReport ? [owner.id] : [sender.id, owner.id],
         { isAsyncTask: true, timeoutSec, allowHandoff: context.allowHandoff, liveState: live },
       ),
       (task, owner, output, post) => this.background.advance(task, owner, output, post),
@@ -103,7 +103,7 @@ export class CeteRuntime {
       },
       refs => this.memory.publicationRefs(refs),
     )
-    this.goals = new GoalService(this, id => this.executor.stop(id), task => this.background.startReady(task))
+    this.studioRuns = new StudioRuns(this, id => this.executor.stop(id), task => this.background.startReady(task))
     this.collaboration = new CollaborationService({
       tasks: this.tasks, store, scheduler: this.scheduler,
       isDisposed: () => this.disposed,
@@ -115,7 +115,7 @@ export class CeteRuntime {
     const images = new TurnImages(store)
     this.chatRunner = new ChatTurnRunner(ctx, images, collaboration)
     this.maintenance = new ConversationMaintenance(
-      ctx, store, this.memory, this.chatRunner, this.usage, () => this.getConfig(), () => this.disposed,
+      ctx, store, this.memory, this.chatRunner, this.usage, () => this.getConfig(), () => this.disposed, this.tasks,
     )
     this.catalog = new ToolCatalog(ctx, store)
     this.agentRunner = new AgentTurnRunner({
@@ -138,7 +138,8 @@ export class CeteRuntime {
       getConfig: () => this.getConfig(),
       isDisposed: () => this.disposed,
       canLearn: () => this.canLearnJudgments(),
-      advanceGoal: chainId => this.goals.advance(chainId),
+      runningStudios: () => this.studioRuns.runningIds(),
+      advanceStudio: chainId => this.studioRuns.advance(chainId),
       afterDispatch: (chainId, wake) => this.conversations.afterDispatch(chainId, wake),
     })
     this.conversations = new ConversationRuns({
@@ -154,7 +155,7 @@ export class CeteRuntime {
     })
     // Reconcile stale records immediately, but wait for injected execution services to run work.
     try {
-      this.background.reconcile()
+      this.background.reconcile(false)
     } catch (error) {
       reportTaskError('startup reconciliation failed', error)
     }
@@ -177,7 +178,6 @@ export class CeteRuntime {
     try {
       this.outbox.recover()
       const ready = this.background.reconcile()
-      this.goals.recover()
       for (const task of ready) {
         try {
           this.background.startReady(task)
@@ -348,7 +348,7 @@ export class CeteRuntime {
     this.approvals.dispose()
     this.schedules.dispose()
     this.stopTaskRecovery()
-    this.goals.dispose()
+    this.studioRuns.dispose()
     this.executor.dispose()
     this.outbox.dispose()
     this.scheduler.dispose()

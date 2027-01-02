@@ -106,9 +106,9 @@ export function StudioForm({ kind, disconnected, busy, setBusy, onDirty, back, c
       const materials = research
         ? { sources: await Promise.all(Array.from(node.querySelectorAll<HTMLFieldSetElement>('fieldset'), paper)) }
         : { table: await table(data) }
-      const { goal } = await ceteApi.startStudio({ template: kind, language, objective: String(data.get('objective')),
+      const { run } = await ceteApi.startStudio({ template: kind, language, objective: String(data.get('objective')),
         name: String(data.get('room')).trim() || undefined, maxTurns, ...materials })
-      created(goal.conversationId)
+      created(run.conversationId)
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)

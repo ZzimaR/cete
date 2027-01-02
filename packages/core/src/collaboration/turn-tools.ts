@@ -2,6 +2,7 @@ import type { BotRecord, CollabTaskRecord, ToolStep } from '@cete/contracts/type
 import { CeteError } from '../errors.ts'
 import type { ResolvedCeteConfig } from '../config.ts'
 import type { CollaborationContext } from '../tasks/executor.ts'
+import { validReworkLimit } from '../tasks/acceptance.ts'
 import { askUserTool, CONSULTATION_TOOL_NAME, delegationTool, handoffTool, taskStatusTool } from './tool-schemas.ts'
 
 export const MAX_DM_DEPTH = 3
@@ -32,7 +33,7 @@ export function collaborationToolAccess(
     consult,
     delegate: consult && !!context && !delegationBlock(bot, context),
     readAssignedTasks: Boolean(context?.taskReadIds?.length) && canReadStatus,
-    browseTaskStatus: consult && !context?.freshEvidence && canReadStatus,
+    browseTaskStatus: consult && !context?.privateConsultation && !context?.freshEvidence && !context?.skipStatusPolling && canReadStatus,
     // Chat receives the public handoff and question grants from its caller.
     handoff: Boolean(context?.room && context.allowHandoff) && (mode === 'chat' || peers.length > 0 && !denied.includes(handoffTool.name)),
     askUser: mode === 'chat' || !denied.includes(askUserTool.name),
@@ -40,6 +41,10 @@ export function collaborationToolAccess(
 }
 
 export interface DelegationOptions {
+  retryOf?: string
+  decision?: string
+  reviewer?: string
+  reviewReworks?: number
   dependsOnTaskIds?: string[]
   autoNotifyMe?: boolean
   inspectOnly?: boolean
@@ -57,12 +62,29 @@ export function validateTaskConstraints({ inspectOnly, dependsOnTaskIds }: { ins
 }
 
 export function delegationOptions(args: Record<string, unknown>): DelegationOptions {
-  const { dependsOnTaskIds, autoNotifyMe, inspectOnly, firstLineChoices } = args
+  const { decision, retryOf } = args
+  if (decision !== undefined && (typeof decision !== 'string' || !decision.trim() || args.autoNotifyMe === false || retryOf !== undefined)) {
+    throw new CeteError('A decision needs a question and automatic notification on a new assignment.', 'CETE_INVALID_ARGS')
+  }
+  if (retryOf !== undefined && (typeof retryOf !== 'string' || !retryOf.trim())) {
+    throw new CeteError('retryOf must be a task ID.', 'CETE_INVALID_ARGS')
+  }
+  const { dependsOnTaskIds, autoNotifyMe, inspectOnly, firstLineChoices, reviewer, reviewReworks } = args
   validateTaskConstraints(args)
+  if (reviewer !== undefined && (typeof reviewer !== 'string' || !reviewer.trim())) {
+    throw new CeteError('A reviewer must be a room member name or ID.', 'CETE_INVALID_ARGS')
+  }
+  if (reviewReworks !== undefined && (!reviewer || !validReworkLimit(reviewReworks))) {
+    throw new CeteError('Set reviewReworks only with a reviewer, using an integer from 0 to 3.', 'CETE_INVALID_ARGS')
+  }
   if (firstLineChoices !== undefined && (!Array.isArray(firstLineChoices) || firstLineChoices.some(s => typeof s !== 'string'))) {
     throw new CeteError('firstLineChoices must be an array of strings.', 'CETE_INVALID_ARGS')
   }
   return {
+    decision: decision?.trim(),
+    retryOf: retryOf?.trim(),
+    reviewer,
+    reviewReworks,
     dependsOnTaskIds: dependsOnTaskIds as string[] | undefined,
     autoNotifyMe: typeof autoNotifyMe === 'boolean' ? autoNotifyMe : undefined,
     inspectOnly: inspectOnly === true,
@@ -72,6 +94,7 @@ export function delegationOptions(args: Record<string, unknown>): DelegationOpti
 }
 
 export interface CollaborationTurnTools {
+  hasTaskHistory(context: CollaborationContext): boolean
   executeDelegateAsync(
     senderBot: BotRecord,
     rawTargetInput: string,

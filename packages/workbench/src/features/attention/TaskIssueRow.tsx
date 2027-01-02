@@ -19,7 +19,7 @@ export function TaskIssueRow({ item, room, owner, task, onOpen, onSelectBot, ref
     <article className="cete_need_task" data-reason={item.reason}>
       <header>
         <Icon name={item.reason === 'answer' ? 'ask' : 'alert'} size={15} />
-        <strong title={displayTaskObjective(item.objective)}>{displayTaskObjective(item.objective)}</strong>
+        <strong title={displayTaskObjective(item)}>{displayTaskObjective(item)}</strong>
         <button type="button" className="cete_btn cete_btn_sm" onClick={onOpen}>{t("View task")}</button>
       </header>
       <div className="cete_need_team">

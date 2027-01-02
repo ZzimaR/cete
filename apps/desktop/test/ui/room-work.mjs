@@ -1,5 +1,6 @@
 // Room work, reviews and questions with deterministic snapshots.
 import assert from 'node:assert/strict'
+import { formatNotice } from '@cete/contracts/notice.ts'
 import { addCouncil, openApp } from './app.mjs'
 import { openSection } from './navigation.mjs'
 
@@ -156,7 +157,8 @@ try {
   ] : [] } }))
   await page.reload()
   const openInbox = async () => {
-    await shell.locator('.cete_nav_inbox_btn').click()
+    // Until the first attention response renders, this button opens Tasks instead of Notifications.
+    await shell.locator('.cete_nav_inbox_btn:has(.cete_nav_badge_need)').click()
     await needs.waitFor()
   }
   const openIssue = async objective => {
@@ -293,7 +295,12 @@ try {
     proofs: ['复购分析.md'], findings: ['两个月都以当月实付用户为分母。', '10 月 24%，11 月 27%，提高 3 个百分点。', '配送和优惠券反馈分别对应访谈 R03、R07。']
       .map((evidence, i) => ({ id: i + 1, status: 'pass', evidence })) }]
   add(data, stats.result, 1)
-  add(lead, '**[后台任务已完成 · ' + report.id + ']**\n\n@原复核员 已只读验收 · 0 次返工\n\n' + report.result, 0, report.id)
+  const completion = { key: '**[Background task completed · {id}]**\n\n{review}{body}{more}', params: {
+    id: report.id, body: report.result, more: '',
+    review: { key: '@{reviewer} completed a read-only review · Revisions {count}\n\n', params: { reviewer: '原复核员', count: 0 } },
+  } }
+  add(lead, formatNotice(completion), 0, report.id)
+  Object.assign(messages.at(-1), { taskReceipt: true, notice: completion })
   await button(drawer, '刷新本群任务').click()
   await drawer.getByText('3 项通过').waitFor()
   const product = drawer.locator('.cete_product_head').filter({ hasText: report.objective })

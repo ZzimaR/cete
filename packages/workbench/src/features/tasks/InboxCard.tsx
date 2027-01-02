@@ -47,7 +47,7 @@ export function InboxCard({
           <Icon name="trash" size={14} />
         </button>
       </header>
-      <strong className="cete_inbox_title">{task?.objective ? <MentionText text={displayTaskObjective(task.objective)} /> : inboxTitle(item)}</strong>
+      <strong className="cete_inbox_title">{task?.objective ? <MentionText text={displayTaskObjective(task)} /> : inboxTitle(item)}</strong>
       {task?.question?.id === item.id ? <TaskQuestion task={task} refresh={refresh} showMeta={!from} />
         : open ? <div className="cete_inbox_body"><TaskText id={item.id} field="body" text={item.body} more={item.bodyMore} /></div>
         : <div className="cete_inbox_preview"><MentionText text={displayTaskMessage(item.body)

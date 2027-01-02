@@ -1,5 +1,4 @@
-import type { GoalRecord, GoalStep } from '@cete/contracts/goals.ts'
-import { studioCatalog, studioWorkflows, type SourceRecord, type StudioKind, type StudioSnapshot } from '@cete/contracts/studios.ts'
+import { studioCatalog, studioWorkflows, type StudioRun, type StudioStep, type SourceRecord, type StudioKind, type StudioSnapshot } from '@cete/contracts/studios.ts'
 
 // Keep the original catalog response, including its stage tuples.
 export const studios = {
@@ -7,7 +6,7 @@ export const studios = {
   analysis: { ...studioCatalog.analysis.zh, stages: studioWorkflows.analysis },
 }
 
-export function studioSteps(template: StudioKind, ids: string[]): GoalStep[] {
+export function studioSteps(template: StudioKind, ids: string[]): StudioStep[] {
   return studioWorkflows[template].map(([file, owner, reviewer, instruction, criterion]) =>
     ({ ownerId: ids[owner]!, reviewerId: ids[reviewer]!,
       instruction: instruction + (file === 'report.md' ? '' : ' Use brief bullet points, about 150 words.'), criterion }))
@@ -29,7 +28,7 @@ export function sourcePrompt(snapshot: StudioSnapshot, step: number) {
   ].filter(Boolean).join('\n')
 }
 
-export function validateCitations(g: GoalRecord, snapshot: StudioSnapshot, text: string) {
+export function validateCitations(g: StudioRun, snapshot: StudioSnapshot, text: string) {
   const known = new Set(snapshot.sources.map(s => s.id))
   if (snapshot.analysis) known.add('D1')
   const refs = [...text.matchAll(/\[([SD]\d+)\]/g)].map(m => m[1]!)

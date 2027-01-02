@@ -9,6 +9,7 @@ import { ChangePreview } from './FileChanges.tsx'
 import { FilePreview } from './FilePreview.tsx'
 import { TerminalPane } from './TerminalPane.tsx'
 import { SandboxAppFrame } from '../plugins/SandboxAppFrame.tsx'
+import { DeliveryText } from '../conversation/DeliveryText.tsx'
 import { OpenSandboxApp, sectionInfo, type Inspector, type PanelTab, type Section } from './useInspector.ts'
 
 const usualWidth = 48
@@ -20,7 +21,7 @@ function readPanelWidth(): number {
   } catch { return usualWidth }
 }
 /** Sections that keep running while another tab is showing. */
-const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'terminal' || tab.section === 'browser' || tab.section === 'app'
+const isPane = (tab: PanelTab) => tab.section === 'preview' || tab.section === 'report' || tab.section === 'terminal' || tab.section === 'browser' || tab.section === 'app'
 
 /** What the panel can show, before anything is open. */
 function SectionList({ panel, counts }: { panel: Inspector; counts: Partial<Record<Section, number>> }) {
@@ -60,7 +61,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
     return () => observer.disconnect()
   }, [current?.id, tabs.length, !!section])
   const focusTab = () => strip.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true })
-  const previewing = current?.section === 'preview' ? current.id : undefined
+  const previewing = current?.file || current?.reportId ? current.id : undefined
   useEffect(() => { if (previewing) focusTab() }, [previewing, current?.file])
 
   const names = new Map(sectionInfo(panel.room).map(item => [item.id as Section, item]))
@@ -110,7 +111,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
           // Programs in a terminal and pages use Escape themselves.
           if (event.key !== 'Escape' || event.nativeEvent.isComposing || (event.target as HTMLElement).closest('[data-own-keys]')) return
           event.stopPropagation()
-          if (current?.file) closeTab(current)
+          if (current?.file || current?.reportId) closeTab(current)
           else close()
         }}>
         <div className="cete_preview_grip" role="separator" tabIndex={0}
@@ -138,7 +139,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
                 return <div key={tab.id} data-selected={selected} role="presentation"
                   onAuxClick={event => { if (event.button === 1) closeTab(tab) }}>
                   <button role="tab" type="button" id={id + tab.id} aria-controls={id + 'pane'} data-section={tab.section}
-                    tabIndex={selected ? 0 : -1} aria-selected={selected} title={pathOf(tab) ?? tab.url ?? names.get(tab.section)?.hint}
+                    tabIndex={selected ? 0 : -1} aria-selected={selected} title={pathOf(tab) ?? tab.url ?? names.get(tab.section)?.hint ?? tab.title}
                     onClick={() => panel.activate(tab.id)}
                     onKeyDown={e => {
                       const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
@@ -147,7 +148,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
                       if (next >= 0) { e.preventDefault(); panel.activate(tabs[next]!.id); requestAnimationFrame(focusTab) }
                       if (e.key === 'Delete') closeTab(tab)
                     }}>
-                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={tab.section === 'app' ? 'grid' : names.get(tab.section)!.icon} size={14} />}
+                    {tab.file ? <FileIcon path={tab.file.file} /> : <Icon name={tab.section === 'app' ? 'grid' : tab.section === 'report' ? 'file' : names.get(tab.section)!.icon} size={14} />}
                     <bdi>{name}</bdi>
                     {tab.file?.change && <span className="cete_chip">{t("Diff")}</span>}
                   </button>
@@ -174,6 +175,7 @@ export function SidePanel({ children, root, sessionId, target, panel, prepare, c
             {tab.section === 'terminal' ? prepare ?? <TerminalPane id={tab.id} target={target} sessionId={sessionId} active={tab === current} />
               : tab.section === 'browser' ? <BrowserPane url={tab.url} active={!!section && tab === current} onPage={page => panel.update(tab.id, page)} />
               : tab.section === 'app' && tab.app ? <SandboxAppFrame {...tab.app} mode="panel" />
+              : tab.reportId ? <DeliveryText id={tab.reportId} conversationId={target} sessionId={sessionId} panel />
               : tab.file!.change ? <ChangePreview selection={tab.file!} /> : <FilePreview selection={tab.file!} />}
           </div>)}
         </div>

@@ -73,6 +73,28 @@ test('the same call over and over is refused, and a different one still runs', a
   assert.deepEqual(failed, [false, false, false, true, true, false])
 })
 
+test('repeated identical batches of inspections get a warning and a final reply', async () => {
+  const f = loop(input => input.tools?.length ? { calls: [['list', { path: 'a' }], ['list', { path: 'b' }]] } : { text: 'Blocked' },
+    [tool('list', async () => 'same')])
+  await f.turn.whenIdle()
+  assert.equal(f.inputs.length, 5)
+  assert.match(words(f.inputs[3]!.messages.at(-1)), /Repeated inspection/)
+  assert.match(words(f.inputs[4]!.messages.at(-1)), /Step limit/)
+})
+
+test('fresh inspection results and incoming instructions reset the warning', async () => {
+  let reads = 0
+  const f = loop((_input, i) => i < 8 ? { calls: [['list', { path: 'a' }], ['list', { path: 'b' }]] } : { text: 'done' },
+    [tool('list', async () => {
+      if (++reads === 6) f.turn.steer(request('Check both directories again'))
+      return reads <= 10 ? 'initial' : 'updated'
+    })])
+  await f.turn.whenIdle()
+  assert.equal(reads, 16)
+  assert.ok(f.inputs.every(input => input.tools?.length))
+  assert.equal(f.inputs.filter(input => words(input.messages.at(-1)).includes('Repeated inspection')).length, 1)
+})
+
 test('a long turn is summarized before the model runs out of room, keeping the request and the newest steps', async () => {
   const summaries: string[] = []
   const f = loop((input, index) => {

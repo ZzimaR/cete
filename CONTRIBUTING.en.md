@@ -72,10 +72,20 @@ flowchart TD
     Context --> Run
     Run --> Replies
     Run -->|"Agent mode"| Tools
-    Run -->|"Background task"| Inbox
+    Run -->|"Delegate"| Tasks["Background tasks<br/>Dependencies · Worker attempts"]
+    Tasks -->|"Issue or decision"| Routing
+    Tasks -->|"Optional"| Review["Independent review<br/>Draft and evidence"]
+    Review -->|"Revision"| Tasks
+    Review -->|"Accepted"| Delivery["Delivery receipt"]
+    Tasks -->|"Without review"| Delivery
+    Delivery --> Inbox
+    Delivery -->|"Notify lead"| Routing
+    Delivery -.->|"Eligible public review"| Memory
 ```
 
 The workbench calls the Runtime in the worker process through `/api/cete/*` and receives run events over SSE. Direct messages, rooms and scheduled runs share one context builder. SQLite FTS5 retrieves structured memory by scope. The task service manages background delegation, and the scheduler manages recurring runs.
+
+Room tasks and studio stages share an executor. A run records the lead, cancellation and pending notifications. The task records determine progress. Keep publication separate from execution so restarting the app can deliver a saved result without running a command again. The [runtime map](packages/core/README.md) links each decision, review, delivery and memory boundary.
 
 ## Common changes
 
@@ -106,8 +116,7 @@ The [live model evaluations](evals/README.md) make paid API calls and are not pa
 | --- | --- |
 | How sessions are stored and locked | [Session storage](docs/session-storage.md) (English) |
 | Cete Coda retrieval, permissions and rollback | [Implementation](docs/coda.md) · [Offline checks](evals/coda.md) |
-| Team goal API, in development, no entry in the interface yet | [Goal](docs/goals.md) (Chinese) |
-| Research and data studio API, in development, no entry in the interface yet | [Studio](docs/studios.md) (Chinese) |
+| Team templates, guided research and data reports, internal API | [Studio](docs/studios.en.md) |
 | Check task results with your own program | [Host integration](docs/delivery.en.md#host-integration) |
 
 ## Before opening a PR

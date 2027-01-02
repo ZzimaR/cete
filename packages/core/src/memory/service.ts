@@ -8,6 +8,7 @@ import { CeteError } from '../errors.ts'
 import { fileRevision } from '../persistence.ts'
 import { isDamagedDatabase, setDatabaseAside } from '../storage/damaged.ts'
 import { CodaIndex, installCodaIndex } from './coda/index.ts'
+import { installProjectEvidence, isProjectEvidence, ProjectReviews } from './coda/project.ts'
 import { Agreements } from './learning/agreements.ts'
 import { Consolidations, installConsolidations } from './learning/consolidation.ts'
 import { evidenceById, installEvidence, reviewSupport, type LessonRef } from './learning/evidence.ts'
@@ -47,6 +48,7 @@ export class CeteMemoryService {
   readonly consolidations = new Consolidations(() => this.database(), this)
   readonly agreements = new Agreements(() => this.database(), this)
   readonly coda = new CodaIndex(() => this.database())
+  readonly projects = new ProjectReviews(() => this.database())
   readonly sources = new MemorySources(() => this.database(), this)
   readonly scoped = new ScopedMemories(() => this.database())
 
@@ -104,6 +106,7 @@ export class CeteMemoryService {
       PRIMARY KEY(bot, session, message)
     ) WITHOUT ROWID`)
     installCodaIndex(db)
+    installProjectEvidence(db)
   }
 
   dispose(): void {
@@ -561,6 +564,9 @@ export class CeteMemoryService {
   markSharedReplies(roomId: string, messages: MessageRecord[]) {
     const outdated = new Map<string, boolean>()
     return messages.map(m => {
+      if (m.role === 'bot' && m.reviewTaskId && this.projects.stale(roomId, m.reviewTaskId)) {
+        return { ...m, outdatedBasis: true }
+      }
       const refs = m.sharedDecisionRefs
       if (!refs?.length || m.role !== 'bot') return m
       const key = JSON.stringify(refs)
@@ -569,11 +575,11 @@ export class CeteMemoryService {
     })
   }
 
-  // Only explicitly shared conclusions need withdrawal from conversation history.
+  // A reply citing a delivery must follow the versions behind that delivery too.
   publicationRefs(refs?: LessonRef[]) {
     if (!refs?.length) return
     const db = this.database()
-    const shared = refs.filter(ref => isPublished(db, ref.id))
+    const shared = refs.some(isProjectEvidence) ? refs : refs.filter(ref => isPublished(db, ref.id))
     if (shared.length) return shared.map(({ id, updatedAtMs }) => ({ id, updatedAtMs }))
   }
 
@@ -582,6 +588,10 @@ export class CeteMemoryService {
     const records: MemoryRecord[] = []
     const changed = new Set<string>()
     for (const ref of refs) {
+      if (isProjectEvidence(ref)) {
+        if (!this.projects.current(roomId, ref)) return
+        continue
+      }
       const m = this.get(ref.id)
       if (!m || m.scope !== 'room' || m.scopeId !== roomId || m.type !== 'decision' ||
           m.status !== 'active' || (m.expiresAtMs ?? Infinity) <= Date.now()) return
@@ -603,6 +613,7 @@ export class CeteMemoryService {
     try {
       if (scope === 'bot') db.prepare('DELETE FROM coda_sources WHERE bot=?').run(cleanId)
       if (scope === 'bot') db.prepare('DELETE FROM memory_withdrawals WHERE bot=?').run(cleanId)
+      if (scope === 'room') db.prepare('DELETE FROM coda_reviews WHERE room=?').run(cleanId)
       const condition = "(scope = ? AND scope_id = ? OR lesson_kind IS NOT NULL AND source_conversation_id = ?) AND status != 'archived'"
       const ids = db.prepare('SELECT id FROM memories WHERE ' + condition).all(scope, cleanId, cleanId) as Array<{ id: string }>
       if (ids.length === 0) {

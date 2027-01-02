@@ -72,10 +72,20 @@ flowchart TD
     Context --> Run
     Run --> Replies
     Run -->|"Agent 模式"| Tools
-    Run -->|"后台任务"| Inbox
+    Run -->|"派工"| Tasks["后台任务<br/>依赖关系 · 执行记录"]
+    Tasks -->|"遇到分歧或待决定问题"| Routing
+    Tasks -->|"按需"| Review["独立验收<br/>原稿与证据"]
+    Review -->|"返工"| Tasks
+    Review -->|"通过"| Delivery["交付回执"]
+    Tasks -->|"无需验收"| Delivery
+    Delivery --> Inbox
+    Delivery -->|"通知负责人"| Routing
+    Delivery -.->|"符合条件的公开验收记录"| Memory
 ```
 
 工作台通过 `/api/cete/*` 连接工作进程里的 Runtime，并通过 SSE 接收运行事件。私信、群聊和定时运行共用同一个上下文构建器。结构化记忆由 SQLite FTS5 按作用域检索，后台委派和定时任务分别由任务服务和调度器管理。
+
+群聊任务和工作室步骤共用执行器。每次协作记录负责人、取消状态和待发送的通知，进度由任务记录决定。执行与发布分开，重启后可以补发已保存的结果，避免重复执行命令。[运行时导览](packages/core/README.md)列出了决策、验收、交付和记忆各自的代码位置。
 
 ## 常见改动
 
@@ -106,8 +116,7 @@ node apps/desktop/test/ui/run.mjs wizard memory
 | --- | --- |
 | 会话怎么存储和加锁 | [Session storage](docs/session-storage.md)（英文） |
 | Cete Coda（鲸语）的检索、权限与回滚 | [实现说明](docs/coda.md) · [离线验证](evals/coda.md) |
-| 团队目标接口，开发中，界面还没有入口 | [Goal](docs/goals.md)（中文） |
-| 科研与数据工作室接口，开发中，界面还没有入口 | [Studio](docs/studios.md)（中文） |
+| 团队模板、科研与数据报告流程、内部接口 | [工作室](docs/studios.md) |
 | 用自己的程序检查任务结果 | [宿主接入](docs/delivery.md#宿主接入) |
 
 ## 提交前

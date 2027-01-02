@@ -35,7 +35,7 @@ export function MemoryOptions({ form, desktop }: { form: ConfigPageForm; desktop
   return (
     <SettingGroup title={t("How to remember what you say")}>
       <RadioList label={t("How to remember what you say")} value={policy} disabled={locked} onChange={choose} options={[
-        { value: 'local', label: t("Recall statements in this chat"), hint: t("Cete Coda recalls what you said in direct chats locally without a background model. Say “Remember…” to save a note (rooms ask for confirmation).") },
+        { value: 'local', label: t("Recall on this device"), hint: t("Coda recalls your words within a direct chat. In a room it can also find public, reviewed deliveries for the same project. No background model is needed.") },
         { value: 'manual', label: t("I save things myself"), hint: t("Nothing is recorded automatically. To keep something, choose Save as memory under a message.") },
         { value: 'learn', label: t("Learn from conversations with a model"),
           hint: t("Saves clear agreements word for word, extracts corrections and room choices for your approval, and checks for conflicts. Adds model usage.") },

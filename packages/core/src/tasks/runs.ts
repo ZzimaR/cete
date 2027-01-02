@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CollabTaskRecord, ReviewEntry, TaskAcceptance, TaskQuestion } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import type { RecallEvidence } from '../memory/learning/evidence.ts'
-import { prepareDelivery, resultHeading } from './acceptance.ts'
+import { prepareDelivery, resultHeading, REVISION_CONTEXT } from './acceptance.ts'
+import { queueTaskDelivery, type TaskMessage } from './delivery.ts'
 import { rowToTask, TASK_PREVIEW, type ReviewSubmission, type TaskRow } from './records.ts'
 import type { CeteTaskInboxService } from './service.ts'
 
@@ -10,12 +11,15 @@ import type { CeteTaskInboxService } from './service.ts'
 const WITH_REVIEW = `CASE WHEN ? IS NULL THEN acceptance_json ELSE json_insert(
   json_insert(acceptance_json, '$.reviews', json('[]')), '$.reviews[#]', json(?)) END`
 
+// Mask credentials before truncation. Only the author receives this checkpoint.
+const DRAFT = `substr(model_text(json_extract(submission_json,'$.text')),1,${REVISION_CONTEXT})`
+
 // Steering and rejection must fence a late reviewer and return the draft to the original worker.
 const INVALIDATE_REVIEW = `
   status=CASE WHEN review_phase IS NOT NULL AND status='running' THEN 'pending' ELSE status END,
   runner_id=CASE WHEN review_phase IS NULL THEN runner_id END,
   lease_expires_at_ms=CASE WHEN review_phase IS NULL THEN lease_expires_at_ms END,
-  checkpoint=CASE WHEN submission_json IS NULL THEN checkpoint ELSE substr(json_extract(submission_json,'$.text'),1,3000) END,
+  checkpoint=CASE WHEN submission_json IS NULL THEN checkpoint ELSE ${DRAFT} END,
   review_phase=NULL, review_at_ms=NULL, submission_json=NULL`
 
 /** Background runs. Every write checks the lease, so a worker that lost its claim changes nothing. */
@@ -28,16 +32,21 @@ export class TaskRuns {
     this.tasks = tasks
   }
 
-  claim(id: string, runner: string, expires: number, phase?: CollabTaskRecord['reviewPhase']) {
+  claim(id: string, runner: string, expires: number, phase?: CollabTaskRecord['reviewPhase'], expectedAttempt?: number) {
     const now = Date.now()
     // Read the resume context from the same revision that granted this lease.
     const row = this.database().prepare(`
-      UPDATE collab_tasks SET status = 'running', runner_id = ?, lease_expires_at_ms = ?,
+      UPDATE collab_tasks SET status = 'running', runner_id = ?, lease_expires_at_ms = ?, attempt = attempt + 1,
         started_at_ms = COALESCE(started_at_ms, ?), updated_at_ms = ?, checkpoint = COALESCE(checkpoint, '')
       WHERE id = ? AND mode = 'async' AND status IN ('waiting', 'pending')
-        AND review_phase IS ?
+        AND review_phase IS ? AND attempt=coalesce(?,attempt)
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(collab_tasks.depends_on_json) d
+          LEFT JOIN collab_tasks p ON p.id=d.value AND p.conversation_id=collab_tasks.conversation_id
+            AND p.session_id IS collab_tasks.session_id
+          WHERE p.status IS NOT 'completed')
       RETURNING *
-    `).get(runner, expires, now, now, id, phase ?? null) as unknown as
+    `).get(runner, expires, now, now, id, phase ?? null, expectedAttempt ?? null) as unknown as
       (TaskRow & { guidance: string; checkpoint: string; submission_json: string | null }) | undefined
     if (!row) return
     return {
@@ -106,7 +115,7 @@ export class TaskRuns {
 
   resume(id: string, reviewAtMs?: number): boolean {
     return this.database().prepare(`
-      UPDATE collab_tasks SET status = 'pending', pause_reason = NULL, updated_at_ms = ?
+      UPDATE collab_tasks SET status = 'pending', pause_reason = NULL, needs_decision = NULL, updated_at_ms = ?
       WHERE id = ? AND mode = 'async' AND status = 'paused' AND question_json IS NULL
         AND (? IS NULL OR (review_phase='review' AND review_at_ms=? AND submission_json IS NOT NULL))
     `).run(Date.now(), id, reviewAtMs ?? null, reviewAtMs ?? null).changes === 1
@@ -148,24 +157,42 @@ export class TaskRuns {
     `).run(checkpoint, id, runner, Date.now()).changes === 1
   }
 
-  pause(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string, review?: ReviewEntry): boolean {
+  pause(id: string, runner: string | undefined, checkpoint?: string, reason?: CollabTaskRecord['pauseReason'], expectedGuidance?: string, review?: ReviewEntry,
+    decision?: CollabTaskRecord['needsDecision']): boolean {
     const entry = review ? JSON.stringify(review) : null
     // Keep the sealed candidate during a manual pause or a lost verdict. A failed verification requires fresh evidence.
-    const invalidate = reason && !review?.interrupted ? 'review_phase=NULL, review_at_ms=NULL, submission_json=NULL,' : ''
+    const invalidate = reason && !review?.interrupted && !review?.missingEvidence ? 'review_phase=NULL, review_at_ms=NULL, submission_json=NULL,' : ''
+    // When the revision budget is exhausted, retain the rejected text alongside
+    // the feedback for a manual resume. Never reuse its proofs or a stale decision.
+    const draft = reason === 'verification' && review?.source === 'reviewer' && !review.interrupted && !review.missingEvidence && !review.refreshDecisionIds
+      ? ` || COALESCE(char(10) || '[Previous draft for reference only]' || char(10) || ${DRAFT}, '')` : ''
     return this.database().prepare(`
       UPDATE collab_tasks SET status = 'paused', runner_id = NULL, lease_expires_at_ms = NULL,
         acceptance_json = ${WITH_REVIEW}, ${invalidate}
-        pause_reason = ?, checkpoint = COALESCE(?, NULLIF(checkpoint, ''), '暂停前尚无进度记录。'), updated_at_ms = ?
+        needs_decision = ?, pause_reason = ?, checkpoint = COALESCE(?, NULLIF(checkpoint, ''), '暂停前尚无进度记录。')${draft}, updated_at_ms = ?
       WHERE id = ? AND mode = 'async' AND (status = 'running' OR (status='pending' AND review_phase IS NOT NULL AND ? IS NULL)) AND runner_id IS ?
         AND (? IS NULL OR (guidance = ? AND lease_expires_at_ms > ?))
-    `).run(entry, entry,
+    `).run(entry, entry, decision ?? null,
       reason ?? null, checkpoint ?? null, Date.now(), id, reason ?? null, runner ?? null,
       expectedGuidance ?? null, expectedGuidance ?? null, Date.now()).changes === 1
   }
 
+  // The decision and its new evidence edges have already been checked under the writer lock.
+  resumeFromDecision(task: CollabTaskRecord, dependencies: string[], ready: boolean, note: string) {
+    const now = Date.now()
+    const result = this.database().prepare(`
+      UPDATE collab_tasks SET status=?, depends_on_json=?, acceptance_json=?, hop_count=?, needs_decision=NULL, pause_reason=NULL,
+        review_at_ms=CASE WHEN review_phase IS NOT NULL THEN ? END,
+        checkpoint=coalesce(checkpoint,'') || ?, no_shell=1, updated_at_ms=?
+      WHERE id=? AND status='paused' AND attempt=? AND needs_decision=? AND question_json IS NULL
+    `).run(ready ? 'pending' : 'waiting', JSON.stringify(dependencies), JSON.stringify(task.acceptance) ?? null, task.hopCount ?? 0,
+      now, note, now, task.id, task.attempt ?? 0, task.needsDecision ?? null)
+    return result.changes === 1 ? this.tasks.getTask(task.id) : undefined
+  }
+
   addGuidance(id: string, text: string): boolean {
     return this.database().prepare(`
-      UPDATE collab_tasks SET guidance = guidance || ?, updated_at_ms = ?,
+      UPDATE collab_tasks SET guidance = guidance || ?, updated_at_ms = ?, needs_decision = NULL,
         pause_reason=CASE WHEN review_phase IS NULL THEN pause_reason END, ${INVALIDATE_REVIEW}
       WHERE id = ? AND mode = 'async' AND status IN ('pending','waiting','running','paused')
         AND length(guidance) + length(?) <= 24000
@@ -198,7 +225,8 @@ export class TaskRuns {
   }
 
   finishVerified(task: CollabTaskRecord, runner: string, guidance: string, text: string,
-    delivery: ReturnType<typeof prepareDelivery>, review?: ReviewEntry, refs?: RecallEvidence['decisionRefs']): CollabTaskRecord | undefined {
+    delivery: ReturnType<typeof prepareDelivery>, review?: ReviewEntry, refs?: RecallEvidence['decisionRefs'],
+    message?: TaskMessage): CollabTaskRecord | undefined {
     let completed: CollabTaskRecord | undefined
     this.tasks.transaction(() => {
       completed = this.commitResult(task.id, runner, guidance, text, undefined, task.verifierId, refs)
@@ -213,12 +241,20 @@ export class TaskRuns {
         this.database().prepare('UPDATE collab_tasks SET acceptance_json = ? WHERE id = ?')
           .run(JSON.stringify(completed.acceptance), task.id)
       }
+      queueTaskDelivery(this.database(), completed, message)
     })
     return completed
   }
 
-  finish(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error', refs?: RecallEvidence['decisionRefs']) {
-    return this.commitResult(id, runner, guidance, text, failure, undefined, refs)
+  finish(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error',
+    refs?: RecallEvidence['decisionRefs'], message?: TaskMessage) {
+    const commit = () => this.commitResult(id, runner, guidance, text, failure, undefined, refs)
+    if (!message) return commit()
+    return this.tasks.transaction(() => {
+      const task = commit()
+      if (task) queueTaskDelivery(this.database(), task, message)
+      return task
+    })
   }
 
   private commitResult(id: string, runner: string, guidance: string, text: string, failure?: 'timeout' | 'error', verifiedBy?: string, refs?: RecallEvidence['decisionRefs']): CollabTaskRecord | undefined {

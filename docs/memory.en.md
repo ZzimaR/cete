@@ -4,13 +4,21 @@
 
 How memories are saved, when they are used and how to correct them. For everyday use, start with the [user guide](guide.en.md#4-check-which-memories-reached-a-reply).
 
-[Saving and using](#saving-and-using) · [Cete Coda](#cete-coda) · [Semantic recall](#semantic-recall-and-retention) · [Lessons](#review-lessons-in-the-memory-page)
+[Saving and using](#saving-and-using) · [Project handover](#revisit-reviewed-work) · [Cete Coda](#cete-coda) · [Semantic recall](#semantic-recall-and-retention) · [Lessons](#review-lessons-in-the-memory-page)
 
 ## Saving and using
 
 Open **Memory** on the agent page. The switch controls the standing instructions you write. You can save the text while the switch is off. Agent experience is retrieved separately when relevant. Under **Room memory**, edit shared notes and choose whether members can use their own agent memory. Turning this off preserves room notes and shared records. DM-only records stay out of rooms.
 
-After a member lists numbered options in a room, you can reply to the same member with “就用第二种吧” (use the second option). With **Learn from conversations with a model** and a background model enabled, Cete extracts lasting room choices and corrections as pending proposals and saves clear agreements verbatim. Local recall (default) needs no background model and only turns explicit room “Remember …” / “Forget …” commands into pending proposals. Manual mode skips automatic writes. Content changes and proposed archives put the old record on hold. Confirming applies the change and dismissing restores the original. These actions take effect immediately. Use **Save** for notes and switches.
+Choose how Cete remembers room conversations under **More → Memory → ⋯ → Memory settings**.
+
+| Saving mode | Room agreements | Recall public, reviewed deliveries |
+| --- | --- | --- |
+| Recall on this device (default on new installations) | Explicit “Remember …” or “Forget …” requests can propose adding or archiving notes for your approval. | Works with the background model off |
+| Learn from conversations with a model | With the background model enabled, Cete saves clear agreements verbatim and proposes choices, corrections and exceptions for approval. In a Chinese conversation, reply “就用第二种吧” (use the second option) to the member who just listed numbered options. | Requires the background model to be enabled |
+| I save things myself | Choose **Save as memory** below a message. Previously saved agreements remain available. | Off |
+
+Content changes and proposed archives put the old record on hold. Confirming applies the change and dismissing restores the original. These actions take effect immediately. Use **Save** for notes and switches.
 
 Background workers and reviewers independently retrieve memories using the task objective, guidance, user answers and review criteria. They can check the same confirmed room rules while keeping their own agent experience separate. Reviewers still need to verify deliverables and files.
 
@@ -26,11 +34,23 @@ A room decision saved from a project session applies to that project only and do
 - When editing a memory, change its reach under **Projects**. Memories saved before the upgrade still apply to every project.
 - If a new decision in a project differs from an older one for the whole room, it is saved separately and the older one is left alone. Inside the project, the project's own decision wins.
 
+### Revisit reviewed work
+
+Suppose one member compared export methods and a second member accepted the results. Open another session in the **same room and project** and ask a third member, “Why did we choose chunked exports for Aurora? Which task measured memory use?” Expand the sources under the reply for the task ID and acceptance date. Use the ID to check the original delivery and review. Recheck the current files and inputs before using an old measurement.
+
+Coda can quote up to two relevant public deliveries from the last 48 references and marks them **Verify first**. It stores local references and checksums. A long delivery contributes only its visible excerpt. The selected member receives the excerpt in context. The lookup needs no extra model call.
+
+- **Which work qualifies?** A background task started from a public text request becomes eligible once another member accepts it and the result appears in the room. Coda skips requests with attachments, quoted messages, forwarded DMs, confidentiality instructions or one-off restrictions. Room discussion alone cannot establish an accepted result.
+- **Who can use it?** Without a project, references stay in the original session. Clean sessions and disabling agent memory in the room turn off project handover. Private consultations, independent reviews, read-only checks and [guided studio reports](studios.en.md) do not receive these references. Parallel workers can recall earlier deliveries. To share results from the same run, specify the prerequisite task.
+- **How do I correct or withdraw a delivery?** With project handover enabled, send `Forget task-…` or `Correction: task-… new information` as plain text with the actual ID in the same room and project. You can also paste the complete public delivery text after “Forget”. The old reference retires immediately. The original task and chat remain intact. Save a lasting replacement decision separately as room memory.
+- **What if I only name the topic?** For example, “Correction: Aurora timings were wrong.” Coda puts the matching results on hold. To clarify, specify the task ID using the format above. Coda then withdraws that reference and releases the others from the same hold.
+- **Why did a reference disappear?** Coda stops using it if the original request, public delivery or required supporting check disappears, the source session is archived, the author, reviewer or supporting member leaves, or a decision behind the work changes. Later replies and results that rely on that reference also lose their standing as evidence.
+
 ## Cete Coda
 
 ![Cete Coda local recall and reminder settings](screenshots/en/coda-settings.png)
 
-Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall statements in this chat**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
+Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall on this device**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
 
 After you enable local recall, Coda keeps up to 2,048 recent references per direct chat session and project. It records the location and checksum of short statements and verifies the originals on recall. Ordinary references have no separate copy in Memory. Say “Forget” followed by the original statement to withdraw it. No confirmation or background chat model is needed. Chinese, English and mixed input are supported. Your selected chat model still receives permitted evidence with the prompt and generates the answer. Choose **I save things myself** to stop automatic writes. Learning with a model uses background model quota.
 
@@ -50,7 +70,7 @@ To roll back the reader, exit fully, set `CETE_CODA=0` and restart. Saving setti
 
 ## Review lessons in the Memory page
 
-Memories are grouped by where they are used, such as “Used in every conversation”, or a session marked “Only in this session”. Point at a memory to view its original message, pin it or edit it. Other actions are under **⋯**. On a phone, tap **⋯**. Search by keyword, or pick one agent or room. **Filter** covers memories that need review, archived and expired ones, lessons, and types. A notice above the list appears when something needs your review. Paused recall and conflicting judgments are noted under the entry. **⋯ → Details** shows default guidance, last use and any review evidence, feedback or revisions.
+Memories are grouped by where they are used, such as “Used in every conversation”, or a session marked “Only in this session”. Point at a memory to view its original message, pin it or edit it. Other actions are under **⋯**. Search by keyword, or pick one agent or room. **Filter** covers memories that need review, archived and expired ones, lessons, and types. A notice above the list appears when something needs your review. Paused recall and conflicting judgments are noted under the entry. **⋯ → Details** shows default guidance, last use and any review evidence, feedback or revisions.
 
 **Automatic organization** checks recent memories in one audience after room conversations and background tasks. With a background model enabled and memory writes not set to manual, changes to the selected versions can trigger model calls and consume quota (ordinary chats under local mode do not trigger scans). Manual mode or disabling the background model stops new scans. Review results in the Memory page.
 
@@ -94,6 +114,6 @@ Support raises the priority of relevant lessons within their existing scope. Eac
 Open **Memory → Filter → Lessons** to see rules learned from corrections, returned work and accepted revisions. **⋯ → Details → View source** expands the task and review timeline. If the original task is deleted, you can still edit, archive or delete its lessons. Check the room, agent and visibility before approving a suggestion.
 
 - Corrections to shared rules in a room stay in that room. Corrections in DMs stay in the agent’s DMs. Manual mode and disabled background extraction prevent automatic learning.
-- Corrections to a room task, reviewer feedback and lessons from revisions apply only to the original worker in that room. Disabling agent memory for the room prevents these task lessons from being extracted or recalled.
+- Corrections to a room task, reviewer feedback and lessons from revisions apply only to the original worker in that room. With the background model on, both **Recall on this device** and **Learn from conversations with a model** can use model quota to extract task lessons. A pause for missing evidence alone does not count as rework. Disabling agent memory for the room prevents these task lessons from being extracted or recalled. A member who leaves the room can no longer participate in its tasks.
 - Lessons from user corrections, failed reviews and accepted revisions require approval even in “Learn from conversations with a model” mode. The agent memory save tool also proposes suggestions on correction turns and in background tasks. Check the source and confirm or dismiss. Manual mode is unchanged. Extraction runs in the background, so an immediate follow-up may start before a lesson is ready.
 - Lessons remind agents what to check. Current user requests take priority and reviewers still need evidence from this delivery. Review suggestions for lasting relevance before accepting.

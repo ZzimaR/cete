@@ -123,9 +123,37 @@ export function effectiveSelection(cfg: Pick<ResolvedCeteConfig, 'defaultProvide
   return host?.provider === provider && host.model === model ? host : { provider, model }
 }
 
-export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'modelConfig'> & { name?: string; id?: string }, cfg: ResolvedCeteConfig, { purpose, effort: chosen, fast, room }: {
+type RoutedMember = Pick<BotRecord, 'modelConfig'> & { name?: string; id?: string }
+export type ModelCatalog = Awaited<ReturnType<typeof listModels>>
+
+export function roomModelChoice(bot: RoutedMember, room?: BotRecord) {
+  return room?.kind === 'room' && bot.id && room.memberIds.includes(bot.id) && bot.modelConfig.source !== 'custom'
+    ? room.memberModels?.[bot.id] : undefined
+}
+
+/** A room's routing prompt and the actual turn must agree on the connected model and its effort. */
+export function connectedModel(bot: RoutedMember, cfg: ResolvedCeteConfig, { models, defaultSelection }: ModelCatalog,
+  room?: BotRecord, chosen?: string) {
+  const override = roomModelChoice(bot, room)
+  const mc = bot.modelConfig
+  const firstReady = models.find(m => m.available) ?? models[0]
+  const provider = override?.provider || mc.provider || cfg.defaultProvider || defaultSelection?.provider || firstReady?.provider || ''
+  const providerDefault = defaultSelection?.provider === provider ? defaultSelection.model : undefined
+  const model = override?.model || mc.model || cfg.defaultModel || providerDefault
+    || models.find(m => m.provider === provider && m.available)?.id
+    || models.find(m => m.provider === provider)?.id
+    || ''
+  const selected = models.find(m => m.provider === provider && m.id === model)
+  const levels = selected?.reasoning?.efforts.map(level => level.id) ?? []
+  const effort = nearestEffort(levels, chosen) ?? nearestEffort(levels, override?.reasoningEffort)
+    ?? nearestEffort(levels, mc.reasoningEffort) ?? (override ? undefined : mc.reasoningEffort)
+  return { provider, model, selected, levels, effort, roomModelUnavailable: !!override?.provider && !selected?.available }
+}
+
+export async function resolveModelRoute(ctx: Context, bot: RoutedMember, cfg: ResolvedCeteConfig, { purpose, effort: chosen, fast, room, catalog }: {
   room?: BotRecord
   purpose?: 'routing'
+  catalog?: ModelCatalog
   /** Reasoning strength of the current session. Ignored by models that do not have it. */
   effort?: string
   /** Quicker replies in the current session. Without a value the model decides. */
@@ -133,9 +161,7 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
 } = {}): Promise<ResolvedRoute> {
   // A legacy custom endpoint keeps its credentials and tool restrictions. Room choices
   // name connected models only and never mutate the member's own configuration.
-  const override = room?.kind === 'room' && bot.id && room.memberIds.includes(bot.id) && bot.modelConfig.source !== 'custom'
-    ? room.memberModels?.[bot.id] : undefined
-  const mc = override?.provider ? { ...bot.modelConfig, provider: override.provider, model: override.model } : bot.modelConfig
+  const mc = bot.modelConfig
   if (mc.source === 'custom') {
     const baseUrl = customModelEndpoint(mc.baseUrl)
     const model = (mc.model || '').trim()
@@ -167,15 +193,8 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     throw new CeteError('Model client is unavailable.', 'CETE_MODEL_UNAVAILABLE')
   }
 
-  const { models, defaultSelection } = await listModels(ctx)
-  const firstReady = models.find(m => m.available) ?? models[0]
-  const provider = mc.provider || cfg.defaultProvider || defaultSelection?.provider || firstReady?.provider || ''
-
-  const providerDefault = defaultSelection?.provider === provider ? defaultSelection.model : undefined
-  const model = mc.model || cfg.defaultModel || providerDefault
-    || models.find(m => m.provider === provider && m.available)?.id
-    || models.find(m => m.provider === provider)?.id
-    || ''
+  const { provider, model, selected, levels, effort: configured, roomModelUnavailable } =
+    connectedModel(bot, cfg, catalog ?? await listModels(ctx), room, chosen)
 
   if (!provider || !model) {
     throw new CeteError(
@@ -184,15 +203,11 @@ export async function resolveModelRoute(ctx: Context, bot: Pick<BotRecord, 'mode
     )
   }
 
-  const selected = models.find(m => m.provider === provider && m.id === model)
-  if (override?.provider && !selected?.available) {
+  if (roomModelUnavailable) {
     throw new CeteError('Room model unavailable. Choose another model in the room panel.', 'CETE_MODEL_UNAVAILABLE')
   }
   // Keep the short routing budget available for the actual JSON response.
-  const levels = selected?.reasoning?.efforts.map(level => level.id) ?? []
-  const effort = purpose === 'routing' && levels.includes('off') ? 'off'
-    : nearestEffort(levels, chosen) ?? nearestEffort(levels, override?.reasoningEffort)
-      ?? nearestEffort(levels, mc.reasoningEffort) ?? (override ? undefined : mc.reasoningEffort)
+  const effort = purpose === 'routing' && levels.includes('off') ? 'off' : configured
   return {
     source: 'dsh',
     provider,

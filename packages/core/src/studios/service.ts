@@ -2,48 +2,49 @@ import { strToU8, zipSync } from 'fflate'
 import { studioCatalog, studioDraft, studioWorkflows, type StudioInput, type StudioSnapshot } from '@cete/contracts/studios.ts'
 import type { BotRecord } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
-import { bounded, goalText, requireGoal } from '../tasks/goal-plan.ts'
+import { bounded, studioText, requireStudio, validateReportLimit } from './report.ts'
 import { analyze, csv, escapeHtml } from './analysis.ts'
 import { readSources } from './sources.ts'
-import { readableEvidence, studioSteps } from './templates.ts'
+import { readableEvidence } from './templates.ts'
 
 export async function startStudio(runtime: CeteRuntime, input: StudioInput, signal: AbortSignal) {
   const template = input.template
-  requireGoal(template === 'analysis' || template === 'research', '未知的工作室。')
+  requireStudio(template === 'analysis' || template === 'research', '未知的工作室。')
   const store = runtime.getStore()
   const language = input.language === undefined ? store.language() : input.language
-  requireGoal(language === 'zh' || language === 'en', '请选择中文或英文。')
+  requireStudio(language === 'zh' || language === 'en', '请选择中文或英文。')
   const spec = studioCatalog[template][language]
-  const objective = goalText(input.objective, 4000)
+  const reportLimit = validateReportLimit(input.reportLimit)
+  const objective = studioText(input.objective, 4000)
   const maxTurns = bounded(input.maxTurns, 22, studioWorkflows[template].length * 2, 24)
   const maxReworks = bounded(input.maxReworks, 2, 0, 3)
   const timeoutSec = bounded(input.timeoutSec, 1800, 1, 86400)
   signal.throwIfAborted()
-  requireGoal(!runtime.isDisposed, '工作室已关闭，请重新打开。')
+  requireStudio(!runtime.isDisposed, '工作室已关闭，请重新打开。')
   let room: BotRecord | undefined
   if (input.conversationId !== undefined) {
-    requireGoal(typeof input.conversationId === 'string' && input.conversationId, '无效的群聊 ID。')
+    requireStudio(typeof input.conversationId === 'string' && input.conversationId, '无效的群聊 ID。')
     room = store.getBot(input.conversationId)
-    requireGoal(room?.kind === 'room' && room.id === input.conversationId && room.memberIds.length === spec.roles.length,
+    requireStudio(room?.kind === 'room' && room.id === input.conversationId && room.memberIds.length === spec.roles.length,
       '复用群聊时需按模板角色顺序提供相同数量的成员。')
     store.resolveSessionId(room.id, input.sessionId, true)
   } else {
-    requireGoal(input.sessionId === undefined, '新建工作室不接受已有会话 ID。')
-    if (input.name !== undefined) goalText(input.name, 60)
+    requireStudio(input.sessionId === undefined, '新建工作室不接受已有会话 ID。')
+    if (input.name !== undefined) studioText(input.name, 60)
   }
   const analysis = input.table === undefined ? undefined : analyze(input.table, language)
-  requireGoal(template !== 'analysis' || analysis, '数据分析需要提供表格。')
+  requireStudio(template !== 'analysis' || analysis, '数据分析需要提供表格。')
   const sources = await readSources(input.sources === undefined ? [] : input.sources)
   const hasEvidence = () => sources.some(readableEvidence)
   let discovery: StudioSnapshot['discovery']
   if (input.discovery !== undefined) {
-    requireGoal(template === 'research' && input.discovery, '仅科研工作室支持检索。')
+    requireStudio(template === 'research' && input.discovery, '仅科研工作室支持检索。')
     const { provider } = input.discovery
-    requireGoal(provider !== 'deepseek' || hasEvidence(), '网页搜索只提供线索，请先添加论文材料或单独调用检索。')
-    const query = goalText(input.discovery.query, 300)
+    requireStudio(provider !== 'deepseek' || hasEvidence(), '网页搜索只提供线索，请先添加论文材料或单独调用检索。')
+    const query = studioText(input.discovery.query, 300)
     signal.throwIfAborted()
     const matches = await runtime.searchStudio(provider, query, signal)
-    const hits = matches.map(m => ({ title: goalText(m.title, 400), url: goalText(m.url, 1000) }))
+    const hits = matches.map(m => ({ title: studioText(m.title, 400), url: studioText(m.url, 1000) }))
     discovery = { query, provider, hits }
     // Only promote abstracts when the user requested a topic-only study.
     if (!sources.length && provider === 'crossref') {
@@ -58,25 +59,25 @@ export async function startStudio(runtime: CeteRuntime, input: StudioInput, sign
       sources.push(...await readSources(papers))
     }
   }
-  requireGoal(template !== 'research' || hasEvidence(),
+  requireStudio(template !== 'research' || hasEvidence(),
     '请至少提供一份摘要、论文或原文摘录。搜索摘要只能用于发现文献。')
   signal.throwIfAborted()
-  requireGoal(!runtime.isDisposed, '工作室已关闭，请重新打开。')
+  requireStudio(!runtime.isDisposed, '工作室已关闭，请重新打开。')
   if (!room) {
-    const name = input.name === undefined ? spec.name : goalText(input.name, 60)
+    const name = input.name === undefined ? spec.name : studioText(input.name, 60)
     room = store.saveTeamDraft(studioDraft(template, language, { name }), { numberDuplicates: true }).at(-1)!
   } else {
     // A search or PDF extraction can outlive a roster edit. Never send the evidence to a replacement member.
     const current = store.getBot(room.id)
     const members = room.memberIds
-    requireGoal(current?.id === room.id && current.memberIds.length === members.length &&
+    requireStudio(current?.id === room.id && current.memberIds.length === members.length &&
       current.memberIds.every((id, i) => id === members[i]), '工作室成员已变更，请核对后重试。')
   }
-  return runtime.goals.create({ conversationId: room.id, sessionId: input.sessionId, objective, maxTurns, maxReworks,
-    timeoutSec, steps: studioSteps(template, room.memberIds) }, { template, language, sources, analysis, discovery })
+  return runtime.studioRuns.create({ conversationId: room.id, sessionId: input.sessionId, objective, reportLimit, maxTurns, maxReworks,
+    timeoutSec }, { template, language, sources, analysis, discovery })
 }
 
-export function studioArchive({ g, snapshot, results }: ReturnType<CeteRuntime['goals']['delivery']>) {
+export function studioArchive({ g, snapshot, results }: ReturnType<CeteRuntime['studioRuns']['delivery']>) {
   const { sources, analysis, template } = snapshot
   const files: Record<string, Uint8Array> = {}
   const put = (name: string, value: string) => { files[name] = strToU8((name.endsWith('.csv') ? '\uFEFF' : '') + value) }

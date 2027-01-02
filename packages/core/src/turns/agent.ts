@@ -241,6 +241,7 @@ export class AgentTurnRunner {
 
           // Mount a non-mutating, depth- and budget-bounded `cete_dm` tool for both Room and 1:1 DM Agent turns.
           let dmEnabled = false
+          let removeStatus: (() => void) | undefined
           const toolsAvailable = collaborationToolAccess('agent', bot, collabContext, dmCallStack)
           const peerBots = toolsAvailable.peers
           if (collabContext && registerTool && toolsAvailable.consult) {
@@ -298,13 +299,14 @@ export class AgentTurnRunner {
                       taskId: { type: 'string', required: true },
                       ownerId: { type: 'string', required: true },
                       ownerName: { type: 'string', required: true },
+                      reviewer: { type: 'string' },
                       status: { type: 'string', required: true },
                       timeoutSec: { type: 'number' },
                     },
                   },
                   render(_args, value) {
-                    const v = value as { taskId: string; ownerName: string; status: string; timeoutSec?: number }
-                    return [{ type: 'text', text: assignedReceipt(v.taskId, v.ownerName, v.timeoutSec, v.status === 'waiting') }]
+                    const v = value as { taskId: string; ownerName: string; status: string; timeoutSec?: number; reviewer?: string }
+                    return [{ type: 'text', text: assignedReceipt(v.taskId, v.ownerName, v.timeoutSec, v.status === 'waiting', v.reviewer) }]
                   },
                 },
                 execute: async (args) => {
@@ -315,10 +317,12 @@ export class AgentTurnRunner {
                     collabContext,
                     delegationOptions(args),
                   )
+                  refreshStatus()
                   return {
                     taskId: task.id,
                     ownerId: task.ownerId,
                     ownerName: task.ownerName,
+                    ...(task.acceptance?.reviewer && { reviewer: task.acceptance.reviewer.name }),
                     status: task.status,
                     ...(task.timeoutSec ? { timeoutSec: task.timeoutSec } : {}),
                   }
@@ -344,8 +348,18 @@ export class AgentTurnRunner {
               },
             }))
           }
-          if (collabContext && registerTool && ((dmEnabled && toolsAvailable.browseTaskStatus) || toolsAvailable.readAssignedTasks)) {
-            registerTool(defineTool({
+          // A silent dispatch can make status useful mid-turn. Automatic
+          // reporting retires polling. Assigned inputs remain readable.
+          const refreshStatus = () => {
+            if (!collabContext || !registerTool) return
+            const browse = dmEnabled && toolsAvailable.browseTaskStatus && !collabContext.skipStatusPolling
+            if (!toolsAvailable.readAssignedTasks && !(browse && this.deps.collaboration.hasTaskHistory(collabContext))) {
+              removeStatus?.()
+              removeStatus = undefined
+              return
+            }
+            if (removeStatus) return
+            removeStatus = registerTool(defineTool({
               ...taskStatusTool,
               timeoutMs: 10_000,
               output: {
@@ -367,6 +381,7 @@ export class AgentTurnRunner {
             }))
           }
 
+          refreshStatus()
           if (collabContext && registerTool && toolsAvailable.handoff) {
             try {
               registerTool(defineTool({
@@ -397,16 +412,17 @@ export class AgentTurnRunner {
             } catch {}
           }
 
-          const subagentHint = executionHint(process.platform, collabContext?.directAssignment) + (planning ? planPrompt : '')
-          const dmHint = dmEnabled
+          const nativeTools = this.deps.ctx.supportsCeteTools?.(route.provider) !== false
+          const subagentHint = executionHint(process.platform, !nativeTools || !!allowed || collabContext?.directAssignment) + (planning ? planPrompt : '')
+          const dmHint = dmEnabled && nativeTools && !allowed
             ? (collabContext!.room
-                ? `\n\n[Private Room DM Tool]\nYou can privately consult or delegate to teammates in room "${collabContext!.room.name}" via the \`cete_dm\` tool without cluttering the room or mutating standalone histories (remaining room DM budget: ${collabContext!.dmBudget.remaining}). Available room teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`
+                ? `\n\n[Private Room DM Tool]\nUse cete_dm for short private questions. Remaining room DM budget: ${collabContext!.dmBudget.remaining}.`
                 : `\n\n[Private Teammate DM Tool]\nYou can privately consult or delegate to workspace teammates via the \`cete_dm\` tool without mutating their standalone histories (remaining DM budget: ${collabContext!.dmBudget.remaining}). Available teammates for DM: ${peerBots.map(p => `${p.name}${p.description ? ` (${p.description})` : ''}`).join('; ')}.`)
             : ''
           const names = (tools?.getAll?.() ?? []).map(t => t.name)
           if (allowed) tools?.restrict?.({ deny: names.filter(name => !allowed.has(name)) })
           const actualTools = new Set(names.filter(name => !allowed || allowed.has(name)))
-          const capabilities = describeBotCapabilities(bot, actualTools)
+          const capabilities = describeBotCapabilities({ ...bot, permissionPreset: permission, externalTools: !nativeTools }, actualTools)
           const checklistHint = actualTools.has(TODO_TOOL) ? checklistPrompt : ''
           const toolHint = `\n\n[Current session tools] ${capabilities.summary}. Use the mounted tools as authoritative. History access is limited to this conversation. Distinguish shell launch errors from missing tools.`
           const sp = agentCtx.get('systemPrompt') as {
@@ -544,7 +560,7 @@ export class AgentTurnRunner {
       return {
         // Private consultations and inbox-only tasks have no public receipt to own the versions.
         changes: callbacks?.onChanges || collabContext?.publishChanges ? journal.save() : undefined,
-        text: text.trim() ? text : '(Agent completed without text output.)',
+        text: !liveState && !text.trim() ? '(Agent completed without text output.)' : text,
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
         ...(planning && readPlan(text) ? { plan: true as const } : {}),

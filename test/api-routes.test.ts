@@ -91,25 +91,25 @@ test('studio progress, controls and archives stay in the selected room session',
   const sessionId = 'session&1'
   const original = { id: 'first', studio: 'analysis', conversationId }
   const current = { ...original, id: 'second', sessionId }
-  const goals = [original, current, { ...current, studio: undefined }, { ...current, conversationId: 'other' }]
+  const runs = [original, current, { ...current, studio: undefined }, { ...current, conversationId: 'other' }]
   const signal = new AbortController().signal
   const requests: Request[] = []
   t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
     const request = new Request(new URL(path, 'http://cete.invalid'), init)
     requests.push(request)
     const url = new URL(request.url)
-    if (url.pathname === cetePaths.goals) {
-      if (!url.searchParams.has('id')) return Response.json({ goals })
-      return Response.json({ goal: url.searchParams.get('id') === current.id
+    if (url.pathname === cetePaths.studioRuns) {
+      if (!url.searchParams.has('id')) return Response.json({ runs })
+      return Response.json({ run: url.searchParams.get('id') === current.id
         ? { ...current, status: 'completed', result: 'Report' } : { ...original, status: 'paused' } })
     }
     assert.equal(url.pathname, cetePaths.studios)
     if (url.searchParams.get('id') === current.id) return new Response('PK', { headers: { 'content-type': 'application/zip' } })
     return Response.json({ error: 'Unavailable' }, { status: 409 })
   })
-  assert.deepEqual(await ceteApi.studioGoals(conversationId, undefined, signal), [original])
-  assert.deepEqual(await ceteApi.studioGoals(conversationId, legacySessionId(conversationId), signal), [original])
-  assert.deepEqual(await ceteApi.studioGoals(conversationId, sessionId, signal), [current])
+  assert.deepEqual(await ceteApi.studioRuns(conversationId, undefined, signal), [original])
+  assert.deepEqual(await ceteApi.studioRuns(conversationId, legacySessionId(conversationId), signal), [original])
+  assert.deepEqual(await ceteApi.studioRuns(conversationId, sessionId, signal), [current])
   assert.deepEqual(Object.fromEntries(new URL(requests.at(-1)!.url).searchParams), { conversationId, sessionId })
   await ceteApi.controlStudio(current, 'pause')
   assert.deepEqual(await requests.at(-1)!.json(), { action: 'pause', id: current.id, conversationId, sessionId })
