@@ -74,13 +74,13 @@ export const previewStyles = `
   overflow-x: auto; scrollbar-width: none; padding-block: 4px;
 }
 .cete_preview_tabs > div {
-  position: relative; display: flex; align-items: center; flex: 0 0 auto; min-width: 0; max-width: min(200px, 100%);
+  position: relative; display: flex; align-items: center; flex: 0 0 auto; min-width: 0; max-width: 100%;
   color: var(--cete-fg-3); border-radius: 6px; transition: background var(--cete-fast) ease, color var(--cete-fast) ease;
 }
 .cete_preview_tabs > div:hover { background: var(--cete-hover); color: var(--cete-fg-2); }
 .cete_preview_tabs > div[data-selected=true] { background: var(--cete-selected); color: var(--cete-fg); }
 .cete_preview_tabs [role=tab] {
-  display: flex; gap: 6px; align-items: center; min-width: 0; height: 30px; padding: 0 26px 0 9px;
+  display: flex; gap: 6px; align-items: center; min-width: 0; max-width: 200px; height: 30px; padding: 0 26px 0 9px;
   background: none; border: 0; border-radius: inherit; font: inherit; font-size: 13px; color: inherit; cursor: pointer;
 }
 .cete_preview_tabs [role=tab] svg { flex: none; }
