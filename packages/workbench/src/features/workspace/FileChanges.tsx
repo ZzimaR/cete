@@ -181,7 +181,7 @@ export function ChangePreview({ selection }: { selection: Selection }) {
 }
 
 // Parse quoted commas, doubled quotes, line breaks and CRLF. Bound DOM size independently of file size.
-export function CsvTable({ text }: { text: string }) {
+export function CsvTable({ text, readingRef }: { text: string; readingRef?: React.RefCallback<HTMLElement> }) {
   const rows: string[][] = []
   let row: string[] = []
   let cell = '', quoted = false, limited = false
@@ -202,7 +202,7 @@ export function CsvTable({ text }: { text: string }) {
       }
     } else cell += c
   }
-  return <div className="cete_file_doc cete_csv" tabIndex={0}>
+  return <div className="cete_file_doc cete_csv" tabIndex={0} ref={readingRef}>
     {limited && <p>{t("Table preview limited to 250 rows and 50 columns.")}</p>}
     <table><tbody>{rows.map((cells,i) => <tr key={i}>{cells.map((value,j) => <td key={j}>{value}</td>)}</tr>)}</tbody></table>
   </div>

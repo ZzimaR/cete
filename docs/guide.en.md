@@ -316,9 +316,14 @@ Use the plus beside your agents or rooms to start from scratch. Templates remain
 
 Use the panel button at the top right of a chat and choose what to open. Everything opens as a tab, **+** adds more, and each session keeps its own tabs.
 
-- **Terminal** opens your own shell in the working folder of this session. Programs keep running while the panel is closed and end when you close the tab or quit Cete. Agents can neither see nor use it.
-- **Browser** opens web pages, or a project running on this computer such as `localhost:3000`. Ordinary words are searched for with Bing.
+- **Documents and files** reopen long reports and text previews where you left off. The file list remembers expanded folders and scroll position. Flow remembers the selected step.
+- **Terminal** opens your own shell in the working folder of this session. Programs keep running while the panel is closed and end when you close the tab or quit Cete. After restarting, you can open a fresh shell in the original working folder without replaying commands. Agents can neither see nor use it.
+- **Browser** opens web pages, or a project running on this computer such as `localhost:3000`. Ordinary words are searched for with Bing. Star one page per session to save its address and reading position. Choose **Reopen page** to resume. Addresses with credentials, queries or fragments cannot be saved.
 - **Command log** shows the commands agents ran since startup with their output, and lets you stop running ones.
+
+Open **Settings → Data & backup → Storage usage** to see how much space each category uses on this device. Hover over a segment or category to see its share. **Clear panel history** forgets positions, saved addresses and view choices across sessions. Chats, files and website data stay on this device.
+
+![Example storage breakdown](screenshots/en/storage-usage.png)
 
 Review compares a Git root with HEAD, including new files that Git does not ignore. Only readable UTF-8 text files up to 1 MB are compared, with up to 300 entries. Ask creates a read-only branch on first send. Switching tabs stops an active follow-up. Continue saved conversations from the session list.
 

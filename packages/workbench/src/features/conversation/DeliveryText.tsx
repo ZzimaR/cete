@@ -9,11 +9,12 @@ interface Props {
   conversationId: string
   sessionId?: string
   panel?: boolean
+  readingRef?: React.RefCallback<HTMLElement>
   workspace?: WorkspaceLinks
 }
 
 /** Fetch only when a reader opens the report. Keep one Markdown document across section boundaries. */
-export function DeliveryText({ id, conversationId, sessionId, panel, workspace }: Props) {
+export function DeliveryText({ id, conversationId, sessionId, panel, readingRef, workspace }: Props) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof ceteApi.report>> | 'error'>()
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -34,7 +35,7 @@ export function DeliveryText({ id, conversationId, sessionId, panel, workspace }
     <SafeMarkdown text={result.text} workspace={workspace} botMentions={false} />
   </>
   return panel ? <>
-    <div className="cete_file_doc" tabIndex={0}>{content}</div>
+    <div className="cete_file_doc" tabIndex={0} ref={readingRef}>{content}</div>
     <footer><a href={ceteApi.taskTextDownloadUrl({ id, conversationId, field: 'result' })} download={id + '.txt'}>
       {t("Download full text")}
     </a></footer>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { t } from '../../i18n/index.ts'
 import { useWorkbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { rememberPanel } from './panelHistory.ts'
 
 /** The terminal draws on its own, so it needs the colors the theme works out to. */
 function themeOf(element: HTMLElement): ITheme {
@@ -32,7 +33,9 @@ function themeOf(element: HTMLElement): ITheme {
 }
 
 /** The user's own shell in the folder of this conversation. Agents cannot read or use it. */
-export function TerminalPane({ id, target, sessionId, active }: { id: string; target: string; sessionId?: string; active: boolean }) {
+export function TerminalPane({ id, target, sessionId, active, viewport, historyId }: {
+  id: string; target: string; sessionId?: string; active: boolean; viewport: { line?: number }; historyId: string
+}) {
   const host = useRef<HTMLDivElement>(null)
   const shown = useRef<{ terminal: Terminal; fit: () => void }>(undefined)
   const [failed, setFailed] = useState(false)
@@ -73,7 +76,10 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
       if (gone) return
       setFailed(!!result.failed)
       if (result.failed) return
+      rememberPanel(historyId, { selected: 'terminal' })
       terminal.write(result.text ?? '', () => {
+        if (gone) return
+        if (viewport.line !== undefined) terminal.scrollToLine(viewport.line)
         if (result.code !== undefined) ended(result.code)
         else {
           state = 'running'
@@ -110,6 +116,8 @@ export function TerminalPane({ id, target, sessionId, active }: { id: string; ta
     fit()
     return () => {
       gone = true
+      const buffer = terminal.buffer.active
+      if (state !== 'starting') viewport.line = buffer.viewportY < buffer.baseY ? buffer.viewportY : undefined
       cancelAnimationFrame(frame)
       observer.disconnect()
       stops.forEach(stop => stop())

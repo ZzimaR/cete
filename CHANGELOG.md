@@ -6,6 +6,10 @@
 
 ### 简体中文
 
+- 侧栏会记住展开的文件夹、文件列表位置、流程节点和任务选择。点星号可为当前会话保存一个网页和阅读位置，再次打开时由你决定是否加载。终端可在原工作目录重新启动，不会重放命令。「设置 → 数据与备份」新增本机存储占用明细，可单独清除侧栏记录。
+
+- 侧栏会在本机记住长报告和文本预览的阅读位置。切换会话、关闭文档或重启 Cete 后，重新打开就能接着读。鼠标悬停在「引用追问」按钮上时，底下的文字不再透出来。
+
 - Cete 改用 Apache 2.0 许可证，可在「设置 → 关于 → 开源许可」查看全文和版权声明。
 
 - 切换界面语言会同步更新托盘、菜单和主要页面。用量、文件大小和时间显示跟随界面语言。新的定时任务结果、验收说明和引用预览在展示时本地化，保留原始对话及用户填写的内容。
@@ -184,6 +188,10 @@
 - **读取项目里的 `AGENTS.md`。** 智能体会遵守工作目录里的 `AGENTS.md`，没有时读取 `CLAUDE.md`。
 
 ### English
+
+- The side panel remembers expanded folders, file list positions, workflow steps and task selections. Star a page to save its address and reading position for this session. Reopen it on demand, or start a fresh terminal in the same working folder without replaying commands. Settings → Data & backup shows local storage usage by category and lets you clear panel history separately.
+
+- The side panel saves your place in reports and text previews locally. Pick up where you left off after switching sessions, closing a document or restarting Cete. Hovering over “Quote and ask” no longer reveals the text underneath.
 
 - Cete now uses the Apache License, Version 2.0. The full license and copyright notice are available under **Settings → About → Open source licenses**.
 

@@ -153,7 +153,9 @@ const settingsSections = {
     keywords: '数据 清理 存储 历史 附件 目录 诊断 状态 备份 迁移 导入 对话 恢复 Codex Claude data storage history diagnostics cleanup backup migration restore import export',
     confirms: true,
     render: ({ status, statusError, onStorageChanged, workbench }) =>
-      <><ImportOptions {...workbench.imports} /><BackupOptions /><StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged} /></>,
+      <StorageOptions status={status} statusError={statusError} onChanged={onStorageChanged}>
+        <ImportOptions {...workbench.imports} /><BackupOptions />
+      </StorageOptions>,
   },
   about: {
     group: 'system',
@@ -200,6 +202,7 @@ const settingRowIndex: ReadonlyArray<RowSearchEntry> = [
   { section: 'data', label: 'Import conversation history', terms: 'import codex claude 迁移' },
   { section: 'data', label: 'Export and restore backups', terms: 'backup export restore 备份' },
   { section: 'data', label: 'Storage cleanup', terms: 'cleanup attachments history 附件 清理' },
+  { section: 'data', label: 'Storage usage', terms: 'disk size side panel restore 存储 空间 侧栏 占用' },
 ]
 
 export function ConfigPage({ section = 'general', form, onBack, workbench }: ConfigPageProps) {

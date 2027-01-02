@@ -8,6 +8,7 @@ function listen<T>(channel: string, callback: (id: string, value: T) => void) {
 }
 
 const bridge: DesktopBridge = {
+  storageUsage: () => ipcRenderer.invoke('data:usage'),
   version: () => ipcRenderer.invoke('desktop:version'),
   feedback: () => ipcRenderer.invoke('desktop:feedback'),
   checkRelease: () => ipcRenderer.invoke('desktop:check'),

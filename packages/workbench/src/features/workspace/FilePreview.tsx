@@ -25,7 +25,7 @@ export function DeliveryFiles({ task }: { task: CollabTaskRecord }) {
   </div>
 }
 
-export function FilePreview({ selection }: { selection: Selection }) {
+export function FilePreview({ selection, readingRef }: { selection: Selection; readingRef?: React.RefCallback<HTMLElement> }) {
   const { file, taskId, sessionId, room, root } = selection
   const [text, setText] = useState<string | null>()
   const [revision, setRevision] = useState(0)
@@ -78,9 +78,9 @@ export function FilePreview({ selection }: { selection: Selection }) {
         <button type="button" onClick={reload} aria-label={t("Refresh")} title={t("Refresh")}><Icon name="refresh" size={14} /></button>
         <button type="button" onClick={copy} aria-label={copyLabel} title={copyLabel}><Icon name={copied ? 'check' : 'copy'} size={14} /></button>
       </div>
-      {rendered && csv ? <CsvTable text={text} /> : rendered ? <div className="cete_file_doc" tabIndex={0}>
+      {rendered && csv ? <CsvTable text={text} readingRef={readingRef} /> : rendered ? <div className="cete_file_doc" tabIndex={0} ref={readingRef}>
         <SafeMarkdown text={text} botMentions={false} />
-      </div> : <pre className="cete_file_source" tabIndex={0} data-wrap={wrap}
+      </div> : <pre className="cete_file_source" tabIndex={0} data-wrap={wrap} ref={source ? undefined : readingRef}
         style={{ '--digits': String(count).length } as React.CSSProperties}>
         <SourceLines text={text} lang={lang} numbered />
       </pre>}

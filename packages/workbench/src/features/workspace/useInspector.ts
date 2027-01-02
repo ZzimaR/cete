@@ -24,6 +24,7 @@ export interface PanelTab {
   section: Section
   file?: Selection
   reportId?: string
+  terminal?: { line?: number }
   app?: SandboxAppSpec
   /** The page a browser tab shows, so it can be opened again. */
   url?: string
@@ -45,7 +46,7 @@ const roomViews: readonly Section[] = ['overview', 'flow', 'results']
 export const isRoomView = (section?: Section | 'list'): section is RoomView => roomViews.includes(section as Section)
 
 type IconName = React.ComponentProps<typeof Icon>['name']
-export function sectionInfo(room: boolean): { id: ListedSection; icon: IconName; label: string; hint: string }[] {
+export function sectionInfo(room: boolean, reopen = false): { id: ListedSection; icon: IconName; label: string; hint: string }[] {
   return [
     ...(room ? [
       { id: 'overview' as const, icon: 'grid' as const, label: t("Overview"), hint: t("Shared notes, workspace and members") },
@@ -54,7 +55,8 @@ export function sectionInfo(room: boolean): { id: ListedSection; icon: IconName;
     ] : []),
     { id: 'files', icon: 'folder', label: t("Files"), hint: t("Browse and preview the working folder") },
     { id: 'review', icon: 'gitBranch', label: t("panel::Review"), hint: t("Changes from this turn, or against HEAD") },
-    { id: 'terminal', icon: 'terminal', label: t("Terminal"), hint: t("Run your own commands in the working folder") },
+    { id: 'terminal', icon: 'terminal', label: reopen ? t("Reopen terminal") : t("Terminal"),
+      hint: reopen ? t("Start a new shell in the same working folder. No commands are replayed.") : t("Run your own commands in the working folder") },
     { id: 'browser', icon: 'globe', label: t("Browser"), hint: t("Open a website or a local preview") },
     { id: 'tasks', icon: 'plan', label: t("panel::Tasks"), hint: t("Background tasks and subagents") },
     { id: 'question', icon: 'chat', label: t("Ask"), hint: t("Ask on the side without interrupting the chat") },
@@ -99,7 +101,8 @@ export function useInspector(key: string, room: boolean, visible: boolean) {
       select: (next: ListedSection, more = false) => setState(previous => {
         if (!sectionInfo(room).some(item => item.id === next)) return previous
         const open = previous.tabs.findLast(tab => tab.section === next)
-        return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next })
+        return show(previous, open && !more ? open : { id: next + '-' + crypto.randomUUID(), section: next,
+          terminal: next === 'terminal' ? {} : undefined })
       }),
       openFile: (file: Selection) => setState(previous => {
         const open = previous.tabs.find(tab => tab.file && sameFile(tab.file, file))
@@ -123,7 +126,7 @@ export function useInspector(key: string, room: boolean, visible: boolean) {
   }, [owner, room])
 
   const layout = !section ? 'closed' as const : state.wide ? 'wide' as const : 'split' as const
-  return { ...actions, ...state, current, section, room, layout,
+  return { ...actions, ...state, owner, current, section, room, layout,
     /** The room section to keep ready behind a file or another tab. */
     roomView: section ? state.tabs.find(tab => tab.id === roomTab)?.section as RoomView | undefined : undefined }
 }

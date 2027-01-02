@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { exportReport, logFolder, recordFailure, recoveryPage, RestartBudget, type RecoveryNotice } from './recovery.ts'
 import { mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs'
 import { BackupManager } from './backup.ts'
+import { measureProfile } from '../storage/usage.ts'
 import { createReader } from './browser.ts'
 import { Questions } from './questions.ts'
 import { attachTray } from './tray.ts'
@@ -530,6 +531,7 @@ function registerSettings(backups: BackupManager) {
     pending = undefined
     return command
   })
+  ipcMain.handle('data:usage', event => { trusted(event); return measureProfile(app.getPath('userData')) })
   ipcMain.handle('data:open', async event => {
     trusted(event)
     const problem = await shell.openPath(join(app.getPath('userData'), 'data'))
