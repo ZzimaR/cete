@@ -82,7 +82,9 @@ North,15
 West,12
 ```
 
-Each stage has a separate reviewer. Turns include reviews and retries. They do not cap tokens or charges. Pause to add instructions for the remaining steps, then resume from the room. Accepted steps stay intact. Cancellation is permanent. When the report is ready, download the ZIP and compare its source IDs and calculations against the originals. A passed review does not guarantee accuracy.
+Each stage has an author and a different reviewer. Both work read-only. Reviews and retries count toward the turn limit. The limit does not cap tokens or charges.
+
+Select **Pause** in the room’s report progress bar, add instructions for the remaining steps and select **Resume**. Accepted steps stay intact. Pause, resume and cancel apply to the whole report. The task list lets you inspect individual steps. Cancellation is permanent. When the report is ready, select **Download ZIP** and compare its citations and calculations against the originals. Keep each stage’s work and review records until you download the archive. See [Studio reports and delivery](studios.en.md).
 
 ### Test a claim or play a deduction game
 
@@ -94,7 +96,7 @@ For two independent first opinions, mention the two members together, then the j
 
 ## Demos
 
-These recordings show the web interface of v0.3.2. The desktop app works the same way and looks slightly different. The conversations, files, approvals and tasks are samples in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
+These recordings show the web interface of v0.3.2. Some controls have moved in the desktop app. Follow the written steps below for assignment and review. The conversations, files, approvals and tasks are samples in an isolated profile. The opening demo streams scripted replies from a local model fixture. Its test results illustrate the workflow.
 
 ### 1. Diagnose a problem in a DM
 
@@ -156,9 +158,11 @@ To keep something from a message, choose **Save as memory** below it. Edit an ag
 
 #### Cete Coda
 
-Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall statements in this chat**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
+Open **More → Memory → ⋯ → Memory settings**. New installations enable **Recall on this device**. Cete Coda finds Chinese and English names, keywords and codes on this device without extra setup. Upgrades keep your saving and background model settings. Ordinary statements need no special wording. **Searchable in this chat** means you can ask about them here. To save a separate note, try “Remember my lighthouse reference LW994.” Look for **Saved to memory** below the chat. You can edit, archive or delete the entry in Memory.
 
 [View original messages, correct or withdraw a statement](memory.en.md#cete-coda)
+
+After an independent review passes and the result is posted to the room, open another session in the same room and project. Ask another member “What was the last reviewed delivery? Include the task ID.” Expand the sources below the reply to check the task ID and date. If the result is out of date, send `Forget task-…` with the actual ID. See [Revisit reviewed work](memory.en.md#revisit-reviewed-work).
 
 ### 5. Turn a release check into a skill
 
@@ -186,6 +190,8 @@ Open **Tasks → Notifications** to inspect a proposed file change before granti
 
 ### Assignment and review
 
+To let the team divide the work, send the goal, constraints and delivery requirements directly in the room. One member may answer a simple question. To choose both the worker and reviewer, follow these steps.
+
 <details>
 <summary>Assign the worker, reviewer and retry limit</summary>
 
@@ -197,24 +203,36 @@ Open **Tasks → Notifications** to inspect a proposed file change before granti
 1. In a room, choose **+ Message tools → Review delivery**, or write `@name` and a task and select **Add reviewer**.
 2. Say what you need, e.g. `@Writer @Editor List three launch milestones with dates and owners`. The first member does the work. The second reviews it read-only and cannot edit files or run commands.
 3. Click the retry tag to allow 0 to 3 revisions. The default is one. Check the assignment above your draft, then send.
-4. The room receives the approved result. Open **Tasks → Task list → View result** for every version and the review evidence.
+4. The room receives the approved result. Open **Tasks** and select **View result** on the task for every version and the review evidence.
 
 Select **Try an example** to fill an editable draft with two room members. A reviewer can be wrong, so check the actual files and test results yourself.
 
-Select **Launch crew** next to the room message box. Write the shared task, choose members and set their order if working in sequence. Choose **Start work** to send it or **Use in draft** to edit first. Both arrangements are also available for a single message in the menu above.
+To give specific members the same background task, select **+ Message tools → Choose members**. In a room with several members, the picker starts empty unless your draft begins with mentions. Those members are preselected. You can also choose **Select everyone**. In a room with one member, that member is preselected for background work.
 
 | Arrangement | What happens |
 | --- | --- |
-| **Parallel** | The mentioned members start together |
-| **Sequence** | Each member starts after the one before succeeds |
+| **Parallel** | Selected members receive the same task at once and deliver separate results |
+| **Sequence** | Choose at least two members and use the arrows to order them. Each starts when the previous member succeeds |
 
-Select **View workflow** in the message to see each member’s progress on the right. You can return here after the work ends.
+Write the task, then choose **Start work** or **Use in draft** to keep editing. Select the arrangement tag below the message box to cancel it. The tag clears after sending.
+
+Select **View workflow** in the assignment message or open **Side panel → Flow**. Solid arrows show dependencies and dashed arrows show delegation. Select a member to check progress, review feedback or a blocker. **More evidence needed** means the reviewer needs additional support for a claim. **Open question** marks a decision the team needs to make. After work ends, revisit the flow or open **Results** to check deliveries and reviews.
 
 ![The sidebar shows who edited retention.csv and the workflow shows who is waiting](screenshots/en/crew-workflow.png)
 
 For one agent, open **Tasks** and select **New task** on the task list. Pick an agent and describe the task. Check **Read-only review** to limit it to inspection. Collapsing the form keeps the draft.
 
-While a task runs, send `@Dev progress` for its status, `@Dev pause` to pause, `@Dev resume` to continue and `@Dev cancel` to stop it and the tasks waiting on it. If information is missing, the task shows **Awaiting your answer**. Reply in the Tasks → Notifications or above the message box.
+To control a regular background task in a room, mention the assignee followed by a slash command. Replace `@Dev` with the member’s name.
+
+| Action | Message |
+| --- | --- |
+| Check progress | `@Dev /status` |
+| Pause | `@Dev /pause` |
+| Resume | `@Dev /resume` |
+| Cancel the task and the tasks waiting on it | `@Dev /cancel` |
+| Add instructions | `@Dev /steer task-123 Check refunds too` |
+
+The first four commands accept an optional task ID from **Run details**. Include it if the same member has several tasks, for example `@Dev /pause task-123`. Always include the task ID and instructions after `/steer`. If a task shows **Awaiting your answer**, reply in **Tasks → Notifications** or above the message box.
 
 [Everything about assignment and review](delivery.en.md): checklists, check commands, paused reviews, queueing and parallel work.
 
@@ -255,7 +273,7 @@ An agent's **Messages** and **Room activity** tabs show its direct messages and 
 
 ### Let an agent do the work (Desktop)
 
-- **See a plan first.** Select **+** in the message box, turn on **Plan mode** and describe the task. The agent only looks things up and writes a plan, which appears as a card. Select **Start on the plan** when you agree, or reply to change it.
+- **See a plan first.** In an Agent chat or room, select **+ Message tools → Plan mode** and describe the task. Agents can research and plan, but cannot change files, run commands or assign background work. Reply to revise the plan. When you are ready to proceed, select **Start on the plan** on the plan card. To choose members or assign a delivery review manually, first select the **Plan mode** tag below the message box to leave that mode.
 - **Follow the steps.** In direct chats, select the current step above the message box to see the checklist. Steps are checked off as they finish. Review the list in the final reply. In rooms each list stays with its author.
 - **Approve commands.** Use the shield to choose Read-only, Always ask, Auto-edit or Full access. The default is Auto-edit: changes in authorized folders happen directly, and you can review the diff after the reply. Reading files and commands that only look, such as `git status` and `git diff`, need no prompt. Before tests or a build you see the full command. Allow it for this session and the same kind of command no longer asks. Deleting and pushing ask every time. Change the default in **Settings → Agent defaults**. Commands are not sandboxed, so decline when unsure.
 - **Background commands.** Ask it to start the development server in the background. It is shown above the message box, and **Stop** ends it.

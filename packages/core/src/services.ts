@@ -8,6 +8,8 @@ export interface Context {
   get(key: string): unknown
   tools: { register(tool: ToolDefinition): () => void }
   canUseTool?: (roleId: string, name: string, readOnly: boolean) => boolean
+  /** External agent runtimes may run their own tools without Cete collaboration. */
+  supportsCeteTools?: (provider: string) => boolean
 }
 
 /** What one agent turn can reach. */

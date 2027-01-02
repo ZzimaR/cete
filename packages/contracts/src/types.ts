@@ -1,4 +1,5 @@
 import type { ReplyOrder } from './speaker-plan.ts'
+import type { Notice } from './notice.ts'
 import type { MemoryGap, MemoryUse } from './memory-use.ts'
 export type BotKind = 'bot' | 'room'
 
@@ -365,6 +366,8 @@ export interface QuotedMessage {
 }
 
 export interface MessageRecord extends QuotedMessage {
+  notice?: Notice
+  taskReceipt?: boolean
   changes?: FileChange[]
   /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
@@ -771,6 +774,9 @@ export interface ReviewFinding {
 }
 
 export interface ReviewEntry {
+  /** A sealed submission awaits evidence rather than an edit. */
+  missingEvidence?: boolean
+  reviewerId?: string
   /** No verdict was cast. A retry uses the same sealed submission. */
   interrupted?: boolean
   /** Absent on legacy receipts. A host interruption is not a vote by the reviewer. */
@@ -803,6 +809,10 @@ export interface TaskAcceptance {
   firstLineChoices?: string[]
   criteria: string[]
   maxReworks: number
+  /** Only implicit, model-selected review terms can be revised by a coordinator. */
+  adaptive?: boolean
+  /** Independent checks attached to a sealed submission, revalidated on review. */
+  evidenceTaskIds?: string[]
   reworks: { atMs: number; reason: string }[]
   evidence?: string
   manifest?: { name: string; bytes: number; sha256: string }[]
@@ -815,7 +825,7 @@ export interface TaskTextPage {
 }
 
 /** A room's background task that cannot go on without the user. */
-export interface TaskIssue {
+export interface TaskIssue extends Pick<CollabTaskRecord, 'kind' | 'decisionFor' | 'needsDecision'> {
   taskId: string
   conversationId: string
   sessionId?: string
@@ -835,7 +845,21 @@ export interface TaskQuestion {
   askedAtMs: number
 }
 
+/** A decision is scoped to the attempt that requested it. */
+export interface TaskDecision {
+  taskId: string
+  attempt: number
+  reason: 'retry' | 'evidence' | 'revision' | 'choice'
+}
+
 export interface CollabTaskRecord {
+  kind?: 'work' | 'studio' | 'decision'
+  studioPhase?: 'work' | 'review'
+  attempt?: number
+  needsDecision?: TaskDecision['reason']
+  decisionFor?: TaskDecision
+  decision?: string
+  noShell?: boolean
   requestMessageId?: string
   sessionId?: string
   question?: TaskQuestion

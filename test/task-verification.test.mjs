@@ -411,16 +411,16 @@ test('Deleting a cancelled sibling preserves read-only review across hosts until
   runtime.cancelAsyncTask(first.id)
   assert.equal(runtime.tasks.deleteTask(first.id), true)
   const peer = trackDisposable(t, deliveryHost(dir, async () => 'done').runtime)
-  assert.equal(peer.tasks.hasDeletedCancellation(lead.id, input.chainId), false)
+  assert.equal(peer.tasks.cancelledRun({ ...first, conversationId: lead.id }), false)
   peer.recoverTasks()
   const review = () => peer.tasks.listTasks({ ownerId: lead.id })[0]
   await until(() => review()?.status === 'completed')
   assert.equal(review().inspectOnly, true)
   assert.deepEqual(review().dependsOnTaskIds, [last.id])
   assert.equal(peer.tasks.deleteTask(last.id), true)
-  assert.equal(peer.tasks.hasDeletedCancellation(room.id, input.chainId), true)
+  assert.equal(peer.tasks.cancelledRun(first), true)
   assert.equal(peer.tasks.deleteTask(review().id), true)
-  assert.equal(peer.tasks.hasDeletedCancellation(room.id, input.chainId), false)
+  assert.equal(peer.tasks.cancelledRun(first), false)
 })
 
 test('Queued handoffs retain the full parent delivery until the child settles', async t => {

@@ -1,7 +1,8 @@
 import type { TaskIssue } from '@cete/contracts/types.ts'
-import { t } from '../../i18n/index.ts'
+import { decisionStatus, t } from '../../i18n/index.ts'
 
 export function issueText(item: TaskIssue): string {
+  if (item.needsDecision && item.reason !== 'missing' && item.reason !== 'answer') return decisionStatus(item.needsDecision)
   switch (item.reason) {
     case 'answer': return t("Awaiting your answer")
     case 'review': return t("Review pending for {count} min", { count: item.minutes })

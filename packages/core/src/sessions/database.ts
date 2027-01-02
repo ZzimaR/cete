@@ -185,6 +185,11 @@ export function historyStorage(json: string, scope: string) {
       return result
     } finally { rmSync(temp, { force: true }) }
   }
+  function append(db: DatabaseSync, fields: Omit<MessageRecord, 'seq'>) {
+    const record = { ...fields, seq: Number(last(db)?.seq ?? 0) + 1 }
+    insert(db, [record], scope)
+    return record
+  }
   return {
     revision: () => exists() ? connect(path, false, db =>
       String(db.prepare('SELECT revision FROM state').get()!.revision)) : fileRevision(json),
@@ -197,10 +202,14 @@ export function historyStorage(json: string, scope: string) {
     page: (options: HistoryPageOptions) => exists() ? connect(path, false, db => page(db, options)) : undefined,
     search: (needle: string) => exists() ? connect(path, false, db => search(db, needle)) : undefined,
     readMessages: () => exists() ? readHistoryDatabase(path) : legacy(),
-    append: (fields: Omit<MessageRecord, 'seq'>) => write(db => {
-      const record = { ...fields, seq: Number(last(db)?.seq ?? 0) + 1 }
-      insert(db, [record], scope)
-      return record
+    append: (fields: Omit<MessageRecord, 'seq'>) => write(db => append(db, fields)),
+    appendOnce: (fields: Omit<MessageRecord, 'seq'>, requestId?: string) => write(db => {
+      if (requestId && !db.prepare("SELECT 1 FROM messages WHERE id=? AND role='user'").get(requestId)) return
+      // Keep only the receipt ID across deletes, truncation and clearing the chat.
+      // Both it and the visible message commit before the sender can acknowledge.
+      db.exec('CREATE TABLE IF NOT EXISTS delivered_messages (id TEXT PRIMARY KEY) WITHOUT ROWID')
+      if (!db.prepare('INSERT OR IGNORE INTO delivered_messages VALUES (?)').run(fields.id).changes) return
+      return append(db, fields)
     }),
     writeMessages(records: MessageRecord[]) {
       write(db => {

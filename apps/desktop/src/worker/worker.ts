@@ -151,6 +151,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   services.tools = { getAll: () => [...definitions, ...catalog.extensions().map(({ name, description }) => ({ name, description }))] }
   const context = {
     version: manifest.version, tools: { register }, get: (name: string) => services[name],
+    supportsCeteTools: (provider: string) => !acpHarnesses[provider || settings.provider],
     canUseTool: (role: string, name: string, readOnly: boolean) =>
       !name.startsWith('ext_') || (!readOnly && catalog.allowExtension(role, name)),
   }

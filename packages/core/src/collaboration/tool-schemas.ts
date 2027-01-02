@@ -50,8 +50,12 @@ const delegationParameters = {
   inspectOnly: { type: 'boolean', required: true, description: 'True for read-only inspection without shell or delegation.' },
   firstLineChoices: { type: 'array', required: true, items: { type: 'string' },
     description: 'For an explicit first-line decision, copy all options in order. Use [] for all other formats.' },
-  objective: { type: 'string', required: true, description: OBJECTIVE_DESCRIPTION },
-  dependsOnTaskIds: { type: 'array', items: { type: 'string' }, description: 'Wait for these upstream Cete tasks.' },
+  objective: { type: 'string', required: true, description: 'One concrete deliverable. Preserve assigned inputs, constraints and format. Specify permitted changes and evidence needed. Do not suggest the answer.' },
+  reviewer: { type: 'string', description: 'Optional in rooms only. Name or ID of another member to independently check this delivery read-only before publication or dependent work.' },
+  reviewReworks: { type: 'integer', description: 'With reviewer, allow 0–3 revisions before pausing. Default 1. Choose by risk, budget and user limits.' },
+  decision: { type: 'string', description: 'Optional question for you to decide as soon as this result arrives, before the rest finish. Leave the undecided work unscheduled. Omit for ordinary reports.' },
+  retryOf: { type: 'string', description: 'Only when asked for a recovery decision, resume that exact task ID. Preserve its requirements. Add dependencies for new evidence if needed.' },
+  dependsOnTaskIds: { type: 'array', items: { type: 'string' }, description: 'IDs returned by earlier calls. Wait for all to succeed and receive their results.' },
   autoNotifyMe: { type: 'boolean', description: 'Wake sender when tasks settle. Defaults to true in rooms.' },
 } as const
 
@@ -79,10 +83,11 @@ export function chatToolSchema(tool: { name: string; description: string; parame
 }
 
 /** Tool results are read by the model, so they are written once in English for Chat and Agent turns. */
-export function assignedReceipt(taskId: string, owner: string, timeoutSec = 180, waiting = false): string {
+export function assignedReceipt(taskId: string, owner: string, timeoutSec = 180, waiting = false, reviewer?: string): string {
   return `Background task ${taskId} is assigned to @${owner}${waiting ? ' and starts when the tasks it depends on finish' : ''}` +
     ` (stops after ${timeoutSec}s without progress, never while it is making progress).` +
-    ' The result is posted back here and wakes whoever is waiting for it. Do not wait. Finish your report for this turn.'
+    (reviewer ? ` @${reviewer} is already scheduled to review this submission and any revision. Do not assign that review separately.` : '') +
+    ' Use this ID in dependsOnTaskIds for any remaining assignments. Finish dispatching before reporting what started. Do not poll or claim completion.'
 }
 
 export function handoffReceipt(target: string, reason: string): string {

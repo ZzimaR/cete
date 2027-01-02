@@ -32,9 +32,4 @@ export const crewStyles = `
 .cete_crew_pick[aria-checked=true] .cete_check {
   color: var(--cete-on-accent); background: var(--cete-accent); box-shadow: none;
 }
-.cete_composer_foot:has(.cete_crew_open) .cete_composer_tools { flex-wrap: wrap; }
-.cete_composer_foot:has(.cete_stop_run) .cete_crew_open span { display: none; }
-@container (max-width: 420px) {
-  .cete_composer_right .cete_crew_open span { display: none; }
-}
 `

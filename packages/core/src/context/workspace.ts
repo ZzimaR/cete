@@ -79,5 +79,5 @@ export function folderGrants(store: CeteStore, workspace: ReturnType<typeof reso
 }
 
 export function reviewWorkspace(store: CeteStore, owner: BotRecord, room: BotRecord, id?: string): string {
-  return realpathSync.native(resolveWorkingDirectory(store, owner, room, id ? store.getSession(room.id, id) : undefined).cwd)
+  return realpathSync.native(resolveWorkingDirectory(store, owner, room, store.getSession(room.id, id)).cwd)
 }

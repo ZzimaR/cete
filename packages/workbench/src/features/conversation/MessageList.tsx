@@ -281,16 +281,13 @@ export function MessageList({
       size={30}
       state={failed && !stopped ? 'failed' : 'idle'}
     />
-    // Keep the persisted marker intact for task jumps, search and copying.
-    const marker = `**[后台任务已完成 · ${msg.reviewTaskId}]**\n\n`
-    const review = msg.reviewTaskId && !failed && msg.text?.startsWith(marker)
-      ? /^(@[^\r\n]+) 已只读验收 · (\d+) 次返工\n\n/.exec(msg.text.slice(marker.length)) : null
-    const taskHeader = !review && /^\*\*\[(后台任务已完成|后台任务执行失败|后台任务超时终止) · (task-[\w-]+)\]\*\*\r?\n+/.exec(msg.text)
-    const rawBody = review ? msg.text.slice(marker.length + review[0].length)
-      : taskHeader ? msg.text.slice(taskHeader[0].length)
-      : msg.text || ''
+    const receipt = msg.taskReceipt ? msg.notice?.params : undefined
+    const review = msg.reviewTaskId && !failed && typeof receipt?.review === 'object' ? receipt.review.params : undefined
+    const rawBody = typeof receipt?.body === 'string' ? receipt.body : msg.text || ''
     const duplicateFailure = failed && !stopped && msg.error && rawBody.trim() === msg.error.trim()
-    const body = duplicateFailure ? '' : displayTaskMessage(rawBody)
+    const body = duplicateFailure ? '' : receipt
+      ? rawBody + (typeof receipt.more === 'object' ? displayTaskMessage('', receipt.more) : '')
+      : displayTaskMessage(rawBody, msg.notice)
     const crew = !failed && selectedBot.kind === 'room' && msg.crew?.taskIds.length ? msg.crew : undefined
     const model = [
       msg.modelUsed?.split('/').pop(),
@@ -333,7 +330,9 @@ export function MessageList({
             {portrait}
           </button> : portrait}
           <span className="cete_turn_name">{senderName}</span>
-          {taskHeader && <span className="cete_chip" title={taskHeader[2]}>{t(taskHeader[1]!)}</span>}
+          {!review && typeof receipt?.id === 'string' && <span className="cete_chip" title={receipt.id}>
+            {timedOut ? t("Background task timed out") : failed ? t("Background task failed") : t("Background task completed")}
+          </span>}
           {review && !msg.outdatedBasis && (msg.reviewLimited
             ? <span className="cete_chip" title={msg.reviewTaskId}>{t("Regression tests not run")}</span>
             : <span className="cete_review_passed" title={msg.reviewTaskId}>
@@ -387,7 +386,8 @@ export function MessageList({
             />]
           })}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
-            reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
+            reviewer={typeof review?.reviewer === 'string' ? '@' + review.reviewer : undefined}
+            reviewerId={msg.reviewerBotId} revisions={review && String(review.count)} />}
           {failed ? (
             <ReplyEnding tone={stopped ? 'neutral' : 'error'} raw={stopped ? undefined : msg.error}
               text={stopped ? (msg.abortedReason === 'user' ? t("You stopped this reply.") : t("This reply was stopped."))

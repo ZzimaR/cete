@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto'
 import type { ResearchSource, SourceRecord } from '@cete/contracts/studios.ts'
 import { CeteError } from '../errors.ts'
-import { goalText, requireGoal } from '../tasks/goal-plan.ts'
+import { studioText, requireStudio } from './report.ts'
 
 export function decodeFile(encoded: string) {
-  requireGoal(typeof encoded === 'string' && encoded.length <= 16_000_000 && /^[a-zA-Z0-9+/]+={0,2}$/.test(encoded),
+  requireStudio(typeof encoded === 'string' && encoded.length <= 16_000_000 && /^[a-zA-Z0-9+/]+={0,2}$/.test(encoded),
     '请提供有效的 Base64 文件，最大 12 MB。')
   return Buffer.from(encoded, 'base64')
 }
 
-const optional = (s: string | undefined, size: number) => s ? goalText(s, size) : ''
+const optional = (s: string | undefined, size: number) => s ? studioText(s, size) : ''
 function httpLink(url: string) {
   if (!URL.canParse(url)) return ''
   const u = new URL(url)
@@ -18,35 +18,35 @@ function httpLink(url: string) {
 
 // Never dereference a submitted URL. Only explicitly supplied bytes and excerpts enter the study.
 export async function readSources(items: ResearchSource[]) {
-  requireGoal(Array.isArray(items) && items.length <= 10, '每次研究最多使用 10 个来源。')
+  requireStudio(Array.isArray(items) && items.length <= 10, '每次研究最多使用 10 个来源。')
   const sources: SourceRecord[] = []
   const seen = new Set<string>()
   let remaining = 34000
   for (const item of items) {
-    requireGoal(item && typeof item === 'object' && (item.access === undefined ||
+    requireStudio(item && typeof item === 'object' && (item.access === undefined ||
       ['abstract', 'snippet', 'excerpt', 'metadata'].includes(item.access)), '来源无效。')
-    const title = goalText(item.title, 400)
+    const title = studioText(item.title, 400)
     const url = httpLink(optional(item.url, 1000))
-    requireGoal(!item.url || url, '来源链接必须是无凭据的 HTTP(S) 地址。')
+    requireStudio(!item.url || url, '来源链接必须是无凭据的 HTTP(S) 地址。')
     const doi = optional(item.doi, 200).replace(/^https?:\/\/doi\.org\//i, '').toLowerCase()
     const keys = [doi && 'doi:' + doi, url && 'url:' + url.split('#')[0], 'title:' + title.toLowerCase().replace(/\s+/g, ' ')]
       .filter(Boolean)
-    requireGoal(!keys.some(key => seen.has(key)), '来源重复，请合并同一论文的材料。')
+    requireStudio(!keys.some(key => seen.has(key)), '来源重复，请合并同一论文的材料。')
     for (const key of keys) seen.add(key)
     let text = optional(item.text, 16000)
     let access: string = text ? item.access ?? 'excerpt' : 'metadata'
     const hash = createHash('sha256')
     if (item.pdfBase64) {
       const bytes = decodeFile(item.pdfBase64)
-      requireGoal(!text && bytes.subarray(0, 5).toString() === '%PDF-', '请单独提供 PDF 文件或文本摘录。')
+      requireStudio(!text && bytes.subarray(0, 5).toString() === '%PDF-', '请单独提供 PDF 文件或文本摘录。')
       const pages = item.pages ?? [1]
-      requireGoal(Array.isArray(pages) && pages.length > 0 && pages.length <= 8 &&
+      requireStudio(Array.isArray(pages) && pages.length > 0 && pages.length <= 8 &&
         pages.every(n => Number.isSafeInteger(n) && n >= 1) && new Set(pages).size === pages.length, '请选择 1 到 8 个不同的页码。')
       hash.update(bytes)
       try {
         const { extractText } = await import('unpdf')
         const result = await extractText(new Uint8Array(bytes), { pages })
-        requireGoal(result.text.length === pages.length && result.text.every(s => s.trim()), '页面缺少文字层或超出页数，请更换页码。')
+        requireStudio(result.text.length === pages.length && result.text.every(s => s.trim()), '页面缺少文字层或超出页数，请更换页码。')
         text = result.text.map((s, i) => '[p.' + pages[i] + '] ' + s.trim()).join('\n')
         access = 'PDF ' + pages.join(',') + ' / ' + result.totalPages
       } catch (error) {
@@ -54,9 +54,9 @@ export async function readSources(items: ResearchSource[]) {
         throw new CeteError('无法解析 PDF，请检查加密、文件格式或改用文本摘录。', 'CETE_INVALID_ARGS')
       }
     } else hash.update(text)
-    if (text) text = goalText(text, 18000)
+    if (text) text = studioText(text, 18000)
     remaining -= text.length
-    requireGoal(remaining >= 0, '来源文本合计超过 34000 字符，请缩小页码范围。')
+    requireStudio(remaining >= 0, '来源文本合计超过 34000 字符，请缩小页码范围。')
     sources.push({ id: 'S' + (sources.length + 1), title, url, doi, authors: optional(item.authors, 500),
       year: optional(item.year, 16), access, text, sha256: hash.digest('hex') })
   }
@@ -68,10 +68,10 @@ type Work = { title?: string[]; DOI?: string; abstract?: string; author?: { give
   issued?: { 'date-parts'?: number[][] } }
 
 export async function searchSources(provider: 'crossref' | 'deepseek', q: string, signal: AbortSignal, version: string, key?: string): Promise<ResearchSource[]> {
-  requireGoal(provider === 'deepseek' || provider === 'crossref', '未知的检索服务。')
-  const query = goalText(q, 300)
+  requireStudio(provider === 'deepseek' || provider === 'crossref', '未知的检索服务。')
+  const query = studioText(q, 300)
   const paid = provider === 'deepseek'
-  requireGoal(!paid || key, '未配置 DeepSeek 官方密钥，可使用 Crossref 或提供论文。')
+  requireStudio(!paid || key, '未配置 DeepSeek 官方密钥，可使用 Crossref 或提供论文。')
   const base = 'https://api.crossref.org/works?rows=5&query.bibliographic='
   const init: RequestInit = { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), redirect: 'error',
     headers: { 'User-Agent': 'cete/' + version, Accept: 'application/json' } }

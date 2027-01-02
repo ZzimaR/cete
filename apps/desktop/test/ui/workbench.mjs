@@ -1,5 +1,6 @@
 // Conversations, the queue, task controls, settings and the inbox, with fixed API answers.
 import assert from 'node:assert/strict'
+import { formatNotice } from '@cete/contracts/notice.ts'
 import { addCouncil, openApp } from './app.mjs'
 import { openSection, openSettings, openUtility } from './navigation.mjs'
 import { checkSidebarLayouts } from './sidebar.mjs'
@@ -444,8 +445,12 @@ try {
   await select(room.name)
   const panel = shell.getByRole('button', { name: '侧面板', exact: true })
   await shell.getByRole('button', { name: '消息工具' }).click()
-  await shell.getByText('并行协作', { exact: true }).click()
+  await shell.getByText('指定成员', { exact: true }).click()
+  const crew = page.locator('.cete_crew_launch')
+  await crew.getByRole('checkbox', { name: member.name, exact: true }).click()
+  await crew.getByRole('button', { name: '放入草稿' }).click()
   await shell.getByTitle('取消本次安排').click()
+  assert.equal(await input.inputValue(), '')
   await panel.click()
   await openSection(page, '概览')
   const project = shell.locator('.cete_room_tasks')
@@ -608,8 +613,10 @@ try {
   // Reuse the message ID across conversations to catch disclosure state leaking between them.
   const notice = { id: 'notice-1', conversationId: room.id, taskId: task.id, fromBotId: dm.id, fromBotName: dm.name,
     kind: 'task_completed', title: 'Task done', body: '**Check passed**', read: true, createdAtMs: Date.now() }
+  const completion = { key: '**[Background task completed · {id}]**\n\n{review}{body}{more}',
+    params: { id: task.id, body: 'Check passed', review: '', more: '' } }
   const message = { id: 'result', seq: 1, role: 'bot', senderId: dm.id, senderName: dm.name, status: 'done',
-    text: '**[后台任务已完成 · ' + task.id + ']**\n\nCheck passed', timestampMs: Date.now(),
+    text: formatNotice(completion), timestampMs: Date.now(), taskReceipt: true, notice: completion,
     usage: { inputTokens: 42, outputTokens: 9 }, modelUsed: 'demo', durationMs: 200,
     steps: [{ callId: 'a', name: 'cete_dm', dmTargetId: reviewer.id, dmTargetName: reviewer.name, status: 'done',
       argsPreview: '{}', resultPreview: 'Checked', startedAtMs: 1, endedAtMs: 5 }] }
@@ -705,7 +712,7 @@ try {
   await shell.getByText('展开全文', { exact: true }).click()
   await shell.locator('.cete_inbox_body strong').waitFor()
   await shell.getByText('前往会话', { exact: true }).click()
-  await shell.locator('.cete_result_focus').waitFor()
+  await shell.locator('.cete_result_focus[data-cete-message="result"]').waitFor()
   await inboxButton.click()
   await shell.getByRole('tab', { name: /^通知/ }).click()
   await shell.locator('.cete_inbox_body').waitFor()

@@ -34,6 +34,13 @@ const audience = /(?:帮我|替我|我要|准备|直接|打算)?.{0,3}(?:发(?:�
 export const forget = /^(?:请)?(?:忘记|忘掉|撤回|别再记住|删除记忆|(?:please )?(?:forget|withdraw)\b)[：:,， ]*(.+?)[。.!！]*$/iu
 export function withdrawing(text: string) { return forget.test(text.trim()) }
 
+function roomText(text: string) { return text.trim().replace(/^(?:@\S+\s+)*/u, '') }
+export function roomForget(text: string) { return forget.exec(roomText(text))?.[1]?.trim() }
+export function roomCorrection(text: string) {
+  const message = roomText(text)
+  if (revise.test(message)) return message.replace(revise, '').trim()
+}
+
 export function refusesHistory(text: string) {
   return /(?:不要|不用|不准|别|禁止).{0,5}(?:历史|记忆)|(?:仅|只)(?:按|根据|用|看|基于)(?:本次|本轮|以下|下面|这[段条次])|\b(?:(?:don['’]t|do not|never|without|ignore|no)\s+(?:(?:use|using|read|consult|refer to|look at|my|our|any|past|prior|previous|chat|saved|the)\s+){0,6}(?:history|memor(?:y|ies)|chats?|conversations?|messages?)|(?:only (?:use|consider|answer (?:from|based on))|(?:use|consider) only) (?:this|the current|the following)|(?:this|current) (?:message|turn) only)\b/iu.test(text)
 }

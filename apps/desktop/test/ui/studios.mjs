@@ -20,7 +20,8 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
   const report = zh ? '三个门店日订单量均值为 12 单 [D1]。' : 'The three stores averaged 12 orders per day [D1].'
   let requests = 0
   const phases = []
-  const capped = zh ? '比较日订单量。最终报告不超过 8 字。' : 'Compare daily orders. Limit the report to 4 words.'
+  const cited = zh ? '比较日订单量，引用计算记录。' : 'Compare daily orders and cite the calculation record.'
+  const uncitedReport = report.replace(' [D1]', '')
   let attempts = 0
   const research = []
   const errors = []
@@ -30,7 +31,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     for await (const chunk of req) chunks.push(chunk)
     const { messages } = JSON.parse(Buffer.concat(chunks))
     const prompt = JSON.stringify(messages)
-    const phase = /\[Goal (WORK|REVIEW)\]/.exec(prompt)?.[1]
+    const phase = /\[Studio (WORK|REVIEW)\]/.exec(prompt)?.[1]
     const send = (content, finish_reason = null) => res.write('data: ' + JSON.stringify({
       choices: [{ delta: { content }, finish_reason }],
     }) + '\n\n')
@@ -44,7 +45,8 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     }
     if (phase && prompt.includes(objective)) phases.push(phase)
     const verdict = zh ? 'PASS|核实三行订单之和为 36。' : 'PASS|The three rows sum to 36 orders.'
-    const text = phase === 'WORK' && prompt.includes(capped) ? report + ' #' + ++attempts : report
+    // Omit the required calculation reference. Only the final report needs it.
+    const text = phase === 'WORK' && prompt.includes(cited) ? uncitedReport + ' #' + ++attempts : report
     send(phase === 'REVIEW' ? verdict : phase ? text : 'OK', 'stop')
     res.end('data: [DONE]\n\n')
   })
@@ -239,7 +241,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     assert.equal(await action('download').count(), 0)
     await shot('cancelled')
     // A rejected report is still readable. A rewrite without room for its review cannot start.
-    await start('analysis', { objective: capped, csv: 'store,orders\nEast,9\nWest,12\nNorth,15', label: 'store', value: 'orders' })
+    await start('analysis', { objective: cited, csv: 'store,orders\nEast,9\nWest,12\nNorth,15', label: 'store', value: 'orders' })
     await state('paused')
     await action('resume').click()
     await action('resume').waitFor({ state: 'detached' })
@@ -253,7 +255,7 @@ for (const [language, colorScheme] of [['zh-CN', 'light'], ['en-US', 'dark']]) {
     await body.locator('li').last().getByRole('button').click()
     const delivery = shell.locator('.cete_inspect_task .cete_work_text').first()
     await delivery.locator('summary').click()
-    await delivery.getByText(report + ' #9', { exact: false }).waitFor()
+    await delivery.getByText(uncitedReport + ' #9', { exact: false }).waitFor()
     await shot('draft')
     assert.deepEqual(errors, [])
     console.log(language, colorScheme, 'studio export, pause, resume and cancellation OK')

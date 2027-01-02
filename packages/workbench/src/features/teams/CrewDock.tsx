@@ -93,7 +93,7 @@ export function MyCrew({ bots, query, stateFor, open, hire }: {
     const task = tasks.filter(item => item.ownerId === bot.id && item.updatedAtMs > (bot.lastMessageAtMs ?? 0))
       .sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0]
     return { bot, live, at: task?.updatedAtMs ?? bot.lastMessageAtMs ?? 0,
-      note: live.label ?? live.note ?? ((task?.objective ? displayTaskObjective(task.objective) : '') || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('No work yet')) }
+      note: live.label ?? live.note ?? ((task?.objective ? displayTaskObjective(task) : '') || displayTaskMessage(bot.lastMessagePreview ?? '') || displayBotDescription(bot) || t('No work yet')) }
   }).sort((a, b) => Number(Boolean(b.live.need)) - Number(Boolean(a.live.need)) ||
     Number(b.live.state !== 'idle') - Number(a.live.state !== 'idle') || b.at - a.at)
   return <>

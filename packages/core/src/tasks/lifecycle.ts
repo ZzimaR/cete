@@ -1,7 +1,29 @@
 import { clip } from '../text.ts'
+import { createHash } from 'node:crypto'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import type { PushInboxInput } from './records.ts'
 import type { CeteTaskInboxService } from './service.ts'
+
+export const SUMMARY_TASK_PREFIX = 'task-review-'
+export const MAX_TASKS_PER_CHAIN = 24
+
+// Admission and recovery must agree on which notifications share a report.
+export function summaryRequests<T extends { id: string; ownerId: string; notifyBotId?: string | null }>(stages: T[]) {
+  const requests = new Map<string, T[]>()
+  for (const stage of stages) {
+    if (!stage.notifyBotId || stage.notifyBotId === stage.ownerId) continue
+    const group = requests.get(stage.notifyBotId) ?? []
+    group.push(stage)
+    requests.set(stage.notifyBotId, group)
+  }
+  return [...requests].flatMap(([id, group]) => {
+    const stageIds = group.map(task => task.id).sort()
+    const digest = createHash('sha256').update(JSON.stringify([id, stageIds])).digest('hex')
+    const wakeKey = SUMMARY_TASK_PREFIX + digest.slice(0, 24)
+    return stages.some(task => task.id === wakeKey) ? [] : [{ id, group, wakeKey }]
+  })
+}
 
 // Log identifiers and error classes only. Task bodies and provider errors may contain secrets.
 export function reportTaskError(operation: string, error: unknown, taskId?: string): void {
@@ -59,12 +81,12 @@ export function buildDeliveryStageSummary(stages: readonly CollabTaskRecord[], c
   const lines = recent.map(t => {
     const dur = t.startedAtMs && t.completedAtMs
       ? `${Math.max(1, Math.round((t.completedAtMs - t.startedAtMs) / 1000))}s`
-      : (t.status === 'running' && t.startedAtMs ? `运行中 ${Math.max(1, Math.round((Date.now() - t.startedAtMs) / 1000))}s` : '-')
+      : (t.status === 'running' && t.startedAtMs ? `Running ${Math.max(1, Math.round((Date.now() - t.startedAtMs) / 1000))}s` : '-')
     const summary = t.error
-      ? `错误: ${clip(t.error, 140)}`
-      : clip(t.objective, 100)
+      ? `Error: ${clip(redactSecrets(t.error), 140)}`
+      : clip(redactSecrets(t.objective), 100)
     return `- ${t.id} | @${t.ownerName} | ${t.status}${t.terminationReason ? `/${t.terminationReason}` : ''} | ${dur} | ${summary}`
   })
-  return `[本次交付链完整阶段状态${chainId ? ` · ${chainId}` : ''}]\n${lines.join('\n')}`
+  return `[Delivery stages${chainId ? ` · ${chainId}` : ''}]\n${lines.join('\n')}`
 }
 

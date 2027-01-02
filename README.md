@@ -54,7 +54,7 @@ In a delivery review, Cete prevents the reviewer from editing files or running c
 </picture>
 
 **Memory you can trace**<br>
-Cete Coda can find Chinese and English statements in the current direct chat locally, without a model download. Personal preferences, lessons learned by one agent and team decisions have separate scopes. Each reply can show which memories it used.
+Cete Coda can find Chinese and English statements in the current direct chat locally, without a model download. Personal preferences, lessons learned by one agent and team decisions have separate scopes. Members can also find public, independently reviewed work in the same room and project. Each reply can show which memories it used.
 
 [Memory and sources](docs/guide.en.md#cete-coda)
 
@@ -100,15 +100,25 @@ Download ChatGPT or Antigravity under **Plugins → Marketplace**. Neither ships
 
 For the **DeepSeek Harness (DSH) plugin**, install [`dsh-cete` from npm](https://www.npmjs.com/package/dsh-cete). The [plugin installation guide](https://github.com/ZzimaR/cete/tree/dsh-plugin#install-the-dsh-plugin) covers DSH setup.
 
+## Give the team a project
+
+Open **Crew Dock → Team templates**, pick a team and check its members and permissions. Choose a project folder in the room. Send a message in the regular composer.
+
+> Find out why the import is slow, improve it and give me a simple page that shows the difference.
+
+The lead can ask for separate proposals, resolve disagreements and assign work. Open **Side panel → Flow** to check who is doing what and which results have been verified. Leave Cete running for longer jobs. Some operations still need your approval. [How assignment and review work](docs/delivery.en.md)
+
+New sessions in the same room and project can refer to public work that passed independent review. Coda excludes those references in another project, in a clean session or after withdrawal. [How memory is scoped](docs/memory.en.md)
+
 ## Try a two-agent review
 
-Open **Crew Dock → Team templates**, pick a team and check its members and permissions. In the room, choose **+ Message tools → Review delivery**. Replace the two names below with mentions of your teammates.
+To choose both members yourself, select **+ Message tools → Review delivery**. Replace the two names below with mentions of your teammates.
 
 > @Writer @Reviewer Write a two-sentence summary of our survey. Of 40 respondents, 12 asked for offline access. Include the percentage and avoid making claims about all users.
 
 The first agent drafts the summary. The second reviews it read-only. Open the review history and check two things yourself. Does it say **30%**? Does it say **of respondents**? You can set a revision limit before sending.
 
-Try the same survey in **Parallel** to compare two independent summaries, or choose **Sequence** to have an analyst check the numbers before a writer drafts the summary.
+Select **+ Message tools → Choose members → Parallel** to compare two independent summaries, or choose **Sequence** to have an analyst check the numbers before a writer drafts the summary.
 
 [Smart collaboration](docs/guide.en.md#smart-collaboration) · [Assignment and review](docs/guide.en.md#assignment-and-review) · [Memory and sources](docs/guide.en.md#cete-coda)
 

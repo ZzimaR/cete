@@ -84,6 +84,7 @@ export interface HistoryIO {
   page?(options: HistoryPageOptions): HistoryPage | undefined
   search?(needle: string): MessageRecord[] | undefined
   append?(message: Omit<MessageRecord, 'seq'>): MessageRecord
+  appendOnce?(message: Omit<MessageRecord, 'seq'>, requestId?: string): MessageRecord | undefined
   writeMessages(messages: MessageRecord[]): string | undefined
   discardVersions?(messages: MessageRecord[]): void
   readSummary(): HistorySummary | null
@@ -276,6 +277,7 @@ export class SessionHistory {
     const snapshot = prefix.filter(m => visible.has(m.id)).map((m, i): MessageRecord => ({
       id: `msg-${randomUUID().slice(0, 12)}`, seq: i + 1, status: 'done',
       role: m.role, text: m.text, timestampMs: m.timestampMs,
+      ...(m.notice && { notice: m.notice, taskReceipt: m.taskReceipt }),
       ...quoteFields(quotesOf(m)),
       ...(m.senderId ? { senderId: m.senderId } : {}),
       ...(m.senderName ? { senderName: m.senderName } : {}),
@@ -285,18 +287,12 @@ export class SessionHistory {
     destination.writeMessages(snapshot)
   }
 
-  appendMessage(msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
-    const all = this.io.append && options?.replaceMessageId === undefined ? [] : this.readAllMessages()
-    const replaceIndex = options?.replaceMessageId === undefined
-      ? -1
-      : all.findIndex(message => message.id === options.replaceMessageId)
-    if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
-      throw this.io.error(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
-    }
-    const fields: Omit<MessageRecord, 'seq'> = {
+  private messageFields(msg: MessageInput): Omit<MessageRecord, 'seq'> {
+    return {
       id: msg.id ?? `msg-${randomUUID().slice(0, 12)}`,
       role: msg.role,
       ...quoteFields(quotesOf(msg)),
+      ...(msg.notice && { notice: msg.notice, taskReceipt: msg.taskReceipt }),
       ...(msg.crew ? { crew: msg.crew } : {}),
       ...(msg.reviewTaskId ? { reviewTaskId: msg.reviewTaskId } : {}),
       ...(msg.reviewTaskId && msg.reviewLimited ? { reviewLimited: true } : {}),
@@ -337,6 +333,22 @@ export class SessionHistory {
       ...(msg.error ? { error: msg.error } : {}),
       timestampMs: msg.timestampMs ?? Date.now(),
     }
+  }
+
+  appendOnce(msg: MessageInput & { id: string }, requestId?: string) {
+    if (!this.io.appendOnce) throw Error('History does not support durable delivery')
+    return this.io.appendOnce(this.messageFields(msg), requestId)
+  }
+
+  appendMessage(msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
+    const all = this.io.append && options?.replaceMessageId === undefined ? [] : this.readAllMessages()
+    const replaceIndex = options?.replaceMessageId === undefined
+      ? -1
+      : all.findIndex(message => message.id === options.replaceMessageId)
+    if (options?.replaceMessageId !== undefined && replaceIndex < 0) {
+      throw this.io.error(`Message "${options.replaceMessageId}" not found for resume.`, 'CETE_NOT_FOUND')
+    }
+    const fields = this.messageFields(msg)
     if (this.io.append && replaceIndex < 0) return this.io.append(fields)
     const record = { ...fields, seq: (all.at(-1)?.seq ?? 0) + 1 }
     const removed: MessageRecord[] = []

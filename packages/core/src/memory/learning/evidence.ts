@@ -47,7 +47,7 @@ function sharedDetails(submission: string, reason: string, given: string) {
 
 // A request to reproduce a suspicion may be resolved without changing the work.
 export function isDisputed(review: ReviewEntry) {
-  return !!review.probe || !!review.findings?.some(f => f.status === 'unverified')
+  return !!review.missingEvidence || !!review.probe || !!review.findings?.some(f => f.status === 'unverified')
 }
 
 // A challenge pauses a projection for human review. It is not a finding

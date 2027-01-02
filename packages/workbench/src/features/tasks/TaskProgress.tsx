@@ -1,6 +1,6 @@
 import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
 import { MemberChip, MentionText, SafeMarkdown } from '../../components/markdown/markdown.tsx'
-import { displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
+import { decisionStatus, displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
 import { activityLabel, stepActionLabel } from '../conversation/toolActivity.ts'
 import { sameObjective } from './taskFlow.ts'
 import { DeliveryFiles } from '../workspace/FilePreview.tsx'
@@ -39,6 +39,8 @@ export function taskStatus(task: Task) {
   if (task.reviewPhase && task.status === 'running') return task.reviewPhase === 'plan' ? t("Planning checks") : t("Reviewing")
   if (task.status === 'completed' && task.verifierId) return task.acceptance?.plan?.scope === 'limited' ? t("Reviewed") : t("Verification passed")
   if (task.status === 'paused') {
+    if (task.needsDecision) return decisionStatus(task.needsDecision)
+    if (task.pauseReason === 'verification' && task.acceptance?.reviews?.at(-1)?.missingEvidence) return decisionStatus('evidence')
     if (task.reviewPhase === 'review' && task.pauseReason === 'verification') return t("Review interrupted · Draft saved")
     if (task.pauseReason === 'file_conflict') return t("Paused due to a file conflict")
     if (canResumeRepair(task)) return t("Test failed, waiting to resume")
@@ -110,7 +112,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           return <li key={id}>
             <span>{id === task.parentTaskId ? t("Parent task") : t("Dependency")}</span>
             {related ? <><MemberChip id={related.ownerId} name={related.ownerName} />
-              {!sameObjective(related, task) && <> · <MentionText text={displayTaskObjective(related.objective)} /></>} · {taskStatus(related)}</> : id}
+              {!sameObjective(related, task) && <> · <MentionText text={displayTaskObjective(related)} /></>} · {taskStatus(related)}</> : id}
           </li>
         })}
         {task.acceptance?.firstLineChoices && <li><span>{t("Allowed first lines")}</span>{task.acceptance.firstLineChoices.join(' · ')}</li>}
@@ -203,7 +205,7 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
       return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.refreshDecisionIds?.length ? 'refresh' : entry.outcome}>
         {!single && <div className="cete_review_heading">
           <b>{t("Version {count}", { count: version })}</b>
-          <span>{accepted ? (plan?.scope === 'limited' ? t("Reviewed") : t("Verification passed")) : entry.refreshDecisionIds?.length ? t("Recalculating after a change") : entry.outcome === 'returned' ? t("Returned for revision") : entry.failedCheck ? t("Test failed") : t("Paused")}</span>
+          <span>{accepted ? (plan?.scope === 'limited' ? t("Reviewed") : t("Verification passed")) : entry.refreshDecisionIds?.length ? t("Recalculating after a change") : entry.outcome === 'returned' ? t("Returned for revision") : entry.missingEvidence ? decisionStatus('evidence') : entry.failedCheck ? t("Test failed") : t("Paused")}</span>
           <time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time>
         </div>}
         {verified ? <div className="cete_review_summary">

@@ -28,7 +28,7 @@ import { refreshInstalledPlugins } from '../features/plugins/pluginContributions
 import { SaveSkillModal } from '../features/skills/SaveSkillModal.tsx'
 import { StudioProgress } from '../features/conversation/StudioProgress.tsx'
 import { StudioReport } from '../features/conversation/StudioReport.tsx'
-import type { GoalRecord } from '@cete/contracts/goals.ts'
+import type { StudioRun } from '@cete/contracts/studios.ts'
 import { RelayRibbon } from '../features/conversation/RelayRibbon.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PublicBotRecord, TaskIssue } from '@cete/contracts/types.ts'
@@ -109,8 +109,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   useEffect(() => { void refreshInstalledPlugins() }, [])
   const sessionState = useWorkSessions(selectedId, prefs)
   const sessionId = sessionState.scope.sessionId
-  const [studio, setStudio] = useState<GoalRecord>()
-  const roomGoal = studio && studio.conversationId === selectedId && !sessionState.active?.draft && !sessionState.unavailable &&
+  const [studio, setStudio] = useState<StudioRun>()
+  const studioRun = studio && studio.conversationId === selectedId && !sessionState.active?.draft && !sessionState.unavailable &&
     (studio.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)) ? studio : undefined
   const archived = sessionState.active?.archivedAtMs !== undefined
   const [handoff, setHandoff] = useState<false | true | string>(false)
@@ -515,11 +515,11 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     openTask(focusTask(members)?.id ?? ids[0]!)
   }
   useEffect(() => {
-    if (roomGoal) conversationTasks.refresh()
-  }, [roomGoal?.id, roomGoal?.status, roomGoal?.currentTaskId])
+    if (studioRun) conversationTasks.refresh()
+  }, [studioRun?.id, studioRun?.status, studioRun?.currentTaskId])
   const receivingDm = [...runs.values()].some(r => r?.consultations?.has(selectedId))
   // A plan or report starts at the top. Only a conversation follows its latest message.
-  const readingStudio = roomGoal && historyReady && !messages.length && !sending
+  const readingStudio = studioRun && historyReady && !messages.length && !sending
   const consultations = useConsultations(
     mainView === 'chat' && selectedBot?.kind === 'bot' ? selectedBot.id : undefined, receivingDm,
   )
@@ -732,7 +732,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : null}
 
         {selectedBot?.kind === 'room' && !sessions.active?.draft && !sessions.unavailable &&
-          <StudioProgress key={sessions.key} conversationId={selectedBot.id} sessionId={sessionId} archived={archived} onGoal={setStudio} />}
+          <StudioProgress key={sessions.key} conversationId={selectedBot.id} sessionId={sessionId} archived={archived} onRun={setStudio} />}
 
         {selectedBot && run && showRibbon ? (
           <RelayRibbon queue={relayQueue} waitingHere={waitingHere}
@@ -764,12 +764,12 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
         <div
           className="cete_scroll"
-          key={readingStudio ? roomGoal.id : 'messages'}
+          key={readingStudio ? studioRun.id : 'messages'}
           ref={readingStudio ? undefined : attachScroller}
           onScroll={readingStudio ? undefined : handleScroll}
         >
           <div className="cete_thread">
-            {roomGoal && historyReady && <StudioReport key={roomGoal.id} bots={botById} goal={roomGoal} compact={!readingStudio}
+            {studioRun && historyReady && <StudioReport key={studioRun.id} bots={botById} run={studioRun} compact={!readingStudio}
               openTask={openTask} />}
             {!loaded ? (
               <div className="cete_hero"><DivingIndicator label={t("Loading…")} /></div>
@@ -793,7 +793,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                   <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("Retry loading session")}</button></>
                 ) : <DivingIndicator label={t("Loading session…")} />}
               </div>
-            ) : messages.length === 0 && !sending ? roomGoal ? null : (
+            ) : messages.length === 0 && !sending ? studioRun ? null : (
               <div className="cete_hero">
                 {showFolders ? <div className="cete_session_heading">{avatarFor(selectedBot, 40)}{selectedName}</div> : <>
                   <WelcomeTide calm={!showWelcome}>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, showWelcome)}</WelcomeTide>
@@ -808,7 +808,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 </div>}
                 {!disconnected && !sessions.active?.draft && <div className="cete_hero_desc">
                   {showWelcome ? t("Tell me your goal or pick a task to start.") : selectedDescription || (selectedBot.kind === 'room'
-                    ? t("Message everyone or click a member to mention them.")
+                    ? t("Tell the team your goal or click a member to mention them.")
                     : (selectedBot.mode === 'agent' ? t("Agents use files and tools within their permissions. Change them under Files and access on the agent page.") : t("Chat can review material and make suggestions. Choose Agent when files need editing.")))}
                 </div>}
                 {!disconnected && selectedBot.kind === 'room' && roomMembers.length > 0 ? (
@@ -871,7 +871,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
-            {loaded && historyReady && messages.length === 0 && !roomGoal && !sending && !roomEmpty && !disconnected && <div className="cete_starters">
+            {loaded && historyReady && messages.length === 0 && !studioRun && !sending && !roomEmpty && !disconnected && <div className="cete_starters">
               {showWelcome ? <TaskWelcome more={starters} sessions={sessions}
                 begin={async (id, text, review, projectSession) => {
                   await refreshAll()
@@ -903,7 +903,6 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
               key={sessions.key}
               tracking={panel.section === 'flow'}
               onTrack={selectedBot?.kind === 'room' ? openTask : undefined}
-              studioId={roomGoal?.id}
               state={conversationTasks}
               onError={setBannerError}
               onOpen={() => {

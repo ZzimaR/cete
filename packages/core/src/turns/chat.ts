@@ -91,7 +91,8 @@ export class ChatTurnRunner {
       if (initialAccess?.consult && toolsAvailable?.consult) {
         activeToolsList.push(chatToolSchema(consultationTool(toolsAvailable.peers, true)))
         if (toolsAvailable.delegate) activeToolsList.push(delegationSchema)
-        if (!taskReader && toolsAvailable.browseTaskStatus) activeToolsList.push(taskStatusSchema)
+        if (!taskReader && toolsAvailable.browseTaskStatus && dmToolOpts &&
+          this.collaboration.hasTaskHistory(dmToolOpts.collabContext)) activeToolsList.push(taskStatusSchema)
       }
       if (toolsAvailable?.handoff) activeToolsList.push(handoffSchema)
       if (taskReader) activeToolsList.push(taskStatusSchema)
@@ -183,7 +184,7 @@ export class ChatTurnRunner {
 
       telemetry.finish(counters, completedToolCalls.length > 0)
       if (completedToolCalls.length === 0) {
-        if (taskReader) text = stepText
+        if (taskReader || dmToolOpts?.collabContext.taskObjective) text = stepText
         break
       }
 
@@ -237,7 +238,7 @@ export class ChatTurnRunner {
               dmToolOpts.collabContext,
               delegationOptions(parsedArgs),
             )
-            resultText = assignedReceipt(task.id, task.ownerName, task.timeoutSec, task.status === 'waiting')
+            resultText = assignedReceipt(task.id, task.ownerName, task.timeoutSec, task.status === 'waiting', task.acceptance?.reviewer?.name)
             step.status = 'done'
             step.dmTargetId = task.ownerId
             step.dmTargetName = task.ownerName

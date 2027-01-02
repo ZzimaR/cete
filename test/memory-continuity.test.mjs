@@ -168,7 +168,7 @@ test('A queued coordinator receives each current contribution once and skips a r
   const turns = []
   const { runtime, room, store, worker, reviewer, save } = setup(t, async ({ prompt, system }) => {
     turns.push(prompt)
-    if (prompt.includes('自动唤醒')) return 'finished'
+    if (prompt.includes('[Team summary]')) return 'finished'
     if (prompt.includes('compute stocktaking')) {
       assert.match(system, /stocktaking closing at noon/)
       return 'firstBoundAnswer'
@@ -192,7 +192,7 @@ test('A queued coordinator receives each current contribution once and skips a r
   } finally { blocked() }
   for (let i = 0; i < 600 && stages()[0]?.status !== 'completed'; i++) await delay(10)
   assert.equal(stages()[0].status, 'completed')
-  const [wake] = turns.filter(p => p.includes('自动唤醒'))
+  const [wake] = turns.filter(p => p.includes('[Team summary]'))
   assert.doesNotMatch(wake, /firstBoundAnswer/)
   assert.equal(wake.match(/secondIndependentAnswer/g)?.length, 1)
 })

@@ -13,7 +13,7 @@ export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 't
   proofs: string[]
 }
 
-export interface CreateCollabTaskInput {
+export interface CreateCollabTaskInput extends Pick<CollabTaskRecord, 'kind' | 'studioPhase' | 'decision' | 'decisionFor' | 'noShell'> {
   requestMessageId?: string
   sessionId?: string
   wakeKey?: string
@@ -42,12 +42,14 @@ export interface CreateCollabTaskInput {
 }
 
 export interface ListCollabTasksFilter {
+  mode?: CollabTaskRecord['mode']
+  publicOnly?: boolean
   sessionId?: string
   results?: boolean
   beforeResult?: string
   taskId?: string
   reviewsOnly?: boolean
-  preview?: boolean
+  preview?: boolean | 'model'
   status?: CollabTaskStatus | 'active' | 'all'
   ownerId?: string
   conversationId?: string
@@ -77,6 +79,13 @@ export interface ListInboxFilter {
 }
 
 export interface TaskRow {
+  task_kind: CollabTaskRecord['kind']
+  studio_phase: CollabTaskRecord['studioPhase'] | null
+  attempt: number
+  needs_decision: CollabTaskRecord['needsDecision'] | null
+  decision_for_json: string | null
+  decision_question: string | null
+  no_shell: number
   request_message_id: string | null
   session_id: string | null
   result_more?: number
@@ -136,14 +145,20 @@ export interface InboxRow {
   created_at_ms: number
 }
 
-export const taskPreview = (limit: number) => `id, request_message_id, parent_task_id, chain_id, conversation_id, session_id, conversation_name, requester_id, requester_name,
+export function taskPreview(limit: number, model = false) {
+  const excerpt = (field: 'objective' | 'result', size: number) => {
+    const column = model ? `model_text(${field})` : field
+    return `substr(${column}, 1, ${size}) AS ${field}, substr(${field}, ${size + 1}, 1) != '' AS ${field}_more`
+  }
+  return `id, task_kind, studio_phase, attempt, needs_decision,
+  ${model ? 'substr(model_text(decision_question),1,1200)' : 'decision_question'} AS decision_question, decision_for_json, no_shell, request_message_id, parent_task_id, chain_id, conversation_id, session_id, conversation_name, requester_id, requester_name,
   owner_id, owner_name, mode, status, depends_on_json, notify_bot_id, notify_bot_name, hop_count,
   timeout_sec, termination_reason, runner_id, acceptance_json, verifier_id, inspect_only,
   pause_reason, review_phase, review_at_ms, question_json, answers_json,
-  post_result, lease_expires_at_ms, error, created_at_ms, started_at_ms,
+  post_result, lease_expires_at_ms, ${model ? 'model_text(error)' : 'error'} AS error, created_at_ms, started_at_ms,
   completed_at_ms, updated_at_ms,
-  substr(objective, 1, ${PREVIEW}) AS objective, substr(objective, ${PREVIEW + 1}, 1) != '' AS objective_more,
-  substr(result, 1, ${limit}) AS result, substr(result, ${limit + 1}, 1) != '' AS result_more`
+  ${excerpt('objective', PREVIEW)}, ${excerpt('result', limit)}`
+}
 export const TASK_PREVIEW = taskPreview(PREVIEW)
 
 export const INBOX_PREVIEW = `id, recipient_id, from_bot_id, from_bot_name, conversation_id, session_id, conversation_name, task_id, kind,
@@ -168,6 +183,13 @@ export function rowToTask(row: TaskRow): CollabTaskRecord {
     ...(row.objective_more ? { objectiveMore: true } : {}),
     ...(row.result_more ? { resultMore: true } : {}),
     id: row.id,
+    ...(row.task_kind && { kind: row.task_kind }),
+    ...(row.studio_phase && { studioPhase: row.studio_phase }),
+    ...(row.attempt && { attempt: row.attempt }),
+    ...(row.needs_decision && { needsDecision: row.needs_decision }),
+    ...(row.decision_question && { decision: row.decision_question }),
+    ...(row.decision_for_json && { decisionFor: JSON.parse(row.decision_for_json) }),
+    ...(row.no_shell && { noShell: true }),
     ...(row.review_phase ? { reviewPhase: row.review_phase, reviewQueuedAtMs: row.review_at_ms! } : {}),
     ...(row.question_json ? { question: JSON.parse(row.question_json) } : {}),
     ...(row.answers_json ? { answers: JSON.parse(row.answers_json) } : {}),

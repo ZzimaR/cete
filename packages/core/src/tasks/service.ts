@@ -5,8 +5,11 @@ import { join } from 'node:path'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type { CollabTaskRecord, CollabTaskStatus, TaskActivity, TaskIssue, TaskTextField, TaskTextPage } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
+import { redactSecrets } from '@cete/contracts/secret-patterns.ts'
 import type { RecallEvidence } from '../memory/learning/evidence.ts'
+import { canRequestDecision } from './decisions.ts'
 import { TaskInbox } from './inbox.ts'
+import { MAX_TASKS_PER_CHAIN, summaryRequests } from './lifecycle.ts'
 import {
   PAGE, parseStringArray, PREVIEW, rowToTask, TASK_PREVIEW, taskPreview,
   type CreateCollabTaskInput, type ListCollabTasksFilter, type TaskRow,
@@ -15,6 +18,12 @@ import { TaskRuns } from './runs.ts'
 import { installTaskSchema } from './schema.ts'
 
 const require = createRequire(import.meta.url)
+const PUBLIC_TASK = "mode<>'sync' AND task_kind<>'studio' AND post_result=1"
+
+// Studio stages pass material through their snapshot. Consultations return to their caller.
+const DEPENDENCY_JOIN = `LEFT JOIN collab_tasks AS upstream
+  ON upstream.id = dep.value AND upstream.conversation_id = ? AND upstream.session_id IS ?
+  AND upstream.mode <> 'sync' AND upstream.task_kind <> 'studio'`
 
 export class CeteTaskInboxService {
   private db: DatabaseSync | null = null
@@ -45,6 +54,10 @@ export class CeteTaskInboxService {
     const db = new sqlite.DatabaseSync(this.dbPath)
     try {
       installTaskSchema(db)
+      // A model can choose any offset. Redact the field before slicing or searching,
+      // without changing the original text or offsets used by the user's downloads.
+      db.function('model_text', { deterministic: true, directOnly: true }, value =>
+        typeof value === 'string' ? redactSecrets(value) : null)
     } catch (error) {
       db.close()
       throw error
@@ -62,12 +75,13 @@ export class CeteTaskInboxService {
     this.db = null
   }
 
-  transaction(write: () => void) {
+  transaction<T>(write: () => T): T {
     const db = this.ensureDb()
     db.exec('BEGIN IMMEDIATE')
     try {
-      write()
+      const result = write()
       db.exec('COMMIT')
+      return result
     } catch (error) {
       db.exec('ROLLBACK')
       throw error
@@ -75,6 +89,13 @@ export class CeteTaskInboxService {
   }
 
   createTask(input: CreateCollabTaskInput): CollabTaskRecord {
+    // Check capacity under the same writer lock as the insert, including when
+    // another host is recovering a report or a room dispatches several tasks.
+    if (input.chainId && !this.ensureDb().isTransaction) return this.transaction(() => this.insertTask(input))
+    return this.insertTask(input)
+  }
+
+  private insertTask(input: CreateCollabTaskInput): CollabTaskRecord {
     const objective = String(input.objective || '')
     if (!objective.trim()) {
       throw new CeteError('Task objective cannot be empty.', 'CETE_INVALID_ARGS')
@@ -83,6 +104,7 @@ export class CeteTaskInboxService {
     const now = Date.now()
     const id = input.wakeKey ?? `task-${randomUUID().slice(0, 10)}`
     const mode = input.mode === 'public' ? 'public' : input.mode === 'sync' ? 'sync' : 'async'
+    if (input.chainId && mode === 'async') this.checkCapacity(input, id)
     const deps = [...new Set((input.dependsOnTaskIds ?? []).map(s => String(s || '').trim()).filter(Boolean))]
     const status = input.initialStatus ?? (deps.length > 0 ? 'waiting' : 'pending')
     const hopCount = typeof input.hopCount === 'number' && Number.isFinite(input.hopCount) ? Math.max(0, Math.floor(input.hopCount)) : 0
@@ -96,12 +118,12 @@ export class CeteTaskInboxService {
         objective, mode, status, depends_on_json,
         notify_bot_id, notify_bot_name, hop_count, timeout_sec,
         runner_id, lease_expires_at_ms, post_result, verifier_id, inspect_only, acceptance_json,
-        created_at_ms, updated_at_ms
+        created_at_ms, updated_at_ms, task_kind, studio_phase, decision_question, decision_for_json, no_shell
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       WHERE NOT EXISTS (
         SELECT 1 FROM json_each(?) AS dep
-        LEFT JOIN collab_tasks AS upstream ON upstream.id = dep.value AND upstream.conversation_id = ? AND upstream.session_id IS ?
+        ${DEPENDENCY_JOIN}
         WHERE upstream.id IS NULL
       ) ON CONFLICT(id) DO NOTHING
     `).run(
@@ -132,6 +154,11 @@ export class CeteTaskInboxService {
       input.acceptance ? JSON.stringify(input.acceptance) : null,
       now,
       now,
+      input.kind ?? 'work',
+      input.studioPhase ?? null,
+      input.decision ?? null,
+      input.decisionFor ? JSON.stringify(input.decisionFor) : null,
+      input.noShell ? 1 : 0,
       JSON.stringify(deps),
       input.conversationId,
       input.sessionId ?? null,
@@ -144,10 +171,10 @@ export class CeteTaskInboxService {
     return this.getTask(id)!
   }
 
-  getTask(id: string, preview = false, resultLimit = PREVIEW): CollabTaskRecord | undefined {
+  getTask(id: string, preview: boolean | 'model' = false, resultLimit = PREVIEW): CollabTaskRecord | undefined {
     const db = this.ensureDb()
-    const columns = preview && Number.isSafeInteger(resultLimit) && resultLimit > PREVIEW
-      ? taskPreview(Math.min(PAGE, resultLimit)) : TASK_PREVIEW
+    const size = Number.isSafeInteger(resultLimit) ? Math.min(PAGE, Math.max(PREVIEW, resultLimit)) : PREVIEW
+    const columns = taskPreview(size, preview === 'model')
     const row = db.prepare(`SELECT ${preview ? columns : '*'} FROM collab_tasks WHERE id = ?`).get(id) as TaskRow | undefined
     return row ? rowToTask(row) : undefined
   }
@@ -184,22 +211,22 @@ export class CeteTaskInboxService {
 
   // Offsets count Unicode code points, as in SQLite substr(). Fetch one extra character
   // to detect the last page without scanning the entire value for its length.
-  readText(id: string, scope: string, field: TaskTextField, offset: number, download = false, pageSize = PAGE): TaskTextPage {
+  readText(id: string, scope: string, field: TaskTextField, offset: number, mode: boolean | 'model' = false, pageSize = PAGE): TaskTextPage {
     if (!Number.isSafeInteger(pageSize) || !Number.isSafeInteger(offset) || offset < 0 || offset > 0x7fffffff || !['body', 'objective', 'result'].includes(field)) {
       throw new CeteError('Invalid text field or offset.', 'CETE_INVALID_ARGS')
     }
     const source = field === 'body' ? 'inbox_items WHERE recipient_id' : 'collab_tasks WHERE conversation_id'
     const size = Math.max(1, Math.min(PAGE, pageSize))
-    const projection = download ? field : `substr(${field}, ${offset + 1}, ${size + 1})`
+    const column = mode === 'model' ? `model_text(${field})` : field
+    const projection = mode === true ? field : `substr(${column}, ${offset + 1}, ${size + 1})`
     const row = this.ensureDb().prepare(`SELECT ${projection} AS content FROM ${source} = ? AND id = ?`).get(scope, id)
     if (typeof row?.content !== 'string') throw new CeteError('Content not found.', 'CETE_NOT_FOUND')
-    if (download) return { text: row.content }
+    if (mode === true) return { text: row.content }
     const chars = Array.from(row.content)
     return chars.length > size ? { text: chars.slice(0, size).join(''), nextOffset: offset + size } : { text: row.content }
   }
 
-  // Literal search uses the same scoped rows and Unicode offsets as readText. Only
-  // the surrounding excerpt crosses the SQLite boundary, even for a large report.
+  // Literal search uses the same scoped rows and Unicode offsets as model pages.
   findText(id: string, scope: string, field: 'objective' | 'result', offset: number, query: unknown) {
     if ((field !== 'objective' && field !== 'result') || typeof query !== 'string' ||
         !query.trim() || query.length > 200 || query.includes('\0') ||
@@ -207,13 +234,14 @@ export class CeteTaskInboxService {
       throw new CeteError('Invalid text search.', 'CETE_INVALID_ARGS')
     }
     const row = this.ensureDb().prepare(`
-      WITH hit AS MATERIALIZED (
-        SELECT id, instr(substr(${field}, ? + 1), ?) AS pos
+      WITH source AS MATERIALIZED (
+        SELECT model_text(${field}) AS content
         FROM collab_tasks WHERE id = ? AND conversation_id = ? AND ${field} IS NOT NULL
+      ), hit AS (
+        SELECT content, instr(substr(content, ? + 1), ?) AS pos FROM source
       )
-      SELECT pos, CASE WHEN pos > 0 THEN substr(${field}, max(1, ? + pos - 160), 900) END AS excerpt
-      FROM hit JOIN collab_tasks USING (id)
-    `).get(offset, query, id, scope, offset)
+      SELECT pos, CASE WHEN pos > 0 THEN substr(content, max(1, ? + pos - 160), 900) END AS excerpt FROM hit
+    `).get(id, scope, offset, query, offset)
     if (!row) throw new CeteError('Content not found.', 'CETE_NOT_FOUND')
     if (!row.pos) return { found: false }
     const matchOffset = offset + Number(row.pos) - 1
@@ -224,12 +252,12 @@ export class CeteTaskInboxService {
   attention(rooms: ReadonlyMap<string, ReadonlySet<string>>, now = Date.now()) {
     const rows = this.ensureDb().prepare(`
       SELECT id, conversation_id, session_id, owner_id, owner_name, substr(objective,1,120) AS objective,
-        status, pause_reason, review_phase, review_at_ms, updated_at_ms, depends_on_json,
+        status, pause_reason, review_phase, review_at_ms, updated_at_ms, depends_on_json, task_kind, decision_for_json, needs_decision,
         question_json IS NOT NULL AS question, json_extract(acceptance_json,'$.reviewer.id') AS reviewer
       FROM collab_tasks WHERE mode='async' AND status IN ('pending','running','waiting','paused')
       ORDER BY created_at_ms, rowid`).all() as unknown as (Pick<TaskRow,
         'id' | 'conversation_id' | 'session_id' | 'owner_id' | 'owner_name' | 'objective' | 'status' | 'pause_reason' |
-        'review_phase' | 'review_at_ms' | 'updated_at_ms' | 'depends_on_json'> &
+        'review_phase' | 'review_at_ms' | 'updated_at_ms' | 'depends_on_json' | 'task_kind' | 'decision_for_json' | 'needs_decision'> &
         { question: number; reviewer: string | null })[]
     const issues = new Map<string, TaskIssue>()
     const activity: TaskActivity[] = []
@@ -247,11 +275,14 @@ export class CeteTaskInboxService {
       if (!members.has(row.owner_id) || (row.reviewer && !members.has(row.reviewer))) reason = 'missing'
       else if (row.question) reason = 'answer'
       else if (row.status === 'paused') {
-        if (row.pause_reason === 'verification' && row.review_phase === 'review') reason = 'review_interrupted'
+        if (row.pause_reason === 'verification' && row.review_phase === 'review' && row.needs_decision !== 'evidence') reason = 'review_interrupted'
         else if (row.pause_reason === 'verification' || row.pause_reason === 'file_conflict' || row.pause_reason === 'interrupted') reason = row.pause_reason
       } else if (row.status === 'pending' && row.review_phase && minutes >= 30) reason = row.review_phase
       if (reason) issues.set(row.id, {
         ...identity, ownerId: row.owner_id, ownerName: row.owner_name,
+        ...(row.task_kind !== 'work' && { kind: row.task_kind }),
+        ...(row.needs_decision && { needsDecision: row.needs_decision }),
+        ...(row.decision_for_json && { decisionFor: JSON.parse(row.decision_for_json) }),
         objective: row.objective.split('\n')[0]!, reason, minutes, blocked: 0,
       })
     }
@@ -279,10 +310,15 @@ export class CeteTaskInboxService {
         params.push(filter.beforeResult, filter.conversationId ?? '')
       }
     }
+    if (filter.mode) {
+      clauses.push('mode = ?')
+      params.push(filter.mode)
+    }
     if (filter.taskId) {
       clauses.push('id = ?')
       params.push(filter.taskId)
     }
+    if (filter.publicOnly) clauses.push(PUBLIC_TASK)
     if (filter.reviewsOnly) clauses.push("json_extract(acceptance_json, '$.reviewer.id') IS NOT NULL")
     if (filter.status === 'active') {
       clauses.push(`status IN ('pending', 'running', 'waiting', 'paused')`)
@@ -316,7 +352,7 @@ export class CeteTaskInboxService {
     const priority = filter.status === 'active' ? "CASE WHEN question_json IS NOT NULL THEN 0 WHEN status='running' THEN 1 WHEN status='pending' THEN 2 WHEN status='waiting' THEN 3 ELSE 4 END, " : ''
     const limit = Math.min(Math.max(filter.limit ?? 60, 1), 200)
     const rows = db.prepare(
-      `SELECT ${filter.preview ? TASK_PREVIEW : '*'} FROM collab_tasks ${where} ORDER BY ${filter.results
+      `SELECT ${filter.preview ? taskPreview(PREVIEW, filter.preview === 'model') : '*'} FROM collab_tasks ${where} ORDER BY ${filter.results
         ? 'coalesce(completed_at_ms,updated_at_ms) DESC, id DESC' : priority + 'created_at_ms DESC'} LIMIT ?`,
     ).all(...params, limit) as unknown as TaskRow[]
     return rows.map(rowToTask)
@@ -329,16 +365,63 @@ export class CeteTaskInboxService {
     return Number(row?.cnt ?? 0)
   }
 
-  countChainTasks(conversationId: string, chainId: string): number {
-    const db = this.ensureDb()
-    const row = db.prepare('SELECT COUNT(*) AS cnt FROM collab_tasks WHERE conversation_id = ? AND chain_id = ?').get(conversationId, chainId) as { cnt: number } | undefined
-    return Number(row?.cnt ?? 0)
+  private checkCapacity(input: CreateCollabTaskInput, id: string) {
+    const stages = this.ensureDb().prepare(`
+      SELECT id, owner_id AS ownerId, notify_bot_id AS notifyBotId FROM collab_tasks
+      WHERE conversation_id = ? AND session_id IS ? AND chain_id = ? AND mode = 'async'
+    `).all(input.conversationId, input.sessionId ?? null, input.chainId!) as { id: string; ownerId: string; notifyBotId?: string | null }[]
+    if (stages.some(s => s.id === id)) return
+    if (stages.length >= MAX_TASKS_PER_CHAIN) {
+      throw new CeteError(`当前交付链 ${input.chainId} 已达到累计任务数上限（${MAX_TASKS_PER_CHAIN} 个），已阻止继续自动派发。`, 'CETE_INVALID_ARGS')
+    }
+    if (input.kind === 'decision' && !input.decisionFor) return
+    stages.push({ id, ownerId: input.ownerId, notifyBotId: input.notifyBotId })
+    if (stages.length + summaryRequests(stages).length > MAX_TASKS_PER_CHAIN) {
+      throw new CeteError('已为交付汇总保留剩余任务名额，请先收尾。', 'CETE_INVALID_ARGS')
+    }
   }
 
-  hasDeletedCancellation(conversationId: string, chainId: string): boolean {
-    return !!this.ensureDb().prepare(
-      'SELECT 1 FROM cancelled_task_chains WHERE conversation_id = ? AND chain_id = ?',
-    ).get(conversationId, chainId)
+  hasPublicTasks(conversationId: string, sessionId?: string) {
+    return !!this.ensureDb().prepare(`
+      SELECT 1 FROM collab_tasks WHERE conversation_id=? AND session_id IS ?
+        AND ${PUBLIC_TASK} LIMIT 1
+    `).get(conversationId, sessionId ?? null)
+  }
+
+  activeLead(conversationId: string, sessionId: string | undefined, requestMessageId: string) {
+    const leads = this.ensureDb().prepare(`
+      SELECT DISTINCT r.lead_id FROM collab_runs r JOIN collab_tasks t
+        ON t.chain_id=r.chain_id AND t.conversation_id=r.conversation_id AND coalesce(t.session_id,'')=r.session_id
+      WHERE r.conversation_id=? AND r.session_id=? AND r.request_message_id=? AND r.lead_id IS NOT NULL
+        AND t.mode='async' AND t.status IN ('pending','running','waiting','paused') LIMIT 2
+    `).all(conversationId, sessionId ?? '', requestMessageId)
+    return leads.length === 1 ? String(leads[0]!.lead_id) : undefined
+  }
+
+  cancelledRun(task: CollabTaskRecord): boolean {
+    return !!task.chainId && !!this.ensureDb().prepare(
+      'SELECT 1 FROM collab_runs WHERE conversation_id=? AND session_id=? AND chain_id=? AND cancelled',
+    ).get(task.conversationId, task.sessionId ?? '', task.chainId)
+  }
+
+  pendingSummaries(): CollabTaskRecord[] {
+    const rows = this.ensureDb().prepare('SELECT pending_task_id AS task_id FROM collab_runs WHERE pending_task_id IS NOT NULL').all()
+    return rows.flatMap(row => this.getTask(String(row.task_id), true) ?? [])
+  }
+
+  // Commit the summary task and removal of its wake-up together. The caller
+  // starts the model only after commit, under the normal task lease.
+  consumeSummary(task: CollabTaskRecord, enqueue: () => CollabTaskRecord | undefined) {
+    if (!task.chainId) return enqueue()
+    const db = this.ensureDb()
+    const scope = [task.conversationId, task.sessionId ?? '', task.chainId]
+    const where = 'WHERE conversation_id=? AND session_id=? AND chain_id=? AND pending_task_id IS NOT NULL'
+    if (!db.prepare('SELECT 1 FROM collab_runs ' + where).get(...scope)) return
+    let result: CollabTaskRecord | undefined
+    this.transaction(() => {
+      if (db.prepare('UPDATE collab_runs SET pending_task_id=NULL ' + where).run(...scope).changes) result = enqueue()
+    })
+    return result
   }
 
   markRunning(id: string): CollabTaskRecord | undefined {
@@ -403,7 +486,7 @@ export class CeteTaskInboxService {
     const clipped = error ? String(error).trim().slice(0, 2000) : null
     const row = db.prepare(`
         UPDATE collab_tasks
-        SET status = 'cancelled', termination_reason = 'user_cancelled', checkpoint = NULL, error = COALESCE(?, error), completed_at_ms = ?, updated_at_ms = ?,
+        SET status = 'cancelled', needs_decision=NULL, termination_reason = 'user_cancelled', checkpoint = NULL, error = COALESCE(?, error), completed_at_ms = ?, updated_at_ms = ?,
           submission_json=NULL, review_phase=NULL, review_at_ms=NULL, question_json=NULL
         WHERE id = ? AND status IN ('pending', 'running', 'waiting', 'paused')
         RETURNING *
@@ -447,13 +530,14 @@ export class CeteTaskInboxService {
       }
       // Legacy runs without checkpoint support retain the original failure semantics.
       if (row.checkpoint !== null) {
+        const askRequester = row.inspect_only && canRequestDecision(rowToTask(row))
         const recovered = db.prepare(`
           UPDATE collab_tasks SET status = 'paused', runner_id = NULL, lease_expires_at_ms = NULL,
-            pause_reason = 'interrupted', checkpoint = COALESCE(NULLIF(checkpoint, ''), '中断前尚无进度记录。'), updated_at_ms = ?
+            needs_decision = ?, pause_reason = 'interrupted', checkpoint = COALESCE(NULLIF(checkpoint, ''), '中断前尚无进度记录。'), updated_at_ms = ?
           WHERE id = ? AND status = 'running' AND runner_id IS ?
             AND (lease_expires_at_ms IS NULL OR lease_expires_at_ms <= ?)
           RETURNING *
-        `).get(nowMs, row.id, row.runner_id, nowMs) as unknown as TaskRow | undefined
+        `).get(askRequester ? 'retry' : null, nowMs, row.id, row.runner_id, nowMs) as unknown as TaskRow | undefined
         if (recovered) paused.push(rowToTask(recovered))
         continue
       }
@@ -489,11 +573,12 @@ export class CeteTaskInboxService {
   listDependentTasks(upstream: CollabTaskRecord): CollabTaskRecord[] {
     const db = this.ensureDb()
     const rows = db.prepare(
-      `SELECT * FROM collab_tasks WHERE conversation_id = ? AND status = 'waiting' AND depends_on_json IS NOT NULL ORDER BY created_at_ms ASC`,
-    ).all(upstream.conversationId) as unknown as TaskRow[]
-    return rows
-      .map(rowToTask)
-      .filter(t => t.dependsOnTaskIds?.includes(upstream.id))
+      `SELECT * FROM collab_tasks
+       WHERE conversation_id = ? AND COALESCE(session_id, '') = ? AND status = 'waiting'
+         AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(depends_on_json) THEN depends_on_json END) WHERE value = ?)
+       ORDER BY created_at_ms ASC`,
+    ).all(upstream.conversationId, upstream.sessionId ?? '', upstream.id) as unknown as TaskRow[]
+    return rows.map(rowToTask)
   }
 
   evaluateDependencies({ conversationId, sessionId, dependsOnTaskIds: ids }: Pick<CollabTaskRecord, 'conversationId' | 'sessionId' | 'dependsOnTaskIds'>) {
@@ -504,10 +589,10 @@ export class CeteTaskInboxService {
     // One snapshot in caller order. Only failed tasks need a full record for diagnostics.
     if (ids?.length) {
       this.dependencyQuery ??= this.ensureDb().prepare(`
-        SELECT dep.value AS requested, t.status AS state, t.chain_id AS parent_chain, failure.*
+        SELECT dep.value AS requested, upstream.status AS state, upstream.chain_id AS parent_chain, failure.*
         FROM json_each(?) dep
-        LEFT JOIN collab_tasks t ON t.id = dep.value AND t.conversation_id = ? AND t.session_id IS ?
-        LEFT JOIN collab_tasks failure ON failure.id = t.id AND t.status IN ('failed','cancelled')
+        ${DEPENDENCY_JOIN}
+        LEFT JOIN collab_tasks failure ON failure.id = upstream.id AND upstream.status IN ('failed','cancelled')
         ORDER BY dep.key
       `)
       const rows = this.dependencyQuery.all(JSON.stringify(ids), conversationId, sessionId ?? null) as unknown as Array<

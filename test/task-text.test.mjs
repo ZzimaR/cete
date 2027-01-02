@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { CeteRuntime, CeteStore, createCeteFetchRoutes } from '../packages/core/src/host.ts'
+import { upstreamContext } from '../packages/core/src/tasks/acceptance.ts'
+import { formatNotice } from '../packages/contracts/src/notice.ts'
+import { parseTaskCommand, taskCommandReply } from '../packages/core/src/tasks/commands.ts'
 import { deliveryHost } from './fixtures/delivery-host.mjs'
 import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 
@@ -211,6 +214,87 @@ test('Task search preserves Unicode offsets, treats punctuation literally and re
     )
     assert.match(runtime.collaboration.queryTaskStatusSummary(task.id, { ...ctx, taskReadIds: [] }, field, 0, query), /can be read/)
   }
+})
+
+test('Room commands only show and control tasks visible in the conversation', t => {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-room-commands-'), async () => 'unused')
+  trackDisposable(t, runtime)
+  const member = store.saveBot({ name: 'Writer', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({ name: 'Desk', kind: 'room', memberIds: [member.id] })
+  const create = fields => runtime.tasks.createTask({
+    conversationId: room.id, ownerId: member.id, ownerName: member.name, requesterId: room.id,
+    requesterName: room.name, mode: 'async', objective: 'private draft', ...fields,
+  }).id
+  const command = text => formatNotice(taskCommandReply(runtime, room.id, parseTaskCommand('@Writer ' + text, [member])))
+  const stage = create({ kind: 'studio', studioPhase: 'work', inspectOnly: true, postResultToConversation: false })
+  const silent = create({ postResultToConversation: false })
+  assert.match(command('/status'), /No matching/)
+  for (const id of [stage, silent]) {
+    assert.match(command('/status ' + id), /No matching/)
+    assert.match(command('/cancel ' + id), /No matching/)
+    assert.equal(runtime.tasks.getTask(id).status, 'pending')
+  }
+  // Hidden pending work must not push a visible waiting task past the query limit.
+  const visible = create({ objective: 'public work', initialStatus: 'waiting' })
+  runtime.tasks.transaction(() => {
+    for (let i = 0; i < 200; i++) create({ postResultToConversation: false })
+  })
+  assert.ok(command('/status').includes(visible))
+  create({ objective: 'second public task' })
+  assert.match(command('/status'), /public work/)
+  assert.doesNotMatch(command('/status'), /private draft/)
+})
+
+test('Task tools cannot disclose studio sources, consultations or unrelated private deliveries', t => {
+  const { runtime, store } = deliveryHost(testTempDir(t, 'cete-private-task-'), async () => 'unused')
+  trackDisposable(t, runtime)
+  const lead = store.saveBot({ name: 'Lead', kind: 'bot', mode: 'chat' })
+  const worker = store.saveBot({ name: 'Worker', kind: 'bot', mode: 'chat' })
+  const room = store.saveBot({ name: 'Research', kind: 'room', memberIds: [lead.id, worker.id] })
+  const base = {
+    conversationId: room.id, requesterId: lead.id, requesterName: lead.name, ownerId: worker.id, ownerName: worker.name,
+    mode: 'async', objective: 'private material', chainId: 'same-chain',
+  }
+  const { tasks, collaboration } = runtime
+  const create = fields => {
+    const { id } = tasks.createTask({ ...base, ...fields })
+    tasks.markCompleted(id, fields.objective ? 'public report' : 'private answer')
+    return id
+  }
+  const publicId = create({ objective: 'public request' })
+  const studio = create({ kind: 'studio', studioPhase: 'work', inspectOnly: true, postResultToConversation: false })
+  const dm = create({ mode: 'sync', parentTaskId: publicId })
+  const silent = create({ postResultToConversation: false })
+  const ctx = { conversationId: room.id, room, peers: [worker], parentTaskId: publicId, taskReadIds: [studio, dm, silent] }
+  const read = (id, scope = ctx, ...args) => collaboration.queryTaskStatusSummary(id, scope, ...args)
+  assert.match(read(''), /public report/)
+  assert.doesNotMatch(read(''), /private/)
+  for (const id of [studio, dm, silent]) {
+    assert.match(read(id), /not found/)
+    for (const field of ['objective', 'result']) {
+      for (const query of [undefined, 'private']) {
+        assert.throws(() => read(id, ctx, field, 0, query), { code: 'CETE_NOT_FOUND' })
+      }
+    }
+    assert.throws(() => collaboration.executeDelegateAsync(lead, worker.name, 'relay', ctx, { dependsOnTaskIds: [id] }),
+      { code: 'CETE_NOT_FOUND' })
+  }
+  const assignment = { ...ctx, reviewOnly: true, parentTaskId: studio, taskReadIds: [studio] }
+  assert.equal(JSON.parse(read(studio, assignment, 'objective', 0)).text, 'private material')
+  assert.equal(JSON.parse(read(studio, assignment, 'objective', 0, 'material')).matchOffset, 8)
+  assert.match(read(studio, { ...assignment, taskReadIds: [] }, 'objective'), /can be read/)
+  assert.throws(() => read(studio, assignment, 'result'), { code: 'CETE_NOT_FOUND' })
+  for (const id of [studio, dm]) {
+    const downstream = { ...base, dependsOnTaskIds: [id] }
+    assert.deepEqual(tasks.evaluateDependencies(downstream).missingDepIds, [id])
+    assert.throws(() => tasks.createTask(downstream), { code: 'CETE_INVALID_ARGS' })
+    // A dependency saved by an earlier host cannot bypass the delivery boundary.
+    assert.equal(upstreamContext({ ...tasks.getTask(publicId), dependsOnTaskIds: [id] }, key => tasks.getTask(key)), '')
+  }
+  const linked = tasks.createTask({ ...base, dependsOnTaskIds: [silent] })
+  assert.match(upstreamContext(linked, key => tasks.getTask(key)), /private answer/)
+  assert.match(read(silent, { ...ctx, parentTaskId: linked.id }), /private answer/)
+  assert.doesNotMatch(read(silent, { ...ctx, parentTaskId: dm }), /private answer/)
 })
 
 test('A Chat worker cannot publish an intermediate message when the last tool call is unresolved', async t => {

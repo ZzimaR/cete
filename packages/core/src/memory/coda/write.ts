@@ -3,7 +3,7 @@ import { quotesOf } from '@cete/contracts/quote.ts'
 import { containsSecretPattern } from '@cete/contracts/secret-patterns.ts'
 import { localConsent, statementView } from './source.ts'
 import type { MessageRecord } from '@cete/contracts/types.ts'
-import { confidential, forget, projectField, restrictHistory } from './decision.ts'
+import { confidential, forget, projectField, restrictHistory, roomForget } from './decision.ts'
 import { isOneOff } from '../learning/extraction.ts'
 import { codaEnabled } from './request.ts'
 import { correctedQuotes } from './reader.ts'
@@ -15,7 +15,6 @@ import type { CeteMemoryService } from '../service.ts'
 const command = /^(?:请)?(?:记住|记一下|(?:明天|后天|今天)?提醒我|更正[：:，, ]|纠正[：:，, ]|(?:please )?(?:remember|remind me|correction(?=:))\b)/iu
 const tentativeCommand = /如果|假如|举例|转述|也许|可能|\b(?:said|maybe|if|unless|might|imagine|suppose)\b/iu
 const roomRemember = /^(?:@\S+\s+)*(?:请)?(?:记住|记一下|(?:please )?remember\b)[：:，,\s]+(.+)$/iu
-const roomForget = /^(?:@\S+\s+)*(?:请)?(?:忘记|忘掉|撤回|别再记住|删除记忆|(?:please )?(?:forget|withdraw)\b)[：:,， ]*(.+?)[。.!！]*$/iu
 
 export function writeLocal(db: CeteMemoryService, bot: string, session: string | undefined,
   message: MessageRecord, projectId: string | undefined, history: () => MessageRecord[], local: boolean) {
@@ -111,7 +110,7 @@ export function writeLocalRoom(
     .replace(/[。.!！；;]+$/u, '')
     .toLowerCase()
 
-  const forgetTarget = roomForget.exec(text)?.[1]?.trim()
+  const forgetTarget = roomForget(text)
   if (forgetTarget) {
     const needle = normalize(forgetTarget)
     if (needle.length < 2) return 0

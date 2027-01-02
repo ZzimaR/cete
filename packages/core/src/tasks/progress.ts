@@ -1,3 +1,5 @@
+import { TODO_TOOL } from '@cete/contracts/plan.ts'
+import { inspectTools } from '../turns/plan.ts'
 import type { ActivityStep, CollabTaskLiveProgress, ToolStep } from '@cete/contracts/types.ts'
 import { activityFile } from '@cete/contracts/workspacePreview.ts'
 import type { TurnStreamCallbacks } from '../turns/types.ts'
@@ -6,6 +8,7 @@ export interface TaskProgress {
   startedAtMs: number
   lastActivityAtMs: number
   stepCount: number
+  mayHaveEffects?: boolean
   recentSteps: (ActivityStep & { callId: string })[]
   previewText: string
   /** Protocol fields belong to the private turn until the complete record is validated. */
@@ -88,7 +91,12 @@ export function taskActivity(
       }
     },
     onToolCall(call) {
-      if (live) live.stepCount++
+      if (live) {
+        live.stepCount++
+        // Unknown tools may mutate state. Do not infer replay safety from command text or tool output.
+        if (!inspectTools.has(call.name) && call.name !== TODO_TOOL &&
+            !['git_diff', 'web_search', 'web_fetch'].includes(call.name)) live.mayHaveEffects = true
+      }
       step(call)
     },
     onToolResult(result) {

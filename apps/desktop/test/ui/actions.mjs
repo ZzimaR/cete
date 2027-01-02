@@ -100,9 +100,16 @@ try {
   await shell.getByRole('menuitem', { name: '编辑', exact: true }).click()
   await shell.getByRole('tab', { name: '文件与权限' }).click()
   const restrictions = [/\(bash\)/, /\(write\)/].map(name => shell.getByRole('button', { name }))
+  // The first change can finish saving before the second click.
+  const restrictionsSaved = page.waitForResponse(response => {
+    if (!response.url().endsWith('/api/cete/bots-save')) return false
+    const body = response.request().postDataJSON()
+    return body.id === orca.id && ['bash', 'write'].every(id => body.deniedTools?.includes(id))
+  })
   for (const chip of restrictions) {
     if (await chip.getAttribute('aria-pressed') !== 'true') await chip.click()
   }
+  assert.ok((await restrictionsSaved).ok())
   await shell.locator('.cete_agent_page').getByText('已保存').waitFor()
   await shell.getByRole('button', { name: '返回', exact: true }).click()
   // Re-open the page and verify the saved tool restrictions.
@@ -200,16 +207,20 @@ try {
   await composer.fill('/深度')
   await shell.getByRole('listbox', { name: '快捷技能' }).getByText('/深度调研', { exact: true }).waitFor()
   await composer.press('Enter')
+  const followUp = '@Moby Second queued message'
+  await composer.fill(followUp)
   await shell.getByRole('button', { name: '消息工具' }).click()
-  await shell.getByRole('menuitemradio', { name: /并行协作/ }).click()
-  await composer.fill('Second queued message')
+  await shell.getByText('指定成员', { exact: true }).click()
+  const crew = page.locator('.cete_crew_launch')
+  await crew.getByRole('checkbox', { name: 'Moby', checked: true }).waitFor()
+  await crew.getByRole('button', { name: '放入草稿' }).click()
   await composer.press('Enter')
-  await shell.locator('.cete_queue_bar').getByText('Second queued message', { exact: true }).waitFor()
+  await shell.locator('.cete_queue_bar').getByText(followUp, { exact: true }).waitFor()
   await page.unroute('**/api/cete/outbox?*')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   assert.equal(queuedSends[1].dispatchMode, 'parallel')
   assert.equal(queuedSends[1].explicitSkillIds.length, 1)
-  assert.deepEqual(queuedSends.map(body => body.text), ['First inflight message', 'Second queued message'])
+  assert.deepEqual(queuedSends.map(body => body.text), ['First inflight message', followUp])
 
   // 8. Delete dialog inside BotEditorModal: never offers a workspace deletion checkbox
   await shell.locator('.cete_item').filter({ has: page.getByText(room.name, { exact: true }) }).click()

@@ -40,6 +40,7 @@ import type { CeteMemoryService } from '../memory/service.ts'
 import { resolveModelRoute } from '../model-routing.ts'
 import { buildSkillDraftPrompt, parseSkillDraft, SKILL_DRAFT_SYSTEM_PROMPT, type SkillDraft } from '../skills/generator.ts'
 import type { CeteStore } from '../store.ts'
+import type { CeteTaskInboxService } from '../tasks/service.ts'
 import { defaultProject } from '@cete/contracts/projects.ts'
 import { checkpointTranscript, withoutSharedResult } from './history.ts'
 import { estimateTokens, textBudget } from './budget.ts'
@@ -95,6 +96,7 @@ export class ConversationMaintenance {
     usage: import('../usage.ts').UsageLedger,
     getConfig: () => ResolvedCeteConfig,
     isDisposed: () => boolean,
+    tasks: Pick<CeteTaskInboxService, 'getTask' | 'canReuseResult'>,
   ) {
     this.ctx = ctx
     this.store = store
@@ -103,6 +105,13 @@ export class ConversationMaintenance {
     this.usage = usage
     this.getConfig = getConfig
     this.isDisposed = isDisposed
+    memory.projects.connect({ store, tasks, getConfig })
+  }
+
+  reviseProjectEvidence(target: BotRecord, sessionId: string | undefined, message: MessageRecord) {
+    if (target.kind !== 'room' || this.isDisposed()) return
+    try { this.memory.projects.revise(target.id, sessionId, message) }
+    catch { /* An unavailable memory store cannot block a room turn. */ }
   }
 
   async buildContext(input: BuildTurnContextInput, signal: AbortSignal) {
@@ -694,14 +703,22 @@ export class ConversationMaintenance {
     return rawText
   }
 
-  /** Use committed review feedback, never a reviewer's private context or the submission. */
+  /** Public deliveries can be cited locally. Model learning uses only committed review feedback. */
   async learnFromTask(task: CollabTaskRecord, guidance: string, current: () => boolean, refs?: RecallEvidence): Promise<void> {
     const id = task.conversationId
     if (task.sessionId) {
-      try { if (this.store.getSession(id, task.sessionId).contextMode === 'clean') return } catch { return }
+      try {
+        const session = this.store.getSession(id, task.sessionId)
+        if (session.contextMode === 'clean' || session.archivedAtMs !== undefined) return
+      } catch { return }
     }
     const cfg = this.getConfig()
-    if (this.isDisposed() || cfg.backgroundModelMode === 'off' || cfg.memoryWritePolicy === 'manual') return
+    if (this.isDisposed() || cfg.memoryWritePolicy === 'manual') return
+    if (task.status === 'completed' && task.acceptance?.reviewer) {
+      try { if (current()) this.memory.projects.remember(task, guidance) }
+      catch { /* An unavailable source cannot change a committed delivery. */ }
+    }
+    if (cfg.backgroundModelMode === 'off') return
     this.extractingCounts.set(id, (this.extractingCounts.get(id) ?? 0) + 1)
     try {
       if (refs && current()) {

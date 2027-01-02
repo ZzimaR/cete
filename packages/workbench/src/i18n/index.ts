@@ -1,9 +1,11 @@
 import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { languageOf, type Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
+import type { CollabTaskRecord, TaskDecision } from '@cete/contracts/types.ts'
 import { useSyncExternalStore } from 'react'
 import { zh } from './zh-strings.ts'
 import { enContracts } from './en-contracts.ts'
+import { formatNotice, type Notice } from '@cete/contracts/notice.ts'
 import { enHost } from './en-host.ts'
 
 /** A chosen language, or `system` to follow the computer. */
@@ -59,74 +61,31 @@ export function displayBotName(id: string | undefined, name: string, profile?: {
   return key === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 
-export function displayTaskMessage(text: string): string {
-  if (text === '⚠ 历史记录暂时无法读取') return t(text)
-  const dispatch = /^\*\*\[已后台派发 · (按点名顺序执行|并行执行)\]\*\*/.exec(text)
-  if (dispatch) return '**' + (dispatch[1] === '并行执行' ? t("Parallel") : t("Sequence")) + '**' + text.slice(dispatch[0].length)
-  if (locale !== 'en') return text
-  const exact = hostMessage(text)
-  if (exact) return exact
-  return text
-    .replace(/^\*\*\[等待用户答复 · (task-[\w-]+)\]\*\* ([\s\S]+)\n请在后台任务或收件箱中回答，答复后自动继续。\s*$/, (_, id, question) =>
-      '**[' + t("Needs your reply") + ' · ' + id + ']** ' + question + '\n' + t("Answer in Tasks or Inbox. The task continues once you reply."))
-    .replace(/^(\*\*)?\[(后台任务已完成|后台任务超时终止|后台任务执行失败) · task-/, (_, bold, status) =>
-      `${bold ?? ''}[${t(status)} · task-`)
-    .replace(/^\*\*\[交付验收\]\*\* (@.+?) 执行，(@.+?) 只读验收，最多返工 (\d+) 次。任务 /, (_, worker, reviewer, count) =>
-      '**[' + t("Review delivery") + ']** ' + worker + ' ' + (count === '1'
-        ? t("does the work. {reviewer} reviews in read-only mode. Up to 1 revision. Task", { reviewer })
-        : t("does the work. {reviewer} reviews in read-only mode. Up to {count} revisions. Task", { reviewer, count })) + ' ')
-    .replace(/(@[^\r\n]+?) 已只读验收 · (\d+) 次返工/g, (_, reviewer, count) =>
-      reviewer + ' ' + t("completed a read-only review · Revisions: {count}", { count }))
-    .replace(/^\*\*\[(已暂停|已恢复|已停止后台任务) · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, status, id, body: string) => {
-      const translated = body.replace(
-        /下游继续等待。发送 (`@.+?`) 可从现有工作区继续。/,
-        (__, command: string) => t("Downstream tasks keep waiting. Send {command} to continue from the current workspace.", { command }),
-      )
-      return '**[' + t(status) + ' · ' + id + ']** ' + (translated === body ? t(body) : translated)
-    })
-    .replace(/^\*\*\[实时进度 · (task-[\w-]+)\]\*\* ([\s\S]+)$/, (_, id, info: string) => {
-      const translated = info
-        .replace(/已耗时 (\d+) 秒，工具调用 (\d+) 次。/, 'Elapsed $1s, $2 tool calls. ')
-        .replace(/^正在后台执行$/, 'Running in the background')
-      return `**[Live progress · ${id}]** ${translated === info ? t(info) : translated.trimEnd()}`
-    })
-    .replace(/^\*\*\[已收到中途补充指令 · (task-[\w-]+)\]\*\* 已实时注入当前执行会话，将在下一步前按新要求调整推进。$/,
-      '**[Guidance received · $1]** Injected into the active run and will apply before the next step.')
-    .replace(/^\*\*\[已收到补充指令 · (task-[\w-]+)\]\*\* 已加入补充队列，将在任务执行或恢复时处理。$/,
-      '**[Guidance queued · $1]** Queued and will be applied when the task runs or resumes.')
-    .replace(/^\*\*\[自动接力已暂停\]\*\* 已达到最大自动接力上限（(\d+) 棒），请确认当前进展并决定是否继续推进。$/,
-      '**[Auto-handoff paused]** Reached the maximum auto-handoff limit ($1 hops). Review current progress and decide whether to continue.')
-    .replace(/^没有匹配的进行中任务，请在任务面板核对状态。$/,
-      'No matching active task found. Check status in the Tasks panel.')
-    .replace(/^请指定任务后再操作，例如 (`@[^`]+`)。本次未更改任何任务。$/,
-      'Specify a task first, for example $1. No tasks were changed.')
-    .replace(/^该任务已暂停。$/, 'That task is already paused.')
-    .replace(/^任务尚未开始，可在任务面板取消。$/, 'The task has not started yet. You can cancel it in the Tasks panel.')
-    .replace(/后台任务无进展超时（连续 (\d+) 秒无新进展）。如有临时启动的测试服务，请检查并确认已退出。/g,
-      'Background task timed out after $1s without progress. If a temporary test server was started, check that it has stopped.')
-    .replace(/\n\n完整结果可在任务中心或收件箱查看。\s*$/, '\n\n' + t("Full result available in Tasks or Inbox."))
-    .replace(/\[代码\]/g, '[Code]')
+/** Only host-authored notices are translated. Conversation text is opaque. */
+export function displayTaskMessage(text: string, message?: Notice): string {
+  return message ? formatNotice(message, t) : text
 }
 
-export function displayTaskObjective(text: string): string {
-  if (text.startsWith('[自动唤醒 · 后台任务阶段已收口]')) return t("Review the team's results and summarize the delivery")
-  if (locale !== 'en') return text
-  return text
-    .replace(/已完成后台任务 (task-[\w-]+)。?/g, 'completed background task $1.')
-    .replace(/(@[^\s]+) 的后台任务 (task-[\w-]+) 未成功（状态：([^）]+)）：([^\n]*)/g, (_, who, id, status, err: string) =>
-      `${who}'s background task ${id} did not succeed (status: ${status}): ${err === '未知原因' ? 'Unknown reason' : t(err)}`)
-    .replace(/\[本次交付链完整阶段状态(?: · (run-[\w-]+))?\]/g, (_, chain) =>
-      chain ? `[Delivery chain status · ${chain}]` : '[Delivery chain status]')
-    .replace(/运行中 (\d+)s/g, 'running $1s')
-    .replace(/错误: /g, 'Error: ')
-    .replace(/^\[来自 (@[^\]]+?) 的自动交接（前置任务 (task-[\w-]+) 已完成）\]/, '[Auto-handoff from $1 (prerequisite $2 completed)]')
-    .replace(/交接说明：/g, 'Handoff notes: ')
-    .replace(/请接手继续推进/g, 'Please take over and continue.')
-    .replace(/请接手继续回复/g, 'Please take over and reply.')
-    .replace(/用户已取消部分工作。仅汇总已完成的成果和取消造成的缺口，不要重新派发或接力。/g,
-      'The user canceled part of the work. Summarize only completed outputs and remaining gaps without re-dispatching or handing off.')
-    .replace(/按原需求和已有证据判断。仅在缺少必需检查或确需返工时用 cete_delegate_async 派发。复核只报告问题，不改文件，修复交回原作者。证据齐备时按用户要求交付。/g,
-      'Evaluate against the original request and available evidence. Use cete_delegate_async only if a required check is missing or rework is needed. Review reports issues without editing files; return fixes to the author. Deliver once evidence is complete.')
+export function decisionStatus(reason: TaskDecision['reason']) {
+  switch (reason) {
+    case 'retry': return t("Waiting for a retry decision")
+    case 'evidence': return t("More evidence needed")
+    case 'revision': return t("Awaiting approval for another revision")
+    case 'choice': return t("Awaiting a decision")
+  }
+}
+
+export function displayTaskObjective(task: string | Pick<CollabTaskRecord, 'objective' | 'kind' | 'decisionFor'>): string {
+  if (typeof task !== 'string' && task.kind === 'decision') {
+    switch (task.decisionFor?.reason) {
+      case 'retry': return t("Decide whether to retry")
+      case 'evidence': return t("Request more evidence")
+      case 'revision': return t("Decide on another revision")
+      case 'choice': return t("Open question")
+      default: return t("Final summary")
+    }
+  }
+  return typeof task === 'string' ? task : task.objective
 }
 
 export function displayQuotePreview(text: string): string {

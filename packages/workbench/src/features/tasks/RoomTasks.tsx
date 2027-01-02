@@ -8,13 +8,14 @@ import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { checkingRunner, resumeLabel, reviewSummary, stepSummary, taskGroup, taskStatus, TaskTimeline } from './TaskProgress.tsx'
 import { TaskText } from './TaskText.tsx'
 import { TaskQuestion } from './TaskQuestion.tsx'
+import { supportsTaskControls } from './taskFlow.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 
 const groups = ['attention', 'active', 'ended'] as const
 type Group = typeof groups[number]
 
 function phase(task: CollabTaskRecord) {
-  if (checkingRunner(task) || task.question || task.reviewPhase) return taskStatus(task)
+  if (checkingRunner(task) || task.question || task.reviewPhase || task.needsDecision) return taskStatus(task)
   if (task.status === 'paused') return t("Paused")
   if (task.status === 'running') {
     if (task.liveProgress?.planning) return t("Planning checks")
@@ -72,7 +73,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
       <div className="cete_room_list">
         {!rows.length && <span className="cete_hint">{t("No tasks here yet")}</span>}
         {rows.map(task => {
-          const obj = displayTaskObjective(task.objective)
+          const obj = displayTaskObjective(task)
           return <div className="cete_room_row" key={task.id}>
           <button type="button" className="cete_room_subject" aria-label={obj} title={obj} aria-expanded={open === task.id}
             onClick={() => { setFilter(current); setOpen(open === task.id ? undefined : task.id) }}>
@@ -86,7 +87,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
           {(task.status !== 'waiting' || open === task.id) && <CheckSummary task={task} expanded={open === task.id} />}
           {open !== task.id && !task.acceptance?.checks?.files.length && task.status === 'running' && task.liveProgress && !task.liveProgress.reviewing &&
             <div className="cete_hint">{stepSummary(task)}</div>}
-          {open !== task.id && task.status === 'paused' && task.pauseReason && task.pauseReason !== 'verification' &&
+          {open !== task.id && task.status === 'paused' && !task.needsDecision && task.pauseReason && task.pauseReason !== 'verification' &&
             <div className="cete_hint">{taskStatus(task)}</div>}
           {(open !== task.id || !task.acceptance?.reviews?.length) && task.status === 'paused' && task.pauseReason === 'verification' &&
             <div className="cete_hint"><MentionText text={reviewSummary(task.acceptance?.reviews?.at(-1)?.reason ?? '') || t("Check the verification feedback in Inbox and fix the issues before resuming.")} /></div>}
@@ -103,7 +104,7 @@ export function RoomTasks({ id, state, room = true, initialTask }: { room?: bool
             </details>}
             <TaskTimeline task={task} tasks={linked} />
           </>}
-          {!task.question && (task.status === 'paused' || (open === task.id && (task.status === 'running' || task.reviewPhase))) &&
+          {supportsTaskControls(task) && !task.question && (task.status === 'paused' || (open === task.id && (task.status === 'running' || task.reviewPhase))) &&
             <button type="button" className="cete_btn cete_btn_sm" disabled={state.pending.has(task.id)} onClick={async () => {
               setError('')
               try {

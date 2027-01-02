@@ -41,9 +41,9 @@ export async function runStudy({ request, watch, usage }, folder) {
     const objective = research
       ? 'Cete 需要回答跨论文的技术问题。有了标称 128K 以上的窗口，能否取消分段检索，把所有文献直接塞进提示词？向产品和评测工程师写中文决策简报。用原文与表格复算，解释证据缺口、异质性及反例，设计一项公平、可执行、带决策标准的本地对照实验。仅用选页，不假定测过当前模型。中间稿简洁，最终稿约 1000 字。'
       : '复核 RULER 数据表中 4K 到 128K 的表现变化，报告样本量、中位数、均值、两端极值及相应模型，指出是否存在例外或选择偏差。中文简报，500 字以内。'
-    const { goal } = await request('studios', { action: 'start', template, objective, table,
+    const { run } = await request('studios', { action: 'start', template, objective, table,
       sources: research ? sources : undefined, maxTurns: research ? 21 : 13 })
-    const done = await watch(template, goal)
+    const done = await watch(template, run)
     await usage()
     if (done.status !== 'completed') {
       console.log('Stopped:', done.pauseReason, done.detail, done.attempts.at(-1))

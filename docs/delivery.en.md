@@ -6,11 +6,35 @@ One member does the work and another checks it. New to this? Follow the [steps i
 
 [Review delivery](#review-delivery) · [Questions](#answer-a-background-task) · [Checklist](#review-checklist) · [Tracking](#track-a-delivery) · [Paused reviews](#when-a-review-pauses) · [Check plans](#plan-checks-for-a-project) · [Queueing](#queueing-and-parallel-work)
 
+## Give the room a project
+
+Choose the project folder. Include a lead with access to Cete delegation tools, a developer with write access and a reviewer who can read the files. For online research, choose an Agent with search tools. You can set each member’s model and reasoning effort in the room.
+
+Send “Research and improve this algorithm. Compare it with the original on the same held-out data. Make a beginner-friendly page and tell me how to open it.” To choose the lead, start with “@Lead please delegate …”. An assignment addressed to one Agent normally stays with that Agent.
+
+The lead can run independent work in parallel and make later tasks wait for earlier results. It can also assign a read-only reviewer and allow 0–3 automatic revisions depending on difficulty. The default is one. Open **Side panel → Overview → Room tasks** to see actual assignments, evidence and blockers. The model decides whether to delegate. Command approvals still follow your permissions. If a specific reviewer or a fixed revision limit is required, use **Review delivery** below before sending.
+
+The lead can collect different views while unrelated work continues. When an assignment raises an early decision, the lead can return before the whole team finishes. Reserve independent acceptance checks for steps that need a formal gate.
+
+- A demonstrated defect can go back to the author for revision. When only evidence is missing, the lead can assign a separate check and have the reviewer assess the same draft with the new evidence. A changed file version requires confirmation.
+- When the lead chose the review and left the revision limit unspecified, it can change the reviewer or request another revision after the default allowance, up to three revisions overall. Your explicit review conditions and limits stay in force.
+- A retry keeps the task ID, dependencies and recorded feedback. Cete checks unfinished deliveries when reopened. If the effect of an operation is uncertain, inspect the workspace before repeating it.
+
+One member usually answers a simple question directly. When the method is uncertain or a wrong assumption could undermine the project, the lead can ask a specialist for a proposal and a different member to challenge it. Making implementation depend on that review keeps work on hold during revisions until the proposal passes. To request this explicitly, add “Have another member review the plan and wait for approval before implementing.” For a group discussion without file changes, ask for a proposal only in the message. Session plan mode disables background delegation.
+
+Each chain allows up to 24 background tasks, including reports to the members who assigned work. At the handoff depth limit, the lead can only report results and gaps. When a reviewer returns a long proposal, the author can refer to a redacted excerpt during revision or after a manual resume. Dependent tasks receive only the accepted version.
+
+Recovery decisions apply only to the specific attempt that raised them. Cete does not automatically replay a command check during recovery.
+
+**Before stepping away**, keep Cete running and check for pending command approvals. Reviewers can only inspect evidence. If an independent first run matters, assign a tester with the necessary tools to run the experiment on the frozen build, then have a reviewer check the results. Keep the author on development data and reserve the unseen test set for the tester. If you use an external experiment tool, have it save its inputs, results and SHA-256 hashes of tested files in a reference folder the team can only read. The reviewer can compare those records with the submitted files. Review may pause if only the author's account is available.
+
+When the room has requested a final report and Cete exits between task completion and scheduling the report, reopening Cete can resume scheduling without rerunning finished tasks. Before publishing, Cete compares declared, independently reviewed files with the approved versions. A mismatch pauses the report. Check the latest files and request another review. Files outside that list and the quality of the result still need your attention.
+
 ## Review delivery
 
 Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to restore an unedited draft. After approval, click a filename for a read-only preview of UTF-8 text up to 256 KiB or PNG, JPEG, GIF and WebP images up to 4 MiB. Only files matching the reviewed fingerprint are shown. Suspected credentials are masked. Press Esc to close.
 
-For independent review, choose **This message → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the agents above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
+For independent review, choose **+ Message tools → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the agents above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
 
 - Both members share one background task. The reviewer cannot run commands, write files or delegate. Choose an Agent with read access to check workspace files. Chat and custom models can only check the supplied content. Reviews and revisions use additional model calls.
 - The room receives the approved result. Open **Inbox → Tasks → View result** for submission previews, feedback, evidence and the approved text download. The archive excludes workspace files. Model judgments can be wrong. The worker runs the tests and the reviewer checks the evidence read-only.
@@ -23,7 +47,7 @@ For new room review assignments, expand **Original request** in **View review hi
 
 Select **Try an example** to fill an editable draft with two room members. You decide when to send it.
 
-In a room, send a message for Cete to choose who replies. Select **Launch crew** to pick members. Choose **Parallel** to start them together or **Sequence** to set their order. Select **Start work** to send or **Use in draft** to edit. You can also use **Message tools → This message** and put names first, as in `@Dev @QA Fix and verify the login flow`. In sequence, QA starts once Dev succeeds. Click the arrangement to cancel it. It clears after sending.
+Select **+ Message tools → Choose members** to assign the same task to specific members. Choose **Parallel** to start them together or **Sequence** to set their order. Select **Start work** to send or **Use in draft** to edit. For example, with Dev followed by QA, testing starts once Dev succeeds. Click the arrangement to cancel it. It clears after sending.
 
 ## Answer a background task
 
@@ -55,6 +79,7 @@ Use up to 12 distinct items, 256 characters per item and 3,000 in total. The tas
 
 Expand a session in the sidebar to see what each member is doing, a file name when available, or who they are waiting for. Approvals and questions come first. Select a room task to open that member on the right. Parallel tasks appear side by side and sequential steps are numbered. In more complex workflows, solid arrows show dependencies and dashed arrows show delegation. Select a member to see progress, pause work or add guidance. Open **Run details** for the task ID and timeout. Select **View workflow** in the message to revisit completed work.
 
+- Send `@Member /status` in a room to see that member’s public tasks in this session. Use `/pause`, `/resume` or `/cancel` to control a task. Include its ID when there are several, as in `@Dev /pause task-123`. Guidance always needs an ID and text, as in `@Dev /steer task-123 Keep the original data`. Room commands cannot list or control private consultations, silent tasks or internal studio stages.
 - Open **Side panel → Overview → Room tasks**. Running tasks appear ahead of work waiting on dependencies. Each active-task request returns up to 200 items. If the list is incomplete, the panel shows a notice.
 - Expand a task to see the result, review history and controls. The task stays open as its status changes. Pending questions continue syncing. When only ordinary paused tasks remain, use **Refresh room tasks** to check for changes from another host.
 - **Command passed** requires both approval and a matching successful command result. Expand the task to see the original command and `exit 0`. Open **Review details** for feedback, a submission summary and verification records.

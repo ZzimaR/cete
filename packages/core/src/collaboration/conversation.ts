@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { notice } from '@cete/contracts/notice.ts'
 import { formatQuotedContext, sanitizeQuotes } from '@cete/contracts/quote.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import { inAddressedOrder } from '@cete/contracts/sessions/reply-group.ts'
@@ -12,12 +13,12 @@ import type { ResolvedCeteConfig } from '../config.ts'
 import { buildAttachmentContext, resolveAttachments } from '../context/attachments.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 import type { BackgroundTasks } from '../tasks/background.ts'
-import { taskCommandReply } from '../tasks/commands.ts'
+import { parseTaskCommand, taskCommandReply } from '../tasks/commands.ts'
 import { MAX_DM_CALLS_PER_RUN, type CollaborationContext } from '../tasks/executor.ts'
 import { executeSpeakerTurn, type SpeakerRun, type SpeakerServices } from '../turns/speaker.ts'
 import type { ToolCatalog } from '../turns/tool-catalog.ts'
 import { openingTurns, takeTurns, type QueuedTurn } from './room-queue.ts'
-import { extractExplicitRoomMentions, isSoloAssignment, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
+import { isSoloAssignment, reviewAssignment, routeRoomSpeakers, validateSequence } from './router.ts'
 import type { CollaborationService } from './service.ts'
 
 interface ActiveRun {
@@ -252,13 +253,18 @@ export class ConversationRuns {
 
   /** Send a queued message to background members while its conversation is still busy. */
   dispatchDuringRun(room: BotRecord, members: BotRecord[], item: OutgoingMessage) {
+    this.host.collaboration.requireDispatchAllowed(room, item.sessionId)
+    const { excluded } = planRoomReply(item.text, members)
+    const recipients = members.filter(member => !excluded.has(member))
+    if (!recipients.length) throw new CeteError('所有群成员都被排除了，请至少保留一位成员回复。', 'CETE_INVALID_ARGS')
     const { store } = this.host.services
     const attachments = resolveAttachments(store, item.attachmentIds, undefined, this.host.getConfig().maxAttachmentMb)
     const message = store.appendMessage(historyTarget(room.id, item.sessionId), {
       role: 'user', text: item.text, attachments, explicitSkillIds: item.explicitSkillIds,
       ...sanitizeQuotes(item), status: 'done',
     })
-    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', members, this.taskContent(message), message.id, item.sessionId)
+    this.host.services.maintenance.reviseProjectEvidence(room, item.sessionId, message)
+    this.host.background.dispatchToMembers(room, `run-${randomUUID().slice(0, 10)}`, 'parallel', recipients, this.taskContent(message), message.id, item.sessionId)
   }
 
   /** Check the mode, members and assignment before the user message is saved. */
@@ -268,15 +274,14 @@ export class ConversationRuns {
     const members = room ? this.roomMembers(target) : [target]
     const requested = options.dispatchMode ?? (options.asyncDispatch ? 'parallel' : 'chat')
     const dispatch = DISPATCH_MODES.includes(requested) ? requested : 'chat'
+    if (room && dispatch !== 'chat' && !options.resumeFromMessageId?.trim()) this.host.collaboration.requireDispatchAllowed(target, input.sessionId)
     const review = dispatch === 'review' ? reviewAssignment(text, room ? members : [], options.reviewReworks) : undefined
     if (dispatch === 'sequence') validateSequence(text, members)
     return { ...input, members, dispatch, review }
   }
 
   private roomMembers(room: BotRecord): BotRecord[] {
-    const members = room.memberIds
-      .map(id => this.host.services.store.getBot(id))
-      .filter((b): b is BotRecord => Boolean(b && b.kind === 'bot'))
+    const members = this.host.services.store.roomMembers(room)
     if (members.length === 0) {
       throw new CeteError(
         `Room "${room.name}" has no member bots. Add bots to the room first.`,
@@ -329,8 +334,10 @@ export class ConversationRuns {
   /** Save the user message, then choose the speakers or hand the work to background tasks. */
   private async open(request: Request): Promise<Opening | { userMessage: MessageRecord; reply: MessageRecord }> {
     const { runId, sessionId, target, review, text, attachments, options, signal, emit } = request
-    const plan = target.kind === 'room' ? planRoomReply(text, request.members, options.replyOrder) : undefined
-    if (plan && request.dispatch === 'chat' && plan.excluded.size === request.members.length) {
+    const command = target.kind === 'room' && request.dispatch === 'chat' && !options.dmFrom && !options.scheduled && !options.finishedCommand
+      ? parseTaskCommand(text, request.members) : undefined
+    const plan = target.kind === 'room' && !command ? planRoomReply(text, request.members, options.replyOrder) : undefined
+    if (plan && plan.excluded.size === request.members.length) {
       throw new CeteError('所有群成员都被排除了，请至少保留一位成员回复。', 'CETE_INVALID_ARGS')
     }
     const skills = [...new Set((options.explicitSkillIds ?? []).map(s => String(s).trim()).filter(Boolean))]
@@ -350,16 +357,24 @@ export class ConversationRuns {
       ...(options.finishedCommand ? { finishedCommand: options.finishedCommand, dmFromBotId: target.id } : {}),
       status: 'done',
     })
+    if (!command) this.host.services.maintenance.reviseProjectEvidence(target, sessionId, userMessage)
     emit({ type: 'run-start', runId, botId: target.id, userMessage })
 
-    const hostToolNames = new Set(this.host.catalog.list().map(t => t.name))
     signal.throwIfAborted()
-    const mentions = target.kind === 'room' ? extractExplicitRoomMentions(text, request.members) : []
-    const { speakers, stages } = plan ? await this.chooseSpeakers(request, mentions, hostToolNames, plan)
+    if (command) {
+      const { background, collaboration, services: { tasks } } = this.host
+      if (command.guidance) command.guidance = this.taskContent({ ...userMessage, text: command.guidance })
+      const response = taskCommandReply({ tasks, background, collaboration }, target.id, command, sessionId)
+      return { userMessage, reply: background.acknowledge(target, command.target, response, sessionId) }
+    }
+    const hostToolNames = new Set(this.host.catalog.list().map(t => t.name))
+    const { speakers, stages } = plan ? await this.chooseSpeakers(request, userMessage, hostToolNames, plan)
       : { speakers: [target], stages: [[target]] }
     if (signal.aborted) throw new CeteError('Run cancelled.', 'CETE_ABORTED')
+    // A user can switch to planning while the semantic router is choosing the speakers.
+    if (plan && request.dispatch !== 'chat') this.host.collaboration.requireDispatchAllowed(target, sessionId)
     const taskContent = this.taskContent(review ? { ...userMessage, text: review.objective } : userMessage)
-    const reply = this.handOver(request, userMessage, taskContent, speakers, mentions)
+    const reply = this.handOver(request, userMessage, taskContent, speakers)
     return reply ? { userMessage, reply }
       : { userMessage, taskContent, speakers, queue: openingTurns(stages),
         excluded: request.dispatch === 'chat' ? plan?.excluded : undefined }
@@ -367,8 +382,8 @@ export class ConversationRuns {
 
   /** Members in one stage answer together. Stages answer in turn. */
   private async chooseSpeakers(
-    { sessionId, target, members, dispatch, review, text, cfg, signal }: Request,
-    mentions: BotRecord[], hostToolNames: ReadonlySet<string>,
+    { sessionId, target, members, review, cfg, signal }: Request,
+    message: MessageRecord, hostToolNames: ReadonlySet<string>,
     { stages: planned, excluded }: ReturnType<typeof planRoomReply<BotRecord>>,
   ): Promise<{ speakers: BotRecord[]; stages: BotRecord[][] }> {
     // The user's own choice of speakers. A router could return fewer and drop someone silently.
@@ -377,18 +392,17 @@ export class ConversationRuns {
     if (review) return together([review.owner])
     if (addressed.length) return { speakers: addressed, stages: planned }
     // Both semantic routing and the local fallback must respect the same exclusions.
-    const eligible = (bot: BotRecord) => dispatch !== 'chat' || !excluded.has(bot)
     return together(await routeRoomSpeakers(
-      this.host.services, target, members.filter(eligible), text, hostToolNames, cfg, signal, mentions.filter(eligible), sessionId,
+      this.host.services, target, members.filter(bot => !excluded.has(bot)), message, hostToolNames, cfg, signal, sessionId,
     ))
   }
 
-  /** Reviews, task commands and background dispatch get an acknowledgement instead of a conversation. */
+  /** Reviews and background dispatch get an acknowledgement instead of a conversation. */
   private handOver(
-    { runId, sessionId, target, dispatch, review, text }: Request,
-    userMessage: MessageRecord, taskContent: string, speakers: BotRecord[], mentions: BotRecord[],
+    { runId, sessionId, target, dispatch, review }: Request,
+    userMessage: MessageRecord, taskContent: string, speakers: BotRecord[],
   ): MessageRecord | undefined {
-    const { background, collaboration, services: { tasks } } = this.host
+    const { background } = this.host
     if (review) {
       const task = background.dispatch({
         ownerIdOrName: review.owner.id, reviewText: review.objective, reviewerId: review.reviewer.id, reviewReworks: review.limit,
@@ -396,16 +410,12 @@ export class ConversationRuns {
         conversationId: target.id, sessionId, chainId: runId, postResultToConversation: true,
         objective: taskContent,
       })
-      return background.acknowledge(target, review.owner,
-        `**[交付验收]** @${review.owner.name} 执行，@${review.reviewer.name} 只读验收，最多返工 ${review.limit} 次。任务 \`${task.id}\``, sessionId)
+      const message = notice('**[Delivery review]** @{worker} will do the work. @{reviewer} will review it read-only. Revision limit {count}. Task `{id}`', {
+        worker: review.owner.name, reviewer: review.reviewer.name, count: review.limit, id: task.id,
+      })
+      return background.acknowledge(target, review.owner, message, sessionId)
     }
     if (target.kind !== 'room') return
-    const recipient = mentions[0]
-    if (recipient && mentions.length === 1 && dispatch === 'chat'
-      && text.trimStart().toLowerCase().startsWith('@' + recipient.name.toLowerCase())) {
-      const reply = taskCommandReply({ tasks, background, collaboration }, target.id, recipient, text, taskContent, sessionId)
-      return reply ? background.acknowledge(target, recipient, reply, sessionId) : undefined
-    }
     if (dispatch === 'parallel' || dispatch === 'sequence') {
       return background.dispatchToMembers(target, runId, dispatch, speakers, taskContent, userMessage.id, sessionId)
     }
@@ -437,8 +447,11 @@ export class ConversationRuns {
     const { userMessage, speakers, queue, resume } = opening
     // A job addressed directly to one agent stays with that agent unless delegation was requested.
     const direct = target.kind === 'room' && request.dispatch === 'chat' && speakers.length === 1 &&
-      speakers[0]?.mode === 'agent' && isSoloAssignment(userMessage.text, speakers[0], request.members)
+      isSoloAssignment(userMessage.text, speakers[0]!, request.members)
     const collabContext = this.collaborationContext(direct ? { ...request, members: speakers } : request, cleanContext)
+    if (target.kind === 'room' && !userMessage.dmFromBotId && !userMessage.dmFromBotName) {
+      collabContext.requestMessageId = userMessage.id
+    }
     if (direct) collabContext.directAssignment = true
     const room = target.kind === 'room'
     const maxTurns = room ? withinLimits(options.maxTurns ?? target.maxTurns, roomTurns) : 1

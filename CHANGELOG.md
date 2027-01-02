@@ -6,6 +6,14 @@
 
 ### 简体中文
 
+- 通过任务面板或 `@成员 /status`、`/pause`、`/resume`、`/cancel`、`/steer` 操作群聊任务。普通聊天不再按控制短语执行。进度查询只显示本会话的公开任务。独立验收期间切换项目目录会暂停交付。
+
+- 负责人可以邀请多位成员独立提案，在其他工作进行时处理分歧。正式验收区分实际缺陷和证据不足。补证后可复核原稿，交付前会检查版本。重启后继续处理未送达的结果。同群同项目可以查回已公开、已验收的交付记录，也可以撤回引用。
+
+- 群聊里直接发送目标即可按需分工。手动并行和接力收在「＋ → 指定成员」，多人群默认不再全选。连续重复读取相同内容时会提醒模型改变做法，仍无进展就结束本轮工具调用。后台任务完成后若在汇总排队前退出，重新打开 Cete 可接着安排汇总。汇总发布前会再核对已验收文件，版本不符就暂停。
+
+- 群聊收到调研、开发和验证相结合的请求时，会优先选择能派工的负责人。负责人可以在派工时指定独立验收人，并对照原始要求汇总结果。修复了部分任务完成顺序下漏掉汇总、接力交回时重复汇总和空回复放行后续任务的问题。后台模型读取任务摘要、分页和搜索结果时会遮挡疑似密钥。
+
 - 「暖白」用杏橙色标示开关，深色模式对应浅杏色。菜单高亮跟随键盘和鼠标，关闭动效也会关闭弹窗遮罩动画。单会话的草稿留在原行，窄窗口里的「回到底部」不会盖住输入内容。
 
 - 在输入框按 Ctrl / ⌘ + Shift + P 可边写边预览 Markdown。上下文用量会区分估算与模型记录。聊天、任务中心和交付内容统一展示表格、公式、代码与多级清单。
@@ -14,11 +22,11 @@
 
 - 任务列表优先展示已有工作。点击「新建任务」再选择单人执行或只读复核，临时收起表单会保留填写的内容。
 
-- 群聊输入框新增「组队协作」。写一次任务，选好成员，让大家并行协作或依次接力。点击分工记录里的「查看流程」，即可在右侧查看并排的任务或编号的接力步骤。任务完成后仍可从记录回看。
+- 点击群聊分工记录里的「查看流程」，即可在右侧查看并排的任务或编号的接力步骤。任务完成后仍可从记录回看。
 
 - 侧栏导航从七行收为四行，保留自定义顺序，只高亮当前会话。展开后能看到谁在处理哪个文件、谁在等谁，以及哪些操作需要批准。其他运行中的会话可按需展开。点击群聊任务可直达对应成员，任务编号和超时时间收进「运行详情」。更新浅色和深色主题，统一选中项、按钮、输入框和设置页的样式。
 
-- 统一记忆系统至 Cete Coda 架构，移除遗留的 Atlas 开关与历史命名，并将写入策略收敛为「在当前私聊中自动回忆（本机零模型）」「我自己保存」和「用模型从对话中学习」三档。本机模式下群聊支持显式「记住……」「忘记……」口令并生成待确认提案，不索引普通讨论；模型学习模式统一整合原话协议分类、群聊方案选择、纠正例外与群聊自主整理。
+- 统一记忆系统至 Cete Coda 架构，移除遗留的 Atlas 开关与历史命名，并将写入策略收敛为「在本机自动回忆（本机零模型）」「我自己保存」和「用模型从对话中学习」三档。本机模式下群聊支持显式「记住……」「忘记……」口令并生成待确认提案，不索引普通讨论；模型学习模式统一整合原话协议分类、群聊方案选择、纠正例外与群聊自主整理。
 
 - 智能体概览中，最近的工作、最近改动的文件和下次运行的悬停高亮贴合卡片边框和圆角。悬停可查看被截断的工作标题和摘要。设置搜索优先高亮名称完全匹配的设置行，避免误选分组标题。
 
@@ -171,6 +179,14 @@
 
 ### English
 
+- Use the task panel or address a member with `/status`, `/pause`, `/resume`, `/cancel` or `/steer`. Ordinary chat no longer acts as a task command. Progress requests show only public work in the current session. Switching project folders during independent review pauses delivery.
+
+- A lead can request independent proposals and resolve disagreements while other work continues. Reviewers distinguish defects from missing evidence and can recheck a sealed draft after evidence arrives. Reports check file versions, and pending results can be delivered after a restart. In the same room and project, members can recall public, accepted deliveries. You can withdraw those references.
+
+- Send a goal directly in a room to let the team divide the work. Manual parallel and sequential assignments now share **+ → Choose members**. Larger rooms start with no members selected. Repeated identical inspections prompt the model to change approach, then end tool use for the turn if nothing changes. If Cete exits between task completion and scheduling the final report, it can resume scheduling on restart. The report pauses if reviewed files no longer match.
+
+- For room requests that combine research, implementation and testing, Cete favors a lead who can delegate. The lead can assign an independent reviewer and check the final delivery against the original request. Fixed missing summaries when tasks finished out of order, duplicate reports after a handoff back to the lead, and empty replies letting dependent work start. Task summaries, pages and search results mask suspected credentials for background models.
+
 - Warm white uses apricot switches with a lighter shade in dark mode. Menu highlights follow the keyboard and pointer. Reduced motion now covers dialog backdrops. A single chat keeps drafts in its own row, and Back to bottom stays above the composer in narrow windows.
 
 - Press Ctrl / ⌘ + Shift + P in the composer to preview Markdown as you write. Context usage distinguishes estimates from model reports. Chats, tasks and deliveries share formatting for tables, math, code and nested checklists.
@@ -179,7 +195,7 @@
 
 - The task list puts existing work first. Select **New task** to assign a task to one agent or request a read-only review. Collapsing the form keeps the draft.
 
-- Use **Launch crew** in a room to write a task once, choose members and start them in parallel or in sequence. Select **View workflow** in the message to see parallel tasks side by side or numbered steps on the right, even after the work ends.
+- Select **View workflow** in a room assignment to see parallel tasks side by side or numbered steps on the right, even after the work ends.
 
 - The default sidebar fits seven navigation actions into four rows, preserves your custom order and highlights only the current session. Expand it to see who is working on which file, who is waiting for whom and what needs approval. Reveal other running sessions on demand. Select a room task to jump to that member. Task IDs and timeouts are under **Run details**. Light and dark themes now share consistent selections, buttons, inputs and settings.
 

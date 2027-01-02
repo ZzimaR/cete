@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { formatNotice, notice, type Notice } from '@cete/contracts/notice.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { BotRecord, CollabTaskRecord, MessageRecord } from '@cete/contracts/types.ts'
 import { validateTaskConstraints } from '../collaboration/turn-tools.ts'
@@ -9,8 +10,10 @@ import type { AgentScheduler } from '../execution/scheduler.ts'
 import type { CeteMemoryService } from '../memory/service.ts'
 import type { CeteStore } from '../store.ts'
 import { ROOM_REVIEW, planAcceptance, roomCriteria, withFirstLineChoices, type AcceptancePolicy } from './acceptance.ts'
-import { continueTaskChain, MAX_TASKS_PER_CHAIN, type DispatchTaskInput } from './continuation.ts'
+import { continueTaskChain, enqueueSummary, type DispatchTaskInput } from './continuation.ts'
 import { parseChecks, requireCommandSupport } from './delivery-audit.ts'
+import { resumeAssignment } from './decisions.ts'
+import { retryTaskDeliveries } from './delivery.ts'
 import { MAX_ASYNC_HOPS, type TaskExecutor, type TaskVerifier } from './executor.ts'
 import { cascadeFailDependents, deliverTaskNotice, reportTaskError } from './lifecycle.ts'
 import { parseAnswer } from './questions.ts'
@@ -25,7 +28,8 @@ interface BackgroundHost {
   getConfig(): ResolvedCeteConfig
   isDisposed(): boolean
   canLearn(): boolean
-  advanceGoal(chainId: string): void
+  runningStudios(): string[]
+  advanceStudio(chainId: string): void
   /** Hold a wake-up until the conversation that started this chain finishes dispatching. */
   afterDispatch(chainId: string | undefined, wake: () => void): void
 }
@@ -39,15 +43,28 @@ export class BackgroundTasks {
     this.host = host
   }
 
-  reconcile(): CollabTaskRecord[] {
+  reconcile(start = true): CollabTaskRecord[] {
+    retryTaskDeliveries(this.host.tasks, this.host.store)
     const { ready, paused } = this.host.tasks.reconcileInterruptedTasks()
+    if (start) for (const id of this.host.runningStudios()) {
+      try { this.host.advanceStudio(id) } catch (error) { reportTaskError('studio recovery failed', error, id) }
+    }
     for (const task of paused) {
-      if (task.id.startsWith('task-goal-')) continue
+      if (task.kind === 'studio' || task.needsDecision) continue
       deliverTaskNotice(this.host.tasks, {
         taskId: task.id, conversationId: task.conversationId, fromBotId: task.ownerId,
         fromBotName: task.ownerName, kind: 'note', title: `${task.ownerName} 的后台任务已中断并暂停`,
         body: '应用重启或租约过期。请核对工作区后恢复任务，或取消任务。',
       })
+    }
+    for (const task of this.host.tasks.pendingSummaries()) {
+      // The originating conversation may still be assigning siblings on a
+      // different host. A crashed process releases its session claim.
+      if (this.host.store.isConversationBusy(historyTarget(task.conversationId, task.sessionId))) continue
+      const summary = enqueueSummary({
+        tasks: this.host.tasks, store: this.host.store, dispatchAsyncTask: input => this.dispatch(input),
+      }, task)
+      if (summary?.status === 'pending') ready.push(summary)
     }
     return ready
   }
@@ -69,7 +86,10 @@ export class BackgroundTasks {
     const owner = this.resolveOwner(task)
     if (!owner) {
       const failed = this.host.tasks.failWaiting(task.id, '会话、任务成员或上游任务已不可用。')
-      if (failed) cascadeFailDependents(this.host.tasks, failed)
+      if (failed) {
+        cascadeFailDependents(this.host.tasks, failed)
+        if (failed.kind === 'studio' && failed.chainId) this.host.advanceStudio(failed.chainId)
+      }
       return false
     }
     this.launch(task, owner)
@@ -91,9 +111,10 @@ export class BackgroundTasks {
       .finally(() => {
         releaseAgent()
         if (this.host.isDisposed()) return
-        if (task.id.startsWith('task-goal-') && task.chainId) this.host.advanceGoal(task.chainId)
+        if (task.kind === 'studio' && task.chainId) this.host.advanceStudio(task.chainId)
         const next = this.host.tasks.getTask(task.id, true)
         if (next?.status === 'pending') this.startReady(next)
+        if (next?.status === 'paused' && next.needsDecision) this.advance(next, owner, undefined, next.postResultToConversation !== false)
       })
       .catch(error => reportTaskError('background execution failed', error, task.id))
   }
@@ -125,8 +146,13 @@ export class BackgroundTasks {
     const conv = this.host.store.getBot(conversationId)
     if (!conv || conv.id !== conversationId) throw new CeteError('任务会话不存在。', 'CETE_NOT_FOUND')
     const room = conv.kind === 'room' ? conv : undefined
-    const reviewer = input.reviewerId === undefined ? undefined : this.host.store.getBot(input.reviewerId)
-    if (input.reviewerId !== undefined && (!room || !reviewer || reviewer.id !== input.reviewerId ||
+    const parentTask = input.parentTaskId ? this.host.tasks.getTask(input.parentTaskId, true) : undefined
+    if (input.parentTaskId && (parentTask?.conversationId !== conversationId || parentTask.sessionId !== sessionId)) {
+      throw new CeteError('父任务不属于当前会话。', 'CETE_INVALID_ARGS')
+    }
+    const reviewerId = input.reviewerId
+    const reviewer = reviewerId === undefined ? undefined : this.host.store.getBot(reviewerId)
+    if (reviewerId !== undefined && (!room || !reviewer || reviewer.id !== reviewerId ||
       reviewer.kind !== 'bot' || reviewer.id === owner.id || !room.memberIds.includes(reviewer.id) || input.verifierId)) {
       throw new CeteError('验收人必须是群内另一位成员。', 'CETE_INVALID_ARGS')
     }
@@ -136,32 +162,28 @@ export class BackgroundTasks {
         (room ? !room.memberIds.includes(notify.id) : notify.id !== conversationId)))) {
       throw new CeteError('任务负责人或验收人不属于当前会话成员。', 'CETE_INVALID_ARGS')
     }
+    if (input.retryOf !== undefined) {
+      const task = resumeAssignment(this.host.tasks, this.host.store, room, owner, input)
+      if (!input.deferStart && task.status === 'pending') this.startReady(task)
+      return task
+    }
     const cfg = this.host.getConfig()
     const effectiveTimeoutSec = Math.max(owner.timeoutSec ?? room?.timeoutSec ?? cfg.defaultTimeoutSec, 60)
 
-    const cleanDeps = [...new Set(input.dependsOnTaskIds?.map(id => id.trim()))]
+    const cleanDeps = [...new Set((input.dependsOnTaskIds ?? []).map(id => id.trim()))]
     const deps = this.host.tasks.evaluateDependencies({ conversationId, sessionId, dependsOnTaskIds: cleanDeps })
     if (deps.blockers) {
       throw new CeteError(`前置依赖任务不可用或已失败/取消，无法派发下游任务：${deps.blockers}`, 'CETE_INVALID_ARGS')
     }
 
-    const parentTask = input.parentTaskId ? this.host.tasks.getTask(input.parentTaskId, true) : undefined
-    if (input.parentTaskId && (parentTask?.conversationId !== conversationId || parentTask.sessionId !== sessionId)) {
-      throw new CeteError('父任务不属于当前会话。', 'CETE_INVALID_ARGS')
-    }
     const chainId = input.chainId?.trim() || parentTask?.chainId || deps.chainId || `chain-${randomUUID().slice(0, 8)}`
-    if (this.host.tasks.countChainTasks(conversationId, chainId) >= MAX_TASKS_PER_CHAIN) {
-      throw new CeteError(
-        `当前交付链 ${chainId} 已达到累计任务数上限（${MAX_TASKS_PER_CHAIN} 个），已阻止继续自动派发。`,
-        'CETE_INVALID_ARGS',
-      )
-    }
 
     const policy = input.verifierId ? this.acceptancePolicies.get(input.verifierId) : undefined
     const checks = reviewer ? parseChecks(input.reviewText ?? objective) : undefined
     const items = reviewer ? roomCriteria(input.reviewText ?? objective) : []
     requireCommandSupport(checks, owner.mode === 'agent' && owner.modelConfig.source !== 'custom' && !input.inspectOnly)
     const acceptance = reviewer && room ? {
+      ...(input.adaptiveReview && input.reviewReworks === undefined && { adaptive: true }),
       ...planAcceptance({ criteria: () => items.length ? items : ['执行人严格按任务指定的内容和格式交付。验收人逐项独立核对，在验收记录中给出可核验的依据。'], maxReworks: input.reviewReworks ?? 1 }, objective),
       ...(items.length > 0 && { itemized: true }),
       ...(input.requestMessageId && { requestMessageId: input.requestMessageId }),
@@ -170,6 +192,11 @@ export class BackgroundTasks {
       checks,
     } : policy ? planAcceptance(policy, objective) : undefined
     const task = this.host.tasks.createTask({
+      kind: input.kind,
+      studioPhase: input.studioPhase,
+      decision: input.decision,
+      decisionFor: input.decisionFor,
+      noShell: input.noShell || parentTask?.noShell,
       acceptance: withFirstLineChoices(acceptance, input.firstLineChoices),
       wakeKey: input.wakeKey,
       requestMessageId: input.requestMessageId,
@@ -185,7 +212,7 @@ export class BackgroundTasks {
       ownerName: owner.name,
       objective,
       mode: 'async',
-      postResultToConversation: input.postResultToConversation,
+      postResultToConversation: parentTask?.postResultToConversation === false ? false : input.postResultToConversation,
       dependsOnTaskIds: cleanDeps.length > 0 ? cleanDeps : undefined,
       notifyBotId: input.notifyBotId,
       notifyBotName: notify?.name,
@@ -224,13 +251,22 @@ export class BackgroundTasks {
     }
     const ackBot = dispatched[0] ? initialSpeakers[0]! : target
     const names = dispatched.map(task => '@' + task.ownerName).join(dispatch === 'sequence' ? ' → ' : ' · ')
-    const text = '**[已后台派发 · ' + (dispatch === 'sequence' ? '按点名顺序执行' : '并行执行') + ']** ' + names
-    return this.acknowledge(target, ackBot, text, sessionId, { mode: dispatch, taskIds: dispatched.map(task => task.id) })
+    const message = dispatch === 'sequence' ? notice('**[Background tasks · In order]** {names}', { names })
+      : notice('**[Background tasks · Parallel]** {names}', { names })
+    return this.acknowledge(target, ackBot, message, sessionId, { mode: dispatch, taskIds: dispatched.map(task => task.id) })
+  }
+
+  // StudioRuns owns the report budget, guidance and deadline across all stages.
+  private taskForControl(taskId: string, preview = false) {
+    const task = this.host.tasks.getTask(taskId, preview)
+    if (!task) throw new CeteError('找不到后台任务。', 'CETE_NOT_FOUND')
+    if (task.kind === 'studio') throw new CeteError('请在群聊中管理工作室报告，不能单独操作其中的步骤。', 'CETE_INVALID_ARGS')
+    return task
   }
 
   setPaused(taskId: string, pause: boolean, reviewAtMs?: number): CollabTaskRecord {
-    const task = this.host.tasks.getTask(taskId)
-    if (!task || task.mode !== 'async') throw new CeteError('找不到后台任务。', 'CETE_NOT_FOUND')
+    const task = this.taskForControl(taskId)
+    if (task.mode !== 'async') throw new CeteError('找不到后台任务。', 'CETE_NOT_FOUND')
     if (pause) {
       if (!this.host.executor.pause(task)) throw new CeteError('只能暂停运行中的任务。', 'CETE_INVALID_ARGS')
     } else {
@@ -245,10 +281,7 @@ export class BackgroundTasks {
   }
 
   cancel(taskId: string): CollabTaskRecord {
-    const existing = this.host.tasks.getTask(taskId)
-    if (!existing) {
-      throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
-    }
+    const existing = this.taskForControl(taskId)
     if (existing.mode !== 'async') throw new CeteError('Only background tasks can be cancelled independently.', 'CETE_INVALID_ARGS')
     const cancelled = this.host.tasks.markCancelled(taskId, '任务已由用户取消')
     if (!cancelled) return this.host.tasks.getTask(taskId) ?? existing
@@ -264,10 +297,7 @@ export class BackgroundTasks {
     if (!guidance) {
       throw new CeteError('Guidance message cannot be empty.', 'CETE_INVALID_ARGS')
     }
-    const task = this.host.tasks.getTask(taskId, true)
-    if (!task) {
-      throw new CeteError(`Task "${taskId}" not found.`, 'CETE_NOT_FOUND')
-    }
+    const task = this.taskForControl(taskId, true)
     if (!this.host.tasks.runs.addGuidance(taskId, `\n\n[User follow-up] ${guidance}`)) {
       throw new CeteError('任务已结束或补充指令超出长度限制，未发送。', 'CETE_INVALID_ARGS')
     }
@@ -305,7 +335,7 @@ export class BackgroundTasks {
     dmOut: { text: string; handoffTargets?: BotRecord[]; assignments?: Map<string, string> } | undefined,
     postResultToConversation: boolean,
   ): void {
-    if (this.host.isDisposed()) return
+    if (this.host.isDisposed() || settledTask.kind === 'studio') return
     continueTaskChain({
       tasks: this.host.tasks, store: this.host.store,
       dispatchAsyncTask: input => this.dispatch(input),
@@ -326,7 +356,7 @@ export class BackgroundTasks {
     }
   }
 
-  acknowledge(target: BotRecord, speaker: BotRecord, text: string, sessionId?: string, crew?: MessageRecord['crew']): MessageRecord {
+  acknowledge(target: BotRecord, speaker: BotRecord, message: Notice, sessionId?: string, crew?: MessageRecord['crew']): MessageRecord {
     return this.host.store.appendMessage(historyTarget(target.id, sessionId), {
       role: 'bot',
       senderId: speaker.id,
@@ -334,7 +364,7 @@ export class BackgroundTasks {
       senderColor: speaker.avatarColor,
       ...(speaker.avatarPreset ? { senderAvatar: speaker.avatarPreset } : {}),
       ...(crew ? { crew } : {}),
-      text,
+      notice: message, text: formatNotice(message),
       modeUsed: speaker.mode,
       status: 'done',
     })

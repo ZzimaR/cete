@@ -8,6 +8,7 @@ import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { TaskQuestion } from './TaskQuestion.tsx'
 import { focusTask, isActiveTask, recentTasks } from './useTaskCenter.ts'
+import { supportsTaskControls } from './taskFlow.ts'
 import type { SessionAction } from '../attention/sessionActivity.ts'
 
 // The task bar and room drawer share one snapshot and one poll per conversation.
@@ -95,17 +96,15 @@ export function useConversationTasks(
 
 export type ConversationTasks = ReturnType<typeof useConversationTasks>
 
-export function BackgroundTasks({ state, studioId, onError, onOpen, onTrack, tracking }: {
+export function BackgroundTasks({ state, onError, onOpen, onTrack, tracking }: {
   state: ConversationTasks
-  studioId?: string
   onError: (message: string) => void
   onOpen: () => void
   onTrack?: (taskId: string) => void
   tracking?: boolean
 }) {
   const { page, pending, change } = state
-  // The studio controls the whole workflow. Keep unrelated tasks and requests for input here.
-  const tasks = page?.tasks.filter(task => isActiveTask(task) && (!studioId || task.chainId !== studioId || task.question)) ?? []
+  const tasks = page?.tasks.filter(task => isActiveTask(task) && supportsTaskControls(task)) ?? []
   const [expanded, setExpanded] = useState(false)
   const [recipient, setRecipient] = useState<CollabTaskRecord>()
   const [draft, setDraft] = useState('')
@@ -159,7 +158,7 @@ export function BackgroundTasks({ state, studioId, onError, onOpen, onTrack, tra
         {page?.truncated && <span className="cete_hint">{t("Only part of the list is shown. Running tasks come first.")}</span>}
         {tasks.map(task => {
           const disabled = pending.has(task.id)
-          const obj = displayTaskObjective(task.objective)
+          const obj = displayTaskObjective(task)
           return (
             <span key={task.id} className="cete_bg_task_chip" data-status={task.status}
               title={task.liveProgress?.previewText || obj}>
@@ -206,8 +205,8 @@ export function GuidanceForm({ recipient, active, busy, draft, setDraft, onDismi
       event.preventDefault()
       if (active && !busy && draft.trim()) onSubmit()
     }}>
-      <strong className="cete_steer_recipient" title={displayTaskObjective(recipient.objective)}>
-        {t("Send guidance to")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={displayTaskObjective(recipient.objective)} />
+      <strong className="cete_steer_recipient" title={displayTaskObjective(recipient)}>
+        {t("Send guidance to")} <MemberChip id={recipient.ownerId} name={recipient.ownerName} /> · <MentionText text={displayTaskObjective(recipient)} />
       </strong>
       {active && recipient.reviewPhase === 'review' && <small>{t("New instructions withdraw this draft and send the task back to the assignee.")}</small>}
       {!active && <Notice tone="error">{t("This task is no longer active. Copy your draft to keep it.")}</Notice>}

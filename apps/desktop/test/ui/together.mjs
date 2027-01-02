@@ -92,11 +92,12 @@ try {
     await shell.getByRole('button', { name: zh ? '消息工具' : 'Message tools' }).click()
     const tasks = page.getByRole('group', { name: zh ? '本条安排' : 'This message', exact: true })
     await tasks.getByText(zh ? '交付验收' : 'Review delivery', { exact: true }).waitFor()
-    assert.equal(await tasks.getByText(/总管带队|Coordinator/).count(), 0)
+    assert.deepEqual(await tasks.locator('b').allTextContents(), zh ? ['指定成员', '交付验收'] : ['Choose members', 'Review delivery'])
     await shot('arrangements')
     await page.keyboard.press('Escape')
 
     const input = shell.locator('.cete_composer_input')
+    assert.match(await input.getAttribute('placeholder'), zh ? /按需分工/ : /split the work/)
     const plan = shell.locator('.cete_reply_order')
     const live = shell.locator('.cete_turn[data-live=true]')
     const turns = shell.locator('.cete_turn[data-role=bot] .cete_turn_name')

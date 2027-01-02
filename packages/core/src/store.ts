@@ -249,6 +249,12 @@ export class CeteStore {
     return raw.sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0))
   }
 
+  /** Resolve IDs in room order from a single roster snapshot. */
+  roomMembers(room: BotRecord): BotRecord[] {
+    const bots = new Map(this.listBots().filter(bot => bot.kind === 'bot').map(bot => [bot.id, bot]))
+    return room.memberIds.map(id => bots.get(id)).filter((bot): bot is BotRecord => !!bot)
+  }
+
   private preview(open: () => SessionHistory, room = false): HistorySummary {
     try { return open().historySummary(room) }
     catch {
@@ -881,21 +887,32 @@ export class CeteStore {
   appendMessage(target: HistoryTarget, msg: MessageInput, options?: { replaceMessageId?: string }): MessageRecord {
     return withStoreLock(this.dir, () => {
       const record = this.history(target, true).appendMessage(msg, options)
-      const botId = typeof target === 'string' ? target : target.targetId
-
-      // History is already committed. A roster timestamp failure cannot undo it.
-      try {
-        const bots = this.listBots()
-        const idx = bots.findIndex(b => b.id === botId)
-        if (idx >= 0 && bots[idx]) {
-          bots[idx] = { ...bots[idx]!, updatedAtMs: record.timestampMs }
-          atomicWriteJson(this.botsFile, bots)
-        }
-      } catch (error) {
-        console.warn('[cete] could not update conversation timestamp', botId, error instanceof Error ? error.name : 'unknown')
-      }
+      this.recordActivity(target, record)
       return record
     })
+  }
+
+  /** Validate the destination and commit a queued message under the same roster lock. */
+  withMessageDelivery(deliver: (append: (target: HistoryTarget, msg: MessageInput & { id: string }, requestId?: string) => void) => void) {
+    withStoreLock(this.dir, () => deliver((target, msg, requestId) => {
+      const record = this.history(target, true).appendOnce(msg, requestId)
+      if (record) this.recordActivity(target, record)
+    }))
+  }
+
+  private recordActivity(target: HistoryTarget, record: MessageRecord) {
+    const botId = typeof target === 'string' ? target : target.targetId
+    // History is already committed. A roster timestamp failure cannot undo it.
+    try {
+      const bots = this.listBots()
+      const idx = bots.findIndex(b => b.id === botId)
+      if (idx >= 0 && bots[idx]) {
+        bots[idx] = { ...bots[idx]!, updatedAtMs: record.timestampMs }
+        atomicWriteJson(this.botsFile, bots)
+      }
+    } catch (error) {
+      console.warn('[cete] could not update conversation timestamp', botId, error instanceof Error ? error.name : 'unknown')
+    }
   }
 
   getCompaction(target: HistoryTarget): CompactionSummary | null {

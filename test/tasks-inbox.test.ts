@@ -469,9 +469,9 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
           } else if (opts.system.includes('You are "RD"') && userMsg.includes('DEDUP_TEST')) {
             // RD also invokes cete_handoff to QA while QA is already waiting on RD!
             yield {
-              type: 'tool-call',
+              type: 'block-end',
               index: 0,
-              call: { id: 'tc-h1', name: 'cete_handoff', arguments: JSON.stringify({ bot: 'QA', reason: 'Please verify feature X' }) },
+              block: { type: 'tool-call', id: 'tc-h1', name: 'cete_handoff', arguments: JSON.stringify({ bot: 'QA', reason: 'Please verify feature X' }) },
             }
             yield { type: 'finish', reason: { kind: 'tool-calls' } }
             return
@@ -558,8 +558,9 @@ test('Async task chain hardening: failed dep guard, cancel cascade, handoff dedu
     await new Promise(r => setTimeout(r, 20))
   }
   assert.equal(qaRuns, 1, 'QA must execute exactly once even when both dependsOn and cete_handoff target QA')
+  assert.match(runtime.tasks.getTask(qaDedup.id)!.objective, /Please verify feature X/)
   assert.equal(runtime.tasks.getTask(qaDedup.id)?.status, 'completed')
-  assert.match(leadPromptReceived, /\[本次交付链完整阶段状态/, 'Coordinator wakeup must include full stage table')
+  assert.match(leadPromptReceived, /\[Delivery stages/, 'Coordinator wakeup must include full stage table')
   assert.match(leadPromptReceived, /@RD/, 'Stage table must include RD stage')
   assert.match(leadPromptReceived, /@QA/, 'Stage table must include QA stage')
 
@@ -635,7 +636,7 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
     text: '@RD implement route planner',
     asyncDispatch: true,
   })
-  assert.match(dispatchRes.replies[0]?.text ?? '', /已后台派发/)
+  assert.match(dispatchRes.replies[0]?.text ?? '', /Background tasks/)
 
   // Wait briefly for RD stream to emit first delta
   await new Promise(r => setTimeout(r, 30))
@@ -649,9 +650,9 @@ test('Direct room @RD asyncDispatch returns immediately, exposes liveProgress, a
   // Sending @RD follow-up while RD is still running steers the active task immediately instead of blocking
   const steerRes = await runtime.ask({
     botIdOrName: room.id,
-    text: `@RD ${activeWithLive[0]!.id} also support lead=2`,
+    text: `@RD /steer ${activeWithLive[0]!.id} also support lead=2`,
   })
-  assert.match(steerRes.replies[0]?.text ?? '', /已收到.*补充指令/)
+  assert.match(steerRes.replies[0]?.text ?? '', /Guidance queued/)
 
   finishRd()
   const deadline = Date.now() + 20_000
@@ -749,14 +750,14 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running', 'Second host must not kill live leased login task')
   assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'running', 'Second host must not kill live leased homepage task')
 
-  // Smart @mention intent: progress query returns live progress without steering or cancelling
-  const progRes = await runtime1.ask({ botIdOrName: room.id, text: '@RD 现在进展怎么样？' })
-  assert.match(progRes.replies[0]?.text ?? '', /实时进度/)
+  // Only an explicit command can query live progress without a model turn.
+  const progRes = await runtime1.ask({ botIdOrName: room.id, text: '@RD /status' })
+  assert.match(progRes.replies[0]?.text ?? '', /Live progress/)
   assert.equal(runtime1.tasks.getTask(loginTask.id)?.status, 'running')
 
   // P1 #1: Steering a Chat-mode task MUST be delivered to the model in a follow-up turn
-  const steerRes = await runtime1.ask({ botIdOrName: room.id, text: `@RD ${loginTask.id} 顺便支持一下 lead=2` })
-  assert.match(steerRes.replies[0]?.text ?? '', /已加入补充队列/)
+  const steerRes = await runtime1.ask({ botIdOrName: room.id, text: `@RD /steer ${loginTask.id} 和 @Designer 对齐，支持一下 lead=2` })
+  assert.match(steerRes.replies[0]?.text ?? '', /Guidance queued/)
 
   // Release RD while Designer (Chain B) is STILL running!
   releaseRd()
@@ -766,7 +767,7 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   }
 
   // Verify P1 #1: RD actually received 'lead=2' in a model prompt and included it in final result
-  assert.ok(rdSeenPrompts.some(p => p.includes('lead=2')), 'Chat-mode model must actually receive queued steering guidance')
+  assert.ok(rdSeenPrompts.some(p => p.includes('和 @Designer 对齐，支持一下 lead=2') && !p.includes('/steer')))
   assert.match(runtime1.tasks.getTask(loginTask.id)?.result ?? '', /lead=2/)
 
   // Verify P1 #2: QALead woke up for Chain A even though Chain B (Designer) is STILL running, and summary excludes Designer!
@@ -775,8 +776,8 @@ test('P1 fixes: Chat steering is actually consumed by model, independent chains 
   assert.ok(!qaWakePrompt.includes('Design homepage banner'), 'Chain A wakeup summary must not mix in unrelated Chain B')
 
   // Explicit cancellation is distinct from a reversible pause.
-  const stopRes = await runtime1.ask({ botIdOrName: room.id, text: '@Designer 取消' })
-  assert.match(stopRes.replies[0]?.text ?? '', /已停止后台任务/)
+  const stopRes = await runtime1.ask({ botIdOrName: room.id, text: '@Designer /cancel' })
+  assert.match(stopRes.replies[0]?.text ?? '', /Task cancelled/)
   releaseDesigner()
   assert.equal(runtime1.tasks.getTask(homepageTask.id)?.status, 'cancelled')
 
@@ -907,14 +908,14 @@ test('Ambiguous commands require an ID, pause retains dependencies and resume re
   const a = dispatch('first')
   const b = dispatch('second')
   await waitUntil(() => turns.length === 2)
-  const choice = await ask('@Developer 取消')
+  const choice = await ask('@Developer /cancel')
   assert.ok([a, b].every(task => choice.replies[0]!.text.includes(task.id) && host.tasks.getTask(task.id)?.status === 'running'))
-  await ask(`@Developer ${a.id} 先停一下`)
+  await ask(`@Developer /pause ${a.id}`)
   assert.equal(host.tasks.getTask(a.id)?.status, 'paused')
   const dep = host.dispatchAsyncTask({ ownerIdOrName: qa.id, conversationId: room.id, objective: 'verify', dependsOnTaskIds: [a.id] })
   assert.equal(dep.status, 'waiting')
   other.steerAsyncTask(a.id, 'extra-check')
-  await ask(`@Developer ${a.id} 恢复`)
+  await ask(`@Developer /resume ${a.id}`)
   await waitUntil(() => turns.length === 3)
   assert.match(turns[2]!.prompt, /extra-check/)
   turns[0]!.release()
@@ -929,6 +930,48 @@ test('Ambiguous commands require an ID, pause retains dependencies and resume re
   turns[1]!.release()
   await waitUntil(() => host.tasks.countActiveTasks() === 0)
   assert.equal(host.tasks.getTask(a.id)?.result, 'extra-check done')
+})
+
+for (const notifyFirst of [true, false]) test('The lead hears both results once regardless of which branch finishes last: ' + notifyFirst, async t => {
+  const { host, turns, room, lead, dev, qa } = controlledTeam(t)
+  const common = { conversationId: room.id, chainId: 'delivery', requesterId: lead.id }
+  const a = host.dispatchAsyncTask({ ...common, ownerIdOrName: dev.id, objective: 'build', notifyBotId: lead.id })
+  const b = host.dispatchAsyncTask({ ...common, ownerIdOrName: qa.id, objective: 'check' })
+  await waitUntil(() => turns.length === 2)
+  const first = notifyFirst ? a : b
+  turns.find(turn => turn.name === first.ownerName)!.release()
+  await waitUntil(() => host.tasks.getTask(first.id)?.status === 'completed')
+  assert.equal(turns.length, 2)
+  turns.find(turn => turn.name !== first.ownerName)!.release()
+  await waitUntil(() => host.tasks.listTasks({ status: 'completed' }).length === 2)
+  const [summary] = host.tasks.listTasks({ ownerId: lead.id })
+  assert.ok(summary)
+  assert.deepEqual(summary.dependsOnTaskIds?.sort(), [a.id, b.id].sort())
+  await waitUntil(() => turns.length === 3)
+  assert.match(turns[2]!.prompt, /Developer done/)
+  assert.match(turns[2]!.prompt, /QA done/)
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+})
+
+test('Nested assignments report to the worker before the team lead', async t => {
+  const { host, turns, room, lead, dev, qa } = controlledTeam(t)
+  const outer = host.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: dev.id, objective: 'build', notifyBotId: lead.id })
+  host.dispatchAsyncTask({ conversationId: room.id, ownerIdOrName: qa.id, objective: 'verify',
+    parentTaskId: outer.id, hopCount: 1, notifyBotId: dev.id })
+  await waitUntil(() => turns.length === 2)
+  for (const turn of turns) turn.release()
+  await waitUntil(() => turns.length === 3)
+  assert.equal(turns[2]!.name, dev.name)
+  turns[2]!.release()
+  await waitUntil(() => host.tasks.listTasks({ status: 'completed' }).length === 3)
+  assert.equal(host.tasks.listTasks({ ownerId: lead.id }).length, 1)
+  await waitUntil(() => turns.length === 4)
+  assert.equal(turns[3]!.name, lead.name)
+  turns[3]!.release()
+  await waitUntil(() => host.tasks.countActiveTasks() === 0)
+  assert.equal(turns.length, 4)
 })
 
 test('Parallel assignments deliver both results without waking an unassigned member', async t => {
@@ -1258,7 +1301,7 @@ test('A cancelled foreground turn resumes its own prompt after parallel dispatch
   turns[0]!.release()
   await waitUntil(() => turns.length === 3)
   assert.equal(turns[2]!.name, 'Developer')
-  assert.doesNotMatch(turns[2]!.prompt, /independent work|已后台派发/)
+  assert.doesNotMatch(turns[2]!.prompt, /independent work|Background tasks/)
   host.outbox.change(room.id, item.id, 'stop')
   turns[2]!.release()
   await waitUntil(() => !host.outbox.snapshot(room.id).active)
@@ -1273,7 +1316,7 @@ test('A cancelled foreground turn resumes its own prompt after parallel dispatch
   assert.equal(result.userMessage.id, checkpoint.prevUser.id)
   assert.match(turns[3]!.prompt, /original request/)
   assert.match(turns[3]!.prompt, /Lead done/)
-  assert.doesNotMatch(turns[3]!.prompt, /independent work|已后台派发/)
+  assert.doesNotMatch(turns[3]!.prompt, /independent work|Background tasks/)
   turns[1]!.release()
   await waitUntil(() => store.getMessages(room.id).some(m => m.text.includes('QA done')))
 })
@@ -1503,8 +1546,13 @@ test('Execution slots serialize background, foreground and cross-host requests w
           if (key === 'systemPrompt') return { section: (section: { text: string }) => systems.push(section.text) }
         },
       })
+      let emit: ((session: unknown, event: unknown) => void) | undefined
+      const ctx = { on(name: string, listener: typeof emit) { if (name === 'session/event') emit = listener } }
       return {
-        agent: { ctx: {}, followup() {}, cancel: gate.resolve, whenIdle: () => gate.promise },
+        agent: { ctx, followup() {}, cancel: gate.resolve, async whenIdle() {
+          await gate.promise
+          emit?.({}, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Work delivered.' }] } } })
+        } },
         dispose() {},
       }
     },
@@ -1641,7 +1689,11 @@ test('A write conflict pauses before completion and resumes with redacted progre
           ctx: { on(name: string, fn: (...args: unknown[]) => void) { listeners.set(name, fn) } },
           followup(message: unknown) { prompts.push(JSON.stringify(message)) },
           async whenIdle() {
-            if (prompts.length > 1) return
+            if (prompts.length > 1) {
+              listeners.get('session/event')!({}, { type: 'assistant/message',
+                data: { message: { content: [{ type: 'text', text: 'Checked the file after resuming.' }] } } })
+              return
+            }
             listeners.get('agent/assistant-stream')!({ frame: { type: 'chunk', chunk: {
               type: 'text-delta', text: 'draft ready sk-1234567890123456789',
             } } })

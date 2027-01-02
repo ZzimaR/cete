@@ -1,7 +1,6 @@
 import type { SEA_CREATURE_PRESETS } from './avatars.ts'
 import type { Language } from './language.ts'
 import type { TeamDraft } from './types.ts'
-import type { GoalInput } from './goals.ts'
 
 export type StudioKind = 'research' | 'analysis'
 
@@ -131,7 +130,15 @@ export interface StudioTable {
   description?: string
 }
 
-export interface StudioInput extends Pick<GoalInput, 'objective' | 'maxTurns' | 'maxReworks' | 'timeoutSec' | 'sessionId'> {
+export type ReportLimit = { max: number; unit: 'words' | 'characters' }
+
+export interface StudioInput {
+  reportLimit?: ReportLimit
+  objective: string
+  maxTurns?: number
+  maxReworks?: number
+  timeoutSec?: number
+  sessionId?: string
   template: StudioKind
   language?: Language
   conversationId?: string
@@ -164,4 +171,67 @@ export interface StudioSnapshot {
     summary: string
     figure: string
   }
+}
+
+export interface StudioStep {
+  ownerId: string
+  reviewerId: string
+  instruction: string
+  criterion: string
+}
+
+export type StudioPhase = 'work' | 'review'
+export type StudioStatus = 'running' | 'paused' | 'completed' | 'cancelled'
+export interface StudioAttempt {
+  taskId: string
+  phase: StudioPhase
+  step: number
+  ownerId: string
+  atMs: number
+  outcome?: 'accepted' | 'submitted' | 'rejected' | 'cancelled' | 'failed'
+  recoveredAtMs?: number[]
+  detail?: string
+}
+
+export interface StudioRun {
+  reportLimit?: ReportLimit
+  studio: StudioKind
+  conversationId: string
+  sessionId?: string
+  objective: string
+  id: string
+  status: StudioStatus
+  phase: StudioPhase
+  members: string[]
+  steps: StudioStep[]
+  index: number
+  currentTaskId?: string
+  candidateId?: string
+  accepted: { taskId: string; reviewId: string; evidence: string }[]
+  attempts: StudioAttempt[]
+  maxTurns: number
+  maxReworks: number
+  timeoutSec: number
+  reworks: number
+  recoveries: number
+  feedback?: string
+  guidance?: string
+  pauseReason?: 'user' | 'blocked' | 'stalled' | 'budget' | 'timeout' | 'interrupted' | 'failed' | 'invalidated'
+  detail?: string
+  createdAtMs: number
+  updatedAtMs: number
+  deadlineMs: number
+}
+
+/** Minimum turns to finish from this phase, including the next dispatch. */
+export function studioTurnsNeeded(run: StudioRun) {
+  if (run.index >= run.steps.length) return 0
+  // Pause cancels active tasks. A retained task settled before the pause and
+  // will be consumed on resume. Recovering a running run still costs a turn.
+  const settled = run.status === 'paused' && run.currentTaskId
+  return (run.steps.length - run.index) * 2 - (run.phase === 'review' ? 1 : 0) - (settled ? 1 : 0)
+}
+
+export function studioTurnsLeft(run: StudioRun) {
+  return run.maxTurns - run.attempts.length - run.recoveries
 }

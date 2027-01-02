@@ -3,6 +3,7 @@ import type { Block, Call, Chunk, Input, Message, ModelStream } from './model.ts
 import { executeTool, type ToolMiddleware } from './tool-execution.ts'
 
 import { MAX_TOOL_STEPS } from '@cete/contracts/tools.ts'
+import { inspectTools } from '../turns/plan.ts'
 import { compactable, compactionLimit, compactMessages, estimateMessages, usedTokens } from './compaction.ts'
 import { isContextOverflow } from './model.ts'
 import { cancellable, untilAborted } from './stream.ts'
@@ -14,6 +15,7 @@ const MAX_REPEATS = 3
 
 const lastStep = '[Step limit] This is your last step and no more tools will run. Reply to the user now: what you did, what is left, and what to do next.'
 const repeatedCall = 'You made this exact call several times in a row, so it was not run again. Use the earlier result, change the approach, or tell the user what blocks you.'
+const repeatedReads = '[Repeated inspection] These reads keep returning the same information. Change approach or report what remains unverified. Do not wait for another worker by repeatedly reading files.'
 
 /** Which conversation a turn on this machine belongs to, and what its model can read. */
 export interface LocalTurn {
@@ -61,6 +63,8 @@ export function createTurnRunner(options: TurnOptions) {
   let completed = false
   let lastCall = ''
   let repeats = 0
+  let unchanged = 0
+  let lastReads = ''
   let compactions = 0
 
   /** Shown as a step, because it takes time and changes what the model remembers. */
@@ -129,11 +133,15 @@ export function createTurnRunner(options: TurnOptions) {
 
     for (let step = 0; ; step++) {
       signal.throwIfAborted()
+      if (pending.length) {
+        lastReads = ''
+        unchanged = 0
+      }
       messages.push(...pending.splice(0))
       if (canCompact && (size ?? estimateMessages(messages)) > compactionLimit(options.contextWindow, options.compactAt) &&
           compactable(messages, options.contextWindow)) canCompact = await compact()
       options.beforeStep?.()
-      const offered = step < max ? options.tools.snapshot() : undefined
+      const offered = step < max && unchanged <= MAX_REPEATS ? options.tools.snapshot() : undefined
       const reply = await respond(offered, callIds).catch(async error => {
         // The provider knows its own limit best. Shrink the record and ask once more.
         if (!isContextOverflow(error) || !canCompact || !compactable(messages, options.contextWindow) || !await compact()) throw error
@@ -156,6 +164,13 @@ export function createTurnRunner(options: TurnOptions) {
         }
       }
       const results = offered ? await invokeAll(calls, offered) : []
+      // A batch such as list(A), list(B) never trips the per-call guard.
+      // Only count identical observations. New data or user guidance resets the limit.
+      const reads = calls.length && calls.every(call => inspectTools.has(call.name))
+        ? JSON.stringify(calls.map(({ name, arguments: args }, i) => [name, args, results[i]?.isError, results[i]?.content]))
+        : ''
+      unchanged = !reads ? 0 : reads === lastReads ? unchanged + 1 : 1
+      lastReads = reads
       messages.push(...results)
       const used = usedTokens(usage)
       size = used === undefined ? undefined : used + estimateMessages([...results, ...pending])
@@ -169,8 +184,9 @@ export function createTurnRunner(options: TurnOptions) {
     let usage
     const calls: Call[] = []
     // Without tools a model may still try to call them, so say plainly that this is the end.
-    const request: Message[] = offered || messages.length < 2 ? [...messages]
-      : [...messages, { role: 'user', content: [{ type: 'text', text: lastStep }] }]
+    const request = [...messages]
+    const hint = !offered && messages.length >= 2 ? lastStep : unchanged === MAX_REPEATS ? repeatedReads : undefined
+    if (hint) request.push({ role: 'user', content: [{ type: 'text', text: hint }] })
     for await (const chunk of cancellable(model.stream({
       ...agentOptions, system: options.systemPrompt(), messages: request, tools: offered?.tools ?? [], signal,
     }), signal)) {
