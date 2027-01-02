@@ -121,7 +121,7 @@ for (const [language, colorScheme, width] of [['zh-CN', 'light', 900], ['en-US',
     assert.equal((await state()).active, 'oaiapp_sam')
     await shot('accounts')
     await switchBack.click()
-    await refresh.waitFor()
+    await alex.getByText(zh ? '正在使用' : 'Active', { exact: true }).waitFor()
     assert.equal((await state()).active, 'oaiapp_alex')
     await configure({ models: ['gpt-6.2-sol'] })
     await refresh.click()
