@@ -1,5 +1,5 @@
 import { BranchButton } from './chatParts.tsx'
-import { displayBotName, displayQuotePreview, displayRosterName, t } from '../../i18n/index.ts'
+import { displayBotName, displayQuotePreview, displayQuoteSender, displayRosterName, t } from '../../i18n/index.ts'
 import React from 'react'
 import type { MessageRecord, PublicBotRecord, SkillRecord } from '@cete/contracts/types.ts'
 import { quotesOf } from '@cete/contracts/quote.ts'
@@ -78,17 +78,18 @@ export function UserMessage({
   return (
     <div data-cete-message={msg.id} className="cete_turn" data-role="user">
       {!isEditing && quotesOf(msg).map(quote => {
-        const preview = displayQuotePreview(quote.preview)
+        const preview = displayQuotePreview(quote)
+        const senderName = displayQuoteSender(quote, quote.senderId ? botById.get(quote.senderId) : undefined)
         return (
         <button
           type="button"
           key={quote.messageId + quote.preview}
           className="cete_quote_card"
-          title={`${t("Jump to original message")} · ${quote.senderName}: ${preview}`}
+          title={t("Jump to original message · {name}: {preview}", { name: senderName, preview })}
           onClick={() => onJumpToMessage?.(quote.messageId)}
         >
           <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
-          <span className="cete_quote_card_who">{quote.senderName}</span>
+          <span className="cete_quote_card_who">{senderName}</span>
           <span className="cete_quote_card_body">{preview}</span>
         </button>
         )

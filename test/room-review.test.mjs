@@ -522,7 +522,8 @@ test('Host checks use the exact native command and current file, reject spoofed 
   assert.equal(attempts, 3)
   assert.equal(reviews, 1)
   assert.match(task.acceptance.reviews[0].reason, /memo.txt/)
-  assert.match(task.acceptance.reviews[1].reason, /退出码为 1/)
+  assert.match(task.acceptance.reviews[1].reason, /exit code 1/)
+  assert.deepEqual(task.acceptance.reviews[1].reasonNotice, { key: 'Check failed with exit code {code}.', params: { code: 1 } })
   assert.match(task.acceptance.reviews[2].proofs[0], /memo.txt · 4 B · SHA-256 [a-f0-9]{64}/)
   assert.equal(store.getMessages(room.id).at(-1).reviewTaskId, id)
   assert.equal(store.getMessages(room.id).at(-1).reviewLimited, undefined)
@@ -618,7 +619,7 @@ test('A stale failure cannot request a repair of someone else’s revision', asy
   await until(()=>runtime.tasks.getTask(id).status==='paused')
   assert.equal(calls,1)
   const r=runtime.tasks.getTask(id).acceptance.reviews[0]
-  assert.match(r.reason,/发生变化/)
+  assert.match(r.reasonNotice.key,/Files changed after the check failed/)
   assert.ok(!r.failedCheck)
   assert.doesNotMatch(r.reason,/old-run/)
 })
@@ -634,7 +635,9 @@ test('An unobserved command cannot trigger a duplicate run or publish a result',
   const task = runtime.tasks.getTask(id)
   assert.equal(attempts, 1)
   assert.equal(task.acceptance.reworks.length, 0)
-  assert.match(task.acceptance.reviews[0].reason, /安全重跑/)
+  assert.match(task.acceptance.reviews[0].reasonNotice.key, /safe to rerun/)
+  const inbox = runtime.tasks.inbox.list({ recipientId: 'user', preview: true }).find(item => item.taskId === id && item.bodyNotice)
+  assert.deepEqual(inbox.bodyNotice, { key: 'Review did not pass: {reason}', params: { reason: task.acceptance.reviews[0].reasonNotice } })
 })
 
 test('A blocked test subprocess pauses before spending a rework or requesting review', async t => {
@@ -651,7 +654,7 @@ test('A blocked test subprocess pauses before spending a rework or requesting re
   const task = runtime.tasks.getTask(id)
   assert.equal(attempts, 1)
   assert.equal(task.acceptance.reworks.length, 0)
-  assert.match(task.acceptance.reviews[0].reason, /子进程/)
+  assert.match(task.acceptance.reviews[0].reasonNotice.key, /could not start a process/)
 })
 
 test('A file changed during review invalidates approval and blocks publication', async t => {

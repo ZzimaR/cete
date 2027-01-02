@@ -80,7 +80,7 @@ test('each command is approved first, and a refusal or a secret stops it from ru
   assert.equal(asked[1]!.canRemember, false)
   assert.equal(asked[1]!.rememberFor, undefined)
   assert.doesNotMatch(JSON.stringify(asked), /abcdefghijkl/)
-  assert.match(f.results()[0]!, /未批准/)
+  assert.match(f.results()[0]!, /did not approve running this command/)
   assert.equal(f.commands.active, false)
 })
 
@@ -98,11 +98,11 @@ test('simple shell reads enforce resource and tool permissions without launching
   assert.match(f.results()[0]!, /^ok .*REDACTED/)
   assert.doesNotMatch(f.results().join(' '), /abcdef|private/)
   assert.equal(f.results()[1], 'read me.txt')
-  assert.match(f.results()[2]!, /受保护/)
-  assert.match(f.results()[3]!, /工作区/)
+  assert.match(f.results()[2]!, /Protected paths/)
+  assert.match(f.results()[3]!, /outside the workspace/)
   const denied = await run(t, [{ calls: [[shell.name, { command: 'cat x' }]] }, { text: 'done' }], { deny: ['read'] })
   await denied.agent.whenIdle()
-  assert.match(denied.results()[0]!, /未授权/)
+  assert.match(denied.results()[0]!, /This tool is not allowed/)
 })
 
 test('auto still asks about commands and confirmed full access skips the prompt', async t => {
@@ -120,7 +120,7 @@ test('a read-only agent has no terminal', async t => {
   const f = await run(t, [{ calls: [[shell.name, { command: 'echo hi' }]] }, { text: 'done' }], { permission: 'read-only' })
   await f.agent.whenIdle()
   assert.ok(!f.offered[0]!.includes(shell.name) && !f.offered[0]!.includes('command_output'))
-  assert.match(f.results()[0]!, /未授权/)
+  assert.match(f.results()[0]!, /This tool is not allowed/)
 })
 
 test('a background command outlives the reply, is listed, and reports when it ends', { timeout: 30_000 }, async t => {
@@ -178,7 +178,7 @@ test('stopping a command also stops what it started, and another conversation ca
   assert.equal(alive(), false)
   const results = f.results()
   assert.match(results.at(-2)!, /\[stopped after/)
-  assert.match(results.at(-1)!, /没有找到这条命令/)
+  assert.match(results.at(-1)!, /This command was not found/)
   assert.equal(f.commands.find('x', { targetId: 'bot-2', botId: 'bot-2', resumable: true }), undefined)
 })
 

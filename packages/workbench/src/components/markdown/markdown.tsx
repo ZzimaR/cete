@@ -6,7 +6,7 @@ import { Diagram } from '../diagram/Diagram.tsx'
 import { Formula } from './math.tsx'
 import { DISPLAY_MATH, INLINE_MATH, isFormula } from './mathRules.ts'
 import { createMentionIndex } from '@cete/contracts/mentions.ts'
-import { displayBotDescription, displayBotName, displayRosterName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayBotName, displayRosterName, t, useLocaleRefresh } from '../../i18n/index.ts'
 import React, { createContext, useContext, useMemo, useState } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { BotAvatar } from '../avatars/avatars.tsx'
@@ -406,6 +406,7 @@ function isBlockStart(line: string, nextLine: string | undefined): boolean {
  * Lightweight, XSS-safe Markdown renderer (pure React elements, zero HTML injection).
  */
 function Markdown({ text, botMentions = true, workspace, depth = 0 }: { text: string; botMentions?: boolean; workspace?: WorkspaceLinks; depth?: number }) {
+  const language = useLocaleRefresh()
   const context = BotMentionContext ? useContext(BotMentionContext) : EMPTY_MENTION
   const blocks = useMemo(() => {
     const mention = botMentions ? { ...context, workspace } : EMPTY_MENTION
@@ -538,7 +539,7 @@ function Markdown({ text, botMentions = true, workspace, depth = 0 }: { text: st
       out.push(<p key={`b-${key++}`}>{renderMultiline(para.join('\n'), `p-${key}`, mention)}</p>)
     }
     return out
-  }, [text, context, botMentions, workspace, depth])
+  }, [text, context, botMentions, workspace, depth, language])
 
   return <div className="cete_md">{blocks}</div>
 }

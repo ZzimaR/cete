@@ -41,7 +41,7 @@ const handoffParameters = {
 
 export const handoffTool = {
   name: 'cete_handoff',
-  description: 'Schedule the next public speaker (公开接力). Call once per requested speaker before finishing your own reply. A written @mention cannot do this. Never use for private consultation, attribution or thanks.',
+  description: 'Schedule the next public speaker. Call once per requested speaker before finishing your own reply. A written @mention cannot do this. Never use for private consultation, attribution or thanks.',
   parameters: handoffParameters,
 } as const
 

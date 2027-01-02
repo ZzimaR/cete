@@ -797,7 +797,10 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
   runtime.schedules.tick(tBlocked.id)
   const runBlocked = await waitRun(tBlocked.id)
   assert.equal(runBlocked?.status, 'failed')
-  assert.ok(runBlocked?.detail?.includes('禁用') && runBlocked?.detail?.includes('bash'))
+  assert.deepEqual(runBlocked?.notice, {
+    key: 'Agent {agent} has disabled tools required by the skill {skill}: {tools}.',
+    params: { agent: restrictedBot.name, skill: skill.name, tools: 'bash' },
+  })
 
   // 3. Deleted skill: fails cleanly with actionable error message
   store.deleteSkill(skill.id)
@@ -805,7 +808,10 @@ test('Scheduled tasks bind explicit skills, record versions, and fail cleanly on
   await new Promise(res => setTimeout(res, 80))
   const latestOkRuns = runtime.schedules.list().runs.filter(x => x.taskId === tOk.id)
   assert.equal(latestOkRuns[0]?.status, 'failed')
-  assert.ok(latestOkRuns[0]?.detail?.includes('已不存在'))
+  assert.deepEqual(latestOkRuns[0]?.notice, {
+    key: 'Linked skills are no longer available: {skills}. Update the scheduled task.',
+    params: { skills: skill.id },
+  })
 })
 
 test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact searchMemories excludes unrelated pinned, local redaction & task-scoped skill draft, unified write policy, and Room schedule tool check', async t => {
@@ -898,7 +904,10 @@ test('P0/P1/P2 regressions: stale dismiss cannot delete active memory, exact sea
   await new Promise(r => setTimeout(r, 80))
   const roomRun = runtime.schedules.list().runs.find(r => r.taskId === tRoom.id)
   assert.equal(roomRun?.status, 'failed')
-  assert.ok(roomRun?.detail?.includes('所有成员均禁用') && roomRun?.detail?.includes('bash'))
+  assert.deepEqual(roomRun?.notice, {
+    key: 'All members of {room} have disabled a tool required by the skill {skill}: {tool}.',
+    params: { room: lockedRoom.name, skill: bashSkill.name, tool: 'bash' },
+  })
 })
 
 test('Lifecycle hardening: stale UPDATE cannot reactivate archived or overwrite edited memory, full-prompt redaction covers existing memories, Room disables bot extraction scope, and skill draft requires exact messageId', async t => {

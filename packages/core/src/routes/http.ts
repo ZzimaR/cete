@@ -1,4 +1,5 @@
 import type { cetePaths, FetchRoute } from '@cete/contracts/route.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { CeteError, errorMessage } from '../errors.ts'
 
 export function jsonResponse(payload: unknown, status = 200): Response {
@@ -33,13 +34,13 @@ export async function readJson<T>(req: Request, scoped = false): Promise<T & { s
   try {
     body = await req.json()
   } catch {
-    throw new CeteError('Invalid JSON request body.', 'CETE_INVALID_ARGS')
+    throw new CeteError(notice('Invalid JSON request body.'), 'CETE_INVALID_ARGS')
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new CeteError('Expected a JSON object.', 'CETE_INVALID_ARGS')
+    throw new CeteError(notice('Expected a JSON object.'), 'CETE_INVALID_ARGS')
   }
   if (!scoped && Object.hasOwn(body, 'sessionId')) {
-    throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
+    throw new CeteError(notice('This endpoint does not support a session selector.'), 'CETE_INVALID_ARGS')
   }
   return body
 }
@@ -64,7 +65,7 @@ export function defineRoute(
         const sessions = searchParams.getAll('sessionId')
         const allowed = sessionQuery?.some(method => method === req.method)
         if (sessions.length && (!allowed || sessions.length !== 1)) {
-          throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
+          throw new CeteError(notice('This endpoint does not support a session selector.'), 'CETE_INVALID_ARGS')
         }
         return await fetch(req)
       } catch (err) {
@@ -72,6 +73,7 @@ export function defineRoute(
           ok: false,
           error: errorMessage(err),
           code: err instanceof CeteError ? err.code : 'CETE_RUN_FAILED',
+          ...(err instanceof CeteError && err.notice ? { notice: err.notice } : {}),
         }, errorToStatus(err))
       }
     },

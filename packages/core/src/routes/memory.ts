@@ -6,6 +6,7 @@ import type {
   MemoryPublishPayload,
   MemorySavePayload,
 } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import type { MemoryRecord, MemoryScope, MemoryStatus, MemoryType } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from '../engine.ts'
@@ -25,7 +26,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       } else if ((body?.action === 'misused' || body?.action === 'withdraw') && typeof body.id === 'string' &&
           typeof body.conversationId === 'string' && typeof body.messageId === 'string') {
         runtime.reportMemoryMisuse(body.conversationId, body.messageId, body.id, body.action === 'withdraw', store.resolveSessionId(body.conversationId, body.sessionId))
-      } else throw new CeteError('反馈参数无效。', 'CETE_INVALID_ARGS')
+      } else throw new CeteError(notice("Invalid feedback."), 'CETE_INVALID_ARGS')
       return jsonResponse({ ok: true })
     }),
     defineRoute(cetePaths.memories, { methods: ['GET'] }, async req => {
@@ -96,7 +97,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
       }
       if (body?.action === 'draft') return jsonResponse({ ok: true, summary: await runtime.draftConsolidation(body.sources) })
       if (body?.action === 'save') return jsonResponse({ ok: true, group: runtime.memory.consolidations.save(body.sources, body.summary) })
-      if (body?.action !== 'release' || typeof body.id !== 'string') throw new CeteError('Invalid action.', 'CETE_INVALID_ARGS')
+      if (body?.action !== 'release' || typeof body.id !== 'string') throw new CeteError(notice("Invalid action."), 'CETE_INVALID_ARGS')
       runtime.memory.consolidations.release(body.id)
       return jsonResponse({ ok: true })
     }),
@@ -107,7 +108,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
     defineRoute(cetePaths.memoriesPublish, { methods: ['POST'] }, async req => {
       const body = await readJson<MemoryPublishPayload>(req)
       const room = typeof body?.roomId === 'string' && store.getBot(body.roomId)
-      if (!room || room.kind !== 'room') throw new CeteError('目标群聊已不存在。', 'CETE_NOT_FOUND')
+      if (!room || room.kind !== 'room') throw new CeteError(notice("The destination group chat no longer exists."), 'CETE_NOT_FOUND')
       const memory = runtime.memory.publish({ id: body.id, updatedAtMs: body.updatedAtMs }, room.id, body.content, body.pinned === true)
       return jsonResponse({ ok: true, memory })
     }),
@@ -121,7 +122,7 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.memoriesDelete, { methods: ['POST'] }, async req => {
       const body = await readJson<MemoryActionPayload>(req)
-      if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
+      if (!body?.id) throw new CeteError(notice("Missing memory id."), 'CETE_INVALID_ARGS')
       if (body.action === 'restore') {
         const memory = runtime.memory.restore(body.id)
         return jsonResponse({ ok: true, memory, counts: runtime.memory.counts() })
@@ -135,15 +136,15 @@ export function memoryRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.memoriesConfirm, { methods: ['POST'] }, async req => {
       const body = await readJson<MemoryConfirmPayload>(req)
-      if (!body?.id) throw new CeteError('Missing memory id.', 'CETE_INVALID_ARGS')
+      if (!body?.id) throw new CeteError(notice("Missing memory id."), 'CETE_INVALID_ARGS')
       if (body.action !== 'approve' && body.action !== 'dismiss' && body.action !== 'replace') {
-        throw new CeteError('action must be "approve", "replace" or "dismiss".', 'CETE_INVALID_ARGS')
+        throw new CeteError(notice("action must be \"approve\", \"replace\" or \"dismiss\"."), 'CETE_INVALID_ARGS')
       }
       if (body.projectId) store.requireProject(body.projectId)
       // A restored backup names projects this computer does not have. Never widen such a memory without asking.
       const project = body.action === 'approve' && body.projectId === undefined ? runtime.memory.get(body.id)?.projectId : undefined
       if (project && !store.listProjects().some(item => item.id === project)) {
-        throw new CeteError('它原来的项目不在这里。请先编辑，选择用在哪些项目。', 'CETE_INVALID_ARGS')
+        throw new CeteError(notice("Its project is not on this computer. Edit it and choose the projects first."), 'CETE_INVALID_ARGS')
       }
       const result = runtime.memory.confirmPending(body.id, body)
       return jsonResponse({ ok: true, ...result, counts: runtime.memory.counts() })

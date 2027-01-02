@@ -22,7 +22,7 @@ import { PluginCard, PluginDetail, PluginGrid } from './PluginCards.tsx'
 import { ServiceEditor, type Manage } from './ServiceEditor.tsx'
 import { HarnessEditor } from './HarnessEditor.tsx'
 import { PlanPluginCard, PlanPluginDetail } from './PlanPlugins.tsx'
-import { pluginThemeKey, syncInstalledExtensions } from './pluginContributions.ts'
+import { contributionLabel, pluginThemeKey, syncInstalledExtensions, templateText } from './pluginContributions.ts'
 
 function endpoint(item: ServiceDraft) {
   return 'url' in item ? item.url : [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
@@ -30,19 +30,6 @@ function endpoint(item: ServiceDraft) {
 
 function harnessCommand(item: HarnessDraft) {
   return [item.command, ...item.args, ...(item.env ?? []).map(name => name + '=…')].join(' ')
-}
-
-// Skill, agent and theme names can pair translations in a single label.
-function contributionLabel(name: string, author?: string) {
-  if (author !== 'Cete') return name
-  const parts = name.split(' · ')
-  if (parts.length !== 2 || parts.filter(part => /\p{Script=Han}/u.test(part)).length !== 1) return name
-  return parts.find(part => /\p{Script=Han}/u.test(part) === (getLocale() === 'zh')) ?? name
-}
-
-function templateText(item: Pick<PluginBundle, 'name' | 'description' | 'locales'>) {
-  const text = item.locales?.[getLocale()]
-  return { name: text?.name ?? item.name, description: text?.description ?? item.description }
 }
 
 function PluginBadge({ name, icon }: { name: string; icon?: PluginIcon }) {
@@ -69,7 +56,7 @@ function newer(next: string, current: string) {
   return at >= 0 && a![at]! > b![at]!
 }
 
-/** What a plugin brings, such as "1 个模型引擎 · 2 个技能 · 1 个智能体". */
+/** Summarize the contributions included in a plugin. */
 function contents({ harnesses = [], providers = [], skills, agents, services, commands = [], themes = [] }: PluginBundle) {
   return [
     harnesses.length && (harnesses.length === 1 ? t("1 model engine") : t("{count} model engines", { count: harnesses.length })),
@@ -211,9 +198,9 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
         `${item.protocol === 'anthropic' ? 'Anthropic' : 'OpenAI'} · ${t("{count} models", { count: item.models.length })} · ${item.baseUrl}`,
         mark('providers', item), t("Connect provider"), () => setPreset(item)))}</SettingGroup>}
     {plugin.skills.length > 0 && <SettingGroup title={t("Skills")}>{plugin.skills.map(skill =>
-      row(skill.name, contributionLabel(skill.name, plugin.author), skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
+      row(skill.name, contributionLabel(plugin.id, skill.name), skill.instructions, mark('skills', skill), t("Add skill"), () => void create(() => ceteApi.saveSkill(skill))))}</SettingGroup>}
     {plugin.agents.length > 0 && <SettingGroup title={t("Agent")}>{plugin.agents.map(bot =>
-      row(bot.name, contributionLabel(bot.name, plugin.author), bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
+      row(bot.name, contributionLabel(plugin.id, bot.name), bot.systemPrompt, mark('agents', bot), t("Create agent"), () => void create(() => ceteApi.saveBot({ ...bot, mode: 'chat' }))))}</SettingGroup>}
     {plugin.services.length > 0 && <SettingGroup title={t("MCP services")}>{plugin.services.map(item =>
       row(item.id, item.id, endpoint(item), mark('services', item), t("Configure service"), () => connect(item)))}</SettingGroup>}
     {commands.length > 0 && <SettingGroup title={t("Slash commands")}>{commands.map(cmd =>
@@ -221,14 +208,14 @@ function Plugin({ plugin, installed, approve, back, manage, connect, connectHarn
     {themes.length > 0 && <SettingGroup title={t("Themes")}>{themes.map(theme => {
       const paletteKey = pluginThemeKey(plugin.id, theme.id)
       const active = prefs.palette === paletteKey
-      return <SettingRow key={theme.id} label={<>{contributionLabel(theme.name, plugin.author)}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
+      return <SettingRow key={theme.id} label={<>{contributionLabel(plugin.id, theme.name)}{mark('themes', theme)}</>} hint={t("{count} color tokens", { count: Object.keys(theme.colors).length })}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <span style={{ display: 'inline-flex', gap: 4 }}>
             {Object.values(theme.colors).slice(0, 4).map(([light], i) =>
               <span key={i} style={{ width: 14, height: 14, borderRadius: 4, background: light, border: '1px solid var(--cete-line)' }} />)}
           </span>
           {!approve && <button type="button" className="cete_btn cete_btn_sm" disabled={active}
-            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: contributionLabel(theme.name, plugin.author) })) }}>
+            onClick={() => { updatePreferences({ palette: paletteKey }); setMessage(t("Switched to theme “{name}”.", { name: contributionLabel(plugin.id, theme.name) })) }}>
             {active ? t("plugin::Active") : t("Apply theme")}
           </button>}
         </span>
@@ -295,7 +282,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
     setDetail('')
     try {
       const result = await window.ceteDesktop.extensions(input)
-      if (result.error) { setProblem(t(result.error)); setDetail(result.detail ?? ''); return }
+      if (result.error) { setProblem(result.error); setDetail(result.detail ?? ''); return }
       syncInstalledExtensions(result.plugins, result.servers)
       setState(result)
       return result
@@ -350,7 +337,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
       { id: 'skills', label: t("Skills") }, { id: 'services', label: t("MCP services") }]} />
     {busy && <div className="cete_hint" role="status"><span className="cete_spinner" /> {t("Working…")}</div>}
     {tab === 'market' && marketError && <Notice tone="warning">{t("Could not refresh the signed plugin catalog. Check the connection and retry.")}</Notice>}
-    {problem && <Notice tone="error" onClose={() => setProblem('')}>{problem}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
+    {problem && <Notice tone="error" onClose={() => setProblem('')}>{t(problem)}{detail && <pre className="cete_service_output">{detail}</pre>}</Notice>}
     <fieldset className="cete_extensions" disabled={busy}>
     {view ? <PluginDetail name={view.manifest.name} mark={<PluginBadge name={view.manifest.name} />}
       summary={view.manifest.description[getLocale()]} back={reset} facts={[[t("Version"), view.manifest.version], [t("ID"), view.manifest.id]]}
@@ -373,7 +360,7 @@ export function PluginCenter({ tab: initial = 'installed', ...props }: SkillCent
           <Icon name="plus" size={15} />{t("Add service")}</button>}>
         {state.servers.map(server => <SettingRow key={server.id} label={<><Icon name={'url' in server ? 'globe' : 'terminal'} size={15} />
           {server.id} <span className="cete_chip">{'url' in server ? 'HTTP' : 'stdio'}</span>
-          {server.tools.some(tool => tool.uiResourceUri) && <span className="cete_chip">UI App</span>}</>}
+          {server.tools.some(tool => tool.uiResourceUri) && <span className="cete_chip">{t("UI App")}</span>}</>}
           hint={<>{server.enabled ? t("On") : t("Disabled")} · {t("{count} tools", { count: server.selected.length })} ·
             {' '}{t("{count} agents", { count: server.roles.length })}{server.hasKey && ' · ' + t("System encryption")}<br />{endpoint(server)}</>}>
           <button type="button" className="cete_btn cete_btn_sm" onClick={() => change(server)}>{server.enabled ? t("Disable") : t("Enable")}</button>

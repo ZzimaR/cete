@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { formatNotice, notice } from '@cete/contracts/notice.ts'
 import type { ScheduledRun, ScheduledTask } from '@cete/contracts/types.ts'
 import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
@@ -15,16 +16,16 @@ function parseCronField(field: string, min: number, max: number, normalizeSeven 
   const out = new Set<number>()
   for (const part of field.split(',')) {
     const trimmed = part.trim()
-    if (!trimmed) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    if (!trimmed) throw new CeteError(notice('Invalid cron field "{field}".', { field }), 'CETE_INVALID_ARGS')
     const slashParts = trimmed.split('/')
-    if (slashParts.length > 2) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    if (slashParts.length > 2) throw new CeteError(notice('Invalid cron field "{field}".', { field }), 'CETE_INVALID_ARGS')
     const [rangePart, stepPart] = slashParts
-    if (!rangePart) throw new CeteError(`Invalid cron field "${field}".`, 'CETE_INVALID_ARGS')
+    if (!rangePart) throw new CeteError(notice('Invalid cron field "{field}".', { field }), 'CETE_INVALID_ARGS')
     if (stepPart !== undefined && !/^\d+$/.test(stepPart)) {
-      throw new CeteError(`Invalid cron step "${trimmed}".`, 'CETE_INVALID_ARGS')
+      throw new CeteError(notice('Invalid cron step "{step}".', { step: trimmed }), 'CETE_INVALID_ARGS')
     }
     const step = stepPart !== undefined ? Number(stepPart) : 1
-    if (!Number.isInteger(step) || step < 1) throw new CeteError(`Invalid cron step "${trimmed}".`, 'CETE_INVALID_ARGS')
+    if (!Number.isInteger(step) || step < 1) throw new CeteError(notice('Invalid cron step "{step}".', { step: trimmed }), 'CETE_INVALID_ARGS')
     let start: number
     let end: number
     if (rangePart === '*') {
@@ -33,22 +34,22 @@ function parseCronField(field: string, min: number, max: number, normalizeSeven 
     } else if (rangePart.includes('-')) {
       const bounds = rangePart.split('-')
       if (bounds.length !== 2 || !/^\d+$/.test(bounds[0]!) || !/^\d+$/.test(bounds[1]!)) {
-        throw new CeteError(`Invalid cron range "${trimmed}".`, 'CETE_INVALID_ARGS')
+        throw new CeteError(notice('Invalid cron range "{range}".', { range: trimmed }), 'CETE_INVALID_ARGS')
       }
       const a = Number(bounds[0])
       const b = Number(bounds[1])
       if (a < min || b > max || a > b) {
-        throw new CeteError(`Invalid cron range "${trimmed}".`, 'CETE_INVALID_ARGS')
+        throw new CeteError(notice('Invalid cron range "{range}".', { range: trimmed }), 'CETE_INVALID_ARGS')
       }
       start = a
       end = b
     } else {
       if (!/^\d+$/.test(rangePart)) {
-        throw new CeteError(`Invalid cron value "${trimmed}".`, 'CETE_INVALID_ARGS')
+        throw new CeteError(notice('Invalid cron value "{value}".', { value: trimmed }), 'CETE_INVALID_ARGS')
       }
       const n = Number(rangePart)
       if (n < min || n > max) {
-        throw new CeteError(`Invalid cron value "${trimmed}".`, 'CETE_INVALID_ARGS')
+        throw new CeteError(notice('Invalid cron value "{value}".', { value: trimmed }), 'CETE_INVALID_ARGS')
       }
       start = n
       end = stepPart !== undefined ? max : n
@@ -57,14 +58,14 @@ function parseCronField(field: string, min: number, max: number, normalizeSeven 
       out.add(normalizeSeven && v === 7 ? 0 : v)
     }
   }
-  if (out.size === 0) throw new CeteError(`Cron field "${field}" matched no values.`, 'CETE_INVALID_ARGS')
+  if (out.size === 0) throw new CeteError(notice('Cron field "{field}" matched no values.', { field }), 'CETE_INVALID_ARGS')
   return out
 }
 
 export function nextCronMs(expr: string, fromMs: number): number {
   const parts = String(expr || '').trim().split(/\s+/)
   if (parts.length !== 5) {
-    throw new CeteError('Cron expression must have 5 fields: min hour dom month dow.', 'CETE_INVALID_ARGS')
+    throw new CeteError(notice('Cron expression must have 5 fields: min hour dom month dow.'), 'CETE_INVALID_ARGS')
   }
   const minutes = parseCronField(parts[0]!, 0, 59)
   const hours = parseCronField(parts[1]!, 0, 23)
@@ -108,7 +109,7 @@ export function nextCronMs(expr: string, fromMs: number): number {
     }
     return d.getTime()
   }
-  throw new CeteError(`Cron expression "${expr}" has no matching time within one year.`, 'CETE_INVALID_ARGS')
+  throw new CeteError(notice('Cron expression "{expression}" has no matching time within one year.', { expression: expr }), 'CETE_INVALID_ARGS')
 }
 
 function computeNextAtMs(task: Pick<ScheduledTask, 'intervalMinutes' | 'cron'>, now: number): number {
@@ -199,13 +200,13 @@ export class CeteSchedules {
     const cron = typeof input.cron === 'string' ? input.cron.trim() : ''
     const intervalMinutes = Number(input.intervalMinutes || (cron ? 60 : 0))
     if (!name || name.length > 80 || !prompt || prompt.length > 8000) {
-      throw new CeteError('Provide a name (<= 80 chars) and a prompt (<= 8,000 chars).', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice('Provide a name (<= 80 chars) and a prompt (<= 8,000 chars).'), 'CETE_INVALID_ARGS')
     }
     if (cron) {
       // Validate cron expression upfront
       nextCronMs(cron, Date.now())
     } else if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5 || intervalMinutes > 43_200) {
-      throw new CeteError('Provide a name, a prompt, and a recurring interval between 5 and 43,200 minutes.', 'CETE_INVALID_ARGS')
+      throw new CeteError(notice('Provide a name, a prompt, and a recurring interval between 5 and 43,200 minutes.'), 'CETE_INVALID_ARGS')
     }
     const target = this.runtime.getStore().requireBot(input.botId)
     const rawSkillIds = Array.isArray(input.skillIds)
@@ -215,7 +216,7 @@ export class CeteSchedules {
       const known = new Set(this.runtime.getStore().listSkills().map(s => s.id))
       for (const sid of rawSkillIds) {
         if (!known.has(sid)) {
-          throw new CeteError(`Scheduled task references unknown skill "${sid}".`, 'CETE_INVALID_ARGS')
+          throw new CeteError(notice('Scheduled task references unknown skill "{id}".', { id: sid }), 'CETE_INVALID_ARGS')
         }
       }
     }
@@ -224,7 +225,7 @@ export class CeteSchedules {
     let existing: ScheduledTask | undefined
     if (input.id) {
       const row = db.prepare('SELECT data FROM scheduled_tasks WHERE id = ?').get(input.id) as { data?: string } | undefined
-      if (!row?.data) throw new CeteError('Schedule does not exist.', 'CETE_NOT_FOUND')
+      if (!row?.data) throw new CeteError(notice('Schedule does not exist.'), 'CETE_NOT_FOUND')
       existing = JSON.parse(String(row.data)) as ScheduledTask
     }
     const sessionId = this.runtime.getStore().resolveSessionId(target.id,
@@ -295,7 +296,8 @@ export class CeteSchedules {
         const releaseStale = this.claimRun(entry.id)
         if (!releaseStale) continue
         releaseStale()
-        this.finishRaw(db, { ...entry, status: 'interrupted', finishedAtMs: now, detail: 'Previous host stopped before recording an outcome.' })
+        const outcome = notice('Previous host stopped before recording an outcome.')
+        this.finishRaw(db, { ...entry, status: 'interrupted', finishedAtMs: now, detail: formatNotice(outcome), notice: outcome })
       }
       const runningRows = db.prepare("SELECT data FROM scheduled_runs WHERE status = 'running'").all()
       const runningEntries = runningRows.map(row => JSON.parse(String(row.data)) as ScheduledRun)
@@ -354,7 +356,9 @@ export class CeteSchedules {
         const byId = new Map(store.listSkills().map(s => [s.id, s]))
         const missing = boundSkillIds.filter(sid => !byId.has(sid))
         if (missing.length > 0) {
-          throw new CeteError(`绑定技能已不存在：${missing.join('、')}，请更新定时任务配置。`, 'CETE_NOT_FOUND')
+          throw new CeteError(notice('Linked skills are no longer available: {skills}. Update the scheduled task.', {
+            skills: missing.join(', '),
+          }), 'CETE_NOT_FOUND')
         }
         const resolvedSkills = boundSkillIds.map(sid => byId.get(sid)!)
         const target = store.getBot(task.botId)
@@ -364,7 +368,9 @@ export class CeteSchedules {
             const blocked = (sk.requiredTools ?? []).filter(tool => denied.has(tool))
             if (blocked.length > 0) {
               throw new CeteError(
-                `技能「${sk.name}」所需工具被智能体「${target.name}」禁用：${blocked.join('、')}。`,
+                notice('Agent {agent} has disabled tools required by the skill {skill}: {tools}.', {
+                  skill: sk.name, agent: target.name, tools: blocked.join(', '),
+                }),
                 'CETE_INVALID_ARGS',
               )
             }
@@ -379,7 +385,9 @@ export class CeteSchedules {
                 const allBlocked = members.every(m => getDeniedAgentTools(m).includes(reqTool))
                 if (allBlocked) {
                   throw new CeteError(
-                    `群聊「${target.name}」中所有成员均禁用了技能「${sk.name}」所需工具：${reqTool}。`,
+                    notice('All members of {room} have disabled a tool required by the skill {skill}: {tool}.', {
+                      room: target.name, skill: sk.name, tool: reqTool,
+                    }),
                     'CETE_INVALID_ARGS',
                   )
                 }
@@ -387,7 +395,7 @@ export class CeteSchedules {
             }
           }
         }
-        skillVersionSummary = resolvedSkills.map(s => `${s.name}@v${s.version ?? 1}`).join('、')
+        skillVersionSummary = resolvedSkills.map(s => `${s.name}@v${s.version ?? 1}`).join(', ')
       }
 
       const reply = await this.runtime.ask({
@@ -411,16 +419,21 @@ export class CeteSchedules {
       result.status = signal.aborted ? 'interrupted'
         : completed && (failed.length || aborted) ? 'partial'
         : completed ? 'completed' : aborted ? 'interrupted' : 'failed'
-      result.detail = reply.replies.length
-        ? `成功 ${completed} 条，失败 ${failed.length} 条，中断 ${aborted} 条` +
-          (skillVersionSummary ? `。使用技能：${skillVersionSummary}` : '') +
-          (names.length ? `。失败的智能体：${names.join('、')}` : '') +
-          (failed[0]?.error ? `。原因：${failed[0].error.slice(0, 300)}` : '')
-        : '未收到任何回复'
+      const error = failed[0]?.error
+      result.notice = reply.replies.length
+        ? notice('{completed} succeeded, {failed} failed, {aborted} aborted{skills}{agents}{reason}', {
+          completed, failed: failed.length, aborted,
+          skills: skillVersionSummary ? notice('. Skills: {names}', { names: skillVersionSummary }) : '',
+          agents: names.length ? notice('. Failed agents: {names}', { names: names.join(', ') }) : '',
+          reason: error ? notice('. Reason: {reason}', { reason: error.slice(0, 300) }) : '',
+        })
+        : notice('No replies received')
     } catch (error) {
       result.status = signal.aborted ? 'interrupted' : 'failed'
-      result.detail = errorMessage(error).slice(0, 500)
+      result.notice = error instanceof CeteError && error.notice
+        ? error.notice : notice('Reason: {reason}', { reason: errorMessage(error).slice(0, 500) })
     }
+    result.detail = formatNotice(result.notice)
     this.finish({ ...result, finishedAtMs: Date.now() })
   }
 

@@ -1,3 +1,4 @@
+import { notice } from '@cete/contracts/notice.ts'
 import { createHash } from 'node:crypto'
 import { lstat, open, readdir, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -119,6 +120,7 @@ export async function localHistory(store: CeteStore, input: { source: HistorySou
     signal.throwIfAborted()
     return Response.json({ items, skipped: next - offset - items.length, next: next < files.length ? next : undefined })
   } catch {
-    return Response.json({ error: '无法读取或导入对话，请重新扫描。' }, { status: 400 })
+    const error = 'Could not read or import this chat. Scan again.'
+    return Response.json({ error, notice: notice(error) }, { status: 400 })
   }
 }

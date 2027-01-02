@@ -3,7 +3,7 @@ import { folderLabel, folderReference, sessionWorkspace } from '@cete/contracts/
 import { extractExplicitRoomMentions, isDirectAssignment, suggestReview } from '@cete/contracts/mentions.ts'
 import { MemberChip } from '../../components/markdown/markdown.tsx'
 import { ceteApi } from '../../api/index.ts'
-import { displayBotDescription, displayQuotePreview, displayRosterName, t } from '../../i18n/index.ts'
+import { displayBotDescription, displayQuotePreview, displayQuoteSender, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WindowCapture } from './WindowCapture.tsx'
 import { crewOptions, LaunchCrew } from './LaunchCrew.tsx'
@@ -348,17 +348,18 @@ export function MessageComposer({
       {quotes.length > 0 && (
         <div className="cete_quote_row" role="group" aria-label={t("Quoted passages")}>
           {quotes.map(quote => {
-            const preview = displayQuotePreview(quote.preview)
+            const preview = displayQuotePreview(quote)
+            const senderName = displayQuoteSender(quote, bots.find(bot => bot.id === quote.senderId))
             return (
-            <span key={quote.messageId + quote.preview} className="cete_reply_bar" title={`${quote.senderName}: ${preview}`}>
+            <span key={quote.messageId + quote.preview} className="cete_reply_bar" title={t("{name}: {preview}", { name: senderName, preview })}>
               <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="quote" size={14} /></span>
-              <span className="cete_reply_bar_who">{quote.senderName}</span>
+              <span className="cete_reply_bar_who">{senderName}</span>
               <span className="cete_reply_bar_text">{preview}</span>
               <button
                 type="button"
                 className="cete_reply_bar_close"
                 title={t("Clear quote")}
-                aria-label={t("Clear quote") + ' · ' + quote.senderName + ' · ' + preview.slice(0, 40)}
+                aria-label={t("Clear quote · {name} · {preview}", { name: senderName, preview: preview.slice(0, 40) })}
                 onClick={() => {
                   setQuotes(previous => previous.filter(item => item !== quote))
                   textareaRef.current?.focus()

@@ -5,7 +5,7 @@ import { LONG_MODEL_LIST, matchesModel } from '../models/modelLabels.ts'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { ROLE_TEMPLATES } from '@cete/contracts/roles.ts'
 import { roomTurns, settings, withinLimits } from '@cete/contracts/settings.ts'
-import { displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
+import { displayError, displayBotDescription, displayRosterName, t } from '../../i18n/index.ts'
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AgentPermissionPreset, AvailableModelInfo, ModelSelection, PublicBotRecord,
   SkillBinding, SkillLoadMode, SkillRecord } from '@cete/contracts/types.ts'
@@ -312,7 +312,7 @@ export function BotEditorModal({
         onClose()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
       if (page) {
         setSaveState(false)
         fadeTimer.current = window.setTimeout(() => setSaveState(undefined), 6000)
@@ -483,11 +483,11 @@ export function BotEditorModal({
 
               <div className="cete_field_grid">
                 <label className="cete_field">
-                  <span className="cete_label">Temperature (0 – 2)</span>
+                  <span className="cete_label">{t("Temperature (0–2)")}</span>
                   <input className="cete_input" type="number" step="0.1" min="0" max="2" value={temperature} onChange={e => setTemperature(e.target.value)} placeholder={t("Model default")} />
                 </label>
                 <label className="cete_field">
-                  <span className="cete_label">Max Tokens</span>
+                  <span className="cete_label">{t("Max output tokens")}</span>
                   <input className="cete_input" type="number" min="64" step="64" value={maxTokens} onChange={e => setMaxTokens(e.target.value)} placeholder={t("Model default")} />
                 </label>
               </div>

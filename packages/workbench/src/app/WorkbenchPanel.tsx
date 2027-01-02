@@ -1,3 +1,4 @@
+import { retainError } from '../api/http.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { Notice } from '../components/ui/Notice.tsx'
 import { BUTLER_ID, BUTLER_SYSTEM_PROMPT, butlerProfile } from '@cete/contracts/butler.ts'
@@ -14,7 +15,7 @@ import { ConnectDialog, ConnectModel } from '../features/models/ConnectModel.tsx
 import { modelsUnavailable } from '../features/models/modelLabels.ts'
 import { SessionOperation } from '../features/sessions/SessionActions.tsx'
 import { useReadReceipts } from '../features/sessions/useReadReceipts.ts'
-import { displayBotDescription, displayRosterName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
+import { displayError, displayBotDescription, displayRosterName, getLocale, t, useLocaleRefresh } from '../i18n/index.ts'
 import { WorkspaceNav } from './WorkspaceNav.tsx'
 import { useExpandedReplies } from '../features/conversation/replyPreferences.ts'
 import { useRunStream } from '../features/conversation/useRunStream.ts'
@@ -224,7 +225,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
     try {
       await sessions.setPlanMode(false)
     } catch (error) {
-      setBannerError(error instanceof Error ? error.message : String(error))
+      setBannerError(retainError(error))
       return
     }
     // Files and quotes in the composer belong to the next message.
@@ -282,7 +283,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       conversation.setCompaction(compaction)
       setCompactionExpanded(true)
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     } finally {
       setCompactingKey('')
     }
@@ -303,7 +304,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       selectItem(created.id)
       requestAnimationFrame(() => textareaRef.current?.focus())
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     } finally {
       setOpeningAssistant(false)
     }
@@ -446,7 +447,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       setClearConfirmBot(null)
       await refreshAll()
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     } finally {
       setClearingMessages(false)
     }
@@ -586,7 +587,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         prepare={sessions.prepareWorkspace && <div className="cete_hero">
           <div className="cete_hero_desc">{primary || t("Managed workspace")}</div>
           <button type="button" className="cete_btn" disabled={sessions.pending || sessions.missingFolder || sessions.switching}
-            onClick={() => void sessions.prepareWorkspace?.().catch(e => setBannerError(String(e)))}>{t("Start session in this folder")}</button>
+            onClick={() => void sessions.prepareWorkspace?.().catch(e => setBannerError(retainError(e)))}>{t("Start session in this folder")}</button>
         </div>}
         counts={{ activity: activeTeamActivity?.total }}
         content={selectedBot && <>
@@ -758,7 +759,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         )}
         <DamageNotice files={status?.damaged} onRestore={() => openSettings('data')} />
         {(bannerError || globalError) && <Notice tone="error" onClose={() => { if (bannerError) setBannerError(''); else setGlobalError('') }}>
-          {bannerError || globalError}
+          {displayError(bannerError || globalError)}
         </Notice>}
         </div>
 
@@ -790,7 +791,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             ) : !historyReady && messages.length === 0 ? (
               <div className="cete_hero">
                 {historyError ? (
-                  <><div role="alert">{historyError}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("Retry loading session")}</button></>
+                  <><div role="alert">{displayError(historyError)}</div><button type="button" className="cete_btn" onClick={() => void loadMessages(selectedId)}>{t("Retry loading session")}</button></>
                 ) : <DivingIndicator label={t("Loading session…")} />}
               </div>
             ) : messages.length === 0 && !sending ? studioRun ? null : (
@@ -867,7 +868,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
 
         {archived && sessions.active ? (
           <div className="cete_archived_notice">{t("Archived")}
-            <button type="button" className="cete_btn" onClick={() => void sessions.save(sessions.active!, 'restore').catch(err => setBannerError(String(err)))}>{t("Restore session")}</button>
+            <button type="button" className="cete_btn" onClick={() => void sessions.save(sessions.active!, 'restore').catch(err => setBannerError(retainError(err)))}>{t("Restore session")}</button>
           </div>
         ) : selectedBot && !sessions.unavailable ? (
           <div className="cete_composer_wrap">
@@ -911,7 +912,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             />
             <RunningCommands commands={attention.commands.filter(item => item.targetId === selectedId &&
               (item.sessionId ?? legacySessionId(selectedId)) === (sessionId ?? legacySessionId(selectedId)))} stop={attention.stopCommand} />
-            <DeliveryQueue conversation={conversation} />
+            <DeliveryQueue bots={botById} conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending || sessionState.switching}>
             <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={() => openSettings('models')} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updateBot} onProjectMoved={() => { void refreshAll(); void sessions.refreshAll() }}

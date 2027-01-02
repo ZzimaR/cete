@@ -1,4 +1,5 @@
-import { t } from '../../i18n/index.ts'
+import { retainError } from '../../api/http.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { useEffect, useRef } from 'react'
 import type { OutboxPayload } from '@cete/contracts/requests.ts'
 import type { DeliverySnapshot, DispatchMode, OutgoingMessage, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -14,7 +15,7 @@ export function useOutbox(
   selectedBot: PublicBotRecord | null,
   visible: boolean,
   sessionId: string | undefined,
-  setBannerError: (message: string) => void,
+  setBannerError: (message: Error | string) => void,
   onSnapshot: (target: PublicBotRecord, next: DeliverySnapshot, previous: DeliverySnapshot | undefined, submitted: boolean) => void,
 ) {
   const pendingSubmissions = useRef(new Map<string, { payload: string; id: string; busy: boolean }>())
@@ -63,7 +64,7 @@ export function useOutbox(
       await sync(selectedBot, { action, id, text })
       return true
     } catch (error) {
-      setBannerError(error instanceof Error ? error.message : String(error))
+      setBannerError(retainError(error))
       return false
     }
   }
@@ -94,7 +95,7 @@ export function useOutbox(
       if (error instanceof Error && error.cause === 'CETE_MESSAGE_CONFLICT') {
         setBannerError(t("Message IDs conflict. Check the queue and history before sending again."))
       } else {
-        setBannerError(t("The send was not confirmed. Try again.") + String(error))
+        setBannerError(t("The send was not confirmed. Try again. {error}", { error: displayError(error) }))
       }
       return false
     }

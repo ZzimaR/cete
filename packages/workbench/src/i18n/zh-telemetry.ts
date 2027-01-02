@@ -15,7 +15,7 @@ export const zhTelemetry: Record<string, string> = {
   "Summarize earlier messages": "整理较早的内容",
   "Summarizing…": "正在整理…",
   "Turns older messages into a summary. Recent ones stay as they are.": "把较早的消息整理成摘要，近期消息保持原样。",
-  "{count} tokens in this session": "本会话共 {count} tokens",
+  "{usage} in this session": "本会话共 {usage}",
   "Usage": "用量明细",
-  "Draft ≈ {count} tokens": "草稿约 {count} tokens",
+  "Draft ≈ {usage}": "草稿约 {usage}",
 }

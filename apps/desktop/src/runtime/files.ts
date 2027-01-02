@@ -35,14 +35,14 @@ const LIST_ENTRIES = 300
 /** The exact text of a file, including its byte order mark. */
 export function textFile(path: string, limit: number): string {
   const stat = lstatSync(path)
-  if (!stat.isFile()) throw Error('这不是文件，请用 list 查看目录。')
-  if (stat.size > limit) throw Error(`仅支持 ${limit / MB} MB 以内的文本文件。`)
+  if (!stat.isFile()) throw Error('This is not a file. Use list for folders.')
+  if (stat.size > limit) throw Error(`Only text files up to ${limit / MB} MB are supported.`)
   const data = readFileSync(path)
-  if (data.includes(0)) throw Error('无法读取二进制文件。')
+  if (data.includes(0)) throw Error('Binary files cannot be read.')
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
   } catch {
-    throw Error('文件不是 UTF-8 编码，无法读取。')
+    throw Error('The file is not UTF-8 text and cannot be read.')
   }
 }
 
@@ -56,7 +56,7 @@ export function tool(name: string, description: string, required: string[], exec
 function readPage(source: string, offset = 1, limit = PAGE_LINES) {
   const lines = redactSecrets(lineView(source)).split('\n')
   if (lines.length > 1 && !lines.at(-1)) lines.pop()
-  if (offset > lines.length) throw Error(`文件只有 ${lines.length} 行。`)
+  if (offset > lines.length) throw Error(`The file has only ${lines.length} lines.`)
   const wanted = lines.slice(offset - 1, offset - 1 + Math.min(limit, PAGE_LINES))
   // A long line read on its own gets the whole page.
   const width = wanted.length === 1 ? PAGE_LENGTH : LINE_LENGTH
@@ -79,12 +79,12 @@ const placeholders = (text: string) => text.match(/\[REDACTED(?:_[A-Z_]+)?\]/g)?
 
 function editedText(source: string, args: Record<string, unknown>) {
   const { old_string: before, new_string: after, replace_all: all } = args
-  if (typeof before !== 'string' || !before || typeof after !== 'string') throw Error('请提供要替换的原文和新文本。')
+  if (typeof before !== 'string' || !before || typeof after !== 'string') throw Error('Provide the original text and the new text.')
   const { count, text } = replaceText(source, before, after, all === true)
   if (text !== undefined) return text
-  if (count) throw Error(`原文在文件中出现了 ${count} 次。请多带几行上下文，或设置 replace_all。`)
-  if (placeholders(before)) throw Error('原文包含打码后的密钥，文件里没有这段文字。请只替换密钥以外的部分。')
-  throw Error('文件里没有找到这段原文。请重新读取文件，原文不要带行号。')
+  if (count) throw Error(`The original text appears ${count} times. Include more surrounding lines or set replace_all.`)
+  if (placeholders(before)) throw Error('The original text contains a redacted secret, which is not in the file. Replace only the parts around it.')
+  throw Error('The original text was not found. Read the file again and leave out line numbers.')
 }
 
 export function listFolder(scope: WorkspaceScope, parent: string, details = false) {
@@ -102,20 +102,20 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
   const scope = typeof cwd === 'string' ? workspaceScope(cwd, profile) : cwd
   const pathFor = (raw: unknown) => scope.resolveFile(raw).path
   const modify = async (args: Record<string, unknown>, run: Execution) => {
-    if (!writable()) throw Error('当前角色仅可读取文件。')
+    if (!writable()) throw Error('This agent can only read files.')
     run.signal.throwIfAborted()
     const { path, root } = scope.resolveFile(args.file_path, true)
     const stat = lstatSync(path, { throwIfNoEntry: false })
     const previous = stat ? textFile(path, WRITE_LIMIT) : undefined
     let content = args.content
     if (run.name === 'edit') {
-      if (previous === undefined) throw Error('文件不存在，请用 write 新建。')
+      if (previous === undefined) throw Error('The file does not exist. Use write to create it.')
       content = editedText(previous, args)
     } else if (typeof content === 'string' && previous !== undefined) content = overwriteText(previous, content)
-    if (typeof content !== 'string' || Buffer.byteLength(content) > WRITE_LIMIT) throw Error('文件内容无效或过大。')
+    if (typeof content !== 'string' || Buffer.byteLength(content) > WRITE_LIMIT) throw Error('The file is invalid or too large.')
     // Models read secrets as placeholders. Saving one back would destroy the real value.
     if (previous !== undefined && placeholders(content) > placeholders(previous) && containsSecretPattern(previous)) {
-      throw Error('新内容包含打码后的密钥，写入会覆盖文件里的真实密钥。请用 edit 只替换密钥以外的部分。')
+      throw Error('The new text contains a redacted secret and would overwrite the real one in the file. Use edit on the parts around it.')
     }
     if (content === previous) return 'No changes'
     const detail = changePreview(previous ?? '', content, 16_000)
@@ -125,13 +125,13 @@ export function workspaceTools(cwd: string | WorkspaceScope, approve: Approve, w
       truncated: detail.includes(partialChange), canRemember: true,
     }, run.signal)
     run.signal.throwIfAborted()
-    if (!consent) throw Error('用户未批准本次写入。')
+    if (!consent) throw Error('The user did not approve this change.')
     run.assertAuthorized?.()
-    if (!writable()) throw Error('当前角色仅可读取文件。')
+    if (!writable()) throw Error('This agent can only read files.')
     scope.resolveFile(path, true)
     const current = lstatSync(path, { throwIfNoEntry: false })
     if (stat ? current?.ino !== stat.ino || current.dev !== stat.dev || textFile(path, WRITE_LIMIT) !== previous : current) {
-      throw Error('文件已变动，请重新读取。')
+      throw Error('The file changed. Read it again.')
     }
     mkdirSync(dirname(path), { recursive: true })
     const temp = path + '.' + randomUUID() + '.tmp'

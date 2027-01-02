@@ -50,7 +50,7 @@ export type Reply =
   | { kind: 'ready' }
   | { kind: 'activity'; busy: boolean }
   /** An agent cannot continue without the user. The answer comes through the workbench. */
-  | { kind: 'attention'; name: string; path?: string }
+  | { kind: 'attention'; botId: string; name: string; canManageBots?: boolean; path?: string }
   | { kind: 'response'; id: number; status: number; headers: Record<string, string> }
   | { kind: 'chunk'; id: number; value: Uint8Array }
   | { kind: 'end'; id: number }

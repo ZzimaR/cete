@@ -195,7 +195,6 @@ export const zhProviders: Record<string, string> = {
   "Loading plugin app…": "正在加载插件应用…",
   "App requests tool call: {tool}": "应用请求调用工具：{tool}",
   "Allow": "允许执行",
-  "Deny": "拒绝",
   "This MCP service is disabled or not found.": "该 MCP 服务未启用或不存在。",
   "This MCP service does not declare that UI resource.": "此 MCP 服务未声明该界面资源。",
   "This tool is not authorized on this MCP service.": "该工具未在此 MCP 服务中授权。",
@@ -270,8 +269,7 @@ export const zhProviders: Record<string, string> = {
   "Current default model": "当前的默认模型",
   "Turn this model on in the list first": "先在列表里打开这个模型",
   "Make default": "设为默认模型",
-  "Price": "价格",
-  "USD per million tokens. Used to estimate future costs.": "每百万 token 的美元价格，用来估算之后的费用。",
+  "USD per million tokens. Used to estimate future costs.": "每百万 Token 的美元单价，用于估算后续费用。",
   "The price could not be read or saved. Please try again.": "未能读取或保存价格，请重试。",
   "Uses extra model quota. Choose its model under Models. Turning it off pauses automatic saving, tidying and semantic recall.": "会额外使用模型额度。用哪个模型，在「模型」里选择。关闭后，自动记住、整理和语义召回都会暂停。",
 }

@@ -171,14 +171,15 @@ test('scheduled team run reports partial success with failed speaker', async t =
   const room = store.openStarter('room-council')
   t.mock.method(runtime, 'ask', async () => ({ replies: [
     { status: 'done', senderName: 'Orca' },
-    { status: 'error', senderName: 'Moby', error: 'review failed' },
+    { status: 'error', senderName: 'Moby', error: '未收到任何回复' },
   ] }))
   const task = runtime.schedules.save({ name: 'Mixed', prompt: 'Review', botId: room.id, intervalMinutes: 5, enabled: false })
   runtime.schedules.tick(task.id)
   await new Promise(resolve => setImmediate(resolve))
   const run = runtime.schedules.list().runs[0]!
   assert.equal(run.status, 'partial')
-  assert.match(run.detail!, /成功 1 条，失败 1 条.*Moby.*review failed/)
+  assert.equal(run.detail, '1 succeeded, 1 failed, 0 aborted. Failed agents: Moby. Reason: 未收到任何回复')
+  assert.deepEqual(run.notice?.params?.reason, { key: '. Reason: {reason}', params: { reason: '未收到任何回复' } })
 })
 
 test('disposing a host releases its active schedule claim for the next host', async t => {

@@ -129,12 +129,13 @@ await Promise.all([
   copyFile('src/renderer/index.html', 'dist/index.html'),
   buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
+  copyFile('../../NOTICE', 'dist/NOTICE'),
   copyFile(rgPath, join('dist', basename(rgPath))),
   copyTerminal(),
   writeFile('dist/licenses.txt', collectLicenses(bundles.map(result => result.metafile), join(dirname(rgPath), '..'), [terminalFolder])),
   writeFile('dist/package.json', JSON.stringify({
     name: manifest.name, productName: 'Cete', main: 'main.cjs',
-    version: manifest.version, description: manifest.description, private: true,
+    version: manifest.version, description: manifest.description, license: manifest.license, private: true,
   }, null, 2)),
 ])
 const release = process.argv.includes('--release')

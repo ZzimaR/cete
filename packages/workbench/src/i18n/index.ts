@@ -1,12 +1,16 @@
-import { BUTLER_ID, BUTLER_NAME, BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
+import { BUTLER_ID, BUTLER_DESCRIPTION, LEGACY_BUTLER_DESCRIPTION } from '@cete/contracts/butler.ts'
 import { languageOf, type Language } from '@cete/contracts/language.ts'
 import { starters } from '@cete/contracts/starters.ts'
-import type { CollabTaskRecord, TaskDecision } from '@cete/contracts/types.ts'
+import type { CollabTaskRecord, MessageQuote, PublicBotRecord, TaskDecision } from '@cete/contracts/types.ts'
+import { formatQuotePreview } from '@cete/contracts/quote.ts'
 import { useSyncExternalStore } from 'react'
-import { zh } from './zh-strings.ts'
 import { enContracts } from './en-contracts.ts'
 import { formatNotice, type Notice } from '@cete/contracts/notice.ts'
 import { enHost } from './en-host.ts'
+import { botNameFor, builtInProfileId, tFor } from './translate.ts'
+import { ApiError } from '../api/http.ts'
+
+export { stripContext } from './translate.ts'
 
 /** A chosen language, or `system` to follow the computer. */
 export type LanguageChoice = Language | 'system'
@@ -14,7 +18,7 @@ export type LanguageChoice = Language | 'system'
 let locale: Language = 'zh'
 const listeners = new Set<() => void>()
 
-export function getLanguageChoice(): LanguageChoice {
+function storedLanguageChoice(): LanguageChoice {
   try {
     const stored = localStorage.getItem('cete.locale')
     if (stored === 'en' || stored === 'zh') return stored
@@ -22,6 +26,12 @@ export function getLanguageChoice(): LanguageChoice {
     // Storage can be unavailable in embedded previews.
   }
   return 'system'
+}
+
+let languageChoice = storedLanguageChoice()
+
+export function getLanguageChoice(): LanguageChoice {
+  return languageChoice
 }
 
 export function getLocale(): Language {
@@ -35,11 +45,6 @@ const starterDescriptions: Record<string, string[]> = {
   'bot-scribe': ['白鲸 · 文案润色与总结'],
 }
 
-// A restored Butler keeps its role but has a new history ID.
-function profileId(bot: { id: string; canManageBots?: boolean }) {
-  return bot.canManageBots ? BUTLER_ID : bot.id
-}
-
 export function displayRosterName(bot?: { id: string; name: string; canManageBots?: boolean } | null) {
   return bot ? displayBotName(bot.id, bot.name, bot) : ''
 }
@@ -47,23 +52,19 @@ export function displayRosterName(bot?: { id: string; name: string; canManageBot
 export function displayBotDescription(bot?: { id: string; description?: string; canManageBots?: boolean }) {
   if (!bot?.description) return ''
   if (locale !== 'en') return bot.description
-  const id = profileId(bot)
+  const id = builtInProfileId(bot)
   return starters.some(item => item.id === id && item.description === bot.description) ||
     Object.hasOwn(starterDescriptions, id) && starterDescriptions[id]!.includes(bot.description)
     ? t(bot.description) : bot.description
 }
 
-// Keep the name saved with a message. Only use the matching profile to identify built-in labels.
 export function displayBotName(id: string | undefined, name: string, profile?: { id: string; canManageBots?: boolean }) {
-  if (locale !== 'en') return name
-  const key = profile && profile.id === id ? profileId(profile) : id
-  if (starters.some(item => item.id === key && item.name === name)) return t(name)
-  return key === BUTLER_ID && name === BUTLER_NAME ? t(BUTLER_NAME) : name
+  return botNameFor(locale, id, name, profile)
 }
 
 /** Only host-authored notices are translated. Conversation text is opaque. */
 export function displayTaskMessage(text: string, message?: Notice): string {
-  return message ? formatNotice(message, t) : text
+  return message ? formatNotice(message, key => tFor(locale, key)) : text
 }
 
 export function decisionStatus(reason: TaskDecision['reason']) {
@@ -88,24 +89,31 @@ export function displayTaskObjective(task: string | Pick<CollabTaskRecord, 'obje
   return typeof task === 'string' ? task : task.objective
 }
 
-export function displayQuotePreview(text: string): string {
-  if (locale !== 'en') return text
-  return text
-    .replace(/\[代码片段\]/g, '[Code snippet]')
-    .replace(/^\[附件\]/, '[Attachment]')
+export function displayQuoteSender(quote: MessageQuote, profile?: PublicBotRecord): string {
+  return quote.role === 'user' ? t("Me") : displayBotName(quote.senderId, quote.senderName, profile)
 }
 
+export function displayQuotePreview(quote: Pick<MessageQuote, 'preview' | 'previewLabels'>): string {
+  return quote.previewLabels ? formatQuotePreview(quote.preview, quote.previewLabels, key => tFor(locale, key)) : quote.preview
+}
+
+/** Older outcomes saved a host-authored summary followed by verbatim error details. */
 export function displayScheduleDetail(detail: string): string {
   if (locale !== 'en') return detail
   if (detail === '未收到任何回复') return 'No replies received'
-  return detail
-    .replace(/成功 (\d+) 条，失败 (\d+) 条，中断 (\d+) 条/, '$1 succeeded, $2 failed, $3 aborted')
+  const summary = /^成功 (\d+) 条，失败 (\d+) 条，中断 (\d+) 条(?=。|$)/.exec(detail)
+  if (!summary) return detail
+  const rest = detail.slice(summary[0].length)
+  const reasonIndex = rest.indexOf('。原因：')
+  const counts = `${summary[1]} succeeded, ${summary[2]} failed, ${summary[3]} aborted`
+  const metadata = (reasonIndex < 0 ? rest : rest.slice(0, reasonIndex))
     .replace(/。使用技能：/, '. Skills: ')
     .replace(/。失败的智能体：/, '. Failed agents: ')
-    .replace(/。原因：([\s\S]+)$/, (_, reason: string) => '. Reason: ' + t(reason))
+  return counts + metadata + (reasonIndex < 0 ? '' : '. Reason: ' + rest.slice(reasonIndex + '。原因：'.length))
 }
 
 export function displayError(err: unknown, fallback?: string): string {
+  if (err instanceof ApiError && err.notice) return displayTaskMessage(err.message, err.notice)
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
   const cleaned = raw.replace(/^Error:\s*/i, '').trim()
   if (!cleaned) return fallback ? t(fallback) : ''
@@ -120,20 +128,22 @@ export function subscribeLocale(listener: () => void): () => void {
 /** The computer's language, used until one is chosen. */
 let hostLanguage = (): string | undefined => undefined
 
-function apply(choice = getLanguageChoice()): void {
-  locale = choice === 'system' ? languageOf(hostLanguage()) : choice
+function apply(): void {
+  locale = languageChoice === 'system' ? languageOf(hostLanguage()) : languageChoice
   for (const listener of [...listeners]) listener()
 }
 
 export function setDesktopLanguage(choice: LanguageChoice): boolean {
-  apply(choice)
+  languageChoice = choice
+  let saved = true
   try {
     if (choice === 'system') localStorage.removeItem('cete.locale')
     else localStorage.setItem('cete.locale', choice)
-    return true
   } catch {
-    return false
+    saved = false
   }
+  apply()
+  return saved
 }
 
 /** A language stored in `cete.locale` wins over the host's. */
@@ -142,6 +152,7 @@ export function installLocaleBridge(bridge?: {
   subscribe: (listener: () => void) => () => void
 }): () => void {
   hostLanguage = () => bridge?.getLocale()
+  languageChoice = storedLanguageChoice()
   apply()
   const off = bridge?.subscribe(() => apply())
   return () => off?.()
@@ -163,21 +174,12 @@ function hostMessage(zh: string): string | undefined {
   }
 }
 
-const CONTEXT_PREFIX = /^[a-z][a-z0-9_-]*::/
-
-export function stripContext(key: string): string {
-  return key.replace(CONTEXT_PREFIX, '')
-}
-
 export function t(key: string, params?: Record<string, string | number>): string {
-  const template = locale === 'zh'
-    ? (Object.hasOwn(zh, key) ? zh[key]! : stripContext(key))
-    : (Object.hasOwn(enContracts, key) ? enContracts[key]! : hostMessage(key) ?? stripContext(key))
-  if (!params) return template
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
-    const value = params[name]
-    return value === undefined || value === null ? match : String(value)
-  })
+  if (locale === 'en') {
+    const legacy = Object.hasOwn(enContracts, key) ? enContracts[key] : hostMessage(key)
+    if (legacy !== undefined) return formatNotice({ key, params }, () => legacy)
+  }
+  return tFor(locale, key, params)
 }
 
 /** Translate string fields when they are read, so module-level UI tables follow the active language. */
@@ -200,6 +202,6 @@ export function localize<T>(value: T): T {
 }
 
 /** Re-render this tree when the language changes. Call once at each mounted root. */
-export function useLocaleRefresh(): void {
-  useSyncExternalStore(subscribeLocale, getLocale, getLocale)
+export function useLocaleRefresh(): Language {
+  return useSyncExternalStore(subscribeLocale, getLocale, getLocale)
 }

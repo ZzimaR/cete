@@ -114,7 +114,7 @@ node apps/desktop/test/ui/run.mjs wizard memory
 
 | 主题 | 文档 |
 | --- | --- |
-| 会话怎么存储和加锁 | [Session storage](docs/session-storage.md)（英文） |
+| 会话怎么存储和加锁 | [会话存储](docs/session-storage.md#简体中文) |
 | Cete Coda（鲸语）的检索、权限与回滚 | [实现说明](docs/coda.md) · [离线验证](evals/coda.md) |
 | 团队模板、科研与数据报告流程、内部接口 | [工作室](docs/studios.md) |
 | 用自己的程序检查任务结果 | [宿主接入](docs/delivery.md#宿主接入) |
@@ -123,6 +123,6 @@ node apps/desktop/test/ui/run.mjs wizard memory
 
 运行 `pnpm run verify` 检查包边界、类型、构建和测试。改了界面时再运行 `pnpm run desktop:test:ui`。改动任务恢复、心跳或过期逻辑时，再运行 `pnpm run test:long`。各个部分要跑的检查见 [AGENTS.md](AGENTS.md#checks)，打包后的测试见 [Desktop 说明](apps/desktop/README.md)。
 
-工作台界面文案使用英文作为源键（`t("...")`，同名不同义时可加 `ctx::` 前缀），在 `packages/workbench/src/i18n/zh-*.ts` 中填写简体中文翻译，并通过 `test/i18n-coverage.test.ts` 检查。运行时、后端及持久化数据中的中文消息继续通过 `en-host.ts` 和 `en-contracts.ts` 兼容。提示词、工具说明和工具返回结果使用英文。完整标准见 [AGENTS.md](AGENTS.md#standards)。
+界面文案、宿主通知、术语和翻译覆盖方式见[本地化指南](docs/localization.md#简体中文)和[仓库规范](AGENTS.md#standards)。修改文档时同步更新中英文。修改界面时在运行中切换语言，用正常和较窄的窗口分别检查浅色、深色模式。
 
 PR 短标题示例为 `feat(sessions): export chats / 导出会话`。用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/) 的类型（`feat`、`fix`、`refactor`、`test`、`docs`、`ci` 或 `chore`）标明主要改动，括号内写涉及的模块。正文先英文后中文，说明行为变化、兼容性、验证方式和未跑的检查。界面改动附截图。一般无需列出设计灵感来源。请保留必要的署名和许可声明。不要提交密钥、真实用户配置或测试生成的工作区。

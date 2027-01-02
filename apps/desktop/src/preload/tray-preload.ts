@@ -1,12 +1,12 @@
 import { ipcRenderer } from 'electron'
 import { defaultTheme } from '@cete/workbench/themes'
+import { tFor } from '@cete/workbench/i18n'
 import type { QuotaSource, QuotaWindow } from '@cete/contracts/desktop.ts'
 import { limitAmount, limitLevel, tightestLimit } from '@cete/contracts/plan-limits.ts'
 import type { TrayAppearance, TraySummary } from '../transport.ts'
 import { dress, paint } from './tray-look.ts'
 
 const el = (id: string) => document.getElementById(id)!
-const number = (n: number) => n.toLocaleString('en-US')
 
 /** One line for each connected plan, with the limit that runs out first. */
 function plan({ source, name: label }: { source: QuotaSource; name: string }) {
@@ -24,34 +24,51 @@ function plan({ source, name: label }: { source: QuotaSource; name: string }) {
 function limits(source: QuotaSource, rows?: QuotaWindow[]) {
   const row = document.getElementById('plan-' + source)
   if (!row) return
-  const en = document.documentElement.lang === 'en'
+  const language = document.documentElement.lang === 'zh' ? 'zh' : 'en'
   const limit = tightestLimit(rows)
-  const reset = limit?.resetAt && new Date(limit.resetAt)
-  const when = reset && reset.toLocaleString(en ? 'en-US' : 'zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit',
+  const reset = limit?.resetAt ? new Date(limit.resetAt) : undefined
+  const when = reset?.toLocaleString(language, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
     ...(reset.toDateString() !== new Date().toDateString() && { month: 'numeric', day: 'numeric' }) })
-  row.dataset.level = limit && limitLevel(limit.remaining)
-  row.querySelector('b')!.textContent = !limit ? '—' : en ? limitAmount(limit.remaining) + ' left' : '剩余 ' + limitAmount(limit.remaining)
-  row.querySelector('b')!.title = when ? (en ? 'Resets ' : '重置时间 ') + when : ''
+  const level = limit && limitLevel(limit.remaining)
+  if (level) row.dataset.level = level
+  else delete row.dataset.level
+  row.querySelector('b')!.textContent = limit ? tFor(language, "{amount} left", { amount: limitAmount(limit.remaining) }) : '—'
+  row.querySelector('b')!.title = when ? tFor(language, "Resets at {time}", { time: when }) : ''
   row.querySelector('i')!.style.width = (limit?.remaining ?? 0) + '%'
 }
 
-function localizeStatic(en: boolean, hasData = false) {
-  document.title = en ? 'Cete · Overview' : 'Cete · 概览'
-  el('today').textContent = en ? 'Today’s usage' : '今日用量'
-  el('running').textContent = en ? 'Running' : '运行中'
-  el('jobs').textContent = en ? 'Active tasks' : '活跃任务'
-  el('inbox').textContent = en ? 'Unread' : '未读收件'
-  el('open').textContent = en ? 'Open Cete' : '打开 Cete'
-  el('refresh').textContent = en ? 'Refresh' : '刷新'
-  el('settings').textContent = en ? 'Settings' : '设置'
-  if (!hasData) {
-    if (el('time').textContent === '正在读取…' || el('time').textContent === 'Loading…') {
-      el('time').textContent = en ? 'Loading…' : '正在读取…'
-    }
-    el('input').textContent = en ? 'In —' : '输入 —'
-    el('output').textContent = en ? 'Out —' : '输出 —'
-    el('cache').textContent = en ? 'Cache hit —' : '缓存 —'
+type Summary = { status: 'loading' | 'unavailable' } | { status: 'ready'; value: TraySummary; updated: Date }
+
+function render({ language }: TrayAppearance, summary: Summary) {
+  const t = (key: string, params?: Record<string, string | number>) => tFor(language, key, params)
+  const number = new Intl.NumberFormat(language)
+  const data = summary.status === 'ready' ? summary.value : undefined
+  const input = (data?.input ?? 0) + (data?.cached ?? 0)
+  const output = data?.output ?? 0
+  const total = input + output
+  const cache = new Intl.NumberFormat(language, { style: 'percent' })
+  const values = {
+    provider: data?.provider ?? '',
+    today: t("Today’s usage"),
+    time: summary.status === 'ready' ? summary.updated.toLocaleTimeString(language, { hourCycle: 'h23' })
+      : summary.status === 'loading' ? t("Loading…") : t("Unavailable"),
+    tokens: data ? number.format(total) : '—',
+    unit: t("tokens"),
+    input: t("In {amount}", { amount: data ? number.format(input) : '—' }),
+    output: t("Out {amount}", { amount: data ? number.format(output) : '—' }),
+    cache: t("Cache hit {amount}", { amount: input && data ? cache.format(data.cached / input) : '—' }),
+    running: t("Running"),
+    jobs: t("Active tasks"),
+    inbox: t("Unread"),
+    open: t("Open Cete"),
+    refresh: t("Refresh"),
+    settings: t("Settings"),
   }
+  document.title = t("Cete · Overview")
+  for (const [id, text] of Object.entries(values)) el(id).textContent = text
+  for (const key of ['active', 'tasks', 'unread'] as const) el(key).textContent = data ? number.format(data[key]) : '—'
+  el('read').style.width = (total ? input / total * 100 : 0) + '%'
+  el('write').style.width = (total ? output / total * 100 : 0) + '%'
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -62,26 +79,13 @@ window.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('keydown', e => { if (e.key === 'Escape') ipcRenderer.send('tray:action', 'hide') })
   ipcRenderer.on('tray:plans', (_event, appearance: TrayAppearance, sources: { source: QuotaSource; name: string }[]) => {
     dress(appearance)
-    localizeStatic(appearance.language === 'en')
+    render(appearance, { status: 'loading' })
     el('plans').replaceChildren(...sources.map(plan))
     ipcRenderer.send('tray:size', document.documentElement.getBoundingClientRect().height)
   })
   ipcRenderer.on('tray:limits', (_event, source: QuotaSource, rows?: QuotaWindow[]) => limits(source, rows))
   ipcRenderer.on('tray:data', (_event, appearance: TrayAppearance, data?: TraySummary) => {
-    const en = appearance.language === 'en'
     dress(appearance)
-    localizeStatic(en, Boolean(data))
-    if (!data) { el('time').textContent = en ? 'Unavailable' : '暂不可用'; return }
-    const input = data.input + data.cached
-    const total = input + data.output
-    el('provider').textContent = data.provider
-    el('time').textContent = new Date().toLocaleTimeString(en ? 'en-US' : 'zh-CN', { hour12: false })
-    el('tokens').textContent = number(total)
-    el('input').textContent = (en ? 'In ' : '输入 ') + number(input)
-    el('output').textContent = (en ? 'Out ' : '输出 ') + number(data.output)
-    el('cache').textContent = (en ? 'Cache hit ' : '缓存命中 ') + (input ? Math.round(data.cached / input * 100) + '%' : '—')
-    el('read').style.width = (total ? input / total * 100 : 0) + '%'
-    el('write').style.width = (total ? data.output / total * 100 : 0) + '%'
-    for (const key of ['active', 'tasks', 'unread'] as const) el(key).textContent = number(data[key])
+    render(appearance, data ? { status: 'ready', value: data, updated: new Date() } : { status: 'unavailable' })
   })
 })

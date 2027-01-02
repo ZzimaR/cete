@@ -1,6 +1,6 @@
-import type { CollabTaskRecord as Task } from '@cete/contracts/types.ts'
+import type { CollabTaskRecord as Task, ReviewEntry } from '@cete/contracts/types.ts'
 import { MemberChip, MentionText, SafeMarkdown } from '../../components/markdown/markdown.tsx'
-import { decisionStatus, displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
+import { decisionStatus, displayTaskMessage, displayTaskObjective, getLocale, localize, t } from '../../i18n/index.ts'
 import { activityLabel, stepActionLabel } from '../conversation/toolActivity.ts'
 import { sameObjective } from './taskFlow.ts'
 import { DeliveryFiles } from '../workspace/FilePreview.tsx'
@@ -67,9 +67,13 @@ export function stepSummary(task: Task) {
     live.step ? activityLabel(live.step) : live.currentStep].filter(Boolean).join(' · ')
 }
 
-export function reviewSummary(reason: string) {
-  const line = reason.split('\n', 1)[0]!.replace(/^系统核对未通过[:：]\s*/, '')
-  if (getLocale() !== 'en') return line
+export function reviewSummary(entry?: Pick<ReviewEntry, 'reason' | 'source' | 'reasonNotice'>) {
+  if (!entry) return ''
+  const summary = displayTaskMessage(entry.reason, entry.reasonNotice).split('\n', 1)[0]!
+  if (entry.reasonNotice || entry.source === 'reviewer' || entry.source === 'decision') return summary
+  // Older host reviews saved the check reason as a sentence.
+  const line = summary.replace(/^系统核对未通过[:：]\s*/, '')
+  if (getLocale() !== 'en' || (!entry.source && line === summary)) return line
   const exit = /^(工程验收|验收命令)退出码为 (-?\d+)。$/.exec(line)
   if (exit) return t("Check failed with exit code {code}.", { code: exit[2]! })
   return t(line)
@@ -91,8 +95,7 @@ export function ReviewChecklist({ task, index }: { task: Task; index: number }) 
 }
 
 export function TaskTimeline({ task, tasks, compact = false }: { compact?: boolean; task: Task; tasks: ReadonlyMap<string, Task> }) {
-  const format = (ms: number) => new Date(ms).toLocaleString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
-    { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const requester = task.requesterId === 'user' ? t("User") : <MemberChip id={task.requesterId} name={task.requesterName} />
   const owner = <MemberChip id={task.ownerId} name={task.ownerName} />
   const live = task.liveProgress
@@ -124,14 +127,14 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
           <strong>{t("Your answer")}</strong> <MentionText text={item.answer} />
         </li>)}
         {task.acceptance?.reviews?.map((entry, i) => entry.interrupted && <li key={'attempt-' + i}>
-          <time>{formatTime(entry.atMs)}</time>{t("Review interrupted")} · {reviewSummary(entry.reason)}
+          <time>{formatTime(entry.atMs)}</time>{t("Review interrupted")} · {reviewSummary(entry)}
         </li>)}
         {task.reviewQueuedAtMs != null && <li><time>{formatTime(task.reviewQueuedAtMs)}</time>
           {task.reviewPhase === 'plan' ? t("Waiting for review planning") : t("Submitted, awaiting review")}</li>}
         {reviewer && <li><span>{t("Read-only reviewer")}</span><MemberChip {...reviewer} /> · {t("Retries ≤ {count}", { count: task.acceptance!.maxReworks })}</li>}
         {!reviewer && task.acceptance?.reworks.map((entry, index) => (
           <li key={'retry-' + index}><time>{formatTime(entry.atMs)}</time>
-            {t("Automatic revision {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {reviewSummary(entry.reason) || t(entry.reason)}
+            {t("Automatic revision {count}/{limit}", { count: index + 1, limit: task.acceptance!.maxReworks })} · {reviewSummary(entry) || entry.reason}
           </li>
         ))}
         {preceding?.map((step, index) => (
@@ -182,13 +185,13 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
   return <div className="cete_timeline cete_reviews" data-compact={single}>
     {!single && <div className="cete_review_team">
       {owner}{reviewer && <><Icon name="arrowRight" size={14} /><MemberChip {...reviewer} /></>}
-      <time>{new Date(task.createdAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN', { month: 'numeric', day: 'numeric' })}</time>
+      <time>{new Date(task.createdAtMs).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' })}</time>
     </div>}
     {scope}
     {reviews.map((entry, index) => {
       if (entry.interrupted) return index === reviews.length - 1 && task.reviewPhase === 'review' && task.pauseReason === 'verification' && <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome="paused">
-        <div className="cete_review_heading"><span>{t("Review interrupted")}</span><time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time></div>
-        <div className="cete_review_excerpt">{reviewSummary(entry.reason)}</div>
+        <div className="cete_review_heading"><span>{t("Review interrupted")}</span><time title={formatTime(entry.atMs)}>{clock(entry.atMs)}</time></div>
+        <div className="cete_review_excerpt">{reviewSummary(entry)}</div>
       </div>
       const accepted = entry.outcome === 'accepted'
       const command = checks?.projectCommand ?? checks?.command
@@ -201,12 +204,12 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
       const repair = index === reviews.length - 1 && canResumeRepair(task)
       const reason = repair
         ? t("The worker will check the files, try a fix and retest.")
-        : entry.probe ? t("Check this example before making any changes.") : entry.refreshDecisionIds?.length ? t("The old draft was withheld. Only the reply will be revised.") : reviewSummary(entry.reason)
+        : entry.probe ? t("Check this example before making any changes.") : entry.refreshDecisionIds?.length ? t("The old draft was withheld. Only the reply will be revised.") : reviewSummary(entry)
       return <div className="cete_review_entry" key={entry.atMs + '-' + index} data-outcome={entry.refreshDecisionIds?.length ? 'refresh' : entry.outcome}>
         {!single && <div className="cete_review_heading">
           <b>{t("Version {count}", { count: version })}</b>
           <span>{accepted ? (plan?.scope === 'limited' ? t("Reviewed") : t("Verification passed")) : entry.refreshDecisionIds?.length ? t("Recalculating after a change") : entry.outcome === 'returned' ? t("Returned for revision") : entry.missingEvidence ? decisionStatus('evidence') : entry.failedCheck ? t("Test failed") : t("Paused")}</span>
-          <time title={format(entry.atMs)}>{format(entry.atMs).slice(-5)}</time>
+          <time title={formatTime(entry.atMs)}>{clock(entry.atMs)}</time>
         </div>}
         {verified ? <div className="cete_review_summary">
           {index === reviews.length - 1 && <DeliveryFiles task={task} />}
@@ -222,11 +225,11 @@ export function TaskTimeline({ task, tasks, compact = false }: { compact?: boole
         <ReviewChecklist task={task} index={index} />
         <details>
           <summary><Icon name="chevronRight" size={13} />{t("Review details")}</summary>
-          {single && <time>{format(entry.atMs)}</time>}
+          {single && <time>{formatTime(entry.atMs)}</time>}
           {repair && <p>{reason}</p>}
           {entry.source === 'host' && !entry.failedCheck && <p>{t("System checks were incomplete or failed. No valid peer verdict for this revision.")}</p>}
           {entry.source === 'reviewer' && <p>{t("Reviewed by {name}", { name: reviewer?.name ?? task.verifierId ?? '' })}</p>}
-          <div className="cete_review_full"><SafeMarkdown text={entry.reason} /></div>
+          <div className="cete_review_full"><SafeMarkdown text={displayTaskMessage(entry.reason, entry.reasonNotice)} /></div>
           {!!entry.sharedRoomMemories && <p>{t("Worker and reviewer loaded {count} room memories in common. Check the actual verification results.", { count: entry.sharedRoomMemories })}</p>}
           {!!entry.proofs?.length && <details>
             <summary><Icon name="chevronRight" size={13} />{t("System checks")}</summary>

@@ -1,11 +1,13 @@
 {
   "name": "@cete/workbench",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./diagram/asset": "./src/components/diagram/asset.ts",
     "./diagram/omitted": "./src/components/diagram/omitted.ts",
+    "./i18n": "./src/i18n/translate.ts",
     "./i18n/authorization": "./src/i18n/zh-authorization.ts",
     "./themes": "./src/themes/index.ts"
   },

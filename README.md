@@ -2,7 +2,7 @@
 
 <img src="docs/screenshots/banner.svg" width="100%" alt="Cete, with a pixel-art crew of whales and sea creatures swimming around the name">
 
-### Cete is an open-source, agent-first desktop harness.
+### Cete is an open-source desktop app for working with AI agents.
 
 [![License](https://img.shields.io/github/license/ZzimaR/cete?style=flat-square&color=3973ed)](LICENSE)
 
@@ -67,9 +67,9 @@ Cete Coda can find Chinese and English statements in the current direct chat loc
 </picture>
 
 **Work that waits for you**<br>
-Questions and approval requests go to **Inbox**. If a room member is interrupted, resume that turn without repeating the work of earlier speakers.
+Questions and approval requests appear under **Tasks → Notifications**. If a room member is interrupted, resume that turn without repeating the work of earlier speakers.
 
-[Tasks and Inbox](docs/guide.en.md#6-resolve-blockers-in-inbox)
+[Task notifications](docs/guide.en.md#6-resolve-blockers-in-tasks--notifications)
 
 </td>
 </tr>
@@ -128,4 +128,4 @@ Your model provider receives the context for each turn. Parallel replies, review
 
 Start with the [code map](CONTRIBUTING.en.md) to find the right package. Run `pnpm run verify` from the repository root to check your changes.
 
-[Report an issue](https://github.com/ZzimaR/cete/issues) · [Changelog](CHANGELOG.md#english) · [MIT license](LICENSE)
+[Report an issue](https://github.com/ZzimaR/cete/issues) · [Changelog](CHANGELOG.md#english) · [Apache-2.0 license](LICENSE)

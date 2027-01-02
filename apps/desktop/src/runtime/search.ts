@@ -38,18 +38,18 @@ async function* ripgrep(rg: string, args: string[], cwd: string, signal: AbortSi
     yield* createInterface({ input: child.stdout, crlfDelay: Infinity })
     await closed
   } catch (error) {
-    if (timeout.aborted && !signal.aborted) throw Error('搜索超时，请缩小目录范围。')
+    if (timeout.aborted && !signal.aborted) throw Error('The search timed out. Choose a smaller folder.')
     throw error
   } finally {
     child.kill()
   }
-  if (problem) throw Error('搜索条件无效：' + problem.trim())
+  if (problem) throw Error('Invalid search: ' + problem.trim())
 }
 
 /** Translate a glob into a ripgrep expression, which runs in linear time. Without a slash it matches names in any folder. */
 function globExpression(glob: string) {
   const path = glob.replaceAll('\\', '/').replace(/^\.\//, '')
-  if (/^(?:[a-z]:|\/|\.\.\/)/i.test(path)) throw Error('匹配规则需使用相对路径，目录请写在 path 里。')
+  if (/^(?:[a-z]:|\/|\.\.\/)/i.test(path)) throw Error('The pattern must be relative. Put the folder in path.')
   let depth = 0
   const body = (path.includes('/') ? path : '**/' + path).replace(/\*\*\/|\*\*|\[!?[^\]/]+\]|[^]/gu, part => {
     if (part === '**/') return '(?:.*/)?'
@@ -83,7 +83,7 @@ function matchArgs({ pattern, literal, ignoreCase, smartCase }: SearchPattern) {
 export async function findFiles(scope: WorkspaceScope, rg: string, target: unknown, pattern: string, signal: AbortSignal,
   filter?: SearchPattern, ignoreCase = true) {
   const { path: cwd } = scope.resolveFile(target)
-  if (!lstatSync(cwd).isDirectory()) throw Error('path 需要是一个目录。')
+  if (!lstatSync(cwd).isDirectory()) throw Error('path must be a folder.')
   const expression = globExpression(pattern)
   const files = await Array.fromAsync(ripgrep(rg, ['--files', '--glob=!.git', '--sort=path'], cwd, signal))
   // Apply a piped filename search before the display limit, even in large workspaces.
@@ -114,7 +114,7 @@ export async function searchText(scope: WorkspaceScope, rg: string, query: Searc
   const { path } = scope.resolveFile(target ?? '.')
   const folder = lstatSync(path).isDirectory()
   const cwd = folder ? path : dirname(path)
-  if (include && /[\\/]/.test(include)) throw Error('include 只匹配文件名，目录请写在 path 里。')
+  if (include && /[\\/]/.test(include)) throw Error('include matches file names only. Put the folder in path.')
   // Matched text is read from the redacted file below. Only line numbers are taken from ripgrep.
   const match = ['--line-number', '--max-columns=1', '--crlf', `--max-count=${MAX_MATCHES + 1}`, ...matchArgs(query)]
   const hits = new Map<string, number[]>()

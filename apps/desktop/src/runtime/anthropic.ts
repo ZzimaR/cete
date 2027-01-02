@@ -160,21 +160,21 @@ export async function* readAnthropic(frames: AsyncIterable<unknown>, remember: (
     }
     if (event.delta?.stop_reason) stop = event.delta.stop_reason
   }
-  if (stop === 'refusal') throw Error('模型拒绝了这次请求。可以换个说法，或换一个模型。')
-  if (stop === 'model_context_window_exceeded') throw Error('对话超出了模型的上下文长度。')
-  if (!stop) throw temporary(Error('模型回复中断，请重试。'))
-  if (!['end_turn', 'stop_sequence', 'tool_use', 'max_tokens'].includes(stop)) throw Error('模型提前结束了回复，内容不完整。')
+  if (stop === 'refusal') throw Error('The model refused this request. Rephrase it or switch models.')
+  if (stop === 'model_context_window_exceeded') throw Error('The conversation is longer than the model\'s context window.')
+  if (!stop) throw temporary(Error('The model network connection dropped. Try again.'))
+  if (!['end_turn', 'stop_sequence', 'tool_use', 'max_tokens'].includes(stop)) throw Error('The model ended the reply early. It is incomplete.')
   yield { type: 'usage' as const, usage: {
     inputTokens: usage.input_tokens, outputTokens: usage.output_tokens,
     ...(usage.cache_read_input_tokens !== undefined ? { cacheReadTokens: usage.cache_read_input_tokens } : {}),
     ...(usage.cache_creation_input_tokens !== undefined ? { cacheWriteTokens: usage.cache_creation_input_tokens } : {}),
   } }
   if (stop === 'tool_use') {
-    if (!calls.size) throw Error('工具请求不完整。')
+    if (!calls.size) throw Error('The tool request is incomplete.')
     const [first] = calls.values()
     if (thoughts.size) remember(first!.id, [...thoughts.values()])
     for (const [index, block] of calls) {
-      if (!block.name || !block.id) throw Error('工具请求缺少标识。')
+      if (!block.name || !block.id) throw Error('The tool request has no ID.')
       yield { type: 'block-end' as const, index, block }
     }
   }

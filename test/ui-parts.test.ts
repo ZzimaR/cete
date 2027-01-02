@@ -60,8 +60,8 @@ test('Only providers that hand out their logo show it', () => {
   assert.deepEqual(Object.keys(logos).sort(), ['deepseek-official', 'lmstudio', 'minimax', 'moonshot', 'openrouter', 'siliconflow'])
 })
 
-test('"5 minutes ago" is written in one place', () => {
-  assert.deepEqual(using(/min ago/).filter(file => !file.startsWith('i18n/')), ['components/ui/time.ts'])
+test('Relative timestamps use the shared formatter', () => {
+  assert.deepEqual(using(/new Intl\.RelativeTimeFormat/), ['components/ui/time.ts'])
 })
 
 test('Errors, warnings and confirmations use Notice', () => {

@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-CN.md) · [English](guide.en.md) · [更新日志](../CHANGELOG.md#简体中文)
 
-> 桌面版还没有正式发布，目前可以从源码运行。DeepSeek Harness 插件的安装和用法见 [`dsh-plugin` 分支的手册](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.md#安装)。
+> Windows 测试版安装和从源码启动的步骤见[桌面版说明](../apps/desktop/README.md#启动)。DeepSeek Harness 插件的安装和用法见 [`dsh-plugin` 分支的手册](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.md#安装)。
 
 [开始使用](#第一次使用) · [操作演示](#功能演示) · [Cete Coda](#cete-coda) · [分工与验收](#分工与验收) · [用量](#用量与预算)
 
@@ -29,6 +29,8 @@
 3. 在左侧 **我的智能体** 列表打开一对一私信，或在 **我的群聊** 列表进入群聊。会话直接列在下方。点 **新会话**，选择工作文件夹或 **从零开始**，也可以直接输入消息沿用当前目录。群聊中可以用 `@成员名` 指定第一位成员，也可以让 Cete 按意图选择。
 
 设置、深浅色切换和使用指南都在左下角的头像菜单里，也可以按 `Ctrl+,` 直接打开设置。菜单里的「用量与预算」会打开设置里的同名分区。在「设置 → 外观」里，「主题」可以选「海雾」（默认）或「暖白」，「显示模式」决定用浅色还是深色。
+
+在「设置 → 通用 → 语言与地区」切换界面语言。可以选「简体中文」「English」或「跟随系统」。智能体按你提出请求时所用的语言回答。
 
 点 **更多 → [自定义侧栏](screenshots/sidebar-warm.png)**，可调整入口顺序或隐藏入口。隐藏的入口仍可从 **更多** 打开。
 
@@ -366,4 +368,4 @@ ChatGPT 模型支持快速模式时，点模型名旁的波纹，打开「快速
 - **更换自定义接口的地址后，** 需要重新填写 API Key。请填写最终地址，自定义请求会拒绝重定向。
 - **用环境变量保存密钥。** 可以在启动 Cete 前设置 `CETE_MODEL_ENV_BINDINGS`，把允许引用的变量名绑定到服务地址，例如 `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`，再在智能体主页的「设定」填写变量名。Cete 只读取地址匹配的变量。
 
-想了解实现或参与开发，见[开发 Cete](../CONTRIBUTING.md)。开源许可见 [MIT License](../LICENSE)。
+想了解实现或参与开发，见[开发 Cete](../CONTRIBUTING.md)。Cete 采用 [Apache 2.0 许可证](../LICENSE)。

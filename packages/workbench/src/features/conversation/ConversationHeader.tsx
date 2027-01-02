@@ -1,3 +1,4 @@
+import { retainError } from '../../api/http.ts'
 import { sessionWorkspace } from '@cete/contracts/sessions/workspace.ts'
 import { MenuButton, MenuItem } from '../../components/ui/Menu.tsx'
 import { t } from '../../i18n/index.ts'
@@ -56,7 +57,7 @@ export function ConversationHeader({
   const rename = () => {
     if (!sessions || !active || !name.trim()) return
     setEditing(false)
-    void sessions.save(active, 'rename', name.trim()).catch(error => setBannerError(String(error)))
+    void sessions.save(active, 'rename', name.trim()).catch(error => setBannerError(retainError(error)))
   }
 
   return (

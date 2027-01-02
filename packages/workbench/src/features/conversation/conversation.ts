@@ -1,3 +1,4 @@
+import { retainError } from '../../api/http.ts'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { CompactionSummary, MessageRecord, PublicAttachment } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -26,7 +27,7 @@ export function useConversationState<T>(id: string, initial: T) {
 const EMPTY_ATTACHMENTS: PublicAttachment[] = []
 const EMPTY_HISTORY: MessageRecord[] = []
 
-export function useConversationDraft(selectedId: string, setBannerError: (error: string) => void) {
+export function useConversationDraft(selectedId: string, setBannerError: (error: Error | string) => void) {
   const [composerText, setComposerText, draftTexts, setTextForId] = useConversationState(selectedId, '')
   const [pendingAtts, setPendingAtts, attachmentsById, setAttachmentsForId] = useConversationState(selectedId, EMPTY_ATTACHMENTS)
   const uploadTargets = useRef(new Set<string>())
@@ -42,7 +43,7 @@ export function useConversationDraft(selectedId: string, setBannerError: (error:
         setPendingAtts(prev => [...prev, uploaded])
       }
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : String(err))
+      setBannerError(retainError(err))
     } finally {
       uploadTargets.current.delete(selectedId)
       setUploading(false)
@@ -69,7 +70,7 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
   const [hasEarlier, setHasEarlier, , setHasEarlierForId] = useConversationState(sessionKey, false)
   const [earlierUsage, setEarlierUsage, , setEarlierUsageForId] = useConversationState<SessionUsage | undefined>(sessionKey, undefined)
   const [loadingEarlier, setLoadingEarlier, , setLoadingEarlierForId] = useConversationState(sessionKey, false)
-  const [historyError, setHistoryError, , setHistoryErrorForId] = useConversationState(sessionKey, '')
+  const [historyError, setHistoryError, , setHistoryErrorForId] = useConversationState<Error | string>(sessionKey, '')
   const [compaction, setCompaction, , setCompactionForId] = useConversationState<CompactionSummary | null>(sessionKey, null)
   const loadSeqRef = useRef(new Map<string, number>())
   const scrollAnchor = useRef<{ id: string; element: Element; top: number } | null>(null)
@@ -113,7 +114,7 @@ export function useConversationHistory(sessionKey: string, scrollRef: React.RefO
       if (res.compaction !== undefined) setCompactionForId(sessionKey, res.compaction)
       setHistoryReadyForId(sessionKey, true)
     } catch (err) {
-      if (isCurrent()) setHistoryErrorForId(sessionKey, err instanceof Error ? err.message : String(err))
+      if (isCurrent()) setHistoryErrorForId(sessionKey, retainError(err))
     } finally {
       if (isCurrent()) {
         pending.current.delete(sessionKey)

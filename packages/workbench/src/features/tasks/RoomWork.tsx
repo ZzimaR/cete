@@ -236,8 +236,8 @@ export function RoomResults({ id, state, onJump, onFlow }: Props & { onFlow: (ta
           <span className="cete_product_meta">
             <small title={file}>{task.outdatedBasis ? t("Past delivery · Check the current decision") : file || resultPreview(task.result) || preview}</small>
             {task.status === 'completed' && findings?.length ? <small>{t("{count} passed", { count: findings.length })}</small> : null}
-            <time>{new Date(task.completedAtMs ?? task.updatedAtMs).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'zh-CN',
-              { month: 'numeric', day: 'numeric' })}</time>
+            <time>{new Date(task.completedAtMs ?? task.updatedAtMs).toLocaleDateString(getLocale(),
+              { month: 'short', day: 'numeric' })}</time>
           </span>
         </div>
         {expanded && <div className="cete_product_body">

@@ -2,7 +2,7 @@ import { Icon } from '../../components/ui/icons.tsx'
 import { Notice } from '../../components/ui/Notice.tsx'
 import { MemberChip, MentionText } from '../../components/markdown/markdown.tsx'
 import { checkingRunner, resumeLabel, taskGroup, stepSummary } from './TaskProgress.tsx'
-import { displayTaskObjective, t } from '../../i18n/index.ts'
+import { displayError, displayTaskObjective, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CollabTaskRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
@@ -115,7 +115,7 @@ export function BackgroundTasks({ state, onError, onOpen, onTrack, tracking }: {
     try {
       if (await change(task, action, draft) && action === 'steer') setRecipient(undefined)
     } catch (error) {
-      onError(error instanceof Error ? error.message : String(error))
+      onError(displayError(error))
     }
   }
 

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { notice, formatNotice } from '../packages/contracts/src/notice.ts'
+import { buildQuotePreview, sanitizeMessageQuote } from '../packages/contracts/src/quote.ts'
+import { apiError } from '../packages/workbench/src/api/http.ts'
+import { formatTokenCount } from '../packages/workbench/src/i18n/format.ts'
+import { tFor } from '../packages/workbench/src/i18n/translate.ts'
 import {
   displayBotDescription, displayBotName, displayError, displayQuotePreview,
   displayRosterName, displayScheduleDetail, displayTaskMessage, displayTaskObjective,
-  installLocaleBridge, stripContext, t,
+  getLanguageChoice, getLocale, installLocaleBridge, setDesktopLanguage, stripContext, subscribeLocale, t,
 } from '../packages/workbench/src/i18n/index.ts'
 import { butlerProfile } from '../packages/contracts/src/butler.ts'
 import { starters } from '../packages/contracts/src/starters.ts'
@@ -84,10 +88,12 @@ test('switching languages updates persisted Butler labels, prompts and completed
     assert.equal(t('ACP 进程已退出：boom'), 'ACP process exited: boom')
     assert.equal(t('未知引擎'), 'Unknown engine')
     assert.equal(displayError(new Error('任务已由用户取消')), 'Task canceled by user')
-    assert.equal(displayQuotePreview('Check [代码片段] here'), 'Check [Code snippet] here')
-    assert.equal(displayQuotePreview('[附件] a.png'), '[Attachment] a.png')
+    assert.equal(displayQuotePreview({ preview: 'Check [代码片段] here' }), 'Check [代码片段] here')
+    assert.equal(displayQuotePreview({ preview: '[附件] a.png' }), '[附件] a.png')
     assert.equal(displayTaskObjective('用户的原始目标'), '用户的原始目标')
-    assert.doesNotMatch(displayScheduleDetail('成功 2 条，失败 1 条，中断 0 条。使用技能：v1。失败的智能体：Dev。原因：工具执行超时。'), /\p{Script=Han}/u)
+    assert.equal(displayScheduleDetail('成功 2 条，失败 1 条，中断 0 条。使用技能：v1。失败的智能体：Dev。原因：工具执行超时。'),
+      '2 succeeded, 1 failed, 0 aborted. Skills: v1. Failed agents: Dev. Reason: 工具执行超时。')
+    assert.equal(displayScheduleDetail('Model output: 成功 2 条，失败 1 条，中断 0 条'), 'Model output: 成功 2 条，失败 1 条，中断 0 条')
     for (const [kind, items] of Object.entries(STARTER_PROMPTS)) {
       assert.ok(items.length > 4, kind + ' needs a second batch')
       assert.equal(new Set(items.map(item => item.label)).size, items.length)
@@ -99,4 +105,53 @@ test('switching languages updates persisted Butler labels, prompts and completed
     dispose()
   }
   assert.equal(notify, undefined)
+})
+
+test('an explicit language wins over the system and re-renders structured messages', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  let stored: string | null = null
+  let system = 'zh-CN'
+  let notify: () => void = () => {}
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => stored,
+    setItem: (_key: string, value: string) => { stored = value },
+    removeItem: () => { stored = null },
+  } })
+  const stop = installLocaleBridge({ getLocale: () => system, subscribe: listener => { notify = listener; return () => {} } })
+  const seen: string[] = []
+  const unsubscribe = subscribeLocale(() => seen.push(`${getLanguageChoice()}:${getLocale()}`))
+  try {
+    const error = apiError(500, { error: 'Source: code::Source', code: 'CODE', notice: notice('{name}: {preview}', {
+      name: 'Source', preview: 'code::Source',
+    }) })
+    const quote = sanitizeMessageQuote({ messageId: 'm1', role: 'bot', senderName: 'Bot',
+      ...buildQuotePreview('[代码片段] [Code snippet]\n```ts\nreturn 1\n```'),
+    })!
+    assert.equal(getLocale(), 'zh')
+    assert.equal(displayQuotePreview(quote), '[代码片段] [Code snippet] [代码片段]')
+    assert.equal(displayError(error), 'Source：code::Source')
+    assert.equal(error.cause, 'CODE')
+    assert.equal(displayError(apiError(400, { error: 'No replies received', notice: { key: 'Source', params: [1] } })), t('No replies received'))
+    assert.equal(tFor('en', 'code::Source'), 'Source')
+    assert.equal(tFor('zh', 'code::Source'), '源码')
+    assert.equal(formatTokenCount(20_000, true), '2万 Token')
+    assert.equal(setDesktopLanguage('en'), true)
+    notify()
+    assert.equal(getLocale(), 'en')
+    assert.equal(displayQuotePreview(quote), '[代码片段] [Code snippet] [Code snippet]')
+    assert.equal(displayQuotePreview({ preview: '[附件]', previewLabels: [] }), '[附件]')
+    assert.equal(displayError(error), 'Source: code::Source')
+    assert.equal(formatTokenCount(1), '1 token')
+    assert.equal(formatTokenCount(20_000, true), '20K tokens')
+    assert.equal(setDesktopLanguage('system'), true)
+    system = 'en-GB'
+    notify()
+    assert.deepEqual(seen, ['en:en', 'en:en', 'system:zh', 'system:en'])
+  } finally {
+    unsubscribe()
+    stop()
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+    installLocaleBridge()
+  }
 })

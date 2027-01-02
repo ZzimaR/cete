@@ -33,6 +33,7 @@ interface Props {
 export function InboxCard({
   item, from, task, time, open, busy, onSelectBot, onToggle, onDelete, onRead, onJump, refresh,
 }: Props) {
+  const body = displayTaskMessage(item.body, item.bodyNotice)
   return (
     <article className="cete_inbox_card" data-unread={!item.read}>
       <header className="cete_inbox_card_head">
@@ -49,8 +50,8 @@ export function InboxCard({
       </header>
       <strong className="cete_inbox_title">{task?.objective ? <MentionText text={displayTaskObjective(task)} /> : inboxTitle(item)}</strong>
       {task?.question?.id === item.id ? <TaskQuestion task={task} refresh={refresh} showMeta={!from} />
-        : open ? <div className="cete_inbox_body"><TaskText id={item.id} field="body" text={item.body} more={item.bodyMore} /></div>
-        : <div className="cete_inbox_preview"><MentionText text={displayTaskMessage(item.body)
+        : open ? <div className="cete_inbox_body"><TaskText id={item.id} field="body" text={body} more={item.bodyMore} /></div>
+        : <div className="cete_inbox_preview"><MentionText text={body
             .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
             .replace(/[`*_~]+|^#{1,6}\s+|^-{3,}$/gm, '')
             .replace(/\s+/g, ' ')

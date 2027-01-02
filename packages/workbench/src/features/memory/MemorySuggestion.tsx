@@ -2,7 +2,7 @@ import { Notice } from '../../components/ui/Notice.tsx'
 import { formatRule, readRule } from '@cete/contracts/lesson-rules.ts'
 import { RuleEditor, ruleError, RuleText } from './LessonRule.tsx'
 import { MemoryDiff } from './MemoryDetails.tsx'
-import { displayRosterName, localize, t } from '../../i18n/index.ts'
+import { displayError, displayRosterName, localize, t } from '../../i18n/index.ts'
 import { useState } from 'react'
 import type { ProjectRecord } from '@cete/contracts/projects.ts'
 import type { MemoryRecord, MemoryScope, PublicBotRecord } from '@cete/contracts/types.ts'
@@ -76,7 +76,7 @@ function SuggestionCard({ item, bots, projects, onResolved }: {
       }
       onResolved()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(displayError(err))
     } finally {
       setBusy(false)
     }

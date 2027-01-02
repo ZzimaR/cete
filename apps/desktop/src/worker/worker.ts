@@ -1,3 +1,4 @@
+import { notice } from '@cete/contracts/notice.ts'
 import { startBackend, type Backend } from '../plugins/backend.ts'
 import { detachPackage, registerPackage } from '../plugins/index.ts'
 import { isPlan, planConnected, planList } from '@cete/contracts/plans.ts'
@@ -156,7 +157,9 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
       !name.startsWith('ext_') || (!readOnly && catalog.allowExtension(role, name)),
   }
   runtime = new CeteRuntime(context, store, config)
-  runtime.approvals.onPending(({ botName, path }) => send({ kind: 'attention', name: botName, ...(path ? { path } : {}) }))
+  runtime.approvals.onPending(({ botId, botName, path }) => {
+    send({ kind: 'attention', botId, name: botName, canManageBots: store.getBot(botId)?.canManageBots, path })
+  })
   registerCeteTools(context, runtime)
   routes = createCeteFetchRoutes(runtime)
   runtime.startTaskRecovery()
@@ -186,7 +189,8 @@ async function dispatch(command: Extract<Command, { kind: 'request' }>, signal: 
   if (url.pathname === cetePaths.botsSave && body) {
     const input = JSON.parse(new TextDecoder().decode(body))
     if (input.modelConfig?.source === 'custom' || input.modelConfig?.apiKey) {
-      return Response.json({ error: '请在桌面设置中配置模型服务商。' }, { status: 400 })
+      const error = 'Set up a model provider in the desktop settings.'
+      return Response.json({ error, notice: notice(error) }, { status: 400 })
     }
     if (!input.id && !input.cwd && settings.defaultWorkspace) input.cwd = settings.defaultWorkspace
     body = new TextEncoder().encode(JSON.stringify(input))

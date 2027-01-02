@@ -1,3 +1,8 @@
+import { formatNotice, type Notice } from '@cete/contracts/notice.ts'
+
+export const MODEL_NO_TEXT = 'The model returned no text.'
+export const MODEL_REQUEST_FAILED = 'The model request failed.'
+
 export type CeteErrorCode =
   | 'CETE_NOT_FOUND'
   | 'CETE_INVALID_ARGS'
@@ -12,10 +17,13 @@ export type CeteErrorCode =
 
 export class CeteError extends Error {
   readonly code: CeteErrorCode
-  constructor(message: string, code: CeteErrorCode, options?: ErrorOptions) {
-    super(message, options)
+  readonly notice?: Notice
+
+  constructor(message: string | Notice, code: CeteErrorCode, options?: ErrorOptions) {
+    super(typeof message === 'string' ? message : formatNotice(message), options)
     this.name = 'CeteError'
     this.code = code
+    if (typeof message !== 'string') this.notice = message
   }
 }
 

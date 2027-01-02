@@ -247,7 +247,7 @@ export class ExtensionRegistry {
     return { values: Object.fromEntries(draft.env.map(name => {
       const value = input.values?.[name] || saved.values?.[name]
       if (typeof value !== 'string' || !value || value.length > 4096 || value.includes('\0')) {
-        throw new ServiceProblem('请填写每个环境变量的值。')
+        throw new ServiceProblem('Enter a value for every environment variable.')
       }
       return [name, value]
     })) }
@@ -261,7 +261,7 @@ export class ExtensionRegistry {
       this.harnessProbe = undefined
       let draft = harnessDraft(input.draft)
       try { draft = locateHarness(draft) }
-      catch { throw new ServiceProblem('没有找到这个引擎程序，请先安装它，或填写可执行文件的完整路径。') }
+      catch { throw new ServiceProblem('Engine executable not found. Install it first or enter the full path.') }
       const existing = harnesses.find(item => item.id === draft.id)
       const saved = existing && JSON.stringify(harnessPlace(existing)) === JSON.stringify(harnessPlace(draft)) ? this.harnessSecret(existing) : {}
       const secret = this.entered({ id: draft.id, command: draft.command, args: draft.args, ...(draft.env ? { env: draft.env } : {}) }, { values: input.values }, saved)
@@ -320,7 +320,7 @@ export class ExtensionRegistry {
       this.probe = undefined
       let draft = serviceDraft(input.draft)
       try { draft = locateProgram(draft) }
-      catch { throw new ServiceProblem('没有找到这个程序，请先安装它，或填写可执行文件的完整路径。') }
+      catch { throw new ServiceProblem('Program not found. Install it first, or enter the full path to its executable.') }
       const existing = servers.find(server => server.id === draft.id)
       const saved = existing && JSON.stringify(place(existing)) === JSON.stringify(place(draft)) ? this.secret(existing) : {}
       const secret = this.entered(draft, input, saved)
@@ -333,7 +333,7 @@ export class ExtensionRegistry {
           try { return [serviceTool(tool, hidden(secret))] } catch { return [] }
         }).slice(0, 32))
         if (this.records.servers !== servers) throw Error('Stale test')
-        if (!tools.length) throw new ServiceProblem('已连接，但这个服务没有提供 Cete 能使用的工具。')
+        if (!tools.length) throw new ServiceProblem('Connected, but this service has no tools Cete can use.')
         const server: StoredServer = { ...draft, hasKey: !!(secret.key || secret.values), roles: [], selected: tools.map(t => t.name), tools, enabled: true }
         const ticket = randomUUID()
         this.probe = { server, ticket, secret }
@@ -342,7 +342,7 @@ export class ExtensionRegistry {
         if (error instanceof ServiceProblem || !output.trim()) throw error
         const text = redactSecrets(hidden(secret).reduce((value, word) => value.replaceAll(word, '[redacted]'), output))
           .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').replace(/[^\P{Cc}\n\t]|[\u202a-\u202e\u2066-\u2069]/gu, '').trim()
-        return { error: '程序启动后没有正常连接，下面是它输出的内容。', detail: text.slice(-1200) }
+        return { error: 'The program started but did not connect. This is what it wrote.', detail: text.slice(-1200) }
       } finally { pool.clear() }
     }
     if (input.action === 'save' || input.action === 'set' || input.action === 'delete') {
@@ -377,20 +377,20 @@ export class ExtensionRegistry {
         const root = await this.host.choose(false)
         if (!root) return {}
         url = root
-        name = basename(root) || '本地市场'
+        name = basename(root) || root
       } else if (input.action === 'add-source') {
         name = input.name.trim()
         url = input.url.trim()
       } else {
         return {}
       }
-      if (!name || !url) throw new ServiceProblem('请填写市场名称和有效的 HTTPS 地址或本地目录。')
-      if (this.allSources().some(item => item.url === url)) throw new ServiceProblem('这个市场源已经添加过了。')
+      if (!name || !url) throw new ServiceProblem('Enter a source name and a valid HTTPS URL or local folder.')
+      if (this.allSources().some(item => item.url === url)) throw new ServiceProblem('This market source is already added.')
       const source = marketSource({ id: makeSourceId(name, this.allSources()), name, url })
       const previewItems = await marketIndex([source]).catch(() => {
-        throw new ServiceProblem('无法读取这个市场源，请检查地址、网络或目录中的插件清单。')
+        throw new ServiceProblem('Could not read this market source. Check the URL, network, or plugin manifests.')
       })
-      if (!previewItems.length) throw new ServiceProblem('这个市场源中没有找到有效的插件。')
+      if (!previewItems.length) throw new ServiceProblem('No valid plugins were found in this market source.')
       const nextSources = [...sources, source]
       this.persist({ ...this.records, sources: nextSources })
       this.market = await marketIndex(this.allSources())
@@ -419,7 +419,7 @@ export class ExtensionRegistry {
       if (isPlan(plugin.id)) throw Error('Reserved plan ID')
       const previous = this.records.origins[plugin.id]
       if (typeof previous === 'string' && previous !== origin) {
-        throw new ServiceProblem('同名插件来自其他来源。如需切换来源，请先卸载现有插件。')
+        throw new ServiceProblem('This plugin came from another source. Uninstall it before switching sources.')
       }
       this.preview = { ticket: randomUUID(), plugin, origin }
       return { preview: plugin, ticket: this.preview.ticket }
@@ -437,9 +437,9 @@ export class ExtensionRegistry {
       if (item) await this.host.share(item)
     } else if (input.action === 'read-app') {
       const server = servers.find(item => item.id === input.serverId && item.enabled)
-      if (!server) throw new ServiceProblem('该 MCP 服务未启用或不存在。')
+      if (!server) throw new ServiceProblem('This MCP service is disabled or not found.')
       const allowed = server.tools.some(tool => server.selected.includes(tool.name) && tool.uiResourceUri === input.uri)
-      if (!allowed) throw new ServiceProblem('此 MCP 服务未声明该界面资源。')
+      if (!allowed) throw new ServiceProblem('This MCP service does not declare that UI resource.')
       const secret = this.secret(server)
       const pool = new McpPool()
       try {
@@ -449,11 +449,11 @@ export class ExtensionRegistry {
       } finally { pool.clear() }
     } else if (input.action === 'call-app-tool') {
       const server = servers.find(item => item.id === input.serverId && item.enabled)
-      if (!server) throw new ServiceProblem('该 MCP 服务未启用或不存在。')
+      if (!server) throw new ServiceProblem('This MCP service is disabled or not found.')
       const declared = server.selected.includes(input.tool) && server.tools.some(tool => tool.name === input.tool)
-      if (!declared) throw new ServiceProblem('该工具未在此 MCP 服务中授权。')
+      if (!declared) throw new ServiceProblem('This tool is not authorized on this MCP service.')
       if (!input.args || typeof input.args !== 'object' || Array.isArray(input.args) || JSON.stringify(input.args).length > 16_384) {
-        throw new ServiceProblem('工具参数格式无效或过长。')
+        throw new ServiceProblem('Invalid or oversized tool arguments.')
       }
       const secret = this.secret(server)
       const pool = new McpPool()
@@ -482,15 +482,15 @@ export class ExtensionRegistry {
       }),
     })
     const probing = input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness'
-    if (this.blocked || (probing && this.probing)) return { ...state(), error: '扩展设置暂不可用，请检查配置或稍后再试。' }
+    if (this.blocked || (probing && this.probing)) return { ...state(), error: 'Extensions unavailable. Check settings or retry later.' }
     if (probing) this.probing = true
     try {
       const result = await this.apply(input)
       return { ...state(), ...result }
     } catch (error) {
-      return { ...state(), error: error instanceof ServiceProblem ? error.message : (input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness') ? '连接失败，请检查引擎程序、参数和登录状态。'
-        : input.action === 'market' || input.action === 'download' ? '无法下载或校验插件，请检查网络后重试。'
-          : '无法保存或读取扩展，请检查配置、系统密钥存储和工具数量。' }
+      return { ...state(), error: error instanceof ServiceProblem ? error.message : (input.action === 'test' || input.action === 'test-harness' || input.action === 'refresh-harness') ? 'Connection failed. Check the engine executable, arguments and sign-in state.'
+        : input.action === 'market' || input.action === 'download' ? 'Could not download or verify the plugin. Check your network and retry.'
+          : 'Could not read or save extensions. Check settings, system key storage and tool limits.' }
     } finally { if (probing) this.probing = false }
   }
 }

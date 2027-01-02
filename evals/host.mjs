@@ -3,7 +3,7 @@
 export function host(model, llm, trace, code) {
   const search = {
     name: 'web_search',
-    description: '搜索固定的测试天气资料，返回预报和核验码。',
+    description: 'Search the fixed weather fixture and return the forecast and verification code.',
     parameters: {
       type: 'object',
       properties: { query: { type: 'string' } },
@@ -12,7 +12,7 @@ export function host(model, llm, trace, code) {
   }
   const fetchPage = {
     name: 'web_fetch',
-    description: '读取指定的测试资料页。',
+    description: 'Read the specified fixture page.',
     parameters: {
       type: 'object',
       properties: { url: { type: 'string' } },
@@ -96,7 +96,7 @@ export function host(model, llm, trace, code) {
                       ? '广州明日雷雨，预报核验码 ' + trace.revision
                       : args.url === 'https://fixture.invalid/forecast'
                         ? '广州明日小雨，14–18°C。预报核验码 ' + code
-                        : '测试资料库没有这个 URL。'
+                        : 'This URL is not in the fixture.'
                     messages.push({
                       role: 'tool',
                       tool_call_id: call.id,

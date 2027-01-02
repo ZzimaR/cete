@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Language } from '@cete/contracts/language.ts'
 
 interface Area { x: number; y: number; width: number; height: number }
 export interface Placement { x?: number; y?: number; width: number; height: number; maximized: boolean }
@@ -71,7 +72,7 @@ export function placeWindow(saved: Partial<Placement> | undefined, areas: Area[]
 /** What the window remembers between launches. Losing it only costs the position, so problems are ignored. */
 export class WindowMemory {
   private file: string
-  value: Partial<Placement> & { trayExplained?: boolean } = {}
+  value: Partial<Placement> & { trayExplained?: boolean; languageOverride?: Language | null } = {}
 
   constructor(folder: string) {
     this.file = join(folder, 'window.json')

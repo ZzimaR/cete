@@ -1,63 +1,64 @@
-name: ✨ 功能建议 / Feature request
-description: 提出新功能、交互改进或使用体验想法（中英文皆可）
+name: Feature request / 功能建议
+description: Suggest a feature or improvement in English or Chinese / 用英文或中文提出功能或体验建议
 title: "[Feature] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        建议先描述你在哪一步卡住或觉得不顺手，再说明期望的交互方式，这会比直接写“加个按钮”更容易评估。
+        Describe what you were trying to do, where you got stuck and how you would like Cete to help.
+        请说明你想做什么、遇到了什么困难，以及希望 Cete 怎样帮你。
 
   - type: textarea
     id: problem
     attributes:
-      label: 想解决什么问题 / Problem to solve
-      description: 当前在单聊、团队协作或项目交付的哪个环节觉得不顺手？现在是怎么绕过的？
-      placeholder: 团队房间里成员较多时，希望一键暂停后续接力并只让某位成员重新回答。
+      label: Problem to solve / 想解决的问题
+      description: Which step in your workflow is difficult? / 你在哪一步遇到了困难？
+      placeholder: In a group chat, I want to pause the sequence and ask just one agent to try again. / 我想在群聊里暂停接力，只让一位智能体重试。
     validations:
       required: true
 
   - type: textarea
     id: proposal
     attributes:
-      label: 期望的行为 / Your idea
-      description: 你希望 Cete 怎么工作？直接描述使用流程和交互即可，不需要写技术设计。
+      label: Your idea / 期望的行为
+      description: Describe how you would use the feature. / 描述你希望怎样使用这项功能。
     validations:
       required: true
 
   - type: textarea
     id: workaround
     attributes:
-      label: 当前替代做法（可选）/ Current workaround
-      description: 目前是如何手动处理或用其他工具替代的？这有助于判断优先级。
+      label: Current workaround (optional) / 当前替代做法（可选）
+      description: How do you handle this today? / 你现在是怎么处理的？
     validations:
       required: false
 
   - type: dropdown
     id: area
     attributes:
-      label: 涉及模块 / Area
+      label: Area / 涉及模块
       multiple: true
       options:
-        - Cete 管家与引导模板
-        - 单聊（私信）与角色编辑
-        - 群聊智能协作（@点名 / 回复顺序 / 任务分派 / 私信）
-        - 本地项目交付（RD → QA 闭环与验收证据）
-        - 技能库、记忆与上下文压缩
-        - 定时任务与历史搜索
-        - 模型、插件与 MCP 服务
-        - 安装、兼容性与文档
-        - 其他
+        - Butler and starter templates / 管家与入门模板
+        - Direct chats and agent settings / 私聊与智能体设置
+        - Group chat collaboration / 群聊协作
+        - Project delivery and review / 项目交付与验收
+        - Skills, memory and context / 技能、记忆与上下文
+        - Schedules and history search / 定时任务与历史搜索
+        - Models, plugins and MCP services / 模型、插件与 MCP 服务
+        - Installation, compatibility and docs / 安装、兼容性与文档
+        - Other / 其他
     validations:
       required: true
 
   - type: dropdown
     id: pr
     attributes:
-      label: 是否愿意参与提交 PR / Would you submit a PR?
+      label: Would you submit a pull request? / 是否愿意提交 PR？
       options:
-        - 愿意（会先在 Issue 里确认方案）
-        - 仅提供反馈建议
-        - 还不确定
+        - Yes, after discussing the approach here / 愿意，先在这个 Issue 里讨论方案
+        - Feedback only / 仅提供反馈
+        - Not sure yet / 还不确定
     validations:
       required: true

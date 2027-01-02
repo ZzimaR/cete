@@ -99,7 +99,7 @@ test('Requests follow the options of their model', async t => {
   assert.deepEqual(tuned.resolveModelInfo('openrouter', 'maker/a'), { context: { contextWindow: 64_000, compactAt: 80 } })
   assert.deepEqual(tuned.listModels('openrouter'), [{ id: 'maker/a', name: 'Mine', provider: 'openrouter', inputModalities: ['text'] }])
   const picture = [{ role: 'user', content: [{ type: 'image', url: 'data:image/png;base64,AAAA' }] }]
-  await assert.rejects(Array.fromAsync(tuned.stream({ messages: picture as never, provider: 'openrouter', model: 'maker/a' })), /不接收图片/)
+  await assert.rejects(Array.fromAsync(tuned.stream({ messages: picture as never, provider: 'openrouter', model: 'maker/a' })), /does not accept images/)
   assert.equal(bodies.length, 0)
 })
 

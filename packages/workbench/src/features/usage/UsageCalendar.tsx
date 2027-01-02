@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { UsageReport } from '@cete/contracts/usage.ts'
 import { getLocale, t } from '../../i18n/index.ts'
+import { formatTokenCount } from '../../i18n/format.ts'
 import { levels } from './usageDays.ts'
 
 export function UsageCalendar({ data, selected, choose }: {
@@ -34,7 +35,9 @@ export function UsageCalendar({ data, selected, choose }: {
         {dates.map((date, i) => {
           const day = date.toISOString().slice(0, 10)
           const n = totals.get(day) ?? 0
-          const label = name(date, { year: 'numeric', month: 'long', day: 'numeric' }) + ' · ' + n.toLocaleString() + ' tokens'
+          const label = t("{date} · {usage}", {
+            date: name(date, { year: 'numeric', month: 'long', day: 'numeric' }), usage: formatTokenCount(n),
+          })
           const col = Math.floor((i + offset) / 7) + 2
           return <button type="button" key={day} title={label} aria-label={label}
             aria-pressed={selected === day} tabIndex={day === (selected || data.today) ? 0 : -1}

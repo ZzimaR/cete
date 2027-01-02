@@ -15,20 +15,22 @@ import { useDesktopSettings } from '../settings/useDesktopSettings.ts'
 import { PlanBadge, PlanLimits, usePlans, usePlanUsage } from '../models/PlanUsage.tsx'
 import { ProviderMark } from '../models/ProviderMark.tsx'
 import { ManageUsage } from '../models/ProviderUsage.tsx'
-import { displayBotName, t } from '../../i18n/index.ts'
+import { displayError, displayBotName, getLocale, t } from '../../i18n/index.ts'
+import { compactNumber, formatNumber, formatTokenCount } from '../../i18n/format.ts'
 import { Icon } from '../../components/ui/icons.tsx'
 import { CeteSelect, Empty } from '../../components/ui/ui.tsx'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
 
 const total = (v: Totals) => v.input + v.cached + v.output
-const num = (n: number) => n.toLocaleString()
 /** Two decimals read as money. A budget keeps every digit the user typed. */
-const money = (n: number) => n > 0 && n < .005 ? '<$0.01' : '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const exact = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })
-const compact = (n: number) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1000 ? (n / 1000).toFixed(1) + 'K' : num(n)
+const exact = (n: number, maximumFractionDigits = 8) => formatNumber(n, {
+  style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits,
+})
+const money = (n: number) => n > 0 && n < .005 ? `<${exact(.01, 2)}` : exact(n, 2)
 const share = (part: number, whole: number) => {
-  const pct = whole > 0 ? part / whole * 100 : 0
-  return pct > 0 && pct < 0.1 ? '<0.1%' : (pct >= 10 || !pct ? pct.toFixed(0) : pct.toFixed(1)) + '%'
+  const fraction = whole > 0 ? part / whole : 0
+  if (fraction > 0 && fraction < .001) return `<${formatNumber(.001, { style: 'percent', maximumFractionDigits: 1 })}`
+  return formatNumber(fraction, { style: 'percent', maximumFractionDigits: fraction >= .1 ? 0 : 1 })
 }
 type Group = keyof UsageReport['groups']
 
@@ -98,7 +100,7 @@ export function UsageCenter({ bots, sessions }: {
         if (notice) setSavedNotice(notice)
       }
     } catch (err) {
-      if (generation.current === id) setError(String(err))
+      if (generation.current === id) setError(displayError(err))
     } finally {
       if (generation.current === id) setBusy(false)
     }
@@ -198,10 +200,10 @@ export function UsageCenter({ bots, sessions }: {
         <>
           <dl className="cete_usage_totals">
             {[
-              { name: t("Total tokens"), value: compact(grandTotal), more: num(grandTotal) + ' tokens' },
+              { name: t("Total tokens"), value: compactNumber(grandTotal), more: formatTokenCount(grandTotal) },
               { name: t("Estimated cost"), value: money(v.cost), more: v.unknown > 0 ? t("{count} unpriced", { count: v.unknown }) : v.saved > 0 ? t("Cache saved {amount}", { amount: money(v.saved) }) : '' },
-              { name: t("Calls"), value: num(v.calls), more: v.calls > 0 ? t("Avg {avg} / call", { avg: compact(grandTotal / v.calls) }) : '' },
-              { name: t("Cache hits"), value: share(v.cached, grandTotal), more: v.cached > 0 ? compact(v.cached) + ' tokens' : '' },
+              { name: t("Calls"), value: formatNumber(v.calls), more: v.calls > 0 ? t("Avg {avg} / call", { avg: compactNumber(grandTotal / v.calls) }) : '' },
+              { name: t("Cache hits"), value: share(v.cached, grandTotal), more: v.cached > 0 ? formatTokenCount(v.cached, true) : '' },
             ].map(item => <div key={item.name}>
               <dt>{item.name}</dt>
               <dd className="cete_usage_kpi_val">{item.value}</dd>
@@ -211,7 +213,9 @@ export function UsageCenter({ bots, sessions }: {
 
           {!date && range !== 'today' && <UsageBars data={data} range={range} choose={setDate} describe={(tokens, day) => {
             const row = data.groups.day.find(item => item.label === day)
-            return num(tokens) + ' tokens' + (row ? ' · ' + t("{count} calls", { count: num(row.calls) }) + (row.unknown === row.calls ? '' : ' · ' + money(row.cost)) : '')
+            if (!row) return formatTokenCount(tokens)
+            const calls = row.calls === 1 ? t("1 call") : t("{count} calls", { count: formatNumber(row.calls) })
+            return [formatTokenCount(tokens), calls, row.unknown === row.calls ? '' : money(row.cost)].filter(Boolean).join(' · ')
           }} />}
 
           <UsageCalendar data={data} selected={date} choose={setDate} />
@@ -223,19 +227,21 @@ export function UsageCenter({ bots, sessions }: {
                 options={(Object.keys(groups) as Group[]).filter(key => key === group || data.groups[key].length).map(key => ({ value: key, label: t("By {name}", { name: groups[key] }) }))} />
             </header>
             {rows.length ? <table>
-              <thead><tr><th>{groups[group]}</th><th>{t("Calls")}</th><th>Tokens</th><th>{t("Estimated cost")}</th></tr></thead>
+              <thead><tr><th>{groups[group]}</th><th>{t("Calls")}</th><th>{t("Tokens")}</th><th>{t("Estimated cost")}</th></tr></thead>
               <tbody>{shown.map(row => <tr key={row.label}>
                 <td><div className="cete_usage_entity">{lead(row)}{renderEntityTitle(row)}
                   <span className="cete_usage_share" title={t("Share of total tokens in the selected period")}>
                     <i><b style={{ width: total(row) / maxRow * 100 + '%' }} /></i>{share(total(row), grandTotal)}</span></div></td>
-                <td>{num(row.calls)}</td>
-                <td title={(Object.keys(priceLabels) as (keyof typeof priceLabels)[]).map(key => priceLabels[key] + ' ' + num(row[key])).join('\n')}>{compact(total(row))}</td>
+                <td>{formatNumber(row.calls)}</td>
+                <td title={(Object.keys(priceLabels) as (keyof typeof priceLabels)[]).map(key => priceLabels[key] + ' ' + formatNumber(row[key])).join('\n')}>{compactNumber(total(row))}</td>
                 <td>{row.unknown === row.calls ? '—' : money(row.cost) + (row.unknown ? '*' : '')}</td>
               </tr>)}</tbody>
             </table> : <Empty>{t("No calls in this period. New requests appear here after the upgrade.")}</Empty>}
             {rows.length > SHORT_LIST && <button type="button" className="cete_text_action" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? t("Collapse") : t("Show all {count} entries", { count: rows.length })}</button>}
-            {group === 'session' && data.firstSessionDay && <small>{t("Session rankings include attributable calls since {date}.", { date: data.firstSessionDay })}</small>}
+            {group === 'session' && data.firstSessionDay && <small>{t("Session rankings include attributable calls since {date}.", {
+              date: new Date(data.firstSessionDay).toLocaleDateString(getLocale(), { timeZone: 'UTC' }),
+            })}</small>}
             {!!v.unknown && <small>{t("{count} calls excluded from cost, including {missing} with incomplete usage data.", { count: v.unknown, missing: v.missing })}</small>}
           </section>
         </>

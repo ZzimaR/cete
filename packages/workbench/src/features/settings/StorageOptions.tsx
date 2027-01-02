@@ -4,7 +4,7 @@ import type { CeteStatusSnapshot } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
 import { fileSize } from '../../components/ui/fileSize.ts'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { modelLabel } from '../models/modelLabels.ts'
 import { SettingGroup, SettingRow } from './rows.tsx'
 
@@ -37,7 +37,7 @@ export function StorageOptions({ status, statusError, onChanged }: {
       setTimeout(() => setCleanupNotice(''), 3500)
     } catch (err) {
       setCleanupConfirm(null)
-      setCleanupNotice(t("Cleanup failed: {error}", { error: err instanceof Error ? err.message : String(err) }))
+      setCleanupNotice(t("Cleanup failed: {error}", { error: displayError(err) }))
     } finally {
       setCleaningUp(false)
     }

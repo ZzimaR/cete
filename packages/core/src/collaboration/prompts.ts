@@ -79,7 +79,7 @@ export function buildRoomContextHint(
   const rules = [
     'Respect the user’s assignments, scope and contact restrictions. An @Name in prose never schedules a reply.',
     canHandoff
-      ? 'When the user asks for a public handoff (公开接力), call cete_handoff before writing your answer. The next speaker runs only AFTER you finish, so include your own requested contribution in your final reply. Do not hand off for a quote, credit, thanks, private consultation, or if the user forbids it.'
+      ? 'When the user asks for a public handoff, call cete_handoff before writing your answer. The next speaker runs only after you finish, so include your own requested contribution in your final reply. Do not hand off for a quote, credit, thanks, private consultation, or if the user forbids it.'
       : 'No public handoff is available this turn. Do not promise a reply from another speaker.',
     canDelegate ? projectGuidance : '',
   ].filter(Boolean).join('\n')

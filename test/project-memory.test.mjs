@@ -145,7 +145,9 @@ test('A restored memory of a missing project is never widened without asking', a
   const confirm = async body => (await route.fetch(new Request('http://127.0.0.1' + route.path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: memory.id, action: 'approve', ...body }),
   }))).json()
-  assert.match(JSON.stringify(await confirm()), /原来的项目不在这里/)
+  const rejected = await confirm()
+  assert.equal(rejected.code, 'CETE_INVALID_ARGS')
+  assert.deepEqual(rejected.notice, { key: 'Its project is not on this computer. Edit it and choose the projects first.' })
   assert.equal(db.get(memory.id).status, 'pending')
   assert.equal((await confirm({ projectId: null })).ok, true)
   assert.deepEqual([db.get(memory.id).status, db.get(memory.id).projectId], ['active', undefined])

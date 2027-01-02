@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Cete · 概览</title>
+<title>Cete</title>
 <style>
 /* The colors come from the theme, see tray-look.ts. */
 :root { color-scheme: light dark; background:var(--canvas); color:var(--fg);
@@ -37,12 +37,12 @@ button:focus-visible { outline:2px solid var(--brand); outline-offset:2px }
 </style>
 <header><strong><svg width="25" height="22" viewBox="0 0 25 22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M2 8 Q7 3 12 8 T23 8 M2 14 Q7 9 12 14 T23 14"/></svg>Cete</strong><small id="provider"></small></header>
 <main>
-<div class="row"><span id="today">今日用量</span><span id="time">正在读取…</span></div>
-<span id="tokens">—</span><small>tokens</small>
+<div class="row"><span id="today"></span><span id="time"></span></div>
+<span id="tokens">—</span><small id="unit"></small>
 <div class="bar"><i id="read"></i><b id="write"></b></div>
-<div class="row"><span id="input">输入 —</span><span id="output">输出 —</span><span id="cache">缓存 —</span></div>
+<div class="row"><span id="input"></span><span id="output"></span><span id="cache"></span></div>
 </main>
 <div id="plans"></div>
-<section><div><b id="active">—</b><span id="running">运行中</span></div><div><b id="tasks">—</b><span id="jobs">活跃任务</span></div><div><b id="unread">—</b><span id="inbox">未读收件</span></div></section>
-<footer><button id="open">打开 Cete</button><button id="refresh">刷新</button><button id="settings">设置</button></footer>
+<section><div><b id="active">—</b><span id="running"></span></div><div><b id="tasks">—</b><span id="jobs"></span></div><div><b id="unread">—</b><span id="inbox"></span></div></section>
+<footer><button id="open"></button><button id="refresh"></button><button id="settings"></button></footer>
 </html>

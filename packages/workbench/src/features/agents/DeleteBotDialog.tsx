@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { ceteApi } from '../../api/index.ts'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
-import { displayRosterName, t } from '../../i18n/index.ts'
+import { displayError, displayRosterName, t } from '../../i18n/index.ts'
 
 export function DeleteBotDialog({ target, onDeleted, onCancel }: {
   target: PublicBotRecord
@@ -20,7 +20,7 @@ export function DeleteBotDialog({ target, onDeleted, onCancel }: {
       await ceteApi.deleteBot(target.id, false)
       onDeleted()
     } catch (err) {
-      setError(t(err instanceof Error ? err.message : String(err)))
+      setError(displayError(err))
       setBusy(false)
     }
   }

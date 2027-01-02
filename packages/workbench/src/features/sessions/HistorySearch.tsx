@@ -1,8 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayBotName, displayError, t } from '../../i18n/index.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ceteApi } from '../../api/index.ts'
-import { errorMessage } from '../../api/http.ts'
 import type { HistorySearchHit, MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
 
 type SearchResult = HistorySearchHit & { sessionTitle?: string }
@@ -38,6 +37,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
   const [pending, setPending] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState('')
+  const botName = (id: string, name: string) => displayBotName(id, name, bots.find(bot => bot.id === id))
   const runId = useRef(0)
   useEffect(() => () => { runId.current++ }, [])
   const search = async (id: number) => {
@@ -55,7 +55,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
           if (runId.current !== id) return
           if (session.messageCount === 0) continue
           const matches = await ceteApi.searchHistory(text, target.id, session.id)
-          results.push(...matches.map(hit => ({ ...hit, sessionTitle: session.title || t("Original session") })))
+          results.push(...matches.map(hit => ({ ...hit, sessionTitle: session.title })))
           results.sort((a, b) => b.timestampMs - a.timestampMs || b.seq - a.seq)
           if (results.length > 50) results.length = 50
         }
@@ -71,7 +71,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
     setPending(true)
     setError('')
     try { await action(id) } catch (err) {
-      if (runId.current === id) setError(errorMessage(err))
+      if (runId.current === id) setError(displayError(err))
     } finally {
       if (runId.current === id) {
         setPending(false)
@@ -95,12 +95,13 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
       {preview ? (
         <div className="cete_cfg_card">
           <div className="cete_cfg_head">
-            <strong>{preview.hit.botName} · {preview.hit.sessionTitle} · {t("Message context")}</strong>
+            <strong>{botName(preview.hit.botId, preview.hit.botName)} · {preview.hit.sessionTitle || t("Original session")} · {t("Message context")}</strong>
             <button className="cete_btn cete_btn_sm cete_btn_primary" onClick={() => onSelect(preview.hit.botId, preview.hit.sessionId, preview.hit.messageId)}>{t("Open session")}</button>
           </div>
           {preview.messages.map(item => (
             <p className="cete_history_excerpt" key={item.id}>
-              <strong>{item.senderName ?? (item.role === 'user' ? t("User") : preview.hit.botName)}</strong> · {highlightMatch(item.text, searchedQuery)}
+              <strong>{item.role === 'user' ? item.senderName ?? t("User") :
+                botName(item.senderId ?? preview.hit.botId, item.senderName ?? preview.hit.botName)}</strong> · {highlightMatch(item.text, searchedQuery)}
             </p>
           ))}
         </div>
@@ -111,7 +112,7 @@ export function HistorySearch({ bots, onSelect, initialQuery = '', onQueryChange
           const result = await ceteApi.getMessages(hit.botId, 4, hit.seq + 1, undefined, undefined, hit.sessionId)
           if (runId.current === id) setPreview({ hit, messages: result.messages })
         })}>
-          <strong>{hit.botName} · {hit.sessionTitle}</strong><span>{highlightMatch(hit.snippet, searchedQuery)}</span>
+          <strong>{botName(hit.botId, hit.botName)} · {hit.sessionTitle || t("Original session")}</strong><span>{highlightMatch(hit.snippet, searchedQuery)}</span>
         </button>
       ))}
     </>

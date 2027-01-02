@@ -1,5 +1,6 @@
 import { sanitizeQuotes } from '@cete/contracts/quote.ts'
 import type { OutboxPayload, SendPayload } from '@cete/contracts/requests.ts'
+import { notice } from '@cete/contracts/notice.ts'
 import { cetePaths, type FetchRoute } from '@cete/contracts/route.ts'
 import { historyTarget } from '@cete/contracts/sessions/catalog.ts'
 import type { ReplyOrder } from '@cete/contracts/speaker-plan.ts'
@@ -28,11 +29,11 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
       if (req.method === 'POST') {
         const body = await readJson<OutboxPayload>(req, true)
         if (body?.sessionId !== undefined) {
-          if (queryId !== undefined && body.sessionId !== queryId) throw new CeteError('Conflicting session ids.', 'CETE_INVALID_ARGS')
+          if (queryId !== undefined && body.sessionId !== queryId) throw new CeteError(notice("Conflicting session ids."), 'CETE_INVALID_ARGS')
           sessionId = store.resolveSessionId(botId, body.sessionId)
         }
         if (!body || typeof body.id !== 'string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(body.id)) {
-          throw new CeteError('消息编号无效。', 'CETE_INVALID_ARGS')
+          throw new CeteError(notice("The message ID is invalid."), 'CETE_INVALID_ARGS')
         }
         if (body.action === 'submit') {
           const text = typeof body.text === 'string' ? body.text.trim() : ''
@@ -51,7 +52,7 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.send, { methods: ['POST'] }, async req => {
       const body = await readJson<SendPayload>(req, true)
-      if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
+      if (!body?.botId) throw new CeteError(notice("Missing botId."), 'CETE_INVALID_ARGS')
 
       const quotes = sanitizeQuotes(body)
       const sessionId = store.resolveSessionId(body.botId, body.sessionId, true)
@@ -82,7 +83,7 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const target = store.requireBot(body.botId)
       if (!body.watchId && store.isConversationBusy(historyTarget(target.id, sessionId))) {
         throw new CeteError(
-          `A run or history operation is already active for "${target.name}". Wait for it to finish or cancel it first.`,
+          notice('A run or history operation is already active for "{name}". Wait for it to finish or cancel it first.', { name: target.name }),
           'CETE_RUN_ACTIVE',
         )
       }
@@ -164,7 +165,7 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
     }),
     defineRoute(cetePaths.cancel, { methods: ['POST'] }, async req => {
       const body = await readJson<{ runId?: string }>(req)
-      if (!body?.runId) throw new CeteError('Missing runId.', 'CETE_INVALID_ARGS')
+      if (!body?.runId) throw new CeteError(notice("Missing runId."), 'CETE_INVALID_ARGS')
       const cancelled = runtime.cancelRun(body.runId)
       return jsonResponse({ ok: true, cancelled })
     }),
@@ -180,13 +181,13 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
         const form = await req.formData()
         const file = form.get('file')
         if (!file || typeof file === 'string') {
-          throw new CeteError('Missing "file" field in multipart upload.', 'CETE_ATTACHMENT_ERROR')
+          throw new CeteError(notice("Missing \"file\" field in multipart upload."), 'CETE_ATTACHMENT_ERROR')
         }
         fileName = file.name || 'attachment.bin'
         buffer = Buffer.from(await file.arrayBuffer())
       } else {
         const body = await readJson<{ fileName?: string; base64?: string }>(req)
-        if (!body?.base64) throw new CeteError('Missing base64 attachment payload.', 'CETE_ATTACHMENT_ERROR')
+        if (!body?.base64) throw new CeteError(notice("Missing base64 attachment payload."), 'CETE_ATTACHMENT_ERROR')
         fileName = body.fileName || 'attachment.bin'
         buffer = Buffer.from(body.base64, 'base64')
       }
@@ -209,7 +210,7 @@ export function messagesRoutes(runtime: CeteRuntime): FetchRoute[] {
       const url = new URL(req.url)
       const id = url.searchParams.get('id') || ''
       const forceDownload = url.searchParams.get('download') === '1'
-      if (!id) throw new CeteError('Query parameter "id" is required.', 'CETE_ATTACHMENT_ERROR')
+      if (!id) throw new CeteError(notice("Query parameter \"id\" is required."), 'CETE_ATTACHMENT_ERROR')
 
       const { record, buffer } = store.readAttachmentBytes(id)
       const isDangerous = DANGEROUS_MIME_RE.test(record.mime)

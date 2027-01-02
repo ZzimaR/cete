@@ -349,7 +349,7 @@ test('Denied tools stay denied when the list also names unknown or scoped ones, 
           await setup(ctx)
           const turn = registry.snapshot()
           visible = turn.tools.map(tool => tool.name)
-          for (const name of names) if (!visible.includes(name)) assert.throws(() => turn.resolve(name), /未授权/)
+          for (const name of names) if (!visible.includes(name)) assert.throws(() => turn.resolve(name), /This tool is not allowed/)
           return { agent: { ctx, session: {}, cancel() {}, async whenIdle() {}, followup() {
             listeners.get('session/event')!(null, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Done.' }] } } })
           } }, dispose() {} }

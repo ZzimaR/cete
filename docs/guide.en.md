@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [简体中文](guide.md) · [Changelog](../CHANGELOG.md#english)
 
-> Cete Desktop has no public release yet and runs from source. For the DeepSeek Harness plugin, see the [guide on the `dsh-plugin` branch](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.en.md#install).
+> See [Desktop setup](../apps/desktop/README.md#start) for the Windows beta installer and source builds. For the DeepSeek Harness plugin, see the [guide on the `dsh-plugin` branch](https://github.com/ZzimaR/cete/blob/dsh-plugin/docs/guide.en.md#install).
 
 [Get started](#get-started) · [Demos](#demos) · [Cete Coda](#cete-coda) · [Review](#assignment-and-review) · [Usage](#usage-and-budgets)
 
@@ -29,6 +29,8 @@ Every empty session offers a few starter prompts like these, chosen for the agen
 3. Open a direct message from **Agents** or a shared workspace from **Rooms** in the sidebar. Sessions appear directly underneath. Click **New session** to choose a working folder or **Start from scratch**. You can type right away to keep using the current folder. In rooms, use `@name` to choose the first teammate or let Cete route the request.
 
 Settings, the light and dark switch and the guide are in the profile menu at the bottom left. `Ctrl+,` opens Settings directly. **Usage and budgets** in that menu opens the section of the same name in Settings. Under **Settings → Appearance**, **Theme** offers **Sea mist** (default) and **Warm white**, and **Mode** sets light or dark.
+
+To change the interface language, open **Settings → General → Language & region**. Choose **English**, **简体中文** or **Match system**. Agents follow the language of your request.
 
 Open **More → [Customize sidebar](screenshots/en/sidebar-warm.png)** to reorder or hide shortcuts. Hidden shortcuts stay available under **More**.
 
@@ -366,4 +368,4 @@ A damaged memory or skills file is replaced with an empty one. A damaged session
 - **After changing the address of a custom endpoint,** enter its API key again. Use the final address, because custom requests reject redirects.
 - **Keys in environment variables.** Set `CETE_MODEL_ENV_BINDINGS` before starting Cete to bind permitted variable names to service URLs, for example `{"MY_PROVIDER_API_KEY":"https://provider.example/v1"}`. Then enter the variable name under **Instructions** on the agent page. Cete reads a variable only when the address matches.
 
-To learn how Cete works or to contribute, see [Developing Cete](../CONTRIBUTING.en.md). Cete is released under the [MIT License](../LICENSE).
+To learn how Cete works or to contribute, see [Developing Cete](../CONTRIBUTING.en.md). Cete is released under the [Apache License, Version 2.0](../LICENSE).

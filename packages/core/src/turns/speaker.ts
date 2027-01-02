@@ -6,7 +6,8 @@ import { forbidsShell } from './agent-tool-policy.ts'
 import { updateThinking, type ThinkingTime } from '@cete/contracts/thinking.ts'
 import type { Context } from '../services.ts'
 import type { BotRecord, CeteStreamEvent, CollabTaskRecord, MessageRecord, ToolStep } from '@cete/contracts/types.ts'
-import { BUTLER_CREATION_GUIDANCE, BUTLER_SYSTEM_PROMPT, LEGACY_BUTLER_PROMPT } from '@cete/contracts/butler.ts'
+import { BUTLER_CREATION_GUIDANCE } from '@cete/contracts/butler.ts'
+import { rolePrompt } from '../context/role-prompt.ts'
 import { buildDmRosterHint, buildRoomContextHint } from '../collaboration/prompts.ts'
 import { forbidsPublicHandoff, isPersonalLookup, refreshRoomMember, rosterForPrompt } from '../collaboration/router.ts'
 import { handoffTurns, selectHandoffTargets, type QueuedTurn } from '../collaboration/room-queue.ts'
@@ -112,9 +113,7 @@ async function runModel(
         !!access?.delegate && !item.replyTo && !options.scheduled && !options.dmFrom,
       )
     : buildDmRosterHint(speaker, roster, hostToolNames, canUseDmTool)
-  const basePrompt = speaker.canManageBots && (!speaker.systemPrompt.trim() || speaker.systemPrompt.trim() === LEGACY_BUTLER_PROMPT)
-    ? BUTLER_SYSTEM_PROMPT[services.store.language()]
-    : speaker.systemPrompt
+  const basePrompt = rolePrompt(speaker)
   // Apply creation guidance to existing Butler records as well as newly seeded ones.
   const creationGuidance = speaker.canManageBots ? `\n\n${BUTLER_CREATION_GUIDANCE}` : ''
   const builtContext = await services.maintenance.buildContext({

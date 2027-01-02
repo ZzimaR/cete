@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { notice } from '@cete/contracts/notice.ts'
 import type { CollabTaskRecord, ReviewEntry, ReviewFinding, TaskAcceptance } from '@cete/contracts/types.ts'
 import { CeteError } from '../errors.ts'
 import { containsSecretPattern, redactSecrets } from '@cete/contracts/secret-patterns.ts'
@@ -18,22 +19,24 @@ export interface AcceptancePolicy {
 
 export type Verdict = { reviewed?: boolean; findings?: ReviewFinding[]; sharedRoomMemories?: number } & (
   | { ok: true; evidence?: string; artifacts?: Record<string, string> }
-  | { ok: false; reason: string; interrupted?: boolean; missingEvidence?: boolean; probe?: ReviewEntry['probe']; retryable?: boolean; failedCheck?: boolean; diagnostic?: string }
+  | { ok: false; reason: string; reasonNotice?: ReviewEntry['reasonNotice']; interrupted?: boolean; missingEvidence?: boolean; probe?: ReviewEntry['probe']; retryable?: boolean; failedCheck?: boolean; diagnostic?: string }
 )
 
 // Freeze the original assignment's checklist before work starts. Later submissions
 // and reviewer replies may supply evidence but cannot renumber the checklist.
 export function roomCriteria(text: string) {
-  const criteria: string[] = []
-  for (const line of text.split(/\r?\n/)) {
+  const items = text.split(/\r?\n/).flatMap(line => {
     const match = /^(?:验收项|Review item)\s*[:：]\s*(.*)$/i.exec(line.trim())
-    if (!match) continue
-    const item = match[1]!.trim()
-    if (!item || item.length > 256 || containsSecretPattern(item) || criteria.includes(item) ||
-        criteria.length === 12 || [...criteria, item].join('\n').length > 3000) {
-      throw new CeteError('验收项须非空、互不重复且不含密钥。最多 12 项，每项最多 256 字，合计不超过 3000 字。', 'CETE_INVALID_ARGS')
-    }
-    criteria.push(item)
+    return match ? [match[1]!] : []
+  })
+  return validateRoomCriteria(items)
+}
+
+export function validateRoomCriteria(items: string[]) {
+  const criteria = items.map(item => item.trim())
+  if (criteria.length > 12 || new Set(criteria).size !== criteria.length || criteria.join('\n').length > 3000 ||
+      criteria.some(item => !item || item.length > 256 || containsSecretPattern(item))) {
+    throw new CeteError(notice('Review items must be unique, nonempty and free of secrets. Use up to 12 items, 256 characters each and 3,000 characters total.'), 'CETE_INVALID_ARGS')
   }
   return criteria
 }

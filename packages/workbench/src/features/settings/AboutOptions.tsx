@@ -42,7 +42,7 @@ export function AboutOptions() {
         {t("Open GitHub")}<Icon name="external" size={14} />
       </button>
     </SettingRow>
-    <SettingRow label={t("Open source licenses")} hint={t("Third-party software and icons used in Cete.")}>
+    <SettingRow label={t("Open source licenses")} hint={t("Licenses for Cete and the software and icons it uses.")}>
       <button className="cete_btn" type="button" onClick={() => void openLicenses()}>{t("View")}</button>
     </SettingRow>
     {licenses && <Dialog label={t("Open source licenses")} onClose={() => setLicenses('')}>

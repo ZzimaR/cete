@@ -3,7 +3,7 @@ import { Tabs } from '../../components/ui/Tabs.tsx'
 import { branchableMessageIds } from '@cete/contracts/sessions/branch.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageRecord, PublicBotRecord } from '@cete/contracts/types.ts'
-import { displayBotDescription, displayRosterName, getLocale, t } from '../../i18n/index.ts'
+import { displayError, displayBotDescription, displayRosterName, getLocale, t } from '../../i18n/index.ts'
 import { shortcutKeys } from '../../components/ui/shortcuts.ts'
 import { readChannelGroups, roomsByGroup } from './channelGroups.ts'
 import { avatarFor } from '../../components/avatars/avatars.tsx'
@@ -76,7 +76,7 @@ export function SessionBrowser({ sessions, bots, targetId, initialScope = '', ti
       await sessions.save(row, action, title.trim())
       setEditing(undefined)
     } catch (err) {
-      setError(String(err))
+      setError(displayError(err))
     } finally {
       setBusy(false)
     }
@@ -205,7 +205,7 @@ export function SessionHandoff({ branchId, bots, targetId, messages, close, star
       sessions.choose(targetId, next.id)
       close()
     } catch (err) {
-      setError(String(err))
+      setError(displayError(err))
       setBusy(false)
     }
   }

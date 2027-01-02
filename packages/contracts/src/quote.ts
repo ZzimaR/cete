@@ -1,4 +1,4 @@
-import type { MessageQuote, QuotedMessage } from './types.ts'
+import type { MessageQuote, QuotePreviewLabel, QuotedMessage } from './types.ts'
 
 /** Long enough for a passage the user selected in a reply. */
 const MAX_QUOTE_PREVIEW = 1000
@@ -11,19 +11,44 @@ function collapseWhitespace(raw: string): string {
   return raw.replace(/\s+/g, ' ').trim()
 }
 
-export function buildQuotePreview(text: string, attachmentNames?: readonly string[]): string {
-  const cleaned = collapseWhitespace(
-    text
-      .replace(/```[\s\S]*?```/g, ' [代码片段] ')
-      .replace(/`([^`]+)`/g, '$1'),
-  )
-  if (cleaned) {
-    return cleaned.length <= 160 ? cleaned : `${cleaned.slice(0, 159)}…`
+export const quotePreviewLabels: Readonly<Record<QuotePreviewLabel['kind'], string>> = {
+  code: '[Code snippet]', attachment: '[Attachment]',
+}
+
+export function buildQuotePreview(text: string, attachmentNames?: readonly string[]): Pick<MessageQuote, 'preview' | 'previewLabels'> {
+  let preview = ''
+  const previewLabels: QuotePreviewLabel[] = []
+  const parts = text.split(/(```[\s\S]*?```)/g)
+  for (const [index, part] of parts.entries()) {
+    const code = index % 2 === 1
+    const value = code ? quotePreviewLabels.code : collapseWhitespace(part.replace(/`([^`]+)`/g, '$1'))
+    if (!value) continue
+    if (preview) preview += ' '
+    if (code) previewLabels.push({ kind: 'code', offset: preview.length })
+    preview += value
+    if (preview.length > 160) break
   }
-  if (attachmentNames && attachmentNames.length > 0) {
-    return `[附件] ${attachmentNames.slice(0, 3).join(', ')}`
+  if (preview.length > 160) preview = `${preview.slice(0, 159).trimEnd()}…`
+  if (preview) return { preview, previewLabels: previewLabels.filter(label =>
+    preview.startsWith(quotePreviewLabels[label.kind], label.offset)) }
+  if (attachmentNames?.length) return {
+    preview: collapseWhitespace(`${quotePreviewLabels.attachment} ${attachmentNames.slice(0, 3).join(', ')}`),
+    previewLabels: [{ kind: 'attachment', offset: 0 }],
   }
-  return ''
+  return { preview: '', previewLabels }
+}
+
+/** Only recorded spans can be translated. Identical text elsewhere belongs to the author. */
+export function formatQuotePreview(preview: string, labels: readonly QuotePreviewLabel[], translate: (key: string) => string): string {
+  let start = 0
+  let result = ''
+  for (const { offset, kind } of labels) {
+    const key = quotePreviewLabels[kind]
+    if (offset < start || !preview.startsWith(key, offset)) continue
+    result += preview.slice(start, offset) + translate(key)
+    start = offset + key.length
+  }
+  return result + preview.slice(start)
 }
 
 export function sanitizeMessageQuote(raw: unknown): MessageQuote | undefined {
@@ -40,12 +65,18 @@ export function sanitizeMessageQuote(raw: unknown): MessageQuote | undefined {
     ? previewRaw
     : `${previewRaw.slice(0, MAX_QUOTE_PREVIEW - 1)}…`
   if (!messageId || messageId.length > MAX_QUOTE_ID || !role || !senderName || !preview) return undefined
+  const previewLabels = Array.isArray(obj.previewLabels) ? obj.previewLabels.slice(0, MAX_QUOTE_PREVIEW).flatMap((label): QuotePreviewLabel[] => {
+    if (!label || (label.kind !== 'code' && label.kind !== 'attachment') || !Number.isInteger(label.offset) || label.offset < 0) return []
+    return preview.startsWith(quotePreviewLabels[label.kind as QuotePreviewLabel['kind']], label.offset)
+      ? [{ kind: label.kind, offset: label.offset }] : []
+  }) : undefined
   return {
     messageId,
     role,
     ...(senderId ? { senderId } : {}),
     senderName,
     preview,
+    ...(previewLabels && { previewLabels }),
   }
 }
 
@@ -75,6 +106,6 @@ export function formatQuotedContext(message: QuotedMessage): string {
   return quotesOf(message).flatMap(quote => {
     const sender = collapseWhitespace(quote.senderName)
     const preview = collapseWhitespace(quote.preview)
-    return sender && preview ? `[引用 ${sender} 的消息]: "${preview}"` : []
+    return sender && preview ? `[Quoted message from ${sender}]: "${preview}"` : []
   }).join('\n')
 }

@@ -6,8 +6,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import type { WindowCommand } from '@cete/contracts/desktop.ts'
 import { autostartEntry, commandArguments, hiddenArgument } from './launch.ts'
 
-/** Picks the words of the current interface language. */
-export type Text = (zh: string, en: string) => string
+export type Translate = (key: string) => string
 type Run = (command: WindowCommand) => void
 
 /** The program and arguments that open this copy of Cete again. */
@@ -77,8 +76,8 @@ export function claimShortcut(temporaryProfile: boolean) {
 }
 
 /** The tasks on a right click of the taskbar or Dock icon. */
-export function setLaunchTasks(text: Text, run: Run) {
-  const tasks: [WindowCommand, string][] = [['new', text('新会话', 'New session')], ['settings', text('设置', 'Settings')]]
+export function setLaunchTasks(t: Translate, run: Run) {
+  const tasks: [WindowCommand, string][] = [['new', t("New session")], ['settings', t("Settings")]]
   if (process.platform === 'win32') {
     app.setUserTasks(tasks.map(([command, title]) => ({
       title, description: title, program: process.execPath, arguments: quoted([...own(), commandArguments[command]]),
@@ -90,45 +89,45 @@ export function setLaunchTasks(text: Text, run: Run) {
 }
 
 /** Only macOS shows a menu bar. Without these entries its editing and window shortcuts would do nothing. */
-export function setMenuBar(text: Text, run: Run) {
+export function setMenuBar(t: Translate, run: Run) {
   if (process.platform !== 'darwin') return Menu.setApplicationMenu(null)
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Cete', submenu: [
-      { role: 'about', label: text('关于 Cete', 'About Cete') },
+      { role: 'about', label: t("About Cete") },
       { type: 'separator' },
-      { label: text('设置…', 'Settings…'), accelerator: 'Cmd+,', click: () => run('settings') },
+      { label: t("Settings…"), accelerator: 'Cmd+,', click: () => run('settings') },
       { type: 'separator' },
-      { role: 'hide', label: text('隐藏 Cete', 'Hide Cete') },
-      { role: 'hideOthers', label: text('隐藏其他', 'Hide Others') },
-      { role: 'unhide', label: text('全部显示', 'Show All') },
+      { role: 'hide', label: t("Hide Cete") },
+      { role: 'hideOthers', label: t("Hide Others") },
+      { role: 'unhide', label: t("Show All") },
       { type: 'separator' },
-      { role: 'quit', label: text('退出 Cete', 'Quit Cete') },
+      { role: 'quit', label: t("Quit Cete") },
     ] },
-    { label: text('文件', 'File'), submenu: [
-      { label: text('新会话', 'New Session'), accelerator: 'Cmd+N', click: () => run('new') },
-      { role: 'close', label: text('关闭窗口', 'Close Window') },
+    { label: t("File"), submenu: [
+      { label: t("New session"), accelerator: 'Cmd+N', click: () => run('new') },
+      { role: 'close', label: t("Close Window") },
     ] },
-    { label: text('编辑', 'Edit'), role: 'editMenu', submenu: [
-      { role: 'undo', label: text('撤销', 'Undo') },
-      { role: 'redo', label: text('重做', 'Redo') },
+    { label: t("Edit"), role: 'editMenu', submenu: [
+      { role: 'undo', label: t("Undo") },
+      { role: 'redo', label: t("Redo") },
       { type: 'separator' },
-      { role: 'cut', label: text('剪切', 'Cut') },
-      { role: 'copy', label: text('复制', 'Copy') },
-      { role: 'paste', label: text('粘贴', 'Paste') },
-      { role: 'selectAll', label: text('全选', 'Select All') },
+      { role: 'cut', label: t("Cut") },
+      { role: 'copy', label: t("Copy") },
+      { role: 'paste', label: t("Paste") },
+      { role: 'selectAll', label: t("Select All") },
     ] },
-    { label: text('窗口', 'Window'), role: 'windowMenu', submenu: [
-      { role: 'minimize', label: text('最小化', 'Minimize') },
-      { role: 'zoom', label: text('缩放', 'Zoom') },
-      { role: 'togglefullscreen', label: text('进入或退出全屏', 'Toggle Full Screen') },
+    { label: t("Window"), role: 'windowMenu', submenu: [
+      { role: 'minimize', label: t("Minimize") },
+      { role: 'zoom', label: t("Zoom") },
+      { role: 'togglefullscreen', label: t("Toggle Full Screen") },
       { type: 'separator' },
-      { role: 'front', label: text('前置全部窗口', 'Bring All to Front') },
+      { role: 'front', label: t("Bring All to Front") },
     ] },
   ]))
 }
 
 /** A right click on text offers what the system offers everywhere else. */
-export function textMenu(page: WebContents, params: ContextMenuParams, text: Text): MenuItemConstructorOptions[] {
+export function textMenu(page: WebContents, params: ContextMenuParams, t: Translate): MenuItemConstructorOptions[] {
   const { editFlags: can, isEditable } = params
   const items: MenuItemConstructorOptions[] = []
   if (isEditable) {
@@ -136,28 +135,28 @@ export function textMenu(page: WebContents, params: ContextMenuParams, text: Tex
       items.push({ label: word, click: () => page.replaceMisspelling(word) })
     }
     if (items.length) items.push({ type: 'separator' })
-    items.push({ role: 'cut', label: text('剪切', 'Cut'), enabled: can.canCut })
+    items.push({ role: 'cut', label: t("Cut"), enabled: can.canCut })
   }
-  if (isEditable || params.selectionText.trim()) items.push({ role: 'copy', label: text('复制', 'Copy'), enabled: can.canCopy })
+  if (isEditable || params.selectionText.trim()) items.push({ role: 'copy', label: t("Copy"), enabled: can.canCopy })
   if (isEditable) {
-    items.push({ role: 'paste', label: text('粘贴', 'Paste'), enabled: can.canPaste },
-      { role: 'selectAll', label: text('全选', 'Select All'), enabled: can.canSelectAll })
+    items.push({ role: 'paste', label: t("Paste"), enabled: can.canPaste },
+      { role: 'selectAll', label: t("Select All"), enabled: can.canSelectAll })
   }
   if (/^https?:/i.test(params.linkURL)) {
-    items.push({ label: text('复制链接', 'Copy Link'), click: () => clipboard.writeText(params.linkURL) })
+    items.push({ label: t("Copy Link"), click: () => clipboard.writeText(params.linkURL) })
   }
   return items
 }
 
 /** Each entry has an id, which picks its icon where Cete draws the menu itself. */
-export function trayMenu(text: Text, startAtLogin: boolean, actions: { open(): void; run: Run; login(enabled: boolean): void }): MenuItemConstructorOptions[] {
+export function trayMenu(t: Translate, startAtLogin: boolean, actions: { open(): void; run: Run; login(enabled: boolean): void }): MenuItemConstructorOptions[] {
   return [
-    { id: 'open', label: text('打开 Cete', 'Open Cete'), click: actions.open },
-    { id: 'new', label: text('新会话', 'New Session'), click: () => actions.run('new') },
+    { id: 'open', label: t("Open Cete"), click: actions.open },
+    { id: 'new', label: t("New session"), click: () => actions.run('new') },
     { type: 'separator' },
-    { id: 'settings', label: text('设置…', 'Settings…'), click: () => actions.run('settings') },
-    { id: 'login', label: text('开机时启动', 'Start at Sign-in'), type: 'checkbox', checked: startAtLogin, click: item => actions.login(item.checked) },
+    { id: 'settings', label: t("Settings…"), click: () => actions.run('settings') },
+    { id: 'login', label: t("Start at Sign-in"), type: 'checkbox', checked: startAtLogin, click: item => actions.login(item.checked) },
     { type: 'separator' },
-    { id: 'quit', label: text('退出 Cete', 'Quit Cete'), click: () => app.quit() },
+    { id: 'quit', label: t("Quit Cete"), click: () => app.quit() },
   ]
 }

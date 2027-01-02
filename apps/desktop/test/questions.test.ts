@@ -42,11 +42,23 @@ test('only a clear yes counts', async () => {
 })
 
 test('the recovery page asks on the page itself and goes back to its actions', () => {
-  const asking = recoveryPage('settings', false, { title: '重置设置？', text: '原文件将保留。', confirm: '重置并重启' })
+  const asking = recoveryPage('settings', 'zh', { title: '重置设置？', text: '原文件将保留。', confirm: '重置并重启' })
   assert.match(asking, /recovery\/cancel/)
   assert.match(asking, /recovery\/confirm/)
   assert.doesNotMatch(asking, /recovery\/settings/)
-  const failed = recoveryPage('settings', false, { text: '操作未完成' })
+  const failed = recoveryPage('settings', 'zh', { text: '操作未完成' })
   assert.match(failed, /role="alert">操作未完成/)
   assert.match(failed, /recovery\/settings/)
+})
+
+test('the recovery shell localizes its actions and declares its language', () => {
+  const english = recoveryPage('database', 'en')
+  assert.match(english, /<html lang="en">/)
+  assert.match(english, /Cannot open a workspace database/)
+  assert.match(english, /Restore backup/)
+  assert.doesNotMatch(english, /\p{Script=Han}/u)
+  const chinese = recoveryPage('database', 'zh')
+  assert.match(chinese, /<html lang="zh">/)
+  assert.match(chinese, /无法打开工作区数据库/)
+  assert.match(chinese, /从备份恢复/)
 })

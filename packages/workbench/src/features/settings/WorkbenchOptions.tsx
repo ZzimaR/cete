@@ -1,6 +1,6 @@
 import { useContext, useState, useSyncExternalStore } from 'react'
 import { themeNames, themes, type PaletteId } from '../../themes/index.ts'
-import { usePluginThemes } from '../plugins/pluginContributions.ts'
+import { contributionLabel, templateText, usePluginThemes } from '../plugins/pluginContributions.ts'
 import { BotAvatar } from '../../components/avatars/avatars.tsx'
 import { getLanguageChoice, getLocale, setDesktopLanguage, subscribeLocale, t, type LanguageChoice } from '../../i18n/index.ts'
 import { setExpandedReplies, useExpandedReplies } from '../conversation/replyPreferences.ts'
@@ -103,7 +103,9 @@ export function AppearanceOptions() {
   const set = (changes: Partial<WorkbenchPreferences>) => report(updatePreferences(changes))
   const themeOptions: ReadonlyArray<readonly [PaletteId, string]> = [
     ...themeNames.map(name => [name, themes[name].name[getLocale()]] as const),
-    ...pluginThemes.map(item => [item.key, `${item.theme.name} · ${item.pluginName}`] as const),
+    ...pluginThemes.map(item => [item.key, `${contributionLabel(item.pluginId, item.theme.name)} · ${templateText({
+      name: item.pluginName, locales: item.pluginLocales,
+    }).name}`] as const),
   ]
   return <>
     <SettingGroup title={t("Display")} action={<Reset label={t("Restore defaults")} keys={['palette', 'theme', 'fontSize', 'reduceMotion']} />}>

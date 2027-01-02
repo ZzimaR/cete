@@ -3,6 +3,7 @@ import type { PluginBundle, ServiceSummary } from '@cete/contracts/desktop.ts'
 import type { PluginCommand, PluginTheme } from '@cete/contracts/plugins.ts'
 import { defaultTheme, isPluginPalette, themeColors } from '../../themes/index.ts'
 import { updatePreferences, workbenchPreferences } from '../../preferences/workbenchPreferences.ts'
+import { getLocale, t } from '../../i18n/index.ts'
 
 export interface McpAppBinding {
   serverId: string
@@ -16,6 +17,7 @@ export interface InstalledPluginTheme {
   key: `plugin:${string}`
   pluginId: string
   pluginName: string
+  pluginLocales?: PluginBundle['locales']
   theme: PluginTheme
 }
 
@@ -34,13 +36,27 @@ export function pluginThemeKey(pluginId: string, themeId: string): `plugin:${str
   return `plugin:${pluginId}:${themeId}`
 }
 
+export function templateText(item: Pick<PluginBundle, 'name' | 'description' | 'locales'>) {
+  const text = item.locales?.[getLocale()]
+  return { name: text?.name ?? item.name, description: text?.description ?? item.description }
+}
+
+/** Older official manifests combined both names before localized display fields were available. */
+export function contributionLabel(pluginId: string, name: string): string {
+  if (pluginId === 'review_notes' && name === 'Review notes · 审查笔记') return t("plugin::Review notes")
+  if (pluginId === 'review_notes' && name === 'Review editor · 审查编辑') return t("plugin::Review editor")
+  if (pluginId === 'atelier_theme' && name === '松林 · Forest') return t("plugin::Forest")
+  return name
+}
+
 export function extractPluginThemes(plugins: readonly PluginBundle[]): InstalledPluginTheme[] {
   const out: InstalledPluginTheme[] = []
   for (const plugin of plugins) {
     for (const theme of plugin.themes ?? []) {
       const key = pluginThemeKey(plugin.id, theme.id)
       if (!isPluginPalette(key)) continue
-      out.push({ key, pluginId: plugin.id, pluginName: plugin.name, theme })
+      out.push({ key, pluginId: plugin.id, pluginName: plugin.name, theme,
+        ...(plugin.locales && { pluginLocales: plugin.locales }) })
     }
   }
   return out

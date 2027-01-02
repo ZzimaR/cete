@@ -63,11 +63,11 @@ function encodeMessage(m: Message, id: ProviderId) {
 }
 
 function checkError(status: number, images = false): never {
-  if (status === 401 || status === 403) throw Error('API Key 无效或无权访问，请在设置中检查。', { cause: 'rejected' })
-  if (status === 402) throw Error('API 账户余额不足。')
-  if (status === 429) throw Error('已达到 API 速率限制，请稍后重试。')
-  if (images && [400, 404, 415, 422].includes(status)) throw Error('这个模型可能不支持图片，请换一个模型或移除图片。HTTP ' + status)
-  throw Error('模型请求失败，HTTP ' + status)
+  if (status === 401 || status === 403) throw Error('The API key is invalid or has no access. Check it in settings.', { cause: 'rejected' })
+  if (status === 402) throw Error('The API account has insufficient balance.')
+  if (status === 429) throw Error('The API rate limit was reached. Try again shortly.')
+  if (images && [400, 404, 415, 422].includes(status)) throw Error('This model may not support images. Choose another model or remove the images. HTTP ' + status)
+  throw Error('The model request failed, HTTP ' + status)
 }
 
 /** The wording differs between providers, and only a few send a stable code. */
@@ -78,7 +78,7 @@ async function refuse(response: Response, images: boolean): Promise<never> {
   const { status } = response
   const reason = [400, 413, 422, 429].includes(status) ? await response.text().catch(() => '') : ''
   if (!response.bodyUsed) await response.body?.cancel().catch(() => {})
-  if (status === 413 || (status !== 429 && tooLong.test(reason))) throw contextOverflow('对话内容超过了这个模型能读取的长度。')
+  if (status === 413 || (status !== 429 && tooLong.test(reason))) throw contextOverflow('This conversation is too long for the model to read.')
   // Some providers also use 429 for an account without credit. Waiting does not help there.
   const spent = status === 429 && /insufficient_quota/.test(reason)
   try {
@@ -88,13 +88,13 @@ async function refuse(response: Response, images: boolean): Promise<never> {
   }
 }
 
-const interrupted = () => temporary(Error('模型回复中断，请重试。'))
+const interrupted = () => temporary(Error('The model network connection dropped. Try again.'))
 
 export async function checkConnection(key: string, model: string, id: ProviderId = official, customUrl?: string,
   customProtocol?: Protocol) {
   const target = resolveProviderEndpoint(id, customUrl, customProtocol)
-  if (!target) throw Error('请检查自定义服务商地址。')
-  if (!target.isCustom && !key) throw Error('请先在设置中添加 API Key。')
+  if (!target) throw Error('Check the custom provider\'s address.')
+  if (!target.isCustom && !key) throw Error('Add an API key in settings first.')
   const response = await fetch(target.protocol === 'anthropic' ? anthropicUrl(target.url, 'models') + '?limit=1000' : target.url + '/models', {
     headers: providerHeaders(target, key), redirect: 'error', signal: AbortSignal.timeout(15000),
   })
@@ -158,7 +158,7 @@ export async function* parseStream<T = Frame>(body: ReadableStream<Uint8Array>, 
           throw interrupted()
         }
         if (!raw && frame.error) {
-          const error = Error('模型返回流式错误。')
+          const error = Error('The model returned a streaming error.')
           throw temporaryFault(frame.error) ? temporary(error) : error
         }
         yield frame as T
@@ -268,15 +268,15 @@ export class ModelClient {
     const requested = input.provider || settings.provider || official
     const target = isProvider(requested, settings.customProviders, settings.pluginHarnesses)
       ? resolveProviderInfo(requested, settings.customProviders, settings.pluginHarnesses) : undefined
-    if (!target) throw Error('这个模型的服务商已被移除，请重新选择模型。')
+    if (!target) throw Error('This model\'s provider was removed. Choose another model.')
     const { id } = target
     const model = input.model || (id === settings.provider ? settings.model : target.model)
     const allowedModel = id === official || (id === settings.provider && model === settings.model) ||
       settings.enabledModels?.[id]?.includes(model) || settings.providerModels?.[id]?.includes(model)
-    if (!validModel(id, model) || !allowedModel) throw Error('未知的模型。')
+    if (!validModel(id, model) || !allowedModel) throw Error('Unknown model.')
     const images = input.messages.some(m => m.content.some(b => b.type === 'image'))
     const { levels, effort: standard, ...known } = describeModel(settings, id, model)
-    if (images && known.images === false) throw Error(id === official ? '图片消息请选择 DeepSeek Flash。' : '这个模型不接收图片，请换一个模型或移除图片。')
+    if (images && known.images === false) throw Error(id === official ? 'Choose DeepSeek Flash for messages with images.' : 'This model does not accept images. Switch models or remove the image.')
     const effort = nearestEffort(levels, input.reasoningEffort) ?? standard
     if (accountPlan(id)) {
       if (!settings.planStates?.[id]?.active) throw Error(planFor(id)?.loginMessage ?? 'Please sign in again.')
@@ -300,7 +300,7 @@ export class ModelClient {
     }
     if (target.protocol === 'acp') {
       const harness = this.acp?.harnesses[id]
-      if (!harness) throw Error('该插件模型引擎未启用或不可用，请在「插件」中检查。')
+      if (!harness) throw Error('This plugin model engine is disabled or unavailable. Check Plugins settings.')
       const harnessModels = isPluginProviderId(id)
         ? settings.pluginHarnesses?.find(h => h.id === harnessIdOf(id))?.models
         : settings.planStates?.[id]?.models
@@ -313,7 +313,7 @@ export class ModelClient {
       return
     }
     const key = this.key(id)
-    if (!target.isCustom && !key) throw Error('请在设置中添加 ' + target.name + ' 的 API Key。')
+    if (!target.isCustom && !key) throw Error('Add an API key for ' + target.name + ' in settings.')
     const headers = { ...providerHeaders(target, key), 'Content-Type': 'application/json' }
     if (target.protocol === 'anthropic') {
       const { body, prefix } = anthropicRequest(input, {
@@ -370,12 +370,12 @@ export class ModelClient {
     }
     // DeepSeek ends a reply this way when its servers run out of capacity.
     if (!finish || finish === 'insufficient_system_resource') throw interrupted()
-    if (finish === 'content_filter') throw Error('服务商的内容审核拦截了这次回复。')
-    if (!['stop', 'tool_calls', 'length'].includes(finish)) throw Error('模型提前结束了回复，内容不完整。')
+    if (finish === 'content_filter') throw Error('The provider\'s content filter blocked this reply.')
+    if (!['stop', 'tool_calls', 'length'].includes(finish)) throw Error('The model ended the reply early. It is incomplete.')
     if (finish === 'tool_calls') {
-      if (!calls.size) throw Error('工具请求不完整。')
+      if (!calls.size) throw Error('The tool request is incomplete.')
       for (const [index, block] of calls) {
-        if (!block.name || !block.id) throw Error('工具请求缺少标识。')
+        if (!block.name || !block.id) throw Error('The tool request has no ID.')
         yield { type: 'block-end' as const, index, block }
       }
     }

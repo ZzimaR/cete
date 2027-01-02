@@ -1,12 +1,12 @@
 import { Menu, session, type BrowserWindow } from 'electron'
 import { browserPartition, webAddress } from '@cete/contracts/desktop.ts'
-import { textMenu, type Text } from './system.ts'
+import { textMenu, type Translate } from './system.ts'
 
 /**
  * Pages in the side panel are ordinary, untrusted websites. They get their own storage, no access to
  * Cete, no device permissions and no addresses other than the web.
  */
-export function guardPages(window: BrowserWindow, text: Text) {
+export function guardPages(window: BrowserWindow, t: Translate) {
   const pages = session.fromPartition(browserPartition)
   pages.setPermissionRequestHandler((_page, permission, answer) => answer(permission === 'fullscreen'))
   pages.setPermissionCheckHandler(() => false)
@@ -29,7 +29,7 @@ export function guardPages(window: BrowserWindow, text: Text) {
       return { action: 'deny' }
     })
     page.on('context-menu', (_menu, params) => {
-      const items = textMenu(page, params, text)
+      const items = textMenu(page, params, t)
       if (items.length) Menu.buildFromTemplate(items).popup({ window })
     })
   })

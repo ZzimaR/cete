@@ -1,8 +1,7 @@
 import { Notice } from '../../components/ui/Notice.tsx'
-import { t } from '../../i18n/index.ts'
+import { displayError, t } from '../../i18n/index.ts'
 import { useEffect, useState } from 'react'
 import { ceteApi } from '../../api/index.ts'
-import { errorMessage } from '../../api/http.ts'
 import type { PublicBotRecord } from '@cete/contracts/types.ts'
 import { Dialog, DialogHead } from '../../components/ui/Dialog.tsx'
 
@@ -26,7 +25,7 @@ function HostTools({ current }: Pick<Props, 'current'>) {
   const [error, setError] = useState('')
   useEffect(() => {
     let live = true
-    void ceteApi.listHostTools(agent?.id).then(value => { if (live) setTools(value) }).catch(error => { if (live) setError(errorMessage(error)) })
+    void ceteApi.listHostTools(agent?.id).then(value => { if (live) setTools(value) }).catch(error => { if (live) setError(displayError(error)) })
     return () => { live = false }
   }, [agent?.id])
   return (
